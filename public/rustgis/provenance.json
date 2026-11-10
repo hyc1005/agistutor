@@ -1,0 +1,32 @@
+{
+  "source": "https://github.com/opengeos/RustGIS",
+  "distribution": "https://web.rustgis.app",
+  "bundle": "dc77ab7f40f8125",
+  "assets": [
+    {
+      "path": "rustgis-web-dc77ab7f40f8125.js",
+      "source": "https://web.rustgis.app/rustgis-web-dc77ab7f40f8125.js",
+      "bytes": 181018,
+      "sha256": "3e6118f488be4032acd2ca722cf4665f0746e4d2ab1ff463f5c0bfaec251783f"
+    },
+    {
+      "path": "rustgis-web-dc77ab7f40f8125_bg.wasm",
+      "source": "https://web.rustgis.app/rustgis-web-dc77ab7f40f8125_bg.wasm",
+      "bytes": 41127775,
+      "sha256": "2cff89d0b292d12c19bca80fac4fd455a09f6400eae8359329fd3ecb0daf1e0c"
+    },
+    {
+      "path": "snippets/rustgis-web-16bb2518e3b497a1/inline0.js",
+      "source": "https://web.rustgis.app/snippets/rustgis-web-16bb2518e3b497a1/inline0.js",
+      "bytes": 2346,
+      "sha256": "24d46663f6daed1a20b52375258df1428bf1661795bc3470a5f3bcffa6e07592"
+    },
+    {
+      "path": "fonts/NotoSansSC-Regular.otf",
+      "source": "https://assets.rustgis.app/fonts/NotoSansSC-Regular.otf",
+      "bytes": 8331336,
+      "sha256": "faa6c9df652116dde789d351359f3d7e5d2285a2b2a1f04a2d7244df706d5ea9",
+      "license": "fonts/OFL.txt"
+    }
+  ]
+}
