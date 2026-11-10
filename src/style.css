@@ -142,3 +142,11 @@ nav a[aria-current] { color: var(--accent); border-color: var(--accent); font-we
 .phone { display: grid; justify-items: center; align-content: center; text-align: center; gap: 13px; min-height: 100dvh; padding: 25px; }
 .phone h1 { font-size: 24px; }
 .phone p { color: var(--muted); }
+.course-library { max-width: 900px; }
+.course-library .lesson-heading p, .course-import > p { color: var(--muted); font-size: 14px; }
+.course-import { display: grid; gap: 12px; margin-top: 24px; padding: 22px 0; border-top: 1px solid var(--line); }
+.course-import h2 { font-size: 21px; }
+.course-import label { font-size: 14px; }
+.course-import input { margin-left: 8px; }
+.course-import textarea { padding: 12px; border: 1px solid var(--line); border-radius: 4px; font: 13px/1.6 ui-monospace, monospace; }
+.import-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }

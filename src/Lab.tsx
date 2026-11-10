@@ -13,16 +13,25 @@ function savedPreferences(): { language: LabLanguage; dark: boolean } {
   } catch { return { language: 'zh', dark: false }; }
 }
 
-function savedProject() {
-  try { return parseProject(localStorage.getItem(PROJECT_KEY) ?? ''); }
+function savedProject(key: string) {
+  try { return parseProject(localStorage.getItem(key) ?? ''); }
   catch { return null; }
 }
 
-export default function Lab({ campus, step, onAdvance, onReview }: { campus: Campus; step: number; onAdvance: (step: number) => void; onReview: () => void }) {
+type CustomLab = {
+  projectKey: string; initialProject: RustProject; title: string; attribution: string; stageCount: number;
+  task: { title: string; body: string; steps: string[] }; reset: () => void;
+};
+type LabProps = ({ campus: Campus; custom?: undefined } | { campus?: undefined; custom: CustomLab }) & {
+  step: number; onAdvance: (step: number) => void; onReview: () => void;
+};
+
+export default function Lab({ campus, custom, step, onAdvance, onReview }: LabProps) {
+  const projectKey = custom?.projectKey ?? PROJECT_KEY;
   const frame = useRef<HTMLIFrameElement>(null);
   const taskButton = useRef<HTMLButtonElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
-  const [project, setProject] = useState<RustProject | null>(savedProject);
+  const [project, setProject] = useState(() => savedProject(projectKey));
   const current = useRef(project);
   const receivingProject = useRef(false);
   const [{ language, dark }, setPreferences] = useState(savedPreferences);
@@ -38,9 +47,12 @@ export default function Lab({ campus, step, onAdvance, onReview }: { campus: Cam
   const [hint, setHint] = useState(true);
   const [confirmReset, setConfirmReset] = useState(false);
   const copy = labCopy[language];
-  const evidence = lessonEvidence(project);
-  const task = copy.tasks[step];
-  const instructions = step === 2 ? copy.clipSteps(evidence.buffer) : task?.steps;
+  const evidence = lessonEvidence(custom ? null : project);
+  const stageCount = custom?.stageCount ?? 3;
+  const recap = !custom && step === 3;
+  const done = step >= stageCount && !recap;
+  const task = done ? undefined : custom?.task ?? copy.tasks[step];
+  const instructions = !custom && step === 2 ? copy.clipSteps(evidence.buffer) : task?.steps;
 
   function send(message: Record<string, unknown>) {
     frame.current?.contentWindow?.postMessage(message, location.origin);
@@ -49,7 +61,7 @@ export default function Lab({ campus, step, onAdvance, onReview }: { campus: Cam
   function storeProject(updated: RustProject, text = JSON.stringify(updated)) {
     current.current = updated;
     setProject(updated);
-    try { localStorage.setItem(PROJECT_KEY, text); setSaveError(false); }
+    try { localStorage.setItem(projectKey, text); setSaveError(false); }
     catch { setSaveError(true); }
   }
 
@@ -58,7 +70,7 @@ export default function Lab({ campus, step, onAdvance, onReview }: { campus: Cam
       if (event.origin !== location.origin || event.source !== frame.current?.contentWindow) return;
       const message = event.data;
       if (message?.rustgis === 'ready') {
-        const initialProject = current.current ?? seedProject(campus);
+        const initialProject = current.current ?? custom?.initialProject ?? seedProject(campus!);
         send({ rustgis: 'project', text: JSON.stringify(initialProject) });
         receivingProject.current = true;
         setProject(initialProject);
@@ -80,7 +92,7 @@ export default function Lab({ campus, step, onAdvance, onReview }: { campus: Cam
     const timer = window.setTimeout(() => setLoadError(true), 45000);
     window.addEventListener('message', receive);
     return () => { clearTimeout(timer); window.removeEventListener('message', receive); };
-  }, [campus, generation]);
+  }, [campus, custom?.initialProject, generation, projectKey]);
 
   useEffect(() => {
     try { localStorage.setItem(PREFERENCES_KEY, JSON.stringify({ language, dark })); }
@@ -144,8 +156,9 @@ export default function Lab({ campus, step, onAdvance, onReview }: { campus: Cam
   }
 
   function resetLab() {
+    if (custom) { custom.reset(); return; }
     restartFrame();
-    storeProject(seedProject(campus));
+    storeProject(seedProject(campus!));
     setConfirmReset(false);
     setFeedback('');
     setAnswer('');
@@ -156,7 +169,7 @@ export default function Lab({ campus, step, onAdvance, onReview }: { campus: Cam
   return <main className="lab" data-theme={dark ? 'dark' : 'light'} lang={language === 'zh' ? 'zh-CN' : 'en'} aria-label={copy.workspace}>
     <iframe ref={frame} key={generation} src={`/rustgis/index.html?embed&lang=${initialLanguage.current}&webgl`} title={copy.iframe} />
     <div className="lab-actions">
-      <button className="button compact" onClick={onReview}>← {copy.review[step] ?? copy.review[0]}</button>
+      <button className="button compact" onClick={onReview}>← {custom ? (language === 'zh' ? '课程目录' : 'Course library') : copy.review[step] ?? copy.review[0]}</button>
       <button className="button compact" onClick={() => { if (full) void document.exitFullscreen().catch(() => {}); else requestLabFullscreen(); }}>{full ? copy.exit : copy.fullscreen}</button>
       <select className="button compact" aria-label={copy.language} value={language} onChange={event => {
         setPreferences({ language: event.currentTarget.value === 'en' ? 'en' : 'zh', dark });
@@ -171,25 +184,27 @@ export default function Lab({ campus, step, onAdvance, onReview }: { campus: Cam
       {loadError && <button className="button" onClick={restartFrame}>{copy.retry}</button>}
     </div>}
     <Collapsible.Root className="task-overlay" open={open} onOpenChange={toggleCard}>
-      {!open && <Collapsible.Trigger asChild><button ref={taskButton} className="button primary">{copy.task} · {Math.min(step + 1, 3)}/3</button></Collapsible.Trigger>}
+      {!open && <Collapsible.Trigger asChild><button ref={taskButton} className="button primary">{copy.task} · {Math.min(step + 1, stageCount)}/{stageCount}</button></Collapsible.Trigger>}
       <Collapsible.Content className="task-card" onKeyDown={event => { if (event.key === 'Escape' && !full) toggleCard(false); }}>
         <div className="task-header">
-          <span className="eyebrow">{step < 3 ? `${copy.practice} · ${step + 1}/3` : step === 3 ? copy.recap : copy.complete}</span>
+          <span className="eyebrow">{task ? `${copy.practice} · ${step + 1}/${stageCount}` : recap ? copy.recap : copy.complete}</span>
           <Collapsible.Trigger asChild><button ref={closeButton} className="icon-button" aria-label={copy.close}>×</button></Collapsible.Trigger>
         </div>
-        <h1>{task?.title ?? (step === 3 ? copy.recapTitle : copy.doneTitle)}</h1>
+        <h1>{task?.title ?? (recap ? copy.recapTitle : custom?.title ?? copy.doneTitle)}</h1>
         {task && <>
           <p>{task.body}</p>
-          <p className="small-note">{copy.training}</p>
-          {step > 0 && <p className="tool-path"><strong>{copy.toolPath}</strong><br />{copy.paths[step - 1]}</p>}
+          {!custom && <p className="small-note">{copy.training}</p>}
+          {!custom && step > 0 && <p className="tool-path"><strong>{copy.toolPath}</strong><br />{copy.paths[step - 1]}</p>}
           <div className="task-buttons">
-            {step > 0 && <button className="button" disabled={!ready} onClick={openTool}>{copy.open} {step === 1 ? 'Buffer' : 'Clip'}</button>}
-            <button className="button primary" disabled={!ready || !project} onClick={check}>{copy.check}</button>
-            <button className="text-button" onClick={() => setHint(!hint)} aria-expanded={hint}>{hint ? copy.hideHint : copy.showHint}</button>
+            {!custom && step > 0 && <button className="button" disabled={!ready} onClick={openTool}>{copy.open} {step === 1 ? 'Buffer' : 'Clip'}</button>}
+            <button className="button primary" disabled={!ready || !project} onClick={custom ? () => onAdvance(step + 1) : check}>
+              {custom ? (language === 'zh' ? '我已完成这一步' : 'Mark this step complete') : copy.check}
+            </button>
+            {!!instructions?.length && <button className="text-button" onClick={() => setHint(!hint)} aria-expanded={hint}>{hint ? copy.hideHint : copy.showHint}</button>}
           </div>
           {hint && <ol className="hints">{instructions?.map(item => <li key={item}>{item}</li>)}</ol>}
         </>}
-        {step === 3 && <>
+        {recap && <>
           <fieldset className="quiz"><legend>{copy.quiz}</legend>
             <label><input type="radio" name="coverage" checked={answer === 'yes'} onChange={() => setAnswer('yes')} /> {copy.yes}</label>
             <label><input type="radio" name="coverage" checked={answer === 'no'} onChange={() => setAnswer('no')} /> {copy.no}</label>
@@ -201,9 +216,8 @@ export default function Lab({ campus, step, onAdvance, onReview }: { campus: Cam
           }}>{copy.submit}</button>
           {!evidence.clip && <button className="text-button" onClick={() => { setFeedback(''); onAdvance(evidence.buffer ? 2 : 1); }}>{copy.backIncomplete}</button>}
         </>}
-        {step >= 4 && <>
-          <p>{copy.summary}</p>
-          <p className="small-note">{copy.dataNote}</p>
+        {done && <>
+          {!custom && <><p>{copy.summary}</p><p className="small-note">{copy.dataNote}</p></>}
           {confirmReset ? <>
             <p className="small-note">{copy.resetMessage}</p>
             <button className="button primary" onClick={resetLab}>{copy.confirm}</button>
@@ -215,7 +229,7 @@ export default function Lab({ campus, step, onAdvance, onReview }: { campus: Cam
         {saveError && <p className="feedback" role="status">{copy.saveError}</p>}
       </Collapsible.Content>
     </Collapsible.Root>
-    <a className="map-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">{ATTRIBUTION}</a>
+    {custom ? (custom.attribution && <span className="map-credit">{custom.attribution}</span>) : <a className="map-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">{ATTRIBUTION}</a>}
   </main>;
 }
 

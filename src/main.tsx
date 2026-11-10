@@ -6,6 +6,7 @@ import Lab, { requestLabFullscreen } from './Lab';
 import './style.css';
 
 const ConceptMap = lazy(() => import('./ConceptMap'));
+const CustomCourses = lazy(() => import('./CustomCourses'));
 const PROGRESS_KEY = 'agistutor:uc-davis-central-v1:progress';
 type Page = 'home' | 'learn' | 'lab';
 type Progress = { page: 'learn' | 'lab'; scene: number; step: number };
@@ -36,9 +37,9 @@ function Brand() {
   </a>;
 }
 
-function Header({ page }: { page: Page }) {
+function Header({ page }: { page: Page | 'courses' }) {
   return <header className="site-header">
-    <div className="header-inner"><Brand /><nav aria-label="主要导航"><a href="#/" aria-current={page === 'home' ? 'page' : undefined}>学习首页</a><a href="#/learn" aria-current={page === 'learn' ? 'page' : undefined}>样课</a></nav><span className="header-label">GIS 互动导学</span></div>
+    <div className="header-inner"><Brand /><nav aria-label="主要导航"><a href="#/" aria-current={page === 'home' ? 'page' : undefined}>学习首页</a><a href="#/learn" aria-current={page === 'learn' ? 'page' : undefined}>样课</a><a href="#/courses" aria-current={page === 'courses' ? 'page' : undefined}>自定义课程</a></nav><span className="header-label">GIS 互动导学</span></div>
   </header>;
 }
 
@@ -146,6 +147,12 @@ function App() {
   const query = '(max-width: 767px) and (pointer: coarse)';
   const phoneAgent = /iPhone|iPod|Android.*Mobile|Windows Phone/i.test(navigator.userAgent);
   const [phone, setPhone] = useState(phoneAgent || matchMedia(query).matches);
+  const [hash, setHash] = useState(location.hash);
+  useEffect(() => {
+    const update = () => setHash(location.hash);
+    addEventListener('hashchange', update);
+    return () => removeEventListener('hashchange', update);
+  }, []);
   useEffect(() => {
     const media = matchMedia(query);
     const update = () => setPhone(phoneAgent || media.matches);
@@ -153,6 +160,10 @@ function App() {
     return () => media.removeEventListener('change', update);
   }, [phoneAgent]);
   if (phone) return <main className="phone"><Brand /><h1>请在电脑上打开 AGISTutor</h1><p>样课需要在 RustGIS 工作台里操作地图。</p></main>;
+  const custom = /^#\/course\/([\w-]+)$/.exec(hash);
+  if (hash === '#/courses' || custom) return <Suspense fallback={<main className="scene-placeholder">正在加载课程目录…</main>}>
+    <CustomCourses id={custom?.[1]} header={<Header page="courses" />} />
+  </Suspense>;
   return <Desktop />;
 }
 
