@@ -1,6 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { expect } from '@playwright/test';
 import { base, launch, report, waitMap } from './helpers.mjs';
+import { RIVERSIDE_GUIDE } from '../src/author-exercise.ts';
+
+const queryTask = Object.fromEntries(RIVERSIDE_GUIDE[2].sections[1].blocks.find((block) => block.kind === 'fields').rows);
 
 const FILES = [
   { filename: 'management-zones.geojson', label: '下载管理片区', path: 'public/data/author-exercises/riverside-inspection/management-zones.geojson', count: 2 },
@@ -259,13 +262,9 @@ try {
 
   // 6. 关卡 2
   await page.getByRole('button', { name: /添加实操关卡|\+ 关卡/ }).click();
-  await page.getByLabel('任务标题').fill('找到需要优先检查的位置');
-  await page.getByLabel('任务正文').fill('打开巡检点的属性表，查看 issue 和 priority。找到优先级为 3 的记录，在地图上确认它位于哪个管理片区。');
-  await addHints('关卡二', [
-    '先选择巡检点图层，再打开属性表。',
-    '找到观景平台，查看护栏松动和 priority 为 3 的记录。',
-    '回到地图，对照管理片区边界判断它属于西侧还是东侧。',
-  ]);
+  await page.getByLabel('任务标题').fill(queryTask['任务标题']);
+  await page.getByLabel('任务正文').fill(queryTask['任务正文']);
+  await addHints('关卡二', [queryTask['提示 1'], queryTask['提示 2'], queryTask['提示 3']]);
   await waitMap(page);
   await page.getByRole('button', { name: '设为本关初始视野' }).click();
   await page.waitForTimeout(300);
@@ -348,7 +347,8 @@ try {
   await page.getByRole('button', { name: /进入实验|返回实验/ }).click();
   await expect(page.locator('.lab-loading')).toHaveCount(0, { timeout: 120000 });
   await page.getByRole('button', { name: '我已完成这一步' }).click();
-  await expect(page.locator('.task-card h1')).toHaveText('找到需要优先检查的位置');
+  await expect(page.locator('.task-card h1')).toHaveText(queryTask['任务标题']);
+  await expect(page.locator('.task-card')).toContainText('priority = 3');
   await page.getByRole('button', { name: '我已完成这一步' }).click();
   await expect(page.getByRole('button', { name: '重新开始实验' })).toBeVisible();
   await page.getByRole('button', { name: '重新开始实验' }).click();

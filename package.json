@@ -7,14 +7,16 @@
     "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 127.0.0.1",
-    "test": "node --test tests/config.test.mjs tests/feature-id.test.mjs tests/view-math.test.mjs tests/exercise-data.test.mjs",
+    "test": "node --test tests/config.test.mjs tests/feature-id.test.mjs tests/view-math.test.mjs tests/exercise-data.test.mjs tests/building-query.test.mjs tests/query-stage.test.mjs",
     "test:e2e": "node tests/scene-browser.mjs",
     "test:editor": "node tests/editor-browser.mjs",
     "test:study": "node tests/course-study-browser.mjs",
     "test:lessons": "node tests/builtin-lessons-browser.mjs",
     "test:review": "node tests/review-regressions.mjs",
-    "test:browser": "node tests/scene-browser.mjs && node tests/editor-browser.mjs && node tests/course-study-browser.mjs && node tests/builtin-lessons-browser.mjs && node tests/review-regressions.mjs && node tests/author-exercise-browser.mjs",
-    "test:exercise": "node tests/author-exercise-browser.mjs"
+    "test:queries": "node tests/attribute-query-native.mjs",
+    "test:browser": "node tests/scene-browser.mjs && node tests/editor-browser.mjs && node tests/course-study-browser.mjs && node tests/builtin-lessons-browser.mjs && node tests/review-regressions.mjs && node tests/author-exercise-browser.mjs && node tests/attribute-query-native.mjs && node tests/custom-query-browser.mjs",
+    "test:exercise": "node tests/author-exercise-browser.mjs",
+    "test:custom-query": "node tests/custom-query-browser.mjs"
   },
   "dependencies": {
     "@radix-ui/react-collapsible": "1.2.1",

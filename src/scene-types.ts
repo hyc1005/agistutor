@@ -62,7 +62,7 @@ export type SavedFeature = {
 export type SavedData = { type: 'FeatureCollection'; features: SavedFeature[] };
 
 /** Persisted layer. Only this shape is written to localStorage. */
-export type SavedLayer = { id: string; name: string; data: SavedData };
+export type SavedLayer = { id: string; name: string; data: SavedData; colorSlot?: number };
 
 /** Render-time layer: normalized features, field list and optional base colors. */
 export type SceneLayer = {

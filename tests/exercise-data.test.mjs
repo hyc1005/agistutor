@@ -130,7 +130,7 @@ test('指南元数据与真实文件、上传顺序一致', () => {
 test('指南四步内容包含本练习的关键固定文案', () => {
   assert.equal(RIVERSIDE_GUIDE.length, 4);
   const text = JSON.stringify(RIVERSIDE_GUIDE);
-  for (const key of ['滨河公园巡检入门', '观景平台', '护栏松动', 'priority', '西侧管理片区', '甲组', '斜线纹理', '看整体', '查记录', '看片区', '我已完成这一步', '从头预览讲解']) {
+  for (const key of ['滨河公园巡检入门', '观景平台', '护栏松动', 'priority', '西侧管理片区', '甲组', '斜线纹理', '看整体', '查记录', '看片区', '检查属性查询结果', '从头预览讲解']) {
     assert.ok(text.includes(key), `指南缺少「${key}」`);
   }
   assert.deepEqual(RIVERSIDE_GUIDE.map((step) => step.label), ['数据', '概念讲解', '实操关卡', '检查与保存']);

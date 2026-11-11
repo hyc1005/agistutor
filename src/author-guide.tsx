@@ -9,6 +9,7 @@ function Block({ block }: { block: GuideBlock }) {
     </tbody></table>;
   }
   if (block.kind === 'note') return <p className="guide-note">{block.text}</p>;
+  if (block.kind === 'sql') return <pre className="guide-sql"><code>{block.text}</code></pre>;
   if (block.kind === 'expected') return <p className="guide-expected"><b>预期画面：</b>{block.text}</p>;
   return <ul className="guide-checklist">{block.items.map((item, index) => <li key={index}>{item}</li>)}</ul>;
 }

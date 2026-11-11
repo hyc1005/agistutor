@@ -97,6 +97,7 @@ try {
   await expect(page.locator('.task-card')).toContainText('Mark this step complete');
   await page.screenshot({ path: '.verification/study-lab-dark-1024.png' });
   await page.setViewportSize({ width: 1440, height: 900 });
+  await revealControls(page);
   await page.locator('.lab-actions select').first().selectOption('zh');
   await page.locator('.lab-actions select').nth(1).selectOption('light');
   await page.waitForTimeout(500);

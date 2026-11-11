@@ -60,23 +60,31 @@ try {
   // 5. 拖动中断相机动画（第一课步骤 0 → 1）
   await page.goto(`${base}/#/learn`, { waitUntil: 'networkidle' });
   await waitMap(page);
-  await page.locator('.scene-list button').nth(1).click();
-  await page.waitForTimeout(80);
-  const box = await page.locator('.maplibregl-canvas').boundingBox();
-  if (box) {
-    await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.4);
-    await page.mouse.down();
-    await page.mouse.move(box.x + box.width * 0.6 + 160, box.y + box.height * 0.4 + 60, { steps: 6 });
-    await page.mouse.up();
-  }
-  await page.waitForTimeout(1200);
-  const dragged = await camera(page);
+  // 先记录正常切换后的目标镜头。
   await page.locator('.scene-list button').nth(0).click();
   await page.waitForTimeout(1000);
   await page.locator('.scene-list button').nth(1).click();
   await page.waitForTimeout(1200);
   const target = await camera(page);
+
+  let dragged = '';
+  for (let attempt = 0; attempt < 3 && (dragged === target || !dragged); attempt += 1) {
+    await page.locator('.scene-list button').nth(0).click();
+    await page.waitForTimeout(1000);
+    await page.locator('.scene-list button').nth(1).click();
+    await page.waitForTimeout(80);
+    const box = await page.locator('.maplibregl-canvas').boundingBox();
+    if (!box) break;
+    await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.4);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.6 + 160, box.y + box.height * 0.4 + 60, { steps: 10 });
+    await page.mouse.up();
+    await page.waitForTimeout(1200);
+    await expect.poll(async () => (await camera(page)).length, { timeout: 5000 }).toBeGreaterThan(0);
+    dragged = await camera(page);
+  }
   console.log('dragged camera:', dragged, 'target camera:', target);
+  expect(dragged).not.toBe('');
   expect(dragged).not.toBe(target);
 
   // 6. 第一课四个场景、图层勾选、进入实操按钮

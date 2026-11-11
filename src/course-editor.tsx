@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CourseConfig, Stage } from './custom-course';
 import {
-  courseConfigToJson, importCourse, MAX_PACKAGE, readCourses, resolveCourseData, saveCourses, validateCourseConfig, validatePackageSize,
+  courseConfigToJson, importCourse, MAX_PACKAGE, readCourses, resolveCourseData, saveCourses, stabilizeColorSlots, validateCourseConfig, validatePackageSize,
 } from './custom-course';
 import {
   bboxOfLayers, deriveLegend, refKey, resToZoom, sceneCameraOf, zoomToRes,
@@ -47,6 +47,12 @@ function TaskPreview({ stage, names }: { stage: Stage; names: Map<string, string
         <button type="button" className="text-button" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? '收起操作提示' : '查看操作提示'}</button>
       </div>
       {open && <ol className="hints">{stage.steps.map((step, index) => <li key={index}>{step || '（空提示）'}</li>)}</ol>}
+    </div>}
+    {stage.attributeQuery && <div className="task-section query-example">
+      <h2>查询条件（SQL WHERE 子句）</h2>
+      <pre><code>{stage.attributeQuery.where || '（尚未填写条件）'}</code></pre>
+      <p>图层：{names.get(stage.attributeQuery.layerId) ?? stage.attributeQuery.layerId} · 预期选中 {stage.attributeQuery.expectedFeatureIds.length} 个对象</p>
+      <p className="small-note">手动路径：主页 › 选择 › 按属性选择，新建选择。学生端提供「打开按属性查询」与「检查选择结果」。预览不执行查询，不创建进度。</p>
     </div>}
     <div className="task-section"><h2>本关图层</h2>
       <ul className="preview-layers">{stage.layers.map((ref) => <li key={ref.id}>
@@ -217,10 +223,17 @@ export default function CourseEditor({ initial, onExit }: Props) {
       const current = draftRef.current;
       const uploads = new Map(current.uploads);
       const layers = [...current.config.layers];
+      const used = new Set(layers.map((layer) => layer.colorSlot).filter((slot): slot is number => typeof slot === 'number'));
+      let slot = 0;
+      const nextSlot = () => {
+        while (used.has(slot)) slot += 1;
+        used.add(slot);
+        return slot;
+      };
       for (const item of added) {
         uploads.set(item.name, item.upload);
         if (!layers.some((layer) => layer.file === item.name)) {
-          layers.push({ id: nextId('layer'), name: item.name.replace(/\.(geojson|json)$/i, ''), file: item.name });
+          layers.push({ id: nextId('layer'), name: item.name.replace(/\.(geojson|json)$/i, ''), file: item.name, colorSlot: nextSlot() });
         }
       }
       const nextConfig = { ...current.config, layers };
@@ -243,6 +256,25 @@ export default function CourseEditor({ initial, onExit }: Props) {
       scenes: current.scenes.map((scene) => withoutLayer(scene, id)),
       stages: current.stages.map((stage) => ({ ...stage, layers: stage.layers.filter((ref) => ref.id !== id) })),
     }));
+  }
+
+  function moveLayer(id: string, delta: number) {
+    update((current) => {
+      const layers = stabilizeColorSlots(current.layers);
+      const from = layers.findIndex((layer) => layer.id === id);
+      const to = from + delta;
+      if (from < 0 || to < 0 || to >= layers.length) return current;
+      [layers[from], layers[to]] = [layers[to], layers[from]];
+      const order = new Map(layers.map((layer, index) => [layer.id, index]));
+      const sortRefs = <T extends { id: string }>(refs: T[]) => [...refs].sort((left, right) => (order.get(left.id) ?? 0) - (order.get(right.id) ?? 0));
+      // Keep every existing reference; only its order follows the new layer order.
+      return {
+        ...current,
+        layers,
+        scenes: current.scenes.map((scene) => ({ ...scene, map: { ...scene.map, layers: sortRefs(scene.map.layers) } })),
+        stages: current.stages.map((stage) => ({ ...stage, layers: sortRefs(stage.layers) })),
+      };
+    });
   }
 
   function applySample() {
@@ -459,7 +491,7 @@ export default function CourseEditor({ initial, onExit }: Props) {
       <div>
         <a className="back" href="#/courses" onClick={(event) => { event.preventDefault(); onExit(); }}>← 课程目录</a>
         <h1>{config.title || '新建课程'}</h1>
-        <p className="small-note">四步创建一门课程。草稿只保存在当前页面内存中，刷新会丢失。</p>
+        <p className="small-note">四步创建一门课程；保存后创建新课程，不修改已有课程。草稿只保存在当前页面内存中，刷新会丢失。</p>
       </div>
     </div>
     <AuthorGuide step={step} />
@@ -480,7 +512,7 @@ export default function CourseEditor({ initial, onExit }: Props) {
       <section className="editor-form" aria-label="编辑表单">
         <fieldset className="editor-fieldset" disabled={jsonInvalid || busy}>
           {step === 0 && <DataPanel config={config} resolved={resolved} fileErrors={fileErrors} update={update}
-            onUpload={(list) => void uploadFiles(list)} onRemoveLayer={removeLayer}
+            onUpload={(list) => void uploadFiles(list)} onRemoveLayer={removeLayer} onMoveLayer={moveLayer}
             onReadConfig={(file) => void readConfig(file)} onSample={requestSample} busy={busy} />}
           {step === 1 && <ScenePanel config={config} resolved={resolved} sceneId={activeScene?.id ?? ''}
             onSelectScene={setSceneId} update={update} onAddScene={addScene} onRemoveScene={removeScene}

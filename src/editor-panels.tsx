@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import type { CourseConfig, Stage } from './custom-course';
+import { MAX_QUERY_OBJECTS, MAX_QUERY_TEXT } from './custom-course';
 import type { LessonScene, SceneLayer } from './scene-types';
 import { ExerciseDownloads } from './author-guide';
-import { displayName, findFeature, refKey } from './scene-data';
+import { displayName, findFeature, idKey, refKey } from './scene-data';
 import type { Problem, Resolved } from './editor-types';
 import { referencedBy } from './editor-types';
 
@@ -22,6 +23,15 @@ function bytes(value: number) {
   return `${(value / 1024 / 1024).toFixed(2)} MiB`;
 }
 
+function sampleValues(layer: SceneLayer | undefined, field: string) {
+  if (!layer) return '无';
+  const values = layer.features
+    .map((feature) => feature.properties[field])
+    .filter((value) => value !== undefined && value !== null && value !== '');
+  const shown = [...new Set(values.map((value) => (typeof value === 'object' ? JSON.stringify(value) : String(value))))].slice(0, 3);
+  return shown.length ? shown.join('、') : '无';
+}
+
 /* ------------------------------------------------------------------ data */
 
 export type DataPanelProps = {
@@ -31,12 +41,13 @@ export type DataPanelProps = {
   update: Update;
   onUpload: (files: File[]) => void;
   onRemoveLayer: (id: string) => void;
+  onMoveLayer: (id: string, delta: number) => void;
   onReadConfig: (file: File) => void;
   onSample: () => void;
   busy: boolean;
 };
 
-export function DataPanel({ config, resolved, fileErrors, update, onUpload, onRemoveLayer, onReadConfig, onSample, busy }: DataPanelProps) {
+export function DataPanel({ config, resolved, fileErrors, update, onUpload, onRemoveLayer, onMoveLayer, onReadConfig, onSample, busy }: DataPanelProps) {
   return <div className="editor-panel">
     <div className="panel-actions">
       <button type="button" className="button compact" onClick={onSample} disabled={busy}>使用示例课程</button>
@@ -65,9 +76,10 @@ export function DataPanel({ config, resolved, fileErrors, update, onUpload, onRe
     {!!fileErrors.length && <div className="feedback" role="alert"><ul>{fileErrors.map((message, index) => <li key={index}>{message}</li>)}</ul></div>}
 
     <h3 className="panel-title">已读取图层（{resolved.list.length}/{config.layers.length}）</h3>
+    <p className="small-note">列表第一项绘制在最底层，末项绘制在最上层。用 ↑↓ 调整时，本关与各讲解步骤的已有图层引用会同步按新顺序整理，显隐不变。</p>
     {!config.layers.length && <p className="small-note">先上传至少一份 GeoJSON；也可以点击「读取课程配置」或「使用示例课程」。</p>}
     <ul className="layer-list">
-      {config.layers.map((source) => {
+      {config.layers.map((source, position) => {
         const layer = resolved.map.get(source.id);
         const refs = referencedBy(config, source.id);
         const missing = source.file ? resolved.missing.includes(source.file) : false;
@@ -85,8 +97,14 @@ export function DataPanel({ config, resolved, fileErrors, update, onUpload, onRe
             <span className="small-note">{source.file ?? '内嵌数据'} · {source.id}</span>
             {error && <span className="feedback inline" role="alert">{error}</span>}
           </div>
-          <button type="button" className="text-button" disabled={refs.length > 0} title={refs.length ? `仍被引用：${refs.join('、')}` : '删除图层'}
-            onClick={() => onRemoveLayer(source.id)}>删除</button>
+          <div className="layer-actions">
+            <button type="button" className="text-button" aria-label={`上移图层 ${source.name}`} title="上移（更靠底层）"
+              disabled={position === 0} onClick={() => onMoveLayer(source.id, -1)}>↑</button>
+            <button type="button" className="text-button" aria-label={`下移图层 ${source.name}`} title="下移（更靠顶层）"
+              disabled={position === config.layers.length - 1} onClick={() => onMoveLayer(source.id, 1)}>↓</button>
+            <button type="button" className="text-button" disabled={refs.length > 0} title={refs.length ? `仍被引用：${refs.join('、')}` : '删除图层'}
+              onClick={() => onRemoveLayer(source.id)}>删除</button>
+          </div>
           {!!refs.length && <p className="small-note">先解除引用后才能删除：{refs.join('、')}</p>}
         </li>;
       })}
@@ -478,6 +496,62 @@ export function StagePanel({
         </label>}
       </div>;
     })}
+
+    <h3 className="panel-title">完成方式</h3>
+    <div className="check-list" role="radiogroup" aria-label="完成方式">
+      <label className="inline-check">
+        <input type="radio" name={`stage-mode-${index}`} checked={!stage.attributeQuery} onChange={() => patchStage(update, index, (item) => {
+          const { attributeQuery: _removed, ...rest } = item;
+          return rest;
+        })} />手动确认（学生点「我已完成这一步」）
+      </label>
+      <label className="inline-check">
+        <input type="radio" name={`stage-mode-${index}`} checked={!!stage.attributeQuery} onChange={() => patchStage(update, index, (item) => (
+          item.attributeQuery ? item : { ...item, attributeQuery: { layerId: item.layers[0]?.id ?? '', where: '', expectedFeatureIds: [] } }
+        ))} />检查属性查询结果
+      </label>
+    </div>
+
+    {stage.attributeQuery && (() => {
+      const query = stage.attributeQuery;
+      const layer = resolved.map.get(query.layerId);
+      const source = config.layers.find((item) => item.id === query.layerId);
+      const fields = layer?.fields ?? [];
+      const features = layer?.features ?? [];
+      const change = (next: Partial<typeof query>) => patchStage(update, index, (item) => ({ ...item, attributeQuery: { ...query, ...next } }));
+      return <>
+        <Field label="查询图层" hint="只列出本关包含的数据图层。切换图层会清空预期对象，SQL 条件保留。">
+          <select value={query.layerId} onChange={(event) => change({ layerId: event.currentTarget.value, expectedFeatureIds: [] })}>
+            {!stage.layers.length && <option value="">先勾选本关图层</option>}
+            {stage.layers.map((ref) => <option key={ref.id} value={ref.id}>{resolved.map.get(ref.id)?.name ?? ref.id}</option>)}
+          </select>
+        </Field>
+        <p><b>字段与示例值</b></p>
+        {fields.length
+          ? <ul className="query-fields small-note">{fields.map((field) => <li key={field.name}>
+            <code>{field.name}</code> · {field.type} · 示例：{sampleValues(layer, field.name)}
+          </li>)}</ul>
+          : <p className="small-note">该图层还没有可读字段；请确认数据已上传。</p>}
+        <Field label="SQL 条件" hint={`这是 WHERE 子句的条件，只填条件；文本值用英文单引号；最多 ${MAX_QUERY_TEXT} 个字符。`}>
+          <textarea rows={3} maxLength={MAX_QUERY_TEXT} value={query.where} placeholder="例如：priority = 3" onChange={(event) => change({ where: event.currentTarget.value })} />
+        </Field>
+        <p><b>预期选中对象（{query.expectedFeatureIds.length}）</b></p>
+        {features.length ? <div className="scroll-box">
+          {features.map((feature) => {
+            const checked = query.expectedFeatureIds.some((id) => idKey(id) === idKey(feature.id));
+            return <label key={idKey(feature.id)} className="inline-check">
+              <input type="checkbox" checked={checked} disabled={!checked && query.expectedFeatureIds.length >= MAX_QUERY_OBJECTS} onChange={() => change({
+                expectedFeatureIds: checked
+                  ? query.expectedFeatureIds.filter((id) => idKey(id) !== idKey(feature.id))
+                  : [...query.expectedFeatureIds, feature.id],
+              })} />{displayName(feature)}
+            </label>;
+          })}
+        </div> : <p className="small-note">图层数据可用后，这里会列出可勾选的对象。</p>}
+        <p className="small-note">最多选择 {MAX_QUERY_OBJECTS} 个对象。</p>
+        {source && <p className="small-note">预期对象按原始 GeoJSON ID 保存；字段或表格的显示顺序不影响检查。</p>}
+      </>;
+    })()}
 
     <h3 className="panel-title">初始地图视野</h3>
     <p className="small-note">

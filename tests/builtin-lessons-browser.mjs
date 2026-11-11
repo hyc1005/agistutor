@@ -42,7 +42,7 @@ try {
   await page.getByRole('button', { name: /进入全屏实验|返回实验/ }).click();
   await expect(page).toHaveURL(/#\/lab\/building-area/);
   await expect(page.locator('.lab-loading')).toHaveCount(0, { timeout: 120000 });
-  await expect(page.locator('.task-card h1')).toHaveText('在属性表中找到两栋楼');
+  await expect(page.locator('.task-card h1')).toHaveText('按属性查询两栋建筑');
   const frame = page.frames().find((item) => item.url().includes('/rustgis/index.html'));
   if (!frame) throw new Error('RustGIS iframe missing');
   // 模拟作者在 RustGIS 中完成计算并把工程快照回传宿主。
@@ -51,7 +51,13 @@ try {
   console.log('lesson 2 lab ready', await page.locator('.task-card h1').innerText());
   await page.waitForTimeout(600);
 
-  await page.getByRole('button', { name: '我已找到' }).click();
+  await page.getByRole('button', { name: '检查查询结果' }).click();
+  await expect(page.locator('.feedback')).toContainText('恰好选中');
+  await expect(page.locator('.task-card h1')).toHaveText('按属性查询两栋建筑');
+  project.maps[0].layers[0].selection = [0, 1];
+  await frame.evaluate((text) => { window.parent.postMessage({ rustgis: 'project', text }, location.origin); }, JSON.stringify(project));
+  await page.waitForTimeout(500);
+  await page.getByRole('button', { name: '检查查询结果' }).click();
   await expect(page.locator('.task-card h1')).toHaveText('计算建筑轮廓面积');
   await page.getByRole('button', { name: '检查这一步' }).click();
   await expect(page.locator('.task-card h1')).toHaveText('比较两栋楼的占地');
@@ -66,7 +72,7 @@ try {
 
   await page.getByRole('button', { name: '重新开始实验' }).click();
   await page.getByRole('button', { name: '确认重置' }).click();
-  await expect(page.locator('.task-card h1')).toHaveText('在属性表中找到两栋楼');
+  await expect(page.locator('.task-card h1')).toHaveText('按属性查询两栋建筑');
   const reset = await page.evaluate(() => JSON.parse(localStorage.getItem('agistutor:building-area-v1:progress') ?? 'null'));
   expect(reset.page).toBe('lab');
   expect(reset.step).toBe(0);

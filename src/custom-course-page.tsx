@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import Lab, { requestLabFullscreen } from './Lab';
 import { LessonView } from './lesson-view';
 import {
-  courseHasTable, courseSceneLayers, customProject, readCourses, type CustomCourse,
+  courseHasTable, courseSceneLayers, customProject, readCourses, stageMapping, stageMappingKey, type CustomCourse,
 } from './custom-course';
 import type { LessonScene, SceneLayer } from './scene-types';
 import { deriveLegend } from './scene-data';
@@ -62,7 +62,11 @@ export default function CustomCoursePage({ id, mode, header }: Props) {
 
   const bottomInset = courseHasTable(scenes) ? TABLE_INSET : 0;
   const stageIndex = course ? Math.min(step, course.stages.length - 1) : 0;
-  const initialProject = useMemo(() => (course ? customProject(course, stageIndex) : null), [course, stageIndex]);
+  const mapping = useMemo(() => {
+    if (!course) return null;
+    try { return stageMapping(course, stageIndex); } catch { return null; }
+  }, [course, stageIndex]);
+  const initialProject = useMemo(() => (course ? customProject(course, stageIndex, mapping ?? undefined) : null), [course, stageIndex, mapping]);
   const dataVersion = course ? `${course.id}:${course.layers.map((layer) => `${layer.id}:${layer.data.features.length}`).join(',')}` : '';
 
   useEffect(() => {
@@ -84,10 +88,25 @@ export default function CustomCoursePage({ id, mode, header }: Props) {
 
   function resetLab() {
     if (!course) return;
-    try { course.stages.forEach((_, index) => localStorage.removeItem(projectKey(course, index))); }
-    catch { /* Reset still restarts this tab. */ }
+    try {
+      course.stages.forEach((_, index) => {
+        const key = projectKey(course, index);
+        localStorage.removeItem(key);
+        localStorage.removeItem(stageMappingKey(key));
+      });
+    } catch { /* Reset still restarts this tab. */ }
     setRun((value) => value + 1);
     advance(0);
+  }
+
+  function resetStage() {
+    if (!course) return;
+    try {
+      const key = projectKey(course, stageIndex);
+      localStorage.removeItem(key);
+      localStorage.removeItem(stageMappingKey(key));
+    } catch { /* The remounted lab still recreates the project. */ }
+    setRun((value) => value + 1);
   }
 
   function enterLab() {
@@ -115,6 +134,8 @@ export default function CustomCoursePage({ id, mode, header }: Props) {
   if (problem) return <>{header}<main className="layout lesson"><p className="feedback" role="alert">{problem}</p><a className="button" href="#/courses">返回课程目录</a></main></>;
 
   const stage = course.stages[stageIndex];
+  const query = stage?.attributeQuery;
+  const queryLayer = query ? course.layers.find((layer) => layer.id === query.layerId) : undefined;
 
   return <>
     {view === 'learn' && scenes.length > 0 && <LessonView
@@ -147,7 +168,10 @@ export default function CustomCoursePage({ id, mode, header }: Props) {
           attribution: course.attribution,
           stageCount: course.stages.length,
           task: stage,
+          mapping: mapping ?? undefined,
+          query: query ? { ...query, layerName: queryLayer?.name ?? query.layerId } : undefined,
           reset: resetLab,
+          resetStage,
         }}
       />
     </div>}

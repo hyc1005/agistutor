@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import * as Collapsible from '@radix-ui/react-collapsible';
 import { ATTRIBUTION, BUILDINGS, LAYERS, buildingAreaEvidence, lessonEvidence, parseProject, seedProject, type BuiltinLesson, type Campus, type RustProject } from './campus';
-import { buildingAreaCopy, labCopy, type LabLanguage } from './lab-copy';
+import { buildingAreaCopy, customQueryCopy, labCopy, type LabLanguage } from './lab-copy';
+import { stageMappingKey, type AttributeQuery, type StageMapping } from './custom-course';
+import { checkQuerySelection, type QueryCheck } from './query-check';
 
 const PROJECT_KEY = 'agistutor:uc-davis-central-v1:project';
 const PREFERENCES_KEY = 'agistutor:lab-preferences';
@@ -18,9 +20,31 @@ function savedProject(key: string) {
   catch { return null; }
 }
 
+function savedMapping(key: string): StageMapping | null {
+  try {
+    const value = JSON.parse(localStorage.getItem(stageMappingKey(key)) ?? 'null');
+    if (value?.version !== 1 || typeof value.courseId !== 'string' || !Number.isInteger(value.stageIndex) || !Array.isArray(value.layers)) return null;
+    const valid = value.layers.every((entry: unknown) => {
+      const layer = entry as { courseLayerId?: unknown; runtimeLayerId?: unknown; featureIds?: unknown } | null;
+      return !!layer && typeof layer.courseLayerId === 'string' && Number.isInteger(layer.runtimeLayerId) && Array.isArray(layer.featureIds);
+    });
+    return valid ? value as StageMapping : null;
+  } catch { /* A missing or unreadable record is treated as unknown. */ }
+  return null;
+}
+
+function storeMapping(key: string, mapping: StageMapping) {
+  try { localStorage.setItem(stageMappingKey(key), JSON.stringify(mapping)); return true; }
+  catch { return false; }
+}
+
 type CustomLab = {
   projectKey: string; initialProject: RustProject; title: string; attribution: string; stageCount: number;
-  task: { title: string; body: string; steps: string[] }; reset: () => void;
+  task: { title: string; body: string; steps: string[] };
+  query?: AttributeQuery & { layerName: string };
+  mapping?: StageMapping;
+  reset: () => void;
+  resetStage?: () => void;
 };
 type LabProps = ({ campus: Campus; custom?: undefined } | { campus?: undefined; custom: CustomLab }) & {
   step: number; onAdvance: (step: number) => void; onReview: () => void; active?: boolean; lesson?: BuiltinLesson;
@@ -54,8 +78,11 @@ export default function Lab({ campus, custom, step, onAdvance, onReview, active 
   const [shown, setShown] = useState(false);
   const [controlsTip, setControlsTip] = useState(true);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [queryReset, setQueryReset] = useState(false);
+  const [confirmStageReset, setConfirmStageReset] = useState(false);
   const copy = labCopy[language];
   const areaCopy = buildingAreaCopy[language];
+  const queryCopy = customQueryCopy[language];
   const evidence = lessonEvidence(custom || areaLesson ? null : project);
   const areas = buildingAreaEvidence(areaLesson ? project : null);
   const stageCount = custom?.stageCount ?? 3;
@@ -114,10 +141,14 @@ export default function Lab({ campus, custom, step, onAdvance, onReview, active 
       if (event.origin !== location.origin || event.source !== frame.current?.contentWindow) return;
       const message = event.data;
       if (message?.rustgis === 'ready') {
-        const initialProject = current.current ?? custom?.initialProject ?? seedProject(campus!, lesson);
+        const stored = current.current;
+        const initialProject = stored ?? custom?.initialProject ?? seedProject(campus!, lesson);
         send({ rustgis: 'project', text: JSON.stringify(initialProject) });
         receivingProject.current = true;
         setProject(initialProject);
+        // The mapping belongs to the project created here; a saved project keeps
+        // whatever mapping was recorded when it was created.
+        if (!stored && custom?.mapping && !storeMapping(projectKey, custom.mapping)) setSaveError(true);
         for (const pane of ['geoprocessing', 'history', 'symbology', 'details', 'design']) {
           send({ rustgis: 'run', id: pane, command: `ui.pane.${pane}`, params: { close: true } });
         }
@@ -155,6 +186,9 @@ export default function Lab({ campus, custom, step, onAdvance, onReview, active 
 
   useEffect(() => {
     if (active) setHint(false);
+    setFeedback('');
+    setQueryReset(false);
+    setConfirmStageReset(false);
   }, [active, step]);
 
   useEffect(() => {
@@ -188,7 +222,9 @@ export default function Lab({ campus, custom, step, onAdvance, onReview, active 
 
   function openTool() {
     if (areaLesson) {
-      send({ rustgis: 'run', id: 'lesson-tool', command: 'ui.gp.open', params: { tool: 'calculateGeometry', values: { input: LAYERS.buildings } } });
+      send({ rustgis: 'run', id: 'lesson-tool', command: 'ui.gp.open', params: {
+        tool: step === 1 ? 'calculateGeometry' : 'selectByAttributes', values: { input: LAYERS.buildings },
+      } });
       return;
     }
     if (step === 2 && !evidence.buffer) {
@@ -201,8 +237,64 @@ export default function Lab({ campus, custom, step, onAdvance, onReview, active 
     send({ rustgis: 'run', id: 'lesson-tool', command: 'ui.gp.open', params });
   }
 
+  function queryMessage(result: QueryCheck) {
+    switch (result.status) {
+      case 'ok': return '';
+      case 'empty': return queryCopy.empty;
+      case 'missing-layer': return queryCopy.missing;
+      case 'unknown-mapping': return queryCopy.unknown;
+      case 'invalid-snapshot': return queryCopy.invalid;
+      case 'count-mismatch': return queryCopy.count(result.actual, result.expected);
+      case 'wrong-features': return queryCopy.wrong;
+    }
+  }
+
+  function checkCustomQuery() {
+    const query = custom?.query;
+    if (!query) return;
+    const result = checkQuerySelection(query, project, savedMapping(projectKey));
+    if (result.status === 'ok') {
+      setFeedback('');
+      setQueryReset(false);
+      setConfirmStageReset(false);
+      onAdvance(step + 1);
+      return;
+    }
+    setFeedback(queryMessage(result));
+    setConfirmStageReset(false);
+    setQueryReset(result.status === 'unknown-mapping' || result.status === 'invalid-snapshot' || result.status === 'missing-layer');
+  }
+
+  function openCustomQuery() {
+    const query = custom?.query;
+    if (!query || !ready) return;
+    // Opens the native tool and prefills the layer; the condition stays on the card.
+    send({ rustgis: 'run', id: 'lesson-tool', command: 'ui.gp.open', params: {
+      tool: 'selectByAttributes', values: { input: query.layerName },
+    } });
+  }
+
+  async function copyCustomQuery() {
+    const query = custom?.query;
+    if (!query) return;
+    try {
+      await navigator.clipboard.writeText(query.where);
+      setFeedback(queryCopy.copied);
+    } catch {
+      setFeedback(queryCopy.copyFailed);
+    }
+  }
+
+  function runStageReset() {
+    custom?.resetStage?.();
+    setConfirmStageReset(false);
+    setQueryReset(false);
+    setFeedback('');
+  }
+
   function check() {
     if (areaLesson) {
+      if (step === 0 && !areas.selectionComplete) { setFeedback(areaCopy.selectionMissing); return; }
       if (step > 0 && !areas.complete) { setFeedback(areaCopy.missing); return; }
       if (step === 2 && answer !== BUILDINGS[0]) { setFeedback(areaCopy.think); return; }
       setFeedback('');
@@ -284,8 +376,20 @@ export default function Lab({ campus, custom, step, onAdvance, onReview, active 
         {task && <>
           <p>{task.body}</p>
           {!custom && !areaLesson && <p className="small-note">{copy.training}</p>}
+          {custom?.query && <div className="task-section query-example">
+            <h2>{queryCopy.label}</h2>
+            <pre><code>{custom.query.where}</code></pre>
+            <div className="task-buttons">
+              <button type="button" className="button compact" onClick={() => void copyCustomQuery()}>{queryCopy.copy}</button>
+            </div>
+            <p>{queryCopy.help(custom.query.layerName, custom.query.expectedFeatureIds.length)}</p>
+            <p className="small-note">{queryCopy.path}</p>
+          </div>}
           {!custom && (areaLesson || step > 0) && <div className="task-section">
-            <h2>{copy.toolPath}</h2><p>{areaLesson ? (step === 1 ? areaCopy.geometryPath : areaCopy.tablePath) : copy.paths[step - 1]}</p>
+            <h2>{copy.toolPath}</h2><p>{areaLesson ? (step === 1 ? areaCopy.geometryPath : areaCopy.queryPath) : copy.paths[step - 1]}</p>
+          </div>}
+          {areaLesson && step !== 1 && <div className="task-section query-example">
+            <h2>{areaCopy.queryLabel}</h2><pre><code>{areaCopy.query}</code></pre><p>{areaCopy.queryHelp}</p>
           </div>}
           {!!instructions?.length && <div className="task-section">
             <div className="task-section-heading">
@@ -298,11 +402,23 @@ export default function Lab({ campus, custom, step, onAdvance, onReview, active 
             {BUILDINGS.map(name => <label key={name}><input type="radio" name="building-area" checked={answer === name} onChange={() => setAnswer(name)} /> {name}</label>)}
           </fieldset>}
           <div className="task-buttons">
-            {!custom && (areaLesson ? step === 1 : step > 0) && <button className="button" disabled={!ready} onClick={openTool}>{areaLesson ? areaCopy.openGeometry : `${copy.open} ${step === 1 ? 'Buffer' : 'Clip'}`}</button>}
-            <button className="button primary" disabled={!ready || !project || (areaLesson && step === 2 && !answer)} onClick={custom ? () => onAdvance(step + 1) : check}>
-              {custom ? (language === 'zh' ? '我已完成这一步' : 'Mark this step complete') : areaLesson && step === 0 ? areaCopy.found : areaLesson && step === 2 ? copy.submit : copy.check}
-            </button>
+            {custom?.query ? <>
+              <button type="button" className="button" disabled={!ready} onClick={openCustomQuery}>{queryCopy.open}</button>
+              <button type="button" className="button primary" disabled={!ready || !project} onClick={checkCustomQuery}>{queryCopy.check}</button>
+            </> : <>
+              {!custom && (areaLesson || step > 0) && <button className="button" disabled={!ready} onClick={openTool}>{areaLesson ? (step === 1 ? areaCopy.openGeometry : areaCopy.openQuery) : `${copy.open} ${step === 1 ? 'Buffer' : 'Clip'}`}</button>}
+              <button className="button primary" disabled={!ready || !project || (areaLesson && step === 2 && !answer)} onClick={custom ? () => onAdvance(step + 1) : check}>
+                {custom ? (language === 'zh' ? '我已完成这一步' : 'Mark this step complete') : areaLesson && step === 0 ? areaCopy.found : areaLesson && step === 2 ? copy.submit : copy.check}
+              </button>
+            </>}
           </div>
+          {queryReset && custom?.resetStage && (confirmStageReset ? <>
+            <p className="small-note">{queryCopy.resetAsk}</p>
+            <div className="task-buttons">
+              <button type="button" className="button compact" onClick={runStageReset}>{queryCopy.confirm}</button>
+              <button type="button" className="text-button" onClick={() => setConfirmStageReset(false)}>{queryCopy.cancel}</button>
+            </div>
+          </> : <button type="button" className="text-button" onClick={() => setConfirmStageReset(true)}>{queryCopy.reset}</button>)}
           {areaLesson && step === 2 && !areas.complete && <button className="text-button" onClick={() => { setFeedback(''); onAdvance(1); }}>{areaCopy.back}</button>}
         </>}
         {recap && <>

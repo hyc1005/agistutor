@@ -1,22 +1,36 @@
 import type { Geometry, Position } from 'geojson';
 import type { LessonScene, SavedLayer, SceneLayer } from './scene-types';
 import {
-  buildSceneLayer, geometryPoints, listValue, recordValue, savedLayerOf, wordsValue,
+  buildSceneLayer, findFeature, geometryPoints, idKey, listValue, recordValue, savedLayerOf, wordsValue,
 } from './scene-data.ts';
 import { checkSceneRefs, parseScenes } from './scene-config.ts';
+
+/** Structured attribute query configured by an author on one practical stage. */
+export type AttributeQuery = {
+  layerId: string;
+  where: string;
+  expectedFeatureIds: (string | number)[];
+};
 
 export type Stage = {
   title: string; body: string; steps: string[];
   layers: { id: string; visible: boolean }[];
   view?: { center: [number, number]; metersPerPixel: number };
   reviewSceneId?: string;
+  attributeQuery?: AttributeQuery;
 };
+
+export type CourseLayer = { id: string; name: string; data?: unknown; file?: string; colorSlot?: number };
+
+export function stabilizeColorSlots<T extends CourseLayer>(layers: T[]): T[] {
+  return layers.map((layer, index) => ({ ...layer, colorSlot: layer.colorSlot ?? index }));
+}
 
 /** Structured course used by the editor. Layer data may still live in a file. */
 export type CourseConfig = {
   title: string;
   attribution: string;
-  layers: { id: string; name: string; data?: unknown; file?: string }[];
+  layers: CourseLayer[];
   scenes: LessonScene[];
   stages: Stage[];
 };
@@ -35,6 +49,9 @@ const STORAGE = 'agistutor:custom-courses:v1';
 export const MAX_PACKAGE = 2 * 1024 * 1024;
 const MAX_LAYERS = 32;
 const MAX_STAGES = 30;
+export const MAX_QUERY_OBJECTS = 200;
+export const MAX_QUERY_TEXT = 2000;
+export const MAX_COLOR_SLOT = 999;
 
 type RustFeature = { id: number; geometry: Record<string, unknown>; attrs: unknown[] };
 type Dataset = {
@@ -48,6 +65,7 @@ type Run = { tool: string; ok: boolean; params?: Record<string, unknown>; output
 
 export type RustLayer = {
   id: number; name: string; visible: boolean;
+  selection?: number[];
   dataset: { geometry_type: string; fields?: { name: string; ty?: string }[]; features: unknown[] };
 };
 export type RustProject = {
@@ -116,6 +134,37 @@ function readView(value: unknown): Stage['view'] {
   return { center: [source[0], source[1]], metersPerPixel };
 }
 
+function readColorSlot(value: unknown, label: string): number | undefined {
+  if (value === undefined) return undefined;
+  if (!Number.isInteger(value) || (value as number) < 0 || (value as number) > MAX_COLOR_SLOT) {
+    throw new Error(`${label}的颜色槽位应为 0–${MAX_COLOR_SLOT} 的整数。`);
+  }
+  return value as number;
+}
+
+function readAttributeQuery(value: unknown, stageTitle: string, stageLayerIds: Set<string>): AttributeQuery {
+  const source = record(value, `「${stageTitle}」的查询设置`);
+  const layerId = wordsValue(source.layerId, `「${stageTitle}」的查询图层 ID`, 80);
+  if (!stageLayerIds.has(layerId)) throw new Error(`「${stageTitle}」的查询图层 ${layerId} 不在本关图层中。`);
+  if (typeof source.where !== 'string') throw new Error(`「${stageTitle}」的查询条件应为文本。`);
+  const where = source.where.trim();
+  if (!where) throw new Error(`「${stageTitle}」的查询条件不能为空。`);
+  if (where.length > MAX_QUERY_TEXT) throw new Error(`「${stageTitle}」的查询条件最多 ${MAX_QUERY_TEXT} 个字符。`);
+  const sourceList = source.expectedFeatureIds;
+  if (!Array.isArray(sourceList)) throw new Error(`「${stageTitle}」的预期对象应为数组。`);
+  if (!sourceList.length) throw new Error(`「${stageTitle}」至少需要选择 1 个预期对象。`);
+  const raw = listValue(sourceList, `「${stageTitle}」的预期对象`, MAX_QUERY_OBJECTS);
+  const expectedFeatureIds = raw.map((item) => {
+    if (typeof item === 'string' && item.trim() !== '' && item.length <= 200) return item;
+    if (typeof item === 'number' && Number.isFinite(item)) return item;
+    throw new Error(`「${stageTitle}」的预期对象 ID 应为字符串或数字。`);
+  });
+  if (new Set(expectedFeatureIds.map(idKey)).size !== expectedFeatureIds.length) {
+    throw new Error(`「${stageTitle}」的预期对象重复。`);
+  }
+  return { layerId, where, expectedFeatureIds };
+}
+
 // Structure only: external files and embedded geography are not needed to render tasks.
 export function validateCourseConfig(raw: unknown): CourseConfig {
   const course = record(raw, '课程');
@@ -124,8 +173,9 @@ export function validateCourseConfig(raw: unknown): CourseConfig {
   const layers = list(course.layers, '图层', MAX_LAYERS).map((value) => {
     const source = record(value, '图层');
     const id = words(source.id, '图层 ID', 80), name = words(source.name, '图层名称', 80);
-    return source.data != null ? { id, name, data: source.data }
-      : { id, name, file: words(source.file, `图层「${name}」的文件名`, 255) };
+    const colorSlot = readColorSlot(source.colorSlot, `图层「${name}」`);
+    const base = { id, name, ...(colorSlot === undefined ? {} : { colorSlot }) };
+    return source.data != null ? { ...base, data: source.data } : { ...base, file: words(source.file, `图层「${name}」的文件名`, 255) };
   });
   for (const field of ['id', 'name'] as const) {
     if (new Set(layers.map((layer) => layer[field])).size !== layers.length) throw new Error('图层 ID 和名称均须唯一。');
@@ -147,10 +197,14 @@ export function validateCourseConfig(raw: unknown): CourseConfig {
     const hints = stage.hints === undefined || (Array.isArray(stage.hints) && !stage.hints.length) ? [] : list(stage.hints, '提示', 12);
     const reviewSceneId = stage.reviewSceneId === undefined ? undefined : words(stage.reviewSceneId, '返回讲解场景 ID', 80);
     if (reviewSceneId && !scenes.some((scene) => scene.id === reviewSceneId)) throw new Error(`「${stageTitle}」的返回讲解场景 ${reviewSceneId} 不存在。`);
+    const attributeQuery = stage.attributeQuery === undefined
+      ? undefined
+      : readAttributeQuery(stage.attributeQuery, stageTitle, new Set(layerRefs.map((ref) => ref.id)));
     return {
       title: stageTitle, body: words(stage.body, '任务卡内容'),
       steps: hints.map((item) => words(item, '提示')), layers: layerRefs,
       ...(view ? { view } : {}), ...(reviewSceneId ? { reviewSceneId } : {}),
+      ...(attributeQuery ? { attributeQuery } : {}),
     };
   });
   return { title, attribution: typeof course.attribution === 'string' ? course.attribution.trim().slice(0, 300) : '', layers, scenes, stages: stageList };
@@ -166,9 +220,11 @@ export function courseConfigToJson(config: CourseConfig) {
     version: 1,
     title: config.title,
     attribution: config.attribution,
-    layers: config.layers.map((layer) => (layer.data !== undefined
-      ? { id: layer.id, name: layer.name, data: layer.data }
-      : { id: layer.id, name: layer.name, file: layer.file })),
+    layers: config.layers.map((layer) => ({
+      id: layer.id, name: layer.name,
+      ...(layer.colorSlot === undefined ? {} : { colorSlot: layer.colorSlot }),
+      ...(layer.data !== undefined ? { data: layer.data } : { file: layer.file }),
+    })),
     scenes: config.scenes,
     stages: config.stages.map((stage) => ({
       title: stage.title,
@@ -177,6 +233,7 @@ export function courseConfigToJson(config: CourseConfig) {
       layers: stage.layers,
       ...(stage.view ? { view: stage.view } : {}),
       ...(stage.reviewSceneId ? { reviewSceneId: stage.reviewSceneId } : {}),
+      ...(stage.attributeQuery ? { attributeQuery: stage.attributeQuery } : {}),
     })),
   };
 }
@@ -220,13 +277,24 @@ export function importCourse(raw: unknown, files: Map<string, unknown>): CustomC
   if (missingFiles.length) throw new Error(`缺少地理数据文件：${missingFiles.join('、')}。`);
   if (dataErrors.length) throw new Error(dataErrors[0]);
   if (refErrors.length) throw new Error(refErrors[0]);
+  for (const stage of config.stages) {
+    const query = stage.attributeQuery;
+    if (!query) continue;
+    const layer = layers.get(query.layerId);
+    if (!layer || query.expectedFeatureIds.some((id) => !findFeature(layer, id))) {
+      throw new Error(`「${stage.title}」的预期对象不在查询图层中。`);
+    }
+  }
   // Complete structure and GeoJSON validation must finish before allocating an ID.
   return {
     title: config.title,
     attribution: config.attribution,
     scenes: config.scenes,
     stages: config.stages,
-    layers: config.layers.map((source) => savedLayerOf(layers.get(source.id)!)),
+    layers: config.layers.map((source, index) => ({
+      ...savedLayerOf(layers.get(source.id)!),
+      colorSlot: source.colorSlot ?? index,
+    })),
     id: crypto.randomUUID(),
   };
 }
@@ -236,29 +304,74 @@ export function courseSceneLayers(course: CustomCourse): SceneLayer[] {
   return course.layers.map((layer) => buildSceneLayer(layer));
 }
 
-export function customProject(course: CustomCourse, index: number): RustProject {
+export const MAPPING_VERSION = 1;
+
+/** Local metadata key bound to one stage project; cleared together with it. */
+export function stageMappingKey(projectKey: string) {
+  return `${projectKey}:mapping`;
+}
+
+export type StageLayerMapping = {
+  courseLayerId: string;
+  runtimeLayerId: number;
+  /** Runtime feature ID minus one indexes into this list of normalized GeoJSON IDs. */
+  featureIds: (string | number)[];
+};
+
+/** Creation-time identity of one stage project: course layers, runtime IDs and features. */
+export type StageMapping = {
+  version: typeof MAPPING_VERSION;
+  courseId: string;
+  stageIndex: number;
+  layers: StageLayerMapping[];
+};
+
+/**
+ * Build the one mapping shared by project creation and result checking.
+ * Runtime layer IDs come from the course layer order, never from `stage.layers`
+ * order or from the reversed drawing list.
+ */
+export function stageMapping(course: CustomCourse, index: number): StageMapping {
+  const stage = course.stages[index];
+  if (!stage) throw new Error('关卡不存在。');
+  const included = new Set(stage.layers.map((ref) => ref.id));
+  const layers: StageLayerMapping[] = [];
+  course.layers.forEach((layer, position) => {
+    if (!included.has(layer.id)) return;
+    const features = buildSceneLayer(layer).features;
+    layers.push({ courseLayerId: layer.id, runtimeLayerId: position + 1, featureIds: features.map((feature) => feature.id) });
+  });
+  return { version: MAPPING_VERSION, courseId: course.id, stageIndex: index, layers };
+}
+
+export function customProject(course: CustomCourse, index: number, mapping = stageMapping(course, index)): RustProject {
   const stage = course.stages[index];
   let west = Infinity, east = -Infinity, south = Infinity, north = -Infinity;
   const palette = [[194, 55, 83, 255], [87, 115, 193, 255], [144, 169, 145, 210]];
-  const layers = stage.layers.map(({ id, visible }, i) => {
-    const layer = course.layers.find((item) => item.id === id)!;
+  const byId = new Map(mapping.layers.map((entry) => [entry.courseLayerId, entry]));
+  const layers = course.layers.flatMap((layer, position) => {
+    const identity = byId.get(layer.id);
+    const ref = stage.layers.find((item) => item.id === layer.id);
+    if (!identity || !ref) return [];
     const source = rustDataset(layer);
     for (const [x, y] of source.points) {
       west = Math.min(west, x); east = Math.max(east, x);
       south = Math.min(south, y); north = Math.max(north, y);
     }
-    const color = palette[i % palette.length];
+    // 颜色槽位随图层保存，重排层序不会改变同一图层的颜色。
+    const slot = layer.colorSlot ?? position;
+    const color = palette[slot % palette.length];
     // RustGIS 也按单一颜色描边；相邻面同色时看不出边界，因此面用更深一档的轮廓。
     const stroke = source.dataset.geometry_type === 'Polygon'
       ? [Math.round(color[0] * 0.62), Math.round(color[1] * 0.62), Math.round(color[2] * 0.62), 255]
       : color;
-    return {
-      id: i + 1, name: layer.name, visible, transparency: 0, selection: [], dataset: source.dataset,
+    return [{
+      id: identity.runtimeLayerId, name: layer.name, visible: ref.visible, transparency: 0, selection: [], dataset: source.dataset,
       renderer: { Single: { fill: color, stroke, stroke_width: 2, size: 8, marker: 'Circle' } },
       labels: { enabled: false, field: '', size: 12, color: [48, 44, 80, 255], halo: true, bold: false },
-    };
+    }];
   // RustGIS 的图层列表第一项绘制在最上层，课程配置沿用 MapLibre 的第一项在最下层。
-  // 反转后，配置里最后上传的点线位于 RustGIS 上层，与概念地图的视觉顺序一致。
+  // 这里已经按课程图层顺序（首项在底）生成，再反转，使两边的叠放一致。
   }).reverse();
   const [longitude, latitude] = stage.view?.center ?? [(west + east) / 2, (south + north) / 2];
   const radians = Math.PI / 180;
@@ -268,7 +381,8 @@ export function customProject(course: CustomCourse, index: number): RustProject 
     res: stage.view?.metersPerPixel ?? Math.max(1.4, (east - west) * 111319 / 460, (projectY(north) - projectY(south)) / 360),
     bearing: 0, pitch: 0,
   };
-  const map = { name: stage.title, basemap: 'Paper', camera, graticule: false, next_layer_id: layers.length + 1, layers };
+  const nextLayerId = mapping.layers.reduce((max, entry) => Math.max(max, entry.runtimeLayerId), 0) + 1;
+  const map = { name: stage.title, basemap: 'Paper', camera, graticule: false, next_layer_id: nextLayerId, layers };
   return { format: 1, name: course.title, maps: [map], active_map: 0, gp_history: [] };
 }
 

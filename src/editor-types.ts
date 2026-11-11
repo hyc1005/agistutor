@@ -1,4 +1,5 @@
-import { courseConfigToJson, validateCourseConfig, type CourseConfig, type Stage } from './custom-course.ts';
+import { courseConfigToJson, MAX_QUERY_OBJECTS, MAX_QUERY_TEXT, validateCourseConfig, type CourseConfig, type Stage } from './custom-course.ts';
+import { findFeature } from './scene-data.ts';
 import type { LessonScene, SceneLayer } from './scene-types';
 
 export type Upload = { data: unknown; size: number };
@@ -42,6 +43,7 @@ export function referencedBy(config: CourseConfig, layerId: string) {
   }
   for (const stage of config.stages) {
     if (stage.layers.some((ref) => ref.id === layerId)) refs.push(`实操「${stage.title || '未命名关卡'}」`);
+    if (stage.attributeQuery?.layerId === layerId) refs.push(`实操「${stage.title || '未命名关卡'}」的查询图层`);
   }
   return refs;
 }
@@ -89,6 +91,33 @@ export function collectProblems(draft: Draft, resolved: Resolved, packageError: 
     if (!stage.body.trim()) problems.push({ category: '实操任务', message: `第 ${index + 1} 关缺少任务正文。`, step: 2, stageIndex: index });
     if (!stage.layers.length) problems.push({ category: '初始状态', message: `第 ${index + 1} 关没有包含任何图层。`, step: 2, stageIndex: index });
     else if (!stage.layers.some((ref) => ref.visible)) problems.push({ category: '初始状态', message: `第 ${index + 1} 关的图层全部初始隐藏，学生看不到任何内容。`, step: 2, stageIndex: index });
+    const query = stage.attributeQuery;
+    if (query) {
+      const label = `第 ${index + 1} 关`;
+      const layer = config.layers.find((item) => item.id === query.layerId);
+      if (!stage.layers.some((ref) => ref.id === query.layerId)) {
+        problems.push({ category: '查询检查', message: `${label}的查询图层不在本关图层中。`, step: 2, stageIndex: index });
+      } else if (!layer) {
+        problems.push({ category: '查询检查', message: `${label}的查询图层已不存在。`, step: 2, stageIndex: index });
+      }
+      if (!query.where.trim()) problems.push({ category: '查询检查', message: `${label}还没有填写 SQL 条件。`, step: 2, stageIndex: index });
+      else if (query.where.length > MAX_QUERY_TEXT) problems.push({ category: '查询检查', message: `${label}的 SQL 条件超过 ${MAX_QUERY_TEXT} 个字符。`, step: 2, stageIndex: index });
+      if (!query.expectedFeatureIds.length) {
+        problems.push({ category: '查询检查', message: `${label}至少需要选择 1 个预期对象。`, step: 2, stageIndex: index });
+      } else if (query.expectedFeatureIds.length > MAX_QUERY_OBJECTS) {
+        problems.push({ category: '查询检查', message: `${label}的预期对象最多 ${MAX_QUERY_OBJECTS} 个。`, step: 2, stageIndex: index });
+      } else if (new Set(query.expectedFeatureIds.map((id) => `${typeof id}:${id}`)).size !== query.expectedFeatureIds.length) {
+        problems.push({ category: '查询检查', message: `${label}的预期对象有重复。`, step: 2, stageIndex: index });
+      } else if (layer) {
+        const resolvedLayer = resolved.map.get(query.layerId);
+        if (resolvedLayer) {
+          const missing = query.expectedFeatureIds.filter((id) => !findFeature(resolvedLayer, id));
+          if (missing.length) {
+            problems.push({ category: '查询检查', message: `${label}的预期对象 ${missing.map(String).join('、')} 不在图层「${layer.name}」中。`, step: 2, stageIndex: index });
+          }
+        }
+      }
+    }
   });
 
   try { validateCourseConfig(courseConfigToJson(config)); }

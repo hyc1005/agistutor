@@ -22,6 +22,7 @@ export async function loadCampus(): Promise<Campus> {
 
 export type RustLayer = {
   id: number; name: string; visible: boolean;
+  selection?: number[];
   dataset: { geometry_type: string; fields?: { name: string; ty?: string }[]; features: unknown[] };
 };
 type Run = { tool: string; ok: boolean; params?: Record<string, unknown>; outputs?: string[] };
@@ -85,7 +86,18 @@ export function buildingAreaEvidence(project: RustProject | null) {
     const value = feature?.attrs?.[areaIndex]?.Float;
     return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : null;
   });
-  return { walker: areas[0], olson: areas[1], complete: areas.every(value => value !== null) };
+  const selection = buildings?.selection ?? [];
+  // RustGIS stores selected row indices, independently of feature IDs.
+  const selectedNames = selection.flatMap(index => {
+    if (!Number.isInteger(index) || index < 0) return [];
+    const feature = buildings?.dataset.features[index] as Attributes | undefined;
+    const name = feature?.attrs?.[nameIndex]?.Text;
+    return typeof name === 'string' ? [name] : [];
+  });
+  return {
+    walker: areas[0], olson: areas[1], complete: areas.every(value => value !== null),
+    selectionComplete: selection.length === 2 && BUILDINGS.every(name => selectedNames.includes(name)),
+  };
 }
 
 export function lessonEvidence(project: RustProject | null) {

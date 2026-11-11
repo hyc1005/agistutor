@@ -100,7 +100,7 @@ export function buildLesson(lesson: BuiltinLesson, campus: Campus): BuiltinDefin
       {
         id: 'table', label: '读懂属性表', title: '读懂属性表',
         body: 'Campus Buildings 图层中的每栋建筑是一个多边形要素，在属性表中对应一条记录。name 列保存名称，Walker Hall 和 Olson Hall 是这列中的两个值，不是两个图层。',
-        observation: '把图上的建筑和 name 值对应起来。两栋楼属于同一个建筑图层；点地图上的建筑或点表格中的一行，两边会互相选中。初始数据没有预先计算的面积，下一步再添加。',
+        observation: "实操时用条件 name = 'Walker Hall' OR name = 'Olson Hall' 查询两条记录。OR 表示满足任意一个名称；结果应选中两栋建筑。这里的示意表只展示这两条记录，可以点选查看它们与地图的对应关系。",
         map: { bounds: pair, layers: visible, focus: [walker, olson], labels },
         table: { layerId: buildings.id, featureIds: [walker.featureId, olson.featureId], fields: ['name'] },
         transition: 'smooth',

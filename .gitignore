@@ -5,3 +5,4 @@ dist/
 # agent-local notes: stay in the working copy, never pushed
 /CHANGELOG.md
 /HANDOFF.md
+/DEEPSEEK_NEXT_PHASE_PLAN.md

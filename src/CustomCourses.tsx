@@ -1,8 +1,28 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { requestLabFullscreen } from './Lab';
-import { MAX_PACKAGE, readCourses, validateCourseConfig, type CourseConfig } from './custom-course';
+import { MAX_PACKAGE, readCourses, validateCourseConfig, type CourseConfig, type CustomCourse } from './custom-course';
 import CourseEditor from './course-editor';
 import { emptyConfig, type Draft } from './editor-types';
+
+/** Build an independent editor draft from a saved course; nothing is shared or mutated. */
+export function draftFromCourse(course: CustomCourse): CourseConfig {
+  const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+  // Keep the suffix while staying inside the 100-character title limit.
+  const suffix = '（副本）';
+  const base = course.title.length + suffix.length > 100 ? course.title.slice(0, 100 - suffix.length) : course.title;
+  return {
+    title: `${base}${suffix}`,
+    attribution: course.attribution,
+    layers: course.layers.map((layer) => ({
+      id: layer.id,
+      name: layer.name,
+      data: clone(layer.data),
+      ...(layer.colorSlot === undefined ? {} : { colorSlot: layer.colorSlot }),
+    })),
+    scenes: clone(course.scenes),
+    stages: clone(course.stages),
+  };
+}
 
 export default function CustomCourses({ header }: { header: ReactNode }) {
   const [courses, setCourses] = useState(readCourses);
@@ -61,13 +81,18 @@ export default function CustomCourses({ header }: { header: ReactNode }) {
     <section aria-label="已保存的课程" className="library-list">
       <h2 className="panel-title">已保存的课程（{courses.length}）</h2>
       {!courses.length && <p className="small-note">还没有课程。点击「创建课程」开始。</p>}
-      {courses.map((course) => <a key={course.id} className="course-row" href={`#/course/${course.id}`}
-        onClick={() => { if (!course.scenes.length) requestLabFullscreen(); }}>
-        <strong>{course.title}</strong>
-        <span className="status-chip">{course.scenes.length} 个讲解 · {course.stages.length} 关</span>
-        <span aria-hidden="true">→</span>
-      </a>)}
+      {courses.map((course) => <div key={course.id} className="course-row">
+        <a className="course-row-link" href={`#/course/${course.id}`}
+          onClick={() => { if (!course.scenes.length) requestLabFullscreen(); }}>
+          <strong>{course.title}</strong>
+          <span className="status-chip">{course.scenes.length} 个讲解 · {course.stages.length} 关</span>
+          <span aria-hidden="true">→</span>
+        </a>
+        <div className="course-row-actions">
+          <button type="button" className="button compact" onClick={() => startEditor(draftFromCourse(course))}>复制并编辑</button>
+        </div>
+      </div>)}
     </section>
-    <p className="small-note">课程保存在浏览器本地；换浏览器或清理站点数据后需要重新导入。已保存课程的原地修改将在后续安排，本轮保存为创建新课程。</p>
+    <p className="small-note">课程保存在浏览器本地；换浏览器或清理站点数据后需要重新导入。「复制并编辑」会打开四步编辑器，保存后创建新课程，原课程及其进度不变。</p>
   </main></>;
 }
