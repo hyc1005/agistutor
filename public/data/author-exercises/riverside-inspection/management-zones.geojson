@@ -1,0 +1,27 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "id": "zone-west",
+      "properties": { "name": "西侧管理片区", "team": "甲组" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [[120.0000, 30.0000], [120.0018, 30.0000], [120.0018, 30.0015], [120.0000, 30.0015], [120.0000, 30.0000]]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "zone-east",
+      "properties": { "name": "东侧管理片区", "team": "乙组" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [[120.0018, 30.0000], [120.0036, 30.0000], [120.0036, 30.0015], [120.0018, 30.0015], [120.0018, 30.0000]]
+        ]
+      }
+    }
+  ]
+}

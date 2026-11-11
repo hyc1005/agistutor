@@ -1,137 +1,239 @@
-import type { RustProject } from './campus';
+import type { Geometry, Position } from 'geojson';
+import type { LessonScene, SavedLayer, SceneLayer } from './scene-types';
+import {
+  buildSceneLayer, geometryPoints, listValue, recordValue, savedLayerOf, wordsValue,
+} from './scene-data.ts';
+import { checkSceneRefs, parseScenes } from './scene-config.ts';
 
-type Point = { x: number; y: number };
-type Geometry = { type: 'Point' | 'Polyline' | 'Polygon'; shape: object; points: Point[] };
-type Layer = { id: string; name: string; data: { type: 'FeatureCollection'; features: unknown[] } };
-type Stage = {
+export type Stage = {
   title: string; body: string; steps: string[];
   layers: { id: string; visible: boolean }[];
   view?: { center: [number, number]; metersPerPixel: number };
+  reviewSceneId?: string;
 };
-export type CustomCourse = { id: string; title: string; attribution: string; layers: Layer[]; stages: Stage[] };
+
+/** Structured course used by the editor. Layer data may still live in a file. */
+export type CourseConfig = {
+  title: string;
+  attribution: string;
+  layers: { id: string; name: string; data?: unknown; file?: string }[];
+  scenes: LessonScene[];
+  stages: Stage[];
+};
+
+/** Persisted course: normalized layers, scenes and stages. */
+export type CustomCourse = {
+  id: string;
+  title: string;
+  attribution: string;
+  layers: SavedLayer[];
+  scenes: LessonScene[];
+  stages: Stage[];
+};
+
 const STORAGE = 'agistutor:custom-courses:v1';
 export const MAX_PACKAGE = 2 * 1024 * 1024;
-export const courseTemplate = {
-  version: 1, title: '认识校园设施', attribution: '填写数据来源',
-  layers: [{ id: 'sites', name: '校园设施', file: 'sites.geojson' }],
-  stages: [
-    { title: '显示设施图层', body: '在图层列表中显示校园设施。', hints: ['勾选校园设施左边的方框。'], layers: [{ id: 'sites', visible: false }] },
-    { title: '查看设施位置', body: '放大地图，比较设施所在的位置。', layers: [{ id: 'sites', visible: true }] },
-  ],
+const MAX_LAYERS = 32;
+const MAX_STAGES = 30;
+
+type RustFeature = { id: number; geometry: Record<string, unknown>; attrs: unknown[] };
+type Dataset = {
+  points: Position[];
+  dataset: {
+    name: string; geometry_type: string; fields: { name: string; ty: string }[];
+    features: RustFeature[];
+  };
+};
+type Run = { tool: string; ok: boolean; params?: Record<string, unknown>; outputs?: string[] };
+
+export type RustLayer = {
+  id: number; name: string; visible: boolean;
+  dataset: { geometry_type: string; fields?: { name: string; ty?: string }[]; features: unknown[] };
+};
+export type RustProject = {
+  format: number; name: string; active_map: number;
+  maps: { layers: RustLayer[] }[];
+  gp_history: Run[];
 };
 
-function record(value: unknown, label: string): Record<string, unknown> {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error(`${label}应为对象。`);
-  return value as Record<string, unknown>;
-}
+const coord = ([x, y]: Position) => ({ x, y });
 
-function list(value: unknown, label: string, max = Infinity): unknown[] {
-  if (!Array.isArray(value) || !value.length || value.length > max) throw new Error(`${label}需要至少一项，且不能超过允许的数量。`);
-  return value;
-}
-
-function words(value: unknown, label: string, max = 800) {
-  if (typeof value !== 'string' || !value.trim() || value.length > max) throw new Error(`${label}需要填写文字，限 ${max} 字符。`);
-  return value.trim();
-}
-
-function coordinate(value: unknown): Point {
-  if (!Array.isArray(value) || typeof value[0] !== 'number' || typeof value[1] !== 'number'
-    || !Number.isFinite(value[0]) || !Number.isFinite(value[1]) || Math.abs(value[0]) > 180 || Math.abs(value[1]) > 85.0511) {
-    throw new Error('坐标应为 WGS84 的经度、纬度，且在 Web Mercator 可显示范围内。');
-  }
-  return { x: value[0], y: value[1] };
-}
-
-function geometry(value: unknown): Geometry {
-  const { type, coordinates } = record(value, '要素几何');
-  const line = (v: unknown) => {
-    const points = list(v, '线坐标').map(coordinate);
-    if (points.length < 2) throw new Error('线至少需要两个坐标。');
-    return points;
-  };
-  const polygon = (v: unknown) => list(v, '面环').map(ring => {
-    const points = line(ring), last = points.at(-1)!;
-    if (points.length < 4 || points[0].x !== last.x || points[0].y !== last.y) throw new Error('面环需要至少四个坐标，且首尾闭合。');
-    return points;
-  });
-  switch (type) {
-    case 'Point': { const point = coordinate(coordinates); return { type: 'Point', shape: { Point: point }, points: [point] }; }
-    case 'MultiPoint': { const points = list(coordinates, '点坐标').map(coordinate); return { type: 'Point', shape: { MultiPoint: points }, points }; }
-    case 'LineString':
-    case 'MultiLineString': {
-      const lines = type === 'LineString' ? [line(coordinates)] : list(coordinates, '线坐标').map(line);
-      return { type: 'Polyline', shape: { Line: lines }, points: lines.flat() };
-    }
-    case 'Polygon':
-    case 'MultiPolygon': {
-      const polygons = type === 'Polygon' ? [polygon(coordinates)] : list(coordinates, '面坐标').map(polygon);
-      return { type: 'Polygon', shape: { Polygon: polygons }, points: polygons.flat(2) };
-    }
-    default: throw new Error('请选择点、线或面 GeoJSON，几何集合请先拆分。');
+function rustGeometry(geometry: Geometry): Record<string, unknown> {
+  switch (geometry.type) {
+    case 'Point': return { Point: coord(geometry.coordinates) };
+    case 'MultiPoint': return { MultiPoint: geometry.coordinates.map(coord) };
+    case 'LineString': return { Line: [geometry.coordinates.map(coord)] };
+    case 'MultiLineString': return { Line: geometry.coordinates.map((line) => line.map(coord)) };
+    case 'Polygon': return { Polygon: [geometry.coordinates.map((ring) => ring.map(coord))] };
+    case 'MultiPolygon': return { Polygon: geometry.coordinates.map((polygon) => polygon.map((ring) => ring.map(coord))) };
+    default: throw new Error('当前教学工程暂不支持该几何类型。');
   }
 }
 
-function dataset(layer: Layer) {
-  const features = layer.data.features.map(raw => {
-    const feature = record(raw, 'GeoJSON 要素');
-    if (feature.type !== 'Feature') throw new Error('GeoJSON 中存在无效要素。');
-    return { geometry: geometry(feature.geometry), properties: record(feature.properties ?? {}, '要素属性') };
-  });
-  const type = features[0].geometry.type;
-  if (features.some(item => item.geometry.type !== type)) throw new Error(`图层「${layer.name}」混合了点、线或面，请先拆成独立图层。`);
-  const fields = [...new Set(features.flatMap(item => Object.keys(item.properties)))].map(name => ({
-    name, ty: features.every(item => typeof item.properties[name] === 'number' && Number.isFinite(item.properties[name])) ? 'Double' : 'Text',
-  }));
+/** Convert one saved layer into the RustGIS dataset and its point cloud. */
+export function rustDataset(layer: SavedLayer): Dataset {
+  const scene = buildSceneLayer(layer);
   return {
-    points: features.flatMap(item => item.geometry.points),
-    dataset: { name: layer.name, geometry_type: type, fields,
-      features: features.map(({ geometry: item, properties }, index) => ({ id: index + 1, geometry: item.shape,
-        attrs: fields.map(({ name, ty }) => {
-          const value = properties[name];
-          return ty === 'Double' ? { Float: value } : { Text: value == null ? '' : typeof value === 'object' ? JSON.stringify(value) : String(value) };
+    points: scene.features.flatMap((feature) => geometryPoints(feature.geometry)),
+    dataset: {
+      name: scene.name,
+      geometry_type: scene.geometry,
+      fields: scene.fields.map((field) => ({ name: field.name, ty: field.type })),
+      features: scene.features.map((feature, index) => ({
+        id: index + 1,
+        geometry: rustGeometry(feature.geometry),
+        attrs: scene.fields.map((field) => {
+          const value = feature.properties[field.name];
+          return field.type === 'Double' && typeof value === 'number' && Number.isFinite(value)
+            ? { Float: value }
+            : { Text: value == null ? '' : typeof value === 'object' ? JSON.stringify(value) : String(value) };
         }),
       })),
     },
   };
 }
 
-export function importCourse(raw: unknown, files: Map<string, unknown>): CustomCourse {
+function record(value: unknown, label: string): Record<string, unknown> {
+  return recordValue(value, label);
+}
+
+function list(value: unknown, label: string, max = Infinity): unknown[] {
+  return listValue(value, label, max);
+}
+
+function words(value: unknown, label: string, max = 800) {
+  return wordsValue(value, label, max);
+}
+
+function readView(value: unknown): Stage['view'] {
+  const { center, metersPerPixel } = record(value, '初始地图视图');
+  const source = list(center, '视图中心', 2);
+  if (source.length !== 2 || typeof source[0] !== 'number' || typeof source[1] !== 'number'
+    || !Number.isFinite(source[0]) || !Number.isFinite(source[1]) || Math.abs(source[0]) > 180 || Math.abs(source[1]) > 85.0511) {
+    throw new Error('视图中心应为 WGS84 的经度、纬度。');
+  }
+  if (typeof metersPerPixel !== 'number' || metersPerPixel <= 0 || !Number.isFinite(metersPerPixel)) throw new Error('metersPerPixel 必须是正数。');
+  return { center: [source[0], source[1]], metersPerPixel };
+}
+
+// Structure only: external files and embedded geography are not needed to render tasks.
+export function validateCourseConfig(raw: unknown): CourseConfig {
   const course = record(raw, '课程');
   if (course.version !== 1) throw new Error('课程配置的 version 必须为 1。');
-  const layers = list(course.layers, '图层', 32).map(value => {
+  const title = words(course.title, '课程标题', 100);
+  const layers = list(course.layers, '图层', MAX_LAYERS).map((value) => {
     const source = record(value, '图层');
     const id = words(source.id, '图层 ID', 80), name = words(source.name, '图层名称', 80);
-    const data = record(source.data ?? files.get(String(source.file)), `图层「${name}」的 GeoJSON 数据`);
-    if (data.type !== 'FeatureCollection' || data.crs != null) throw new Error(`图层「${name}」需要 WGS84 GeoJSON FeatureCollection。`);
-    const layer: Layer = { id, name, data: { type: 'FeatureCollection', features: list(data.features, `图层「${name}」的要素`) } };
-    dataset(layer);
-    return layer;
+    return source.data != null ? { id, name, data: source.data }
+      : { id, name, file: words(source.file, `图层「${name}」的文件名`, 255) };
   });
   for (const field of ['id', 'name'] as const) {
-    if (new Set(layers.map(layer => layer[field])).size !== layers.length) throw new Error('图层 ID 和名称均须唯一。');
+    if (new Set(layers.map((layer) => layer[field])).size !== layers.length) throw new Error('图层 ID 和名称均须唯一。');
   }
-  const stages = list(course.stages, '关卡', 30).map((value): Stage => {
+  const layerIds = new Set(layers.map((layer) => layer.id));
+  const scenes = parseScenes(course.scenes, layerIds);
+  const stageList = list(course.stages, '关卡', MAX_STAGES).map((value): Stage => {
     const stage = record(value, '关卡');
-    const title = words(stage.title, '关卡标题', 100);
-    const layerRefs = list(stage.layers, `「${title}」的图层`, 32).map(item => {
+    const stageTitle = words(stage.title, '关卡标题', 100);
+    const layerRefs = list(stage.layers, `「${stageTitle}」的图层`, MAX_LAYERS).map((item) => {
       const ref = record(item, '关卡图层');
       const id = words(ref.id, '关卡图层 ID', 80);
-      if (!layers.some(layer => layer.id === id)) throw new Error(`「${title}」引用了未知图层 ${id}。`);
+      if (!layerIds.has(id)) throw new Error(`「${stageTitle}」引用了未知图层 ${id}。`);
       if (ref.visible !== undefined && typeof ref.visible !== 'boolean') throw new Error('visible 应填 true 或 false。');
       return { id, visible: ref.visible !== false };
     });
-    if (new Set(layerRefs.map(ref => ref.id)).size !== layerRefs.length) throw new Error(`「${title}」重复引用了同一图层。`);
-    let view: Stage['view'];
-    if (stage.view != null) {
-      const { center, metersPerPixel } = record(stage.view, '初始地图视图');
-      const { x, y } = coordinate(center);
-      if (typeof metersPerPixel !== 'number' || metersPerPixel <= 0 || !Number.isFinite(metersPerPixel)) throw new Error('metersPerPixel 必须是正数。');
-      view = { center: [x, y], metersPerPixel };
-    }
-    return { title, body: words(stage.body, '任务卡内容'), steps: stage.hints === undefined ? [] : list(stage.hints, '提示', 12).map(item => words(item, '提示')), layers: layerRefs, view };
+    if (new Set(layerRefs.map((ref) => ref.id)).size !== layerRefs.length) throw new Error(`「${stageTitle}」重复引用了同一图层。`);
+    const view = stage.view == null ? undefined : readView(stage.view);
+    const hints = stage.hints === undefined || (Array.isArray(stage.hints) && !stage.hints.length) ? [] : list(stage.hints, '提示', 12);
+    const reviewSceneId = stage.reviewSceneId === undefined ? undefined : words(stage.reviewSceneId, '返回讲解场景 ID', 80);
+    if (reviewSceneId && !scenes.some((scene) => scene.id === reviewSceneId)) throw new Error(`「${stageTitle}」的返回讲解场景 ${reviewSceneId} 不存在。`);
+    return {
+      title: stageTitle, body: words(stage.body, '任务卡内容'),
+      steps: hints.map((item) => words(item, '提示')), layers: layerRefs,
+      ...(view ? { view } : {}), ...(reviewSceneId ? { reviewSceneId } : {}),
+    };
   });
-  return { id: crypto.randomUUID(), title: words(course.title, '课程标题', 100), attribution: typeof course.attribution === 'string' ? course.attribution.trim().slice(0, 300) : '', layers, stages };
+  return { title, attribution: typeof course.attribution === 'string' ? course.attribution.trim().slice(0, 300) : '', layers, scenes, stages: stageList };
+}
+
+function problemMessage(problem: unknown) {
+  return problem instanceof Error ? problem.message : '地理数据无效。';
+}
+
+/** Structured config → course package JSON (`steps` is stored as `hints`). */
+export function courseConfigToJson(config: CourseConfig) {
+  return {
+    version: 1,
+    title: config.title,
+    attribution: config.attribution,
+    layers: config.layers.map((layer) => (layer.data !== undefined
+      ? { id: layer.id, name: layer.name, data: layer.data }
+      : { id: layer.id, name: layer.name, file: layer.file })),
+    scenes: config.scenes,
+    stages: config.stages.map((stage) => ({
+      title: stage.title,
+      body: stage.body,
+      hints: stage.steps,
+      layers: stage.layers,
+      ...(stage.view ? { view: stage.view } : {}),
+      ...(stage.reviewSceneId ? { reviewSceneId: stage.reviewSceneId } : {}),
+    })),
+  };
+}
+
+export type ResolvedCourse = {
+  layers: Map<string, SceneLayer>;
+  missingFiles: string[];
+  dataErrors: string[];
+  refErrors: string[];
+};
+
+/** Read the data behind a structured config without allocating an id. */
+export function resolveCourseData(config: CourseConfig, files: Map<string, unknown>): ResolvedCourse {
+  const missingFiles: string[] = [];
+  const dataErrors: string[] = [];
+  const layers = new Map<string, SceneLayer>();
+  for (const source of config.layers) {
+    let data = source.data;
+    if (data == null) {
+      const file = source.file!;
+      if (!files.has(file)) { missingFiles.push(file); continue; }
+      data = files.get(file);
+    }
+    try { layers.set(source.id, buildSceneLayer({ id: source.id, name: source.name, data })); }
+    catch (problem) { dataErrors.push(`图层「${source.name}」：${problemMessage(problem)}`); }
+  }
+  const complete = layers.size === config.layers.length;
+  const refErrors = complete ? checkSceneRefs(config.scenes, [...layers.values()]) : [];
+  return { layers, missingFiles, dataErrors, refErrors };
+}
+
+export function validatePackageSize(config: string, files: readonly { size: number }[]) {
+  if (new Blob([config]).size + files.reduce((size, file) => size + file.size, 0) > MAX_PACKAGE) {
+    throw new Error('课程配置和地理数据合计不能超过 2 MiB。');
+  }
+}
+
+export function importCourse(raw: unknown, files: Map<string, unknown>): CustomCourse {
+  const config = validateCourseConfig(raw);
+  const { layers, missingFiles, dataErrors, refErrors } = resolveCourseData(config, files);
+  if (missingFiles.length) throw new Error(`缺少地理数据文件：${missingFiles.join('、')}。`);
+  if (dataErrors.length) throw new Error(dataErrors[0]);
+  if (refErrors.length) throw new Error(refErrors[0]);
+  // Complete structure and GeoJSON validation must finish before allocating an ID.
+  return {
+    title: config.title,
+    attribution: config.attribution,
+    scenes: config.scenes,
+    stages: config.stages,
+    layers: config.layers.map((source) => savedLayerOf(layers.get(source.id)!)),
+    id: crypto.randomUUID(),
+  };
+}
+
+/** Render-time layers for a saved course. */
+export function courseSceneLayers(course: CustomCourse): SceneLayer[] {
+  return course.layers.map((layer) => buildSceneLayer(layer));
 }
 
 export function customProject(course: CustomCourse, index: number): RustProject {
@@ -139,18 +241,25 @@ export function customProject(course: CustomCourse, index: number): RustProject 
   let west = Infinity, east = -Infinity, south = Infinity, north = -Infinity;
   const palette = [[194, 55, 83, 255], [87, 115, 193, 255], [144, 169, 145, 210]];
   const layers = stage.layers.map(({ id, visible }, i) => {
-    const layer = course.layers.find(item => item.id === id)!;
-    const source = dataset(layer);
-    for (const point of source.points) {
-      west = Math.min(west, point.x); east = Math.max(east, point.x);
-      south = Math.min(south, point.y); north = Math.max(north, point.y);
+    const layer = course.layers.find((item) => item.id === id)!;
+    const source = rustDataset(layer);
+    for (const [x, y] of source.points) {
+      west = Math.min(west, x); east = Math.max(east, x);
+      south = Math.min(south, y); north = Math.max(north, y);
     }
     const color = palette[i % palette.length];
-    return { id: i + 1, name: layer.name, visible, transparency: 0, selection: [], dataset: source.dataset,
-      renderer: { Single: { fill: color, stroke: color, stroke_width: 2, size: 8, marker: 'Circle' } },
+    // RustGIS 也按单一颜色描边；相邻面同色时看不出边界，因此面用更深一档的轮廓。
+    const stroke = source.dataset.geometry_type === 'Polygon'
+      ? [Math.round(color[0] * 0.62), Math.round(color[1] * 0.62), Math.round(color[2] * 0.62), 255]
+      : color;
+    return {
+      id: i + 1, name: layer.name, visible, transparency: 0, selection: [], dataset: source.dataset,
+      renderer: { Single: { fill: color, stroke, stroke_width: 2, size: 8, marker: 'Circle' } },
       labels: { enabled: false, field: '', size: 12, color: [48, 44, 80, 255], halo: true, bold: false },
     };
-  });
+  // RustGIS 的图层列表第一项绘制在最上层，课程配置沿用 MapLibre 的第一项在最下层。
+  // 反转后，配置里最后上传的点线位于 RustGIS 上层，与概念地图的视觉顺序一致。
+  }).reverse();
   const [longitude, latitude] = stage.view?.center ?? [(west + east) / 2, (south + north) / 2];
   const radians = Math.PI / 180;
   const projectY = (lat: number) => Math.log(Math.tan(Math.PI / 4 + lat * radians / 2)) * 6378137;
@@ -166,10 +275,27 @@ export function customProject(course: CustomCourse, index: number): RustProject 
 export function readCourses(): CustomCourse[] {
   try {
     const value = JSON.parse(localStorage.getItem(STORAGE) ?? '[]');
-    return Array.isArray(value) ? value : [];
+    if (!Array.isArray(value)) return [];
+    return value.flatMap((raw) => {
+      try {
+        const course = record(raw, '课程');
+        if (typeof course.id !== 'string' || typeof course.title !== 'string' || !Array.isArray(course.layers) || !Array.isArray(course.stages)) return [];
+        const layers = course.layers as SavedLayer[];
+        const layerIds = new Set(layers.map((layer) => layer.id));
+        const scenes = (() => {
+          try { return parseScenes(course.scenes, layerIds); } catch { return []; }
+        })();
+        return [{ id: course.id, title: course.title, attribution: String(course.attribution ?? ''), layers, scenes, stages: course.stages as Stage[] }];
+      } catch { return []; }
+    });
   } catch { return []; }
 }
 
 export function saveCourses(courses: CustomCourse[]) {
   localStorage.setItem(STORAGE, JSON.stringify(courses));
+}
+
+/** True when a saved course has a usable teaching table in any scene. */
+export function courseHasTable(scenes: readonly LessonScene[]) {
+  return scenes.some((scene) => !!scene.table);
 }

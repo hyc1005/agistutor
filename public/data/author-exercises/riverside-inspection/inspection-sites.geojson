@@ -1,0 +1,23 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "id": "site-1",
+      "properties": { "name": "西入口", "issue": "积水", "priority": 2 },
+      "geometry": { "type": "Point", "coordinates": [120.0004, 30.0005] }
+    },
+    {
+      "type": "Feature",
+      "id": "site-2",
+      "properties": { "name": "观景平台", "issue": "护栏松动", "priority": 3 },
+      "geometry": { "type": "Point", "coordinates": [120.0017, 30.0012] }
+    },
+    {
+      "type": "Feature",
+      "id": "site-3",
+      "properties": { "name": "东侧休息区", "issue": "无异常", "priority": 1 },
+      "geometry": { "type": "Point", "coordinates": [120.0030, 30.0008] }
+    }
+  ]
+}

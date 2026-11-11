@@ -1,10 +1,46 @@
 export type LabLanguage = 'zh' | 'en';
 
+export const buildingAreaCopy = {
+  zh: {
+    review: '返回讲解', found: '我已找到',
+    tasks: [
+      { title: '在属性表中找到两栋楼', body: '选中 Campus Buildings，打开属性表，在 name 列找到 Walker Hall 和 Olson Hall。', steps: ['点击左侧 Campus Buildings 图层名称，不是显隐方框。', '点击「主页 › 选择 › 属性」，或在工作台按 Ctrl+T。', '在 name 列找到两个名称；无需记住行号。'] },
+      { title: '计算建筑轮廓面积', body: '对 Campus Buildings 运行「计算几何属性」（Calculate Geometry Attributes），在原建筑图层中生成 area_km2，单位是平方千米。', steps: ['若选中了个别要素，先在「主页 › 选择」中清除选择，以便计算全部建筑。', '打开计算几何属性，输入要素选择 Campus Buildings。', '点击运行。工具会直接添加 area_km2 和 perimeter_km，不会生成新图层。'] },
+      { title: '比较两栋楼的占地', body: '回到 Campus Buildings 属性表，按 name 找到两栋楼并比较 area_km2。1 km² = 1,000,000 m²，因此 0.002 km² = 2,000 m²；这只是地图轮廓占地，不是各楼层面积之和。', steps: ['查看同一行的 name 与 area_km2，不要凭行号记结果。', '将平方千米数值乘以 1,000,000，换算为平方米。', '选择地图轮廓占地更大的建筑。'] },
+    ],
+    tablePath: '主页 › 选择 › 属性，或 Ctrl+T',
+    geometryPath: '分析 › 工具组 › 计算几何（面板标题为「计算几何属性」）；窗口较窄时向右滚动功能区。',
+    openGeometry: '打开计算几何属性', quiz: '哪栋建筑的地图轮廓占地更大？',
+    missing: '请确认 Campus Buildings 中两栋楼都有正数 area_km2；若缺失，请清除要素选择后重新运行计算几何属性。',
+    think: '再按 name 核对两条记录：相同单位下，area_km2 数值较大的建筑占地更大。',
+    back: '返回面积计算', doneTitle: '你完成了建筑占地比较',
+    summary: 'Walker Hall 的地图轮廓占地更大。本课原始校园数据算得 Walker Hall 约 2,253 m²，Olson Hall 约 1,936 m²。',
+    dataNote: '建筑轮廓来自 OpenStreetMap，近似占地不是建筑总楼面面积。',
+  },
+  en: {
+    review: 'Review the lesson', found: 'I found both buildings',
+    tasks: [
+      { title: 'Find both buildings in the table', body: 'Select Campus Buildings and open its attribute table. Find Walker Hall and Olson Hall in the name column.', steps: ['Click the Campus Buildings layer name, not its visibility checkbox.', 'Choose Home › Selection › Attributes, or press Ctrl+T in the workspace.', 'Find both names in the name column; do not rely on row numbers.'] },
+      { title: 'Calculate building footprints', body: 'Run Calculate Geometry Attributes on Campus Buildings to add area_km2 to the original layer. Its unit is square kilometres.', steps: ['Clear any feature selection in Home › Selection so that all buildings are processed.', 'Open Calculate Geometry Attributes and set Input Features to Campus Buildings.', 'Click Run. The tool adds area_km2 and perimeter_km to this layer, not to a new output layer.'] },
+      { title: 'Compare the two footprints', body: 'Return to the Campus Buildings table. Match each name to its area_km2 value. 1 km² = 1,000,000 m², so 0.002 km² = 2,000 m². A footprint is not the sum of all floor areas.', steps: ['Read name and area_km2 from the same record, rather than memorising row numbers.', 'Multiply square kilometres by 1,000,000 to get square metres.', 'Choose the building with the larger footprint.'] },
+    ],
+    tablePath: 'Home › Selection › Attributes, or Ctrl+T',
+    geometryPath: 'Analyze › Tools group › Calculate Geometry (panel: Calculate Geometry Attributes). Scroll the ribbon right in a narrow window.',
+    openGeometry: 'Open Calculate Geometry Attributes', quiz: 'Which building has the larger footprint?',
+    missing: 'Both buildings in Campus Buildings need positive area_km2 values. Clear feature selection and run Calculate Geometry Attributes again if either is missing.',
+    think: 'Match each record by name again. With the same unit, the larger area_km2 value means the larger footprint.',
+    back: 'Return to area calculation', doneTitle: 'You compared the building footprints',
+    summary: 'Walker Hall has the larger footprint. The original campus data gives approximately 2,253 m² for Walker Hall and 1,936 m² for Olson Hall.',
+    dataNote: 'OpenStreetMap building outlines give approximate footprints, not total floor areas.',
+  },
+};
+
 export const labCopy = {
   zh: {
     workspace: 'RustGIS 实验工作台', iframe: 'RustGIS 原生工作台',
     review: ['返回讲解', '回看 Buffer', '回看 Clip'], fullscreen: '全屏', exit: '退出全屏',
     language: '界面语言', theme: '界面主题', light: '明亮', dark: '暗色',
+    controls: '工作台控制', controlsTip: '鼠标移到顶部中央可打开工作台控制。',
     loading: '正在加载 RustGIS…', loadError: 'RustGIS 加载失败', retry: '重试',
     task: '任务', practice: '跟做实验', recap: '最后一步 · 复盘', complete: '样课已完成',
     close: '收起任务卡', open: '打开', check: '检查这一步', hideHint: '收起操作提示', showHint: '查看操作提示',
@@ -12,7 +48,7 @@ export const labCopy = {
     paths: ['顶部「分析」 › 右侧「工具」组 › 缓冲区（Buffer）', '顶部「分析」 › 右侧「工具」组 › 裁剪（Clip）'],
     tasks: [
       { title: '认识点、线、面', body: '左侧图层列表中，勾选图层名左边的方框会显示图层，取消勾选会隐藏图层，数据仍在工程里。', steps: ['保留 Campus Buildings（建筑）可见。', '勾选 Campus Paths（步道）和 Training AED（教学 AED）。', '试着隐藏一个图层观察差异，再把三个图层都打开。'] },
-      { title: '画出 300 米覆盖范围', body: 'Buffer 以 AED 点为中心，把直线距离 300 米以内的位置画成一个面。', steps: ['将输入要素选为 Training AED。', '把距离改为 300，单位选米（Meters）。', '点击运行，保留生成的面图层。'] },
+      { title: '画出 300 米覆盖范围', body: 'Buffer 以 AED 点为中心，把直线距离 300 米以内的位置画成一个面。一键打开预填 100 米，请将距离改为 300 米再运行。', steps: ['将输入要素选为 Training AED。', '把距离改为 300，单位选米（Meters）。', '点击运行，保留生成的面图层。'] },
       { title: '裁出范围内的步道', body: 'Clip 用缓冲区作边界，把步道落在边界内的线段写入新图层。', steps: [] },
     ],
     clipSteps: (layer?: string) => ['将输入要素选为 Campus Paths。', `裁剪要素选择 ${layer ?? '上一步生成的 300 米缓冲区'}。`, '点击运行。可暂时隐藏原步道图层，单独看裁剪结果。'],
@@ -33,6 +69,7 @@ export const labCopy = {
     workspace: 'RustGIS lab workspace', iframe: 'Native RustGIS workspace',
     review: ['Review the lesson', 'Review Buffer', 'Review Clip'], fullscreen: 'Fullscreen', exit: 'Exit fullscreen',
     language: 'Interface language', theme: 'Interface theme', light: 'Light', dark: 'Dark',
+    controls: 'Workspace controls', controlsTip: 'Move the pointer to the top centre to reveal the workspace controls.',
     loading: 'Loading RustGIS…', loadError: 'RustGIS failed to load', retry: 'Retry',
     task: 'Task', practice: 'Guided lab', recap: 'Final step · Review', complete: 'Lesson complete',
     close: 'Close task card', open: 'Open', check: 'Check this step', hideHint: 'Hide steps', showHint: 'Show steps',
@@ -40,7 +77,7 @@ export const labCopy = {
     paths: ['Analyze tab › Tools group on the right › Buffer', 'Analyze tab › Tools group on the right › Clip'],
     tasks: [
       { title: 'Identify points, lines and polygons', body: 'Use the checkboxes in the Layers list to show or hide layers. A hidden layer stays in the project.', steps: ['Keep Campus Buildings visible.', 'Show Campus Paths and Training AED.', 'Hide one layer to see what changes, then show all three.'] },
-      { title: 'Create a 300 m buffer', body: 'Buffer creates a polygon covering all locations within 300 m of the AED in a straight line.', steps: ['Set Input Features to Training AED.', 'Enter 300 for Distance and choose Meters.', 'Click Run and keep the output polygon layer.'] },
+      { title: 'Create a 300 m buffer', body: 'Buffer creates a polygon covering all locations within 300 m of the AED in a straight line. The shortcut prefills 100 m — change the distance to 300 m before running it.', steps: ['Set Input Features to Training AED.', 'Enter 300 for Distance and choose Meters.', 'Click Run and keep the output polygon layer.'] },
       { title: 'Clip the paths to the buffer', body: 'Clip uses the buffer boundary to write the parts of the paths that lie inside it to a new layer.', steps: [] },
     ],
     clipSteps: (layer?: string) => ['Set Input Features to Campus Paths.', `Set Clip Features to ${layer ?? 'the 300 m buffer'}.`, 'Click Run. Hide the original path layer to inspect the result on its own.'],

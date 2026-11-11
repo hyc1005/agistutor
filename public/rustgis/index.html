@@ -8,4 +8,26 @@ window.fetch = (resource, options) => {
   return fetchAsset(url === fontSource ? localFont : resource, options);
 };
 document.documentElement.lang = new URLSearchParams(location.search).get('lang') === 'zh' ? 'zh-CN' : 'en';
-window.addEventListener('keydown',event=>{if(event.key==='Escape'&&window.parent!==window)window.parent.postMessage({channel:'gis-workspace-ui',type:'escape'},location.origin);},true);import init,*as bindings from './rustgis-web-dc77ab7f40f8125.js';try{const wasm=await init({module_or_path:new URL('./rustgis-web-dc77ab7f40f8125_bg.wasm',import.meta.url)});window.wasmBindings=bindings;dispatchEvent(new CustomEvent('TrunkApplicationStarted',{detail:{wasm}}));}catch(error){document.getElementById('rustgis_loading').textContent='RustGIS 加载失败：'+error.message;window.parent.postMessage({rustgis:'loadError',message:error.message},location.origin);}</script></body></html>
+window.addEventListener('keydown',event=>{if(event.key==='Escape'&&window.parent!==window)window.parent.postMessage({channel:'gis-workspace-ui',type:'escape'},location.origin);},true);
+let hoverZone = null, hoverInside = false, hoverEnabled = true, hoverPointer = null;
+const notifyHover = inside => {
+  if (inside === hoverInside) return;
+  hoverInside = inside;
+  window.parent.postMessage({ rustgis: 'hover-zone', inside }, location.origin);
+};
+const updateHover = () => {
+  if (hoverEnabled && hoverZone) notifyHover(!!hoverPointer && hoverPointer.y >= 0 && hoverPointer.y < 16 && hoverPointer.x >= hoverZone.left && hoverPointer.x <= hoverZone.right);
+};
+window.addEventListener('message', event => {
+  if (event.origin !== location.origin || event.source !== window.parent) return;
+  const zone = event.data;
+  if (zone?.rustgis === 'hover-zone' && Number.isFinite(zone.left) && Number.isFinite(zone.right)) { hoverZone = zone; updateHover(); }
+  if (zone?.rustgis === 'hover-reset') { hoverInside = false; hoverPointer = null; hoverEnabled = zone.enabled === true; }
+});
+window.addEventListener('mousemove', event => {
+  hoverPointer = { x: event.clientX, y: event.clientY };
+  updateHover();
+}, { passive: true, capture: true });
+document.documentElement.addEventListener('mouseleave', () => { hoverPointer = null; notifyHover(false); });
+window.parent.postMessage({ rustgis: 'loading' }, location.origin);
+import init,*as bindings from './rustgis-web-dc77ab7f40f8125.js';try{const wasm=await init({module_or_path:new URL('./rustgis-web-dc77ab7f40f8125_bg.wasm',import.meta.url)});window.wasmBindings=bindings;dispatchEvent(new CustomEvent('TrunkApplicationStarted',{detail:{wasm}}));}catch(error){document.getElementById('rustgis_loading').textContent='RustGIS 加载失败：'+error.message;window.parent.postMessage({rustgis:'loadError',message:error.message},location.origin);}</script></body></html>

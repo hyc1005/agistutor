@@ -1,0 +1,28 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "id": "route-1",
+      "properties": { "name": "主巡检路线", "route_type": "步行" },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [120.0002, 30.0003], [120.0004, 30.0005], [120.0012, 30.0007], [120.0017, 30.0012],
+          [120.0023, 30.0010], [120.0030, 30.0008], [120.0034, 30.0005]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "route-2",
+      "properties": { "name": "南侧支线", "route_type": "步行" },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [120.0012, 30.0007], [120.0014, 30.0003], [120.0024, 30.0003], [120.0030, 30.0008]
+        ]
+      }
+    }
+  ]
+}
