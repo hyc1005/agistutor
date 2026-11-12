@@ -508,3 +508,8 @@ nav a[aria-current] { color: var(--accent); border-color: var(--accent); font-we
   padding: 3px 8px;
   border-radius: 3px;
 }
+
+/* Painting order: stage bands, then prerequisite edges, then course nodes. */
+.stage-band { z-index: 0; }
+.route-edges { z-index: 1; pointer-events: none; }
+.route-node { z-index: 2; }

@@ -14,6 +14,43 @@ try {
   await expect(page.locator('.route-node')).toHaveCount(15);
   await expect(page.locator('.route-graph')).toBeVisible();
 
+  // The graph paints stage bands first, edges above them, nodes above edges.
+  await page.locator('.route-graph').scrollIntoViewIfNeeded();
+  const stacking = await page.evaluate(() => {
+    const z = (selector) => Number(getComputedStyle(document.querySelector(selector)).zIndex);
+    const edges = document.querySelector('.route-edges');
+    const paths = [...edges.querySelectorAll('path.route-edge')];
+    let hit = null;
+    edges.style.pointerEvents = 'auto';
+    for (const path of paths) {
+      path.style.pointerEvents = 'visibleStroke';
+      const box = edges.getBoundingClientRect();
+      for (const fraction of [0.25, 0.5, 0.75]) {
+        const point = path.getPointAtLength(path.getTotalLength() * fraction);
+        const stack = document.elementsFromPoint(box.left + point.x, box.top + point.y);
+        const pathIndex = stack.findIndex((node) => node.tagName === 'path' && node.classList.contains('route-edge'));
+        const bandIndex = stack.findIndex((node) => node.classList.contains('stage-band'));
+        if (pathIndex < 0 || bandIndex < 0) continue;
+        hit = {
+          pathIndex,
+          bandIndex,
+          nodeIndex: stack.findIndex((node) => node.classList.contains('route-node')),
+        };
+        break;
+      }
+      if (hit) break;
+    }
+    paths.forEach((path) => { path.style.pointerEvents = ''; });
+    edges.style.pointerEvents = '';
+    return { edgeZ: z('.route-edges'), bandZ: z('.stage-band'), nodeZ: z('.route-node'), hit };
+  });
+  assert.ok(stacking.edgeZ > stacking.bandZ, `关系线层级 ${stacking.edgeZ} 应高于阶段背景 ${stacking.bandZ}`);
+  assert.ok(stacking.nodeZ > stacking.edgeZ, `节点层级 ${stacking.nodeZ} 应高于关系线 ${stacking.edgeZ}`);
+  assert.ok(stacking.hit, '没有找到与阶段背景重叠的关系线段');
+  assert.ok(stacking.hit.pathIndex < stacking.hit.bandIndex, '关系线被阶段背景遮挡');
+  assert.ok(stacking.hit.nodeIndex < 0 || stacking.hit.pathIndex < stacking.hit.nodeIndex, '关系线被课程节点遮挡');
+  await page.locator('.route-graph').screenshot({ path: '.verification/curriculum-graph.png' });
+
   await page.getByRole('button', { name: '列表', exact: true }).click();
   await expect(page.locator('.route-item')).toHaveCount(15);
   await expect(page.locator('.route-list')).toBeVisible();
