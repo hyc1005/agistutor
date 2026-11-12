@@ -1,11 +1,12 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ATTRIBUTION, loadCampus, type BuiltinLesson, type Campus } from './campus';
-import { buildLesson, type BuiltinDefinition } from './lesson-scenes';
+import { buildLesson } from './lesson-scenes';
 import { LessonView } from './lesson-view';
-import SceneMap from './scene-map';
-import { sceneCameraOf } from './scene-data';
 import Lab, { requestLabFullscreen } from './Lab';
+import CurriculumHome from './curriculum-home';
+import CurriculumDetail from './curriculum-detail';
+import ExamplesPage from './examples';
 import './style.css';
 
 const CustomCourses = lazy(() => import('./CustomCourses'));
@@ -15,15 +16,10 @@ const PROGRESS_KEYS: Record<BuiltinLesson, string> = {
   aed: 'agistutor:uc-davis-central-v1:progress',
   'building-area': 'agistutor:building-area-v1:progress',
 };
-const LESSON_IDS: BuiltinLesson[] = ['aed', 'building-area'];
 const META = {
   aed: { number: '01', title: '校园 AED 覆盖分析', description: '距教学 AED 直线 300 米内有哪些步道？', scenes: 4, lab: 4 },
   'building-area': { number: '02', title: '校园建筑占地面积', description: '用建筑轮廓与属性表，比较两栋楼的占地。', scenes: 3, lab: 3 },
 } as const;
-
-const HOME_PREVIEWS = LESSON_IDS.flatMap((lesson) => (
-  Array.from({ length: META[lesson].scenes }, (_, scene) => ({ lesson, scene }))
-));
 
 type Page = 'home' | 'learn' | 'lab';
 type Progress = { page: 'learn' | 'lab'; scene: number; step: number };
@@ -32,6 +28,8 @@ type Route =
   | { kind: 'home' }
   | { kind: 'learn'; lesson: BuiltinLesson }
   | { kind: 'lab'; lesson: BuiltinLesson }
+  | { kind: 'curriculum'; id: string }
+  | { kind: 'examples' }
   | { kind: 'courses' }
   | { kind: 'custom'; id: string; mode: 'auto' | 'learn' | 'lab' };
 
@@ -43,6 +41,9 @@ function currentRoute(): Route {
   const builtin = /^#\/(learn|lab)(\/building-area)?$/.exec(hash);
   if (builtin) return { kind: builtin[1] as 'learn' | 'lab', lesson: builtin[2] ? 'building-area' : 'aed' };
   if (hash === '#/courses') return { kind: 'courses' };
+  if (hash === '#/examples') return { kind: 'examples' };
+  const curriculum = /^#\/curriculum\/([\w-]+)$/.exec(hash);
+  if (curriculum) return { kind: 'curriculum', id: curriculum[1] };
   const custom = /^#\/course\/([\w-]+)(?:\/(learn|lab))?$/.exec(hash);
   if (custom) return { kind: 'custom', id: custom[1], mode: (custom[2] as 'learn' | 'lab' | undefined) ?? 'auto' };
   return { kind: 'home' };
@@ -74,53 +75,14 @@ function Brand() {
   </a>;
 }
 
-function Header({ page }: { page: Page | 'courses' }) {
+function Header({ active }: { active: 'home' | 'courses' | 'examples' }) {
   return <header className="site-header">
-    <div className="header-inner"><Brand /><nav aria-label="主要导航"><a href="#/" aria-current={page === 'home' ? 'page' : undefined}>学习首页</a><a href="#/learn" aria-current={page === 'learn' ? 'page' : undefined}>样课</a><a href="#/courses" aria-current={page === 'courses' ? 'page' : undefined}>自定义课程</a></nav><span className="header-label">GIS 互动导学</span></div>
+    <div className="header-inner"><Brand /><nav aria-label="主要导航">
+      <a href="#/" aria-current={active === 'home' ? 'page' : undefined}>学习首页</a>
+      <a href="#/courses" aria-current={active === 'courses' ? 'page' : undefined}>自定义课程</a>
+      <a href="#/examples" aria-current={active === 'examples' ? 'page' : undefined}>课程范例</a>
+    </nav><span className="header-label">GIS 互动导学</span></div>
   </header>;
-}
-
-function Home({ campus, progress, start, definitions }: {
-  campus: Campus | null;
-  progress: CourseProgress;
-  start: (lesson: BuiltinLesson) => void;
-  definitions: Record<BuiltinLesson, BuiltinDefinition> | null;
-}) {
-  const [selection] = useState(() => HOME_PREVIEWS[Math.floor(Math.random() * HOME_PREVIEWS.length)]);
-  const preview = definitions?.[selection.lesson];
-  const previewScene = preview?.scenes[selection.scene];
-  return <main className="layout home">
-    <div className="intro"><h1>课程目录</h1><p>地图与空间分析入门</p></div>
-    <div className="home-grid">
-      <section aria-label="课程和学习进度">
-        {LESSON_IDS.map((lesson) => {
-          const course = META[lesson], saved = progress[lesson];
-          const done = saved?.step === course.lab;
-          return <article className="builtin-course" key={lesson} aria-label={course.title}>
-            <div className="course-entry">
-              <span className="course-number">{course.number}</span>
-              <div><h2><a href={lessonHash('learn', lesson)}>{course.title}</a></h2><p>{course.description}</p></div>
-              <span className="status-chip">{done ? '已完成' : saved ? '学习中' : '未开始'}</span>
-            </div>
-            <div className="course-entry-action">
-              {saved && !done && <p>{saved.page === 'lab' ? '上次停在 RustGIS 实验' : `上次停在「${definitions?.[lesson]?.scenes[saved.scene]?.label ?? '讲解'}」`}</p>}
-              <button className="button primary" onClick={() => start(lesson)}>{done ? lesson === 'aed' ? '回顾样课' : '回顾课程' : saved ? '继续学习' : lesson === 'aed' ? '开始第一课' : '开始第二课'} <span aria-hidden="true">→</span></button>
-            </div>
-          </article>;
-        })}
-      </section>
-      <figure className="map-sheet">
-        <figcaption className="sheet-caption"><b>课程 {META[selection.lesson].number}</b>{META[selection.lesson].title} · {previewScene?.label ?? '地图预览'}</figcaption>
-        <div className="course-map">
-          {campus && preview && previewScene
-            ? <SceneMap layers={preview.layers} scene={previewScene} camera={sceneCameraOf(previewScene, preview.layers)}
-                variant="campus" padding={20} thumbnail dataVersion={`home:${selection.lesson}`} attribution={ATTRIBUTION}
-                attributionHref="https://www.openstreetmap.org/copyright" />
-            : <div className="scene-placeholder">{campus ? '正在准备样课地图…' : '正在加载校园数据…'}</div>}
-        </div>
-      </figure>
-    </div>
-  </main>;
 }
 
 function Desktop({ route }: { route: Extract<Route, { kind: 'home' } | { kind: 'learn' } | { kind: 'lab' }> }) {
@@ -141,7 +103,7 @@ function Desktop({ route }: { route: Extract<Route, { kind: 'home' } | { kind: '
   const scene = Math.min(saved?.scene ?? 0, meta.scenes - 1);
   const step = saved?.step ?? 0;
   // Keep one workspace alive on its own explanation page; never feed it another course's state.
-  const mountedLab = page === 'lab' ? lesson : lastLab && (page === 'home' || lastLab === lesson) ? lastLab : null;
+  const mountedLab = page === 'lab' ? lesson : lastLab === lesson ? lastLab : null;
 
   function updateProgress(target: BuiltinLesson, patch: Partial<Progress>) {
     setProgress((previous) => ({ ...previous, [target]: { ...(previous[target] ?? initialProgress), ...patch } }));
@@ -174,12 +136,8 @@ function Desktop({ route }: { route: Extract<Route, { kind: 'home' } | { kind: '
   }
 
   return <>
-    {page !== 'lab' && <Header page={page} />}
-    {page === 'home' && <Home campus={campus} progress={progress} definitions={definitions} start={(target) => {
-      const savedProgress = progress[target];
-      const next = savedProgress?.step === META[target].lab ? 'learn' : savedProgress?.page ?? 'learn';
-      go(next, target, next === 'lab');
-    }} />}
+    {page !== 'lab' && <Header active="home" />}
+    {page === 'home' && <CurriculumHome />}
     {page === 'learn' && course && <LessonView
       header={undefined}
       heading={<><a className="back" href="#/">← 学习首页</a><h1>{course.title}</h1></>}
@@ -214,27 +172,19 @@ function Desktop({ route }: { route: Extract<Route, { kind: 'home' } | { kind: '
 }
 
 function App() {
-  const query = '(max-width: 767px) and (pointer: coarse)';
-  const phoneAgent = /iPhone|iPod|Android.*Mobile|Windows Phone/i.test(navigator.userAgent);
-  const [phone, setPhone] = useState(phoneAgent || matchMedia(query).matches);
   const [route, setRoute] = useState<Route>(currentRoute);
   useEffect(() => {
     const update = () => setRoute(currentRoute());
     addEventListener('hashchange', update);
     return () => removeEventListener('hashchange', update);
   }, []);
-  useEffect(() => {
-    const media = matchMedia(query);
-    const update = () => setPhone(phoneAgent || media.matches);
-    media.addEventListener('change', update);
-    return () => media.removeEventListener('change', update);
-  }, [phoneAgent]);
-  if (phone) return <main className="phone"><Brand /><h1>请在电脑上打开 AGISTutor</h1><p>样课需要在 RustGIS 工作台里操作地图。</p></main>;
+  if (route.kind === 'examples') return <><Header active="examples" /><ExamplesPage /></>;
+  if (route.kind === 'curriculum') return <><Header active="home" /><CurriculumDetail id={route.id} /></>;
   if (route.kind === 'courses') return <Suspense fallback={<main className="scene-placeholder">正在加载课程目录…</main>}>
-    <CustomCourses header={<Header page="courses" />} />
+    <CustomCourses header={<Header active="courses" />} />
   </Suspense>;
   if (route.kind === 'custom') return <Suspense fallback={<main className="scene-placeholder">正在加载课程…</main>}>
-    <CustomCoursePage key={route.id} id={route.id} mode={route.mode} header={<Header page="courses" />} />
+    <CustomCoursePage key={route.id} id={route.id} mode={route.mode} header={<Header active="courses" />} />
   </Suspense>;
   return <Desktop route={route} />;
 }

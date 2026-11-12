@@ -70,7 +70,10 @@ try {
       layers: [{ id: 'sites', name: '巡检点', data }],
       stages: [
         { title: '准备图层', body: '打开巡检点。', layers },
-        { title: fields['任务标题'], body: fields['任务正文'], hints: [fields['提示 1'], fields['提示 2'], fields['提示 3']], layers },
+        {
+          title: fields['任务标题'], body: fields['任务正文'], hints: [fields['提示 1'], fields['提示 2'], fields['提示 3']], layers,
+          attributeQuery: { layerId: 'sites', where: 'priority = 3', expectedFeatureIds: ['site-2'] },
+        },
       ],
     }, new Map());
     saveCourses([course]);
@@ -81,15 +84,14 @@ try {
   await expect(page.locator('.task-card h1')).toHaveText('按属性查询优先巡检点');
   await expect(page.locator('.lab-loading')).toHaveCount(0, { timeout: 120000 });
   await expect(page.locator('.task-card')).toContainText('priority = 3');
-  await page.locator('.task-header .icon-button').click();
-  await page.waitForTimeout(600);
-  await page.mouse.click(842, 97);
-  await page.waitForTimeout(900);
-  await page.mouse.click(650, 417);
+  await page.getByRole('button', { name: '打开按属性查询', exact: true }).click();
+  await page.waitForTimeout(800);
+  await page.mouse.click(1270, 376);
+  await page.keyboard.press('ControlOrMeta+A');
   await page.keyboard.insertText('priority = 3');
-  // The live match-count row increases the canvas dialog height after typing.
-  await page.waitForTimeout(700);
-  await page.mouse.click(897, 538);
+  // The live match-count row increases the tool-panel height after typing.
+  await page.waitForTimeout(500);
+  await page.mouse.click(1380, 419);
   await expect.poll(() => selectedRecords('巡检点'), { timeout: 20000 })
     .toEqual([{ name: '观景平台', issue: '护栏松动', priority: 3 }]);
   await page.screenshot({ path: '.verification/attribute-query-inspection.png' });
