@@ -5,14 +5,14 @@ import {
   coursesInStage, prerequisiteProblems, statusDescription, statusLabel,
 } from '../src/curriculum.ts';
 
-const IDS = ['earth', 'survey', 'gnss', 'programming', 'structures', 'cartography', 'gis', 'database', 'remote', 'analysis', 'development', 'web3d', 'software', '3s', 'thesis'];
+const IDS = ['earth', 'survey', 'gnss', 'programming', 'structures', 'cartography', 'gis', 'database', 'remote', 'analysis', 'development', 'web3d', 'software', '3s'];
 
-test('15 门课程、四个阶段、ID 与阶段顺序符合路线', () => {
+test('14 门课程、四个阶段、ID 与阶段顺序符合路线', () => {
   assert.deepEqual(STAGES, ['基础', '核心', '拓展', '实战']);
   assert.deepEqual(COURSES.map((course) => course.id), IDS);
-  assert.equal(COURSES.length, 15);
-  assert.equal(new Set(COURSES.map((course) => course.id)).size, 15);
-  assert.deepEqual(STAGES.map((stage) => coursesInStage(stage).length), [5, 4, 3, 3]);
+  assert.equal(COURSES.length, 14);
+  assert.equal(new Set(COURSES.map((course) => course.id)).size, 14);
+  assert.deepEqual(STAGES.map((stage) => coursesInStage(stage).length), [5, 4, 3, 2]);
 });
 
 test('每门课程具备名称、简介、目标与英文名', () => {
@@ -45,7 +45,7 @@ test('只有两个案例对应的课程标记为已开放', () => {
     assert.ok(course.caseIds.includes(item.id), `课程 ${course.id} 未登记案例 ${item.id}`);
     assert.ok(course.status === 'open', `案例课程 ${course.id} 应为 open`);
   }
-  assert.deepEqual(COURSES.filter((course) => course.status === 'intro').map((course) => course.id), ['remote', '3s', 'thesis']);
+  assert.deepEqual(COURSES.filter((course) => course.status === 'intro').map((course) => course.id), ['remote', '3s']);
   assert.deepEqual(COURSES.filter((course) => course.status === 'planned').length, 10);
 });
 

@@ -343,6 +343,10 @@ export default function Lab({ campus, custom, step, onAdvance, onReview, active 
   }
 
   return <main className="lab" data-theme={dark ? 'dark' : 'light'} lang={language === 'zh' ? 'zh-CN' : 'en'} aria-label={copy.workspace}>
+    <p className="desktop-hint lab-desktop-hint" role="note">
+      <span>{language === 'zh' ? 'RustGIS 操作台面向桌面端，建议在电脑上操作。' : 'The RustGIS workbench is designed for desktop; use a computer for hands-on work.'}</span>
+      <button type="button" className="text-button" onClick={onReview}>{language === 'zh' ? '返回讲解' : 'Back to lesson'}</button>
+    </p>
     <iframe ref={frame} key={generation} src={`/rustgis/index.html?embed&lang=${initialLanguage.current}&webgl`} title={copy.iframe} />
     <div ref={actions} className={`lab-actions${shown ? ' is-shown' : ''}`}
       onMouseEnter={() => { hold.current.bar = true; showControls(true); }}

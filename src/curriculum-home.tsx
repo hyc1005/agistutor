@@ -133,7 +133,7 @@ export default function CurriculumHome() {
       <div className="hero-copy">
         <span className="eyebrow">GIS 专业课程路线 · 从零基础开始</span>
         <h1>先读懂地图，再动手解决一个空间问题</h1>
-        <p className="hero-lead">15 门课程按基础、核心、拓展、实战四个阶段组织。首期开放两个可以真正动手的案例；其余课程可以先读介绍，等实验准备好再进入。</p>
+        <p className="hero-lead">14 门课程按基础、核心、拓展、实战四个阶段组织。首期开放两个可以真正动手的案例；其余课程可以先读介绍，等实验准备好再进入。</p>
         <div className="hero-actions">
           <a className="button primary" href="#/curriculum/gis">从这里开始 · 地理信息系统原理 →</a>
           {continueCase && <a className="button" href={caseHref(continueCase.progress, continueCase.item)}>继续：{continueCase.item.title}</a>}
@@ -141,7 +141,7 @@ export default function CurriculumHome() {
         <p className="hero-note">先修关系只作建议，不限制阅读课程介绍或进入已开放的案例。</p>
       </div>
       <aside className="hero-facts" aria-label="路线概览">
-        <div><b>15</b><span>门课程</span></div>
+        <div><b>14</b><span>门课程</span></div>
         <div><b>4</b><span>个阶段</span></div>
         <div><b>2</b><span>个已开放案例</span></div>
       </aside>
@@ -156,7 +156,7 @@ export default function CurriculumHome() {
       <div className="route-toolbar">
         <div>
           <h2>课程路线</h2>
-          <p>按阶段查看 15 门课程；关系图展示建议先修，列表补充简介与状态。</p>
+          <p>按阶段查看 14 门课程；关系图展示建议先修，列表补充简介与状态。</p>
         </div>
         <div className="view-toggle" role="group" aria-label="课程路线视图">
           <button type="button" className="button compact" aria-pressed={view === 'graph'} onClick={() => setView('graph')}>关系图</button>

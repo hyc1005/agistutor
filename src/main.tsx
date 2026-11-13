@@ -138,6 +138,7 @@ function Desktop({ route }: { route: Extract<Route, { kind: 'home' } | { kind: '
   return <>
     {page !== 'lab' && <Header active="home" />}
     {page === 'home' && <CurriculumHome />}
+    {page === 'learn' && <p className="desktop-hint page-desktop-hint" role="note">RustGIS 实验面向桌面端；手机可阅读讲解，建议在电脑上操作。</p>}
     {page === 'learn' && course && <LessonView
       header={undefined}
       heading={<><a className="back" href="#/">← 学习首页</a><h1>{course.title}</h1></>}

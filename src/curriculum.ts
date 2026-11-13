@@ -14,7 +14,7 @@ export const STAGE_META: Record<CourseStage, { en: string; note: string }> = {
   基础: { en: 'Foundations', note: '数学、地球科学与程序基础' },
   核心: { en: 'Core', note: '地图、数据与空间思维' },
   拓展: { en: 'Extension', note: '分析、开发与三维网络' },
-  实战: { en: 'Practice', note: '综合任务与毕业设计' },
+  实战: { en: 'Practice', note: '综合地理信息实践' },
 };
 
 export type CurriculumCase = {
@@ -228,18 +228,6 @@ export const COURSES: readonly CurriculumCourse[] = [
     status: 'intro',
     caseIds: [],
     note: '仅提供课程介绍，暂不设体验关卡，也不提供完成判定。',
-  },
-  {
-    id: 'thesis',
-    name: '毕业设计（论文）',
-    en: 'Capstone Project',
-    stage: '实战',
-    summary: '围绕真实地理问题，完成独立研究、结果表达与系统实现。',
-    goals: ['从问题出发确定研究范围与对象', '选择合适的数据、方法与工具', '组织结果、讨论与局限'],
-    prerequisites: ['3s', 'web3d'],
-    status: 'intro',
-    caseIds: [],
-    note: '仅提供课程介绍，暂不开放体验与完成判定。',
   },
 ];
 

@@ -10,11 +10,13 @@
 
 ## 中文
 
-AGISTutor 是一个纯前端的 GIS 教学台。学习首页把 15 门课程组织成从基础到毕业设计的专业路线，目前开放两个可以动手的案例，其余课程可以先读介绍；教师也能用四步编辑器创建自己的课程。「课程范例」收录外部 GIS 应用，作为课程之外的参考。讲解里的场景地图由 MapLibre 渲染，实操中的 GIS 操作在嵌入的 RustGIS 里完成。课程、工程与学习进度保存在本机浏览器，不需要后端，也不需要账号。
+AGISTutor 是一个纯前端的 GIS 教学台。学习首页把 14 门课程组织成从基础到综合实践的专业路线，目前开放两个可以动手的案例，其余课程可以先读介绍；教师也能用四步编辑器创建自己的课程。「课程范例」收录外部 GIS 应用，作为课程之外的参考。讲解里的场景地图由 MapLibre 渲染，实操中的 GIS 操作在嵌入的 RustGIS 里完成。课程、工程与学习进度保存在本机浏览器，不需要后端，也不需要账号。
 
 当前状态：本地原型，尚未部署。课程路线已就位，但只有两个案例开放；存储格式和界面仍可能调整。
 
-内容分成四层：**15 门专业课程**（路线与介绍）、**2 个课程内案例**（可学习、可检查）、**自定义课程**（教师用编辑器创建）和**外部 GIS 应用范例**（仅供参观的参考项目）。
+内容分成四层：**14 门专业课程**（路线与介绍）、**2 个课程内案例**（可学习、可检查）、**自定义课程**（教师用编辑器创建）和**外部 GIS 应用范例**（仅供参观的参考项目）。
+
+手机可以阅读课程路线、详情和讲解；RustGIS 操作台面向桌面端，相关入口与直接访问会给出提示，不把手机端实操适配作为目标。首批新实践（投影比较、认识校园图层、校园专题地图）仍在评估，未标记为开放。
 
 ### 这个项目服务谁
 
@@ -24,9 +26,9 @@ AGISTutor 是一个纯前端的 GIS 教学台。学习首页把 15 门课程组�
 
 它不适合这些用途：替代桌面 GIS 做生产制图；多人在线课堂与成绩管理；处理大数据量图层；完整的 SQL 教学环境。这里只覆盖入门教学需要的范围。
 
-### 课程路线：15 门课，两个已开放案例
+### 课程路线：14 门课，两个已开放案例
 
-学习首页按 **基础（5）→ 核心（4）→ 拓展（3）→ 实战（3）** 组织课程。桌面默认显示先修关系图，也可以切换成列表；手机默认列表，同样能切换。关系只作建议，不限制阅读介绍或进入已开放案例。
+学习首页按 **基础（5）→ 核心（4）→ 拓展（3）→ 实战（2）** 组织课程。桌面默认显示先修关系图，也可以切换成列表；手机默认列表，同样能切换。关系只作建议，不限制阅读介绍或进入已开放案例。
 
 点击课程进入详情（形如 `#/curriculum/gis`）：学习目标、建议先修、建设状态和关联案例。标记为“规划中”或“仅介绍”的课程可以阅读，但没有开始按钮；只有下面两个案例可以直接进入。
 
@@ -120,7 +122,7 @@ npm test               # 配置校验、要素 ID、视图数学、查询判定�
 npm run test:browser   # 需要先起 5183 服务；默认使用本机 Edge
 ```
 
-浏览器测试覆盖建课全流程、学生端、原生 RustGIS 的 Buffer/Clip 与按属性选择、查询结果检查、复制课程、图层顺序，以及课程路线、详情、范例页和手机端导航。`DEMO_URL` 可以覆盖测试地址。
+浏览器测试覆盖建课全流程、学生端、原生 RustGIS 的 Buffer/Clip 与按属性选择、查询结果检查、复制课程、图层顺序，以及课程路线、详情、范例页、手机端导航和窄屏桌面提示。`DEMO_URL` 可以覆盖测试地址。
 
 ### 数据、许可与边界
 
@@ -136,11 +138,13 @@ npm run test:browser   # 需要先起 5183 服务；默认使用本机 Edge
 
 ## English
 
-AGISTutor is a browser-only teaching workbench for GIS. Its home page lays out 15 courses as a route from foundations to a capstone; two hands-on cases are open now, and the other courses can be read while their labs are planned. Instructors can also build their own courses with a four-step editor, and a separate Examples page points to external GIS applications. Scene maps in explanations are rendered with MapLibre; hands-on GIS work runs inside an embedded RustGIS build. Courses, projects and progress stay in the local browser. No backend, no account.
+AGISTutor is a browser-only teaching workbench for GIS. Its home page lays out 14 courses as a route from foundations to integrated practice; two hands-on cases are open now, and the other courses can be read while their labs are planned. Instructors can also build their own courses with a four-step editor, and a separate Examples page points to external GIS applications. Scene maps in explanations are rendered with MapLibre; hands-on GIS work runs inside an embedded RustGIS build. Courses, projects and progress stay in the local browser. No backend, no account.
 
 Status: a local prototype, not deployed. The curriculum route is in place, but only two cases are open; storage formats and UI may still change.
 
-The content has four layers: **15 professional courses** (route and descriptions), **2 in-course cases** (learnable and checkable), **custom courses** (built by instructors in the editor), and **external GIS application examples** (reference projects only).
+The content has four layers: **14 professional courses** (route and descriptions), **2 in-course cases** (learnable and checkable), **custom courses** (built by instructors in the editor), and **external GIS application examples** (reference projects only).
+
+Phones can read the curriculum, course pages and lesson explanations. The RustGIS workbench is desktop-oriented: entry points and direct access show a notice, and mobile lab adaptation is not a goal. The first new practices (projection comparison, campus layers, thematic map) are still under evaluation and are not marked as open.
 
 ### Who it is for
 
@@ -150,9 +154,9 @@ The content has four layers: **15 professional courses** (route and descriptions
 
 It is not meant to replace desktop GIS for production mapping, manage a multi-user classroom, process large datasets, or teach full SQL. The scope is introductory teaching.
 
-### The curriculum route: 15 courses, two open cases
+### The curriculum route: 14 courses, two open cases
 
-The home page groups courses into **Foundations (5) → Core (4) → Extension (3) → Practice (3)**. Desktop shows the prerequisite graph by default and can switch to a list; phones default to the list and can switch to the graph. Prerequisites are advisory: they never block reading a course or opening an open case.
+The home page groups courses into **Foundations (5) → Core (4) → Extension (3) → Practice (2)**. Desktop shows the prerequisite graph by default and can switch to a list; phones default to the list and can switch to the graph. Prerequisites are advisory: they never block reading a course or opening an open case.
 
 A course page (for example `#/curriculum/gis`) lists learning goals, suggested prerequisites, build status and linked cases. Courses marked “Planned” or “Introduction only” can be read but have no start button; only the two cases below open a lesson.
 
@@ -246,7 +250,7 @@ npm test               # config validation, feature IDs, view math, query checks
 npm run test:browser   # start the dev server on 5183 first; uses the system Edge build
 ```
 
-The browser suite covers the full authoring flow, the student view, native Buffer/Clip and Select By Attributes, query result checks, course duplication, layer-order regressions, and the curriculum route, detail, examples and mobile navigation. `DEMO_URL` overrides the test URL.
+The browser suite covers the full authoring flow, the student view, native Buffer/Clip and Select By Attributes, query result checks, course duplication, layer-order regressions, and the curriculum route, detail, examples, mobile navigation and narrow-screen desktop notices. `DEMO_URL` overrides the test URL.
 
 ### Data, licensing and limits
 

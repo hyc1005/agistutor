@@ -11,7 +11,7 @@ try {
   const nav = page.locator('nav a');
   await expect(nav).toHaveText(['学习首页', '自定义课程', '课程范例']);
   await expect(nav.first()).toHaveAttribute('aria-current', 'page');
-  await expect(page.locator('.route-node')).toHaveCount(15);
+  await expect(page.locator('.route-node')).toHaveCount(14);
   await expect(page.locator('.route-graph')).toBeVisible();
 
   // The graph paints stage bands first, edges above them, nodes above edges.
@@ -52,7 +52,7 @@ try {
   await page.locator('.route-graph').screenshot({ path: '.verification/curriculum-graph.png' });
 
   await page.getByRole('button', { name: '列表', exact: true }).click();
-  await expect(page.locator('.route-item')).toHaveCount(15);
+  await expect(page.locator('.route-item')).toHaveCount(14);
   await expect(page.locator('.route-list')).toBeVisible();
   await page.getByRole('button', { name: '关系图', exact: true }).click();
   await expect(page.locator('.route-graph')).toBeVisible();
@@ -75,6 +75,11 @@ try {
 
   await page.goto(`${base}/#/curriculum/not-a-course`);
   await expect(page.locator('.detail-missing h1')).toHaveText('没有找到这门课程');
+
+  // The retired capstone route falls back instead of resurrecting a course.
+  await page.goto(`${base}/#/curriculum/thesis`);
+  await expect(page.locator('.detail-missing h1')).toHaveText('没有找到这门课程');
+  await expect(page.locator('.route-node, .route-item')).toHaveCount(0);
   console.log('course detail open, planned and missing states passed');
 
   await page.goto(`${base}/#/`);
@@ -93,8 +98,10 @@ try {
   console.log('examples page and external link passed');
 
   await page.goto(`${base}/#/learn/building-area`, { waitUntil: 'networkidle' });
+  await expect(page.locator('.page-desktop-hint')).toBeHidden();
   await expect(page.locator('.map-canvas')).toHaveAttribute('data-camera', /.+/, { timeout: 25000 });
   await page.goto(`${base}/#/lab/building-area`);
+  await expect(page.locator('.lab-desktop-hint')).toBeHidden();
   await expect(page.locator('.task-card h1')).toHaveText('按属性查询两栋建筑', { timeout: 120000 });
   await page.goto(`${base}/#/courses`);
   await expect(page.locator('.lesson-heading h1')).toHaveText('自定义课程');
@@ -120,7 +127,7 @@ try {
     await mobile.goto(`${base}/#/`, { waitUntil: 'networkidle' });
     await expect(mobile.locator('.route-list')).toBeVisible();
     await expect(mobile.locator('.route-graph')).toHaveCount(0);
-    await expect(mobile.locator('.route-item')).toHaveCount(15);
+    await expect(mobile.locator('.route-item')).toHaveCount(14);
     const boxes = await mobile.locator('nav a').evaluateAll((nodes) => nodes.map((node) => {
       const box = node.getBoundingClientRect();
       return { text: node.textContent, left: box.left, right: box.right, width: box.width };
@@ -142,6 +149,14 @@ try {
     await expect(mobile).toHaveURL(/#\/curriculum\/gis$/);
     await expect(mobile.locator('.detail-head h1')).toHaveText('地理信息系统原理');
     await expect(mobile.getByRole('link', { name: '开始案例', exact: true })).toBeVisible();
+
+    await mobile.goto(`${base}/#/learn/building-area`);
+    await expect(mobile.locator('.page-desktop-hint')).toBeVisible();
+    await mobile.locator('.page-desktop-hint').screenshot({ path: '.verification/mobile-learn-hint.png' });
+    await mobile.goto(`${base}/#/lab/building-area`);
+    await expect(mobile.locator('.lab-desktop-hint')).toBeVisible();
+    await expect(mobile.locator('.lab-desktop-hint')).toContainText('面向桌面端');
+    await mobile.locator('.lab-desktop-hint').screenshot({ path: '.verification/mobile-lab-hint.png' });
 
     await mobile.goto(`${base}/#/`);
     await mobile.getByRole('link', { name: '课程范例' }).click();
