@@ -158,6 +158,14 @@ try {
     await expect(mobile.locator('.lab-desktop-hint')).toContainText('面向桌面端');
     await mobile.locator('.lab-desktop-hint').screenshot({ path: '.verification/mobile-lab-hint.png' });
 
+    await mobile.goto(`${base}/#/learn/building-area`);
+    await mobile.locator('.page-desktop-hint').getByRole('button', { name: '我知道了' }).click();
+    await expect(mobile.locator('.page-desktop-hint')).toHaveCount(0);
+    await mobile.reload();
+    await expect(mobile.locator('.page-desktop-hint')).toHaveCount(0);
+    await mobile.goto(`${base}/#/learn`);
+    await expect(mobile.locator('.page-desktop-hint')).toHaveCount(0);
+
     await mobile.goto(`${base}/#/`);
     await mobile.getByRole('link', { name: '课程范例' }).click();
     await expect(mobile.locator('nav a[aria-current="page"]')).toHaveText('课程范例');

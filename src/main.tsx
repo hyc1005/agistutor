@@ -34,6 +34,7 @@ type Route =
   | { kind: 'custom'; id: string; mode: 'auto' | 'learn' | 'lab' };
 
 const initialProgress: Progress = { page: 'learn', scene: 0, step: 0 };
+const DESKTOP_HINT_KEY = 'agistutor:desktop-hint-dismissed';
 
 function currentRoute(): Route {
   const hash = location.hash || '#/';
@@ -86,6 +87,10 @@ function Header({ active }: { active: 'home' | 'courses' | 'examples' }) {
 }
 
 function Desktop({ route }: { route: Extract<Route, { kind: 'home' } | { kind: 'learn' } | { kind: 'lab' }> }) {
+  const [hintDismissed, setHintDismissed] = useState(() => {
+    try { return localStorage.getItem(DESKTOP_HINT_KEY) === 'true'; }
+    catch { return false; }
+  });
   const page: Page = route.kind === 'home' ? 'home' : route.kind;
   const lesson: BuiltinLesson = route.kind === 'home' ? 'aed' : route.lesson;
   const [progress, setProgress] = useState<CourseProgress>(() => ({ aed: readProgress('aed'), 'building-area': readProgress('building-area') }));
@@ -138,7 +143,13 @@ function Desktop({ route }: { route: Extract<Route, { kind: 'home' } | { kind: '
   return <>
     {page !== 'lab' && <Header active="home" />}
     {page === 'home' && <CurriculumHome />}
-    {page === 'learn' && <p className="desktop-hint page-desktop-hint" role="note">RustGIS 实验面向桌面端；手机可阅读讲解，建议在电脑上操作。</p>}
+    {page === 'learn' && !hintDismissed && <div className="desktop-hint page-desktop-hint" role="note">
+      <span>RustGIS 实验面向桌面端；手机可阅读讲解，建议在电脑上操作。</span>
+      <button type="button" className="text-button" onClick={() => {
+        setHintDismissed(true);
+        try { localStorage.setItem(DESKTOP_HINT_KEY, 'true'); } catch { /* Dismiss for this visit. */ }
+      }}>我知道了</button>
+    </div>}
     {page === 'learn' && course && <LessonView
       header={undefined}
       heading={<><a className="back" href="#/">← 学习首页</a><h1>{course.title}</h1></>}
