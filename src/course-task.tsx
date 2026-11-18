@@ -1,5 +1,6 @@
-import { useEffect, useId, useState, type ReactNode } from 'react';
-import { AED_PROJECT_KEY, lessonEvidence, parseProject } from './campus';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { AED_PROJECT_KEY, CENTER, loadCampus, lessonEvidence, parseProject } from './campus';
+import { pathsInBuffer } from './lesson-scenes';
 
 export function Answer({ prompt, options, correct, explanation }: { prompt: string; options: string[]; correct: number; explanation: string }) {
   const group = useId();
@@ -21,6 +22,8 @@ function InspectionTask() {
   const [attempt, setAttempt] = useState(0);
   const [selected, setSelected] = useState<string[]>([]);
   const [checked, setChecked] = useState(false);
+  const [transfer, setTransfer] = useState(false);
+  const changeCondition = () => { setTransfer(!transfer); setSelected([]); setChecked(false); };
   useEffect(() => {
     const controller = new AbortController();
     fetch(inspectionFile, { signal: controller.signal }).then(response => {
@@ -29,10 +32,12 @@ function InspectionTask() {
     }).then(data => setSites(data.features)).catch(() => { if (!controller.signal.aborted) setError(true); });
     return () => controller.abort();
   }, [attempt]);
-  const expected = sites.filter(site => site.properties.priority === 3 && site.properties.issue === '护栏松动');
+  const expected = sites.filter(site => (transfer ? site.properties.priority >= 2 && site.properties.issue !== '无异常' : site.properties.priority === 3 && site.properties.issue === '护栏松动'));
   const exact = expected.length === selected.length && expected.every(site => selected.includes(site.id));
   return <section className="study-state">
-    <h3>用巡检数据验证</h3><p>从本课提供的巡检 GeoJSON 中选出优先级为 3 且问题是护栏松动的记录，提交设施 ID。</p>
+    <h3>用巡检数据验证</h3>
+    <button className="button compact" aria-pressed={transfer} onClick={changeCondition}>换一道筛选题</button>
+    <p>{transfer ? "筛选 priority >= 2 AND issue != '无异常'，提交设施 ID。" : '从巡检 GeoJSON 中选出优先级为 3 且问题是护栏松动的记录，提交设施 ID。'}</p>
     {error ? <p role="alert">巡检数据加载失败。<button type="button" className="button compact" onClick={() => { setError(false); setAttempt(value => value + 1); }}>重试</button></p> :
       !sites.length ? <p role="status">正在加载巡检数据…</p> :
       <fieldset className="study-answer"><legend>需要优先处理的设施</legend>
@@ -43,8 +48,49 @@ function InspectionTask() {
         <button type="button" className="button compact" onClick={() => setChecked(true)}>核对设施 ID</button>
         {checked && <p role="status">{exact ? '对象核对通过。两项条件均满足。' : selected.length === expected.length ? '数量正确，但设施 ID 不匹配。逐条核对优先级与问题。' : '选中的对象数量不匹配。逐条核对两项条件。'}</p>}
       </fieldset>}
-    <p><a href={inspectionFile} download>下载巡检 GeoJSON</a> · <a href="#/database/lab">在 RustGIS 中复现查询（电脑）→</a></p>
+    {transfer && checked && exact && <Answer prompt="为什么东侧休息区没有被选中？" options={['优先级低于 2，且无异常', '满足两个条件', '记录缺少 ID']} correct={0} explanation="site-3 优先级为 1，且问题字段为无异常。" />}
+    <p><a href={inspectionFile} download>下载巡检 GeoJSON</a> · <a href="#/database/lab">在 RustGIS 中复现原题（电脑）→</a></p>
   </section>;
+}
+
+const imageRegions = [
+  { id: 'A', x: 28.5, y: 68 },
+  { id: 'B', x: 88, y: 59.5 },
+  { id: 'C', x: 19, y: 27 },
+];
+function ImageMarking({ mode }: { mode: 'true' | 'false' }) {
+  const [task, setTask] = useState<'field' | 'gap'>('field');
+  const [fields, setFields] = useState({ true: '', false: '' });
+  const [gap, setGap] = useState('');
+  const [checked, setChecked] = useState(false);
+  useEffect(() => setChecked(false), [mode]);
+  const current = task === 'field' ? fields[mode] : gap;
+  function mark(region: string) {
+    if (task === 'field') setFields({ ...fields, [mode]: region });
+    else setGap(region);
+    setChecked(false);
+  }
+  return <>
+    <div className="study-controls" role="group" aria-label="影像标记任务">
+      <button className="button compact" aria-pressed={task === 'field'} onClick={() => { setTask('field'); setChecked(false); }}>标记同一田块</button>
+      <button className="button compact" aria-pressed={task === 'gap'} onClick={() => { setTask('gap'); setChecked(false); }}>标记缺失条带</button>
+    </div>
+    <figure className="crop-frame">
+      <img src={'/data/landsat/landsat7-davis-' + mode + '-colour-2004.png'} width="400" height="400"
+        alt="Davis 农田与城区，图上提供三个可用键盘选择的字母位置" />
+      <span aria-hidden="true" />
+      {imageRegions.map(region => <button key={region.id} type="button" className="image-region"
+        style={{left: region.x + '%', top: region.y + '%'}} aria-label={'标记区域 ' + region.id}
+        aria-pressed={current === region.id} onClick={() => mark(region.id)}>{region.id}</button>)}
+    </figure>
+    <p>{task === 'field' ? '在真彩色、假彩色各标记一次白框田块。' : '选择一个落在影像缺失条带上的位置。'}
+      {' '}{task === 'field' ? `真彩色 ${fields.true || '待选'} · 假彩色 ${fields.false || '待选'}` : gap || '待选'}</p>
+    <button className="button compact" disabled={task === 'field' ? !fields.true || !fields.false : !gap}
+      onClick={() => setChecked(true)}>核对影像标记</button>
+    {checked && <p role="status">{task === 'field'
+      ? fields.true === 'A' && fields.false === 'A' ? '正确。两幅图的田块位置一致。' : '请在两幅影像中重新追踪白框。'
+      : gap === 'B' ? '正确。B 处的暗条带横穿不同地物，属于扫描缺失。' : '请寻找连续穿过不同地物的细暗线。'}</p>}
+  </>;
 }
 
 function RemoteTask() {
@@ -54,10 +100,8 @@ function RemoteTask() {
     <Answer prompt="先预测。把近红外送入红通道后，健康植被更可能呈什么颜色？" options={['红色', '蓝色', '黑色']} correct={0} explanation="健康植被的近红外反射较强，切到假彩色后可核对白框内田块。" />
     <div className="band-switch">{(['true', 'false'] as const).map(value =>
       <button className="button compact" key={value} aria-pressed={mode === value} onClick={() => setMode(value)}>{value === 'true' ? '真彩色 3/2/1' : '假彩色 4/3/2'}</button>)}</div>
-    <p className="band-key"><strong>屏幕通道</strong> · {mode === 'true' ? 'R 红 3 / G 绿 2 / B 蓝 1' : 'R 近红外 4 / G 红 3 / B 绿 2'}</p><figure className="crop-frame"><img src={'/data/landsat/landsat7-davis-' + mode + '-colour-2004.png'} width="400" height="400" alt={mode === 'true' ? '真彩色农田，白框标记同一观测位置' : '假彩色农田，白框内的田块呈鲜红色'} /><span aria-hidden="true" /></figure>
+    <p className="band-key"><strong>屏幕通道</strong> · {mode === 'true' ? 'R 红 3 / G 绿 2 / B 蓝 1' : 'R 近红外 4 / G 红 3 / B 绿 2'}</p><ImageMarking mode={mode} />
     <Answer prompt="假彩色的红通道接入哪个波段？" options={['波段 2 绿光', '波段 3 红光', '波段 4 近红外']} correct={2} explanation="核对图上方的 R 通道标签。" />
-    <Answer prompt="切换之后，原来白框里的田块在哪里？" options={['仍在原白框位置', '移动到右侧斜纹', '移动到图幅边缘']} correct={0} explanation="两幅图使用同一场景与裁切范围，改变的是显示波段。" />
-    <Answer prompt="在哪里能看到重复出现、横穿不同地物的暗色缺口？" options={['白框内的田块', '图幅右侧斜向排列的条带', '图例中的色块']} correct={1} explanation="沿图幅右边缘观察。换一种波段组合后，缺口仍在同一位置。" />
     <Answer prompt="找出影像右侧跨越地物的黑色斜纹。判读时怎样处理？" options={['画成道路', '标为缺失并跳过', '当作水域']} correct={1} explanation="扫描缺失条带没有有效像元，需保留缺失标记。" />
     <details><summary>核对我的解释</summary><table><caption>波段到屏幕通道</caption><thead><tr><th>组合</th><th>红 R</th><th>绿 G</th><th>蓝 B</th></tr></thead><tbody><tr><th>真彩色</th><td>3 红</td><td>2 绿</td><td>1 蓝</td></tr><tr><th>假彩色</th><td>4 近红外</td><td>3 红</td><td>2 绿</td></tr></tbody></table>
     <p>植被对近红外的反射较强。把波段 4 放入红通道，田块便显红。位置和拍摄时间相同。右侧重复的黑色斜纹是扫描缺失，里面没有可供判读的像元。</p></details>
@@ -105,6 +149,11 @@ function TaskVisual({ id }: { id: string }) {
       <label>B 点高程（m） <input type="number" step="0.001" value={end} onChange={event => { setEnd(event.target.value); setHeightChecked(false); }} /></label>
       <button type="button" className="button compact" disabled={!turn || !end} onClick={() => setHeightChecked(true)}>核对高程</button>
     </div>
+    <details className="course-unit-details"><summary>独立练习 · 换一组观测值</summary>
+      <p>A 点高程 80.000 m。第一站后视 1.350 m、前视 0.850 m。第二站从同一转点后视 1.100 m、对 B 前视 1.600 m。</p>
+      <NumericReview fields={[['新题转点高程（m）', 80.5, '用 80.000 加后视、减前视。'], ['新题终点高程（m）', 80, '第二站起算高程是转点的 80.500 m。']]} />
+      <Answer prompt="有人第二站从 A 点高程重新算起。问题在哪里？" options={['应从同一转点的高程起算', '应把后视与前视互换']} correct={0} explanation="两次设站用同一个转点传递高程。" />
+    </details>
     {heightChecked && <p role="status">转点：{Number(turn) === 100.5 ? '正确' : '核对第一站后视减前视'}。B 点：{Number(end) === 100 ? '正确' : '从转点高程继续计算'}。</p>}
   </>;
   if (id === 'gnss') return <>
@@ -124,6 +173,12 @@ function TaskVisual({ id }: { id: string }) {
       <circle cx="177" cy="101" r="5" fill="#245a46" /><text x="187" y="101">(3,4)</text>
       <circle cx="177" cy="205" r="5" fill={mode ? '#aab8b0' : '#245a46'} /><text x="187" y="209">(3,−4){mode ? ' 已排除' : ''}</text>
     </Sketch>
+    <details className="course-unit-details"><summary>独立练习 · 将基线移到新坐标</summary>
+      <p>已知 A(2,2)、B(8,2)，目标距两点均为 5。候选点为 P(5,6) 与 Q(5,−2)。加入 C(8,10)，观测距离为 5。</p>
+      <Answer prompt="哪个候选点满足 C 的距离？" options={['P(5,6)', 'Q(5,−2)']} correct={0} explanation="P 与 C 的横纵坐标差为 3 和 4。Q 与 C 的纵坐标差已经超过 5。" />
+      <NumericReview fields={[[ 'P 到 C 的距离', 5, '计算 √(3² + 4²)。' ]]} />
+      <p>这是平面距离模型。实际 GNSS 还要解算三维坐标与接收机钟差。</p>
+    </details>
   </>;
   if (id === 'database') {
     const rows = [['A', '照明', 3], ['B', '照明', 1], ['C', '座椅', 3]] as const;
@@ -160,6 +215,7 @@ function TaskVisual({ id }: { id: string }) {
       <Answer key={mode} prompt="从中央测点看，哪句话同时说对了方向与证据？"
         options={['向东，每 10 米下降 1 米', '等高，坡向不唯一', '向西，每 10 米下降 1 米']} correct={mode}
         explanation="比较相邻格点的高差与 10 米间距，再检查南北方向是否有变化。" />
+      <NetworkPractice />
     </>;
   }
   if (id === 'software') return <ProjectReview />;
@@ -192,6 +248,8 @@ function QueryDesign() {
     {(failed || result !== null) && <Answer key={failed ? 'failed' : matches.length === 0 ? 'empty' : 'hit'} prompt="当前状态应提供什么下一步？"
       options={['帮助用户在地图上定位命中对象', '允许修改类别再查询', '提示加载失败并提供重试']}
       correct={failed ? 2 : matches.length ? 0 : 1} explanation="有结果、零结果和加载失败，各自需要明确的提示与行动。" />}
+    <WrittenReview prompt="提交三行验收记录。每行写明输入、预期、实际结果与下一步操作。"
+      criteria="命中时地图与列表指向同一 ID；零结果后可以调整类别；加载失败后可以重试并恢复查询。" />
   </section>;
 }
 
@@ -212,24 +270,39 @@ function ProjectReview() {
   });
   const [source, setSource] = useState('此浏览器中的校园 AED 工程');
   const [error, setError] = useState('');
-  async function inspect(file: File) {
+  const request = useRef(0);
+  async function inspect(read: () => Promise<string>, label: string) {
+    const token = ++request.current;
     try {
-      const project = parseProject(await file.text());
+      const project = parseProject(await read());
+      if (token !== request.current) return;
       if (!project) throw new Error();
       setReview(lessonEvidence(project));
-      setSource(file.name);
+      setSource(label);
       setError('');
     } catch {
-      setError('无法读取这个工程。请使用 RustGIS 导出的有效工程文件。');
+      if (token === request.current) setError('无法读取这个工程。请使用 RustGIS 导出的有效工程文件。');
     }
   }
   return <>
+    <p>先检查待复核工程，找出交付中缺少的成果，再与完整工程对照。</p>
+    <div className="study-controls">
+      {[{ file: 'aed-review-exercise.rgis', label: '待复核工程' }, { file: 'aed-review-complete.rgis', label: '完整对照工程' }].map(({ file, label }) =>
+        <div key={file}><button className="button compact" onClick={() => void inspect(async () => {
+          const response = await fetch('/data/' + file);
+          if (!response.ok) throw new Error();
+          return response.text();
+        }, label)}>{label}</button> <a href={'/data/' + file} download>下载工程</a>{' · '}
+          <a href={'/rustgis/index.html?lang=zh&webgl&project=' + encodeURIComponent(new URL('/data/' + file, location.origin).href)}
+            target="_blank" rel="noreferrer">在 RustGIS 打开</a></div>)}
+    </div>
+    <p>校园数据 © OpenStreetMap 贡献者。AED 点为教学假设。需要查看图层或参数时，可直接在 RustGIS 中打开对应工程。</p>
     <p>复核来源 · {source}</p>
     <label className="study-controls">读取同学导出的 RustGIS 工程
       <input type="file" onChange={event => {
         const file = event.currentTarget.files?.[0];
         event.currentTarget.value = '';
-        if (file) void inspect(file);
+        if (file) void inspect(() => file.text(), file.name);
       }} />
     </label>
     {error && <p role="alert">{error}</p>}
@@ -240,6 +313,78 @@ function ProjectReview() {
     <WrittenReview prompt="交付说明。记录数据来源、操作参数与结论适用范围。"
       criteria="写明教学 AED 与校园步道来源，说明以 300 米直线距离裁剪，并说明步行可达性仍需路网与通行条件。" />
   </>;
+}
+
+function NumericReview({ fields }: { fields: [string, number, string][] }) {
+  const [values, setValues] = useState<string[]>([]);
+  const [checked, setChecked] = useState(false);
+  return <div className="study-answer">
+    {fields.map(([label], index) => <label key={label}>{label} <input type="number" step="any"
+      value={values[index] ?? ''} onChange={event => {
+        const next = [...values]; next[index] = event.target.value; setValues(next); setChecked(false);
+      }} /></label>)}
+    <button className="button compact" disabled={!fields.every((_, i) => values[i]?.trim())} onClick={() => setChecked(true)}>核对计算</button>
+    {checked && <ul aria-live="polite">{fields.map(([label, target, hint], i) =>
+      <li key={label}>{label} · {Math.abs(Number(values[i]) - target) < 0.0005 ? '正确' : hint}</li>)}</ul>}
+  </div>;
+}
+
+function NetworkPractice() {
+  const [closed, setClosed] = useState(false);
+  return <section className="study-state">
+    <h3>道路关闭后怎样绕行？</h3>
+    <p>A 到 D 的直线距离为 50 米。B、C 是两个可经过的路口，图中数字表示实际通行距离。C 到 D 的道路有弯折。</p>
+    <label><input type="checkbox" checked={closed} onChange={event => setClosed(event.target.checked)} /> 关闭 B 到 D</label>
+    <Sketch title={closed ? 'B 到 D 已关闭，可走 A 到 C 到 D' : '两条路线，经过 B 或经过 C'}>
+      <path d="M80 180H240M80 180V60M80 60L119 39L170 31L240 60" fill="none" stroke="#5c7061" strokeWidth="3" />
+      <path d="M240 180V60" fill="none" stroke={closed ? '#9b4837' : '#5c7061'} strokeWidth="3" strokeDasharray={closed ? '6 5' : undefined} />
+      <path d="M80 180L240 60" fill="none" stroke="#909a94" strokeDasharray="3 6" />
+      <text x="63" y="202">A</text><text x="244" y="202">B</text><text x="63" y="58">C</text><text x="249" y="58">D</text>
+      <text x="133" y="203">40 m</text><text x="35" y="125">30 m</text><text x="147" y="24">60 m</text>
+      <text x="251" y="127">{closed ? '关闭' : '30 m'}</text>
+    </Sketch>
+    <p>可走路线 · {closed ? 'A → C → D（30 + 60 米）' : 'A → B → D（40 + 30 米），或 A → C → D（30 + 60 米）'}</p>
+    <NumericReview key={String(closed)} fields={[[ '当前最短步行距离（米）', closed ? 90 : 70, '只使用开放道路，把每一段的长度相加。' ]]} />
+  </section>;
+}
+
+export function ClipReview() {
+  const [sample, setSample] = useState<ReturnType<typeof pathsInBuffer>['features'][number] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [showResult, setShowResult] = useState(false);
+  useEffect(() => {
+    let active = true;
+    loadCampus().then(campus => {
+      const segment = pathsInBuffer(campus).features.find(item => {
+        const [start, end] = item.geometry.coordinates;
+        const [a, b] = item.properties.original;
+        return Math.hypot(start[0] - a[0], start[1] - a[1]) > 1e-8 || Math.hypot(end[0] - b[0], end[1] - b[1]) > 1e-8;
+      });
+      if (!active) return;
+      if (segment) setSample(segment);
+      else setFailed(true);
+    }).catch(() => { if (active) setFailed(true); });
+    return () => { active = false; };
+  }, []);
+  if (!sample) return <p>{failed ? '无法载入跨边界步道，请刷新重试。' : '正在加载核查步道…'}</p>;
+  const xScale = 111195 * Math.cos(CENTER[1] * Math.PI / 180);
+  const metres = ([x, y]: number[]) => [(x-CENTER[0])*xScale, (y-CENTER[1])*111195];
+  const original = sample.properties.original.map(metres);
+  const scale = Math.min(0.23, 315 / Math.max(1, ...original.map(([x]) => Math.abs(x))) / 2, 190 / Math.max(1, ...original.map(([, y]) => Math.abs(y))) / 2);
+  const polyline = (points: number[][]) => points.map(([x,y]) => `${180 + x*scale},${120 - y*scale}`).join(' ');
+  return <section className="study-state">
+    <h2>核查一段跨边界的校园步道</h2>
+    <p>{sample.properties.name || '校园步道'} · 灰线为原始线段，虚线为以教学 AED 为中心的 300 米边界。</p>
+    <label><input type="checkbox" checked={showResult} onChange={event => setShowResult(event.target.checked)} /> 叠加边界内线段</label>
+    <Sketch title={showResult ? '绿色部分保留，灰线延伸出边界' : '原始步道线段与缓冲边界'}>
+      <circle cx="180" cy="120" r={300*scale} fill="#e6eee4" stroke="#4b7560" strokeDasharray="5 5" />
+      <circle cx="180" cy="120" r="3" fill="#a34930" />
+      <polyline points={polyline(original)} fill="none" stroke="#737b77" strokeWidth="4" />
+      {showResult && <polyline points={polyline(sample.geometry.coordinates.map(metres))} fill="none" stroke="#24704b" strokeWidth="6" />}
+    </Sketch>
+    <Answer prompt="这段步道里，裁剪保留了哪一部分？" options={['缓冲边界内的线段', '只要碰到边界就保留整条线', '缓冲边界外的线段']} correct={0}
+      explanation="可打开叠加结果核对。此网页图用于示意，实操成果以 RustGIS 的 Clip 输出为准。" />
+  </section>;
 }
 
 export function CourseTask({id}: {id:string}) {

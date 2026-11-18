@@ -14,14 +14,14 @@ function collection(features: unknown[]): RawCollection {
 }
 
 /** Segments of every campus path that fall inside the AED radius, in WGS84. */
-function pathsInBuffer(campus: Campus): FeatureCollection<LineString> {
+export function pathsInBuffer(campus: Campus): FeatureCollection<LineString, { original: Position[]; name: string }> {
   const yMetres = 111195;
   const xMetres = yMetres * Math.cos(CENTER[1] * Math.PI / 180);
-  const segments: FeatureCollection<LineString> = { type: 'FeatureCollection', features: [] };
+  const segments: FeatureCollection<LineString, { original: Position[]; name: string }> = { type: 'FeatureCollection', features: [] };
   const pointAt = (start: Position, end: Position, t: number) => [
     start[0] + (end[0] - start[0]) * t, start[1] + (end[1] - start[1]) * t,
   ] as Position;
-  for (const { geometry } of campus.features) {
+  for (const { geometry, properties } of campus.features) {
     if (geometry.type !== 'LineString') continue;
     for (let i = 1; i < geometry.coordinates.length; i++) {
       const start = geometry.coordinates[i - 1], end = geometry.coordinates[i];
@@ -38,7 +38,7 @@ function pathsInBuffer(campus: Campus): FeatureCollection<LineString> {
       segments.features.push({
         type: 'Feature',
         id: `clip-${segments.features.length + 1}`,
-        properties: {},
+        properties: { original: [start, end], name: properties.name },
         geometry: { type: 'LineString', coordinates: [pointAt(start, end, enter), pointAt(start, end, leave)] },
       });
     }

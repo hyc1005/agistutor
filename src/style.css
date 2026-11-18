@@ -672,3 +672,7 @@ fieldset.study-controls { border:1px solid var(--line); border-radius:8px; paddi
 @media (min-width:920px) { .curriculum-home .case-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 .study-answer textarea { display:block; width:100%; margin:6px 0; font:inherit; }
 .course-topics .course-unit-details + .course-unit-details { margin-top:10px; }
+
+.image-region { position:absolute; transform:translate(-50%,-50%); border:1px solid white; border-radius:5px; padding:1px 4px; background:#14241fdc; color:white; cursor:pointer; }
+.image-region[aria-pressed=true] { background:#f9df7c; color:#17281e; border-color:#17281e; }
+.crop-frame span { pointer-events:none; }

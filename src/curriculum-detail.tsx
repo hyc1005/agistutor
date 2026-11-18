@@ -1,4 +1,4 @@
-import { Answer, CourseTask, WrittenReview } from './course-task';
+import { Answer, ClipReview, CourseTask, WrittenReview } from './course-task';
 import { STAGE_META, courseAction, courseById } from './curriculum';
 import { courseUnits } from './course-plan';
 
@@ -57,6 +57,12 @@ const explanations: Record<string, { title: string; body: string }[]> = {
   ],
 };
 
+const relatedPractice: Record<string, [string, string]> = {
+  programming: ['development', '到 GIS 设计与开发体验查询流程'],
+  structures: ['web3d', '到三维／网络 GIS 比较路线'],
+  '3s': ['remote', '到遥感原理与图像处理体验影像判读'],
+};
+
 export default function CurriculumDetail({ id }: { id: string }) {
   const course = courseById(id);
   if (!course) {
@@ -91,6 +97,9 @@ export default function CurriculumDetail({ id }: { id: string }) {
         {id === 'analysis' && <Answer key={id} prompt="先预测。裁剪后的步道能支持哪一句结论？"
           options={['保留的步道位于 AED 的 300 米直线缓冲范围内', '沿路步行 300 米一定能到达所有保留下来的步道']}
           correct={0} explanation="步行距离还要考虑路网连接、入口与通行条件。进入案例用 Buffer 和 Clip 核对。" />}
+        {id === 'analysis' && <ClipReview />}
+        {id === 'gis' && <WrittenReview prompt="在建筑案例中，用地图点选和按名称查询核对同一栋建筑，再记录两栋建筑的占地与单位。"
+          criteria="用地图标注与属性表的 name 栏确认同一对象。面积读自原生计算结果 area_km2，换算成平方米时乘以 1,000,000；比较必须使用同一单位。" />}
         {(explanations[id] || courseUnits[id]) && <section className="course-topics">
           <h2>课程讲解与练习</h2>
           {explanations[id]?.map(section => <article key={section.title}><h3>{section.title}</h3><p>{section.body}</p></article>)}
@@ -117,6 +126,7 @@ export default function CurriculumDetail({ id }: { id: string }) {
         <h2 id={action.status === "课程介绍" ? "course-task" : undefined} tabIndex={-1}>学习目标</h2>
         <ul className="goal-list">{course.goals.slice(0, 3).map((goal) => <li key={goal}>{goal}</li>)}</ul>
 
+        {relatedPractice[id] && <p>这门课提供课程介绍。<a href={`#/curriculum/${relatedPractice[id][0]}`}>{relatedPractice[id][1]} →</a></p>}
         <h2>建议先修</h2>
         {prerequisites.length
           ? <ul className="prereq-list">{prerequisites.map((item) => <li key={item.id}>

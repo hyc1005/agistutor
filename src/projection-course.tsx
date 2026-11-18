@@ -1,3 +1,4 @@
+import { Answer, WrittenReview } from './course-task';
 import { useEffect, useState } from 'react';
 import { geoAzimuthalEqualArea, geoConicEqualArea, geoEqualEarth, geoGraticule10, geoMercator, geoOrthographic, geoPath, geoStereographic, type GeoProjection } from 'd3-geo';
 import { geoGuyou } from 'd3-geo-projection';
@@ -66,6 +67,13 @@ export default function ProjectionCourse() {
         <p aria-live="polite">{example === 'mercator' ? '观察北方的格陵兰，再看看赤道附近的非洲。切换到等面积投影，哪一块看起来变小了？' : '非洲的实际面积约为格陵兰的 14 倍。等面积投影保留面积比例，墨卡托投影会放大高纬度地区。'}</p>
         <a href="#/projection/lab">进入 RustGIS 练习 →</a>
       </div>
+    </section>
+    <section aria-label="为地图用途选择投影">
+      <Answer prompt="如果要比较非洲与格陵兰的面积，该选哪一种投影？" options={['墨卡托', 'Equal Earth 等面积']} correct={1}
+        explanation="两张图中的相对大小不同。面积比较需要保留面积比例。" />
+      <Answer prompt="如果要保留局部角度，用哪一种？" options={['墨卡托', 'Equal Earth 等面积']} correct={0}
+        explanation="墨卡托是等角投影。考虑用途时也要说明它会放大高纬度地区的面积。" />
+      <WrittenReview prompt="写下一项选择，并用地图中的非洲和格陵兰说明理由。" criteria="同时写明用途、投影和你在图上看到的变化。" />
     </section>
     <section aria-labelledby="projection-theory"><h2 id="projection-theory">课程讲解</h2>
       <div className="projection-chapters">
