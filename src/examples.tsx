@@ -78,7 +78,7 @@ export default function ExamplesPage() {
           <h2>{project.title}</h2>
           <p className="example-subtitle">{project.subtitle}</p>
           <p>{project.description}</p>
-          <p className="example-disclaimer">外部项目：不由 AGISTutor 制作，也不作为 AGISTutor 课程使用。</p>
+          <p className="example-observation"><strong>打开后观察</strong> · 先从《山海经》中的一个地点入手，看看它怎样与地图上的标记对应。再比较从文本与地图出发，分别能找到什么。</p><p className="example-disclaimer">外部项目：不由 AGISTutor 制作，也不作为 AGISTutor 课程使用。</p>
           <a className="button" href={project.href} target="_blank" rel="noopener noreferrer">查看 GitHub 仓库 ↗</a>
         </div>
       </li>)}

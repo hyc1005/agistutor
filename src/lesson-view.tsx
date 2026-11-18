@@ -54,8 +54,9 @@ export function LessonView({
         </li>)}
       </ol>
       <div className="lesson-grid">
+        {scene.question && <p className="scene-question scene-question-mobile"><strong>{scene.question}</strong></p>}
         <section className="scene-panel map-sheet" aria-label="场景地图">
-          <div className="sheet-caption"><b>图 01</b> {caption}</div>
+          <div className="sheet-caption">{caption}</div>
           <SceneMap
             layers={layers} scene={scene} camera={camera} variant={variant}
             padding={padding} bottomInset={bottomInset} legend={legend(safeIndex)}
@@ -71,7 +72,7 @@ export function LessonView({
         <aside className="scene-notes">
           <h2>{scene.title}</h2>
           <p>{scene.body}</p>
-          {scene.question && <p className="scene-question"><strong>{scene.question}</strong></p>}
+          {scene.question && <p className="scene-question scene-question-desktop"><strong>{scene.question}</strong></p>}
           {scene.observation && <div className="scene-observation"><h3>{observationLabel}</h3><p>{scene.observation}</p></div>}
           {entry && <button className="button primary" disabled={entry.disabled} onClick={entry.onClick}>{entry.label}</button>}
           {note && <div className="scene-note">{note}</div>}

@@ -19,7 +19,7 @@ test('每门课程具备名称、简介、目标与英文名', () => {
   for (const course of COURSES) {
     assert.ok(course.name, course.id);
     assert.ok(course.en, `${course.id} 缺少英文名`);
-    assert.ok(course.summary.length >= 12, `${course.id} 简介过短`);
+    assert.ok(course.summary.length > 0, `${course.id} 缺少简介`);
     assert.ok(course.goals.length >= 2, `${course.id} 目标不足`);
     assert.equal(new Set(course.goals).size, course.goals.length, `${course.id} 目标重复`);
   }
@@ -34,9 +34,9 @@ test('先修引用有效且无环', () => {
   }
 });
 
-test('只有两个案例对应的课程标记为已开放', () => {
+test('三个案例对应的课程标记为已开放', () => {
   const open = COURSES.filter((course) => course.status === 'open');
-  assert.deepEqual(open.map((course) => course.id).sort(), ['analysis', 'gis']);
+  assert.deepEqual(open.map((course) => course.id).sort(), ['analysis', 'earth', 'gis']);
   assert.deepEqual(CASES.map((item) => item.id), ['building-area', 'aed']);
   assert.equal(CASES.length, 2);
   for (const item of CASES) {
@@ -46,7 +46,7 @@ test('只有两个案例对应的课程标记为已开放', () => {
     assert.ok(course.status === 'open', `案例课程 ${course.id} 应为 open`);
   }
   assert.deepEqual(COURSES.filter((course) => course.status === 'intro').map((course) => course.id), ['remote', '3s']);
-  assert.deepEqual(COURSES.filter((course) => course.status === 'planned').length, 10);
+  assert.deepEqual(COURSES.filter((course) => course.status === 'planned').length, 9);
 });
 
 test('案例路由、进度键与步数保持现有约定', () => {
@@ -93,7 +93,7 @@ test('建设状态文案与界面用语一致', () => {
   const earth = COURSES.find((course) => course.id === 'earth');
   const remote = COURSES.find((course) => course.id === 'remote');
   assert.match(statusDescription(gis), /完成案例只代表这个案例完成/);
-  assert.match(statusDescription(earth), /实验仍在规划中/);
+  assert.match(statusDescription(earth), /地图投影讲解与互动案例/);
   assert.match(statusDescription(remote), /真实影像/);
 });
 

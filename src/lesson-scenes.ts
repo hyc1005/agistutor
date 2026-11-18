@@ -172,7 +172,7 @@ export function buildLesson(lesson: BuiltinLesson, campus: Campus): BuiltinDefin
       id: 'layers', label: '图层', title: '认出点、线、面',
       body: '红点是教学假设的 AED 位置，灰线是步道，灰绿色的面是建筑轮廓。它们分属三个图层，能各自显示或隐藏。',
       observation: '取消勾选「面 · 建筑」，观察步道和 AED 是否还在，再把建筑显示出来。实操时，RustGIS 左侧图层列表的方框也这样用。',
-      map: { bounds: scaleBounds(base, 2 ** -0.6), layers: layersFor({ buildings: true, paths: true, aed: true }) },
+      map: { bounds: scaleBounds(base, 2 ** 0.08), layers: layersFor({ buildings: true, paths: true, aed: true }) },
       transition: 'smooth',
     },
     {

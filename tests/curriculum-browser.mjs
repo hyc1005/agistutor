@@ -14,6 +14,22 @@ try {
   await expect(page.locator('.route-node')).toHaveCount(14);
   await expect(page.locator('.route-graph')).toBeVisible();
 
+  const analysis = page.locator('.route-node[href="#/curriculum/analysis"]');
+  const prerequisites = await analysis.getAttribute('aria-label');
+  await analysis.hover();
+  const related = page.locator('.route-node[data-related=true]');
+  expect(await related.count()).toBeGreaterThan(2);
+  for (const title of await related.locator('strong').allTextContents()) {
+    expect(prerequisites).toContain(title);
+  }
+  await page.locator('h1').hover();
+  await analysis.focus();
+  expect(await related.count()).toBeGreaterThan(2);
+  await page.locator('.route-node[href="#/curriculum/earth"]').focus();
+  await expect(related).toHaveCount(1);
+  await expect(page.locator('.curriculum-home a[href="#/projection"]')).toHaveCount(1);
+  await expect(page.locator('.case-card')).toHaveCount(2);
+
   // The graph paints stage bands first, edges above them, nodes above edges.
   await page.locator('.route-graph').scrollIntoViewIfNeeded();
   const stacking = await page.evaluate(() => {
@@ -69,9 +85,41 @@ try {
 
   await page.goto(`${base}/#/curriculum/earth`);
   await expect(page.locator('.detail-head h1')).toHaveText('地球科学概论');
-  await expect(page.locator('.detail-unavailable')).toHaveText('实验尚未开放');
-  await expect(page.getByRole('link', { name: '开始案例', exact: true })).toHaveCount(0);
-  await expect(page.locator('.detail-side')).toContainText('实验仍在规划中');
+  await page.getByRole('link', { name: '开始学习' }).click();
+  await expect(page.locator('.projection-chapters details')).toHaveCount(2);
+  await page.getByRole('button', { name: /地球表面接近球面/ }).click();
+  await expect(page.locator('.illustration-pair figure')).toHaveCount(2);
+  await page.getByRole('button', { name: /不可避免地改变/ }).click();
+  await expect(page.locator('.projection-illustration')).toHaveClass(/distortion/);
+  await page.locator('.projection-chapters summary').nth(1).click();
+  await page.getByRole('button', { name: '等面积投影', exact: true }).click();
+  await expect(page.locator('.projection-demo select option')).toHaveCount(6);
+  await page.getByRole('button', { name: '等角投影', exact: true }).click();
+  await expect(page.locator('.projection-demo select optgroup')).toHaveCount(2);
+  await page.locator('.projection-demo select').selectOption('guyou');
+  await expect(page.locator('.projection-demo svg')).toHaveAttribute('aria-label', /居尤/);
+  await expect(page.locator('.projection-practice .projection-map path').first()).toBeVisible();
+  const before = await page.locator('.projection-practice .projection-map path').first().getAttribute('d');
+  await page.getByRole('button', { name: 'Equal Earth 等面积投影' }).click();
+  assert.notEqual(await page.locator('.projection-practice .projection-map path').first().getAttribute('d'), before);
+  await expect(page.getByRole('heading', { name: '格陵兰真的和非洲一样大吗？' })).toBeVisible();
+  await page.getByRole('link', { name: '进入 RustGIS 练习 →' }).click();
+  await page.getByRole('button', { name: /找到坐标系并更换投影/ }).click();
+  await expect(page.locator('.task-card h1')).toHaveText('找到坐标系并更换投影', { timeout: 120000 });
+  await expect(page.locator('.lab-loading')).toHaveCount(0, { timeout: 120000 });
+  await expect(page.locator('.task-card')).toContainText('完成后自行确认');
+  await page.getByRole('button', { name: '查看操作提示' }).click();
+  await expect(page.locator('.task-card')).toContainText('Equal Earth 等积投影');
+
+  await page.goto(`${base}/#/curriculum/survey`);
+  await expect(page.getByRole('button', {name:'计算两站高程'})).toBeVisible();
+  await page.getByRole('button', {name:'计算两站高程'}).click();
+  await expect(page.locator('#course-task')).toBeFocused();
+  await page.goto(`${base}/#/curriculum/remote`);
+  await page.getByRole('button', {name:'假彩色 4/3/2'}).click();
+  await expect(page.locator('.crop-frame img')).toHaveAttribute('src', /false-colour/);
+  await page.getByText('核对我的解释', {exact:true}).click();
+  await expect(page.getByRole('cell',{name:'4 近红外'})).toBeVisible();
 
   await page.goto(`${base}/#/curriculum/not-a-course`);
   await expect(page.locator('.detail-missing h1')).toHaveText('没有找到这门课程');
@@ -145,10 +193,49 @@ try {
     await mobile.getByRole('button', { name: '列表', exact: true }).click();
     await expect(mobile.locator('.route-list')).toBeVisible();
 
+    const filters = mobile.getByLabel('按设备筛选');
+    await filters.selectOption('mobile');
+    await expect(mobile.locator('.route-item a[href="#/curriculum/remote"]')).toBeVisible();
+    await expect(mobile.locator('.route-item a[href="#/curriculum/cartography"]')).toHaveCount(0);
+    await filters.selectOption('desktop');
+    await expect(mobile.locator('.route-item a[href="#/curriculum/cartography"]')).toBeVisible();
+    await expect(mobile.locator('.route-item a[href="#/curriculum/survey"]')).toHaveCount(0);
+    await filters.selectOption('all');
     await mobile.locator('.route-item').filter({ hasText: '地理信息系统原理' }).getByRole('link').first().click();
     await expect(mobile).toHaveURL(/#\/curriculum\/gis$/);
     await expect(mobile.locator('.detail-head h1')).toHaveText('地理信息系统原理');
     await expect(mobile.getByRole('link', { name: '开始案例', exact: true })).toBeVisible();
+
+    await mobile.goto(`${base}/#/curriculum/database`);
+    await mobile.getByLabel('只选 B', { exact: true }).check();
+    await mobile.getByRole('button', { name: '检查答案', exact: true }).first().click();
+    await expect(mobile.getByText(/再试一次。B 的优先级不符/)).toBeVisible();
+    await mobile.getByRole('button', { name: '运行 AND／OR 筛选' }).click();
+    await expect(mobile.getByText('结果 ID：A', { exact: true })).toBeVisible();
+    await mobile.getByRole('button', { name: 'OR 满足其一' }).click();
+    await expect(mobile.getByText('结果 ID：A、B、C', { exact: true })).toBeVisible();
+    const wrong = mobile.getByLabel(/site-1 · 西入口/);
+    await wrong.check();
+    await mobile.getByRole('button', { name: '核对设施 ID' }).click();
+    await expect(mobile.getByText(/数量正确，但设施 ID 不匹配/)).toBeVisible();
+    await wrong.uncheck();
+    await mobile.getByLabel(/site-2 · 观景平台/).check();
+    await mobile.getByRole('button', { name: '核对设施 ID' }).click();
+    await expect(mobile.getByText(/对象核对通过/)).toBeVisible();
+    await mobile.screenshot({ path: '.verification/inspection-study-mobile.png', fullPage: true });
+
+    await mobile.goto(`${base}/#/curriculum/remote`);
+    const frame = mobile.locator('.crop-frame span');
+    const frameOffset = () => frame.evaluate(node => [node.offsetLeft, node.offsetTop, node.offsetWidth, node.offsetHeight]);
+    const beforeFrame = await frameOffset();
+    await mobile.getByRole('button', { name: '假彩色 4/3/2' }).click();
+    expect(await frameOffset()).toEqual(beforeFrame);
+    await expect(mobile.locator('.band-key')).toContainText('R 近红外 4');
+    const missing = mobile.getByRole('group', { name: /黑色斜纹/ });
+    await missing.getByLabel('标为缺失并跳过').check();
+    await missing.getByRole('button', { name: '检查答案' }).click();
+    await expect(missing.getByRole('status')).toContainText('答对了');
+    await mobile.screenshot({ path: '.verification/landsat-study-mobile.png', fullPage: true });
 
     await mobile.goto(`${base}/#/learn/building-area`);
     await expect(mobile.locator('.page-desktop-hint')).toBeVisible();

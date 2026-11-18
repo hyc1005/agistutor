@@ -77,12 +77,12 @@ export const COURSES: readonly CurriculumCourse[] = [
     name: '地球科学概论',
     en: 'Earth Science',
     stage: '基础',
-    summary: '从地球系统出发，认识地表过程与空间尺度，并理解地图投影为什么会变形。',
-    goals: ['说明球面地球与平面地图之间的投影关系', '比较等面积与保角投影在面积、形状上的取舍', '结合具体地区解释投影选择对读图的影响'],
+    summary: '地图投影为什么会变形',
+    goals: ['说明球面地球与平面地图之间的投影关系', '比较等面积与等角投影在面积、形状上的取舍', '结合具体地区解释投影选择对读图的影响'],
     prerequisites: [],
-    status: 'planned',
+    status: 'open',
     caseIds: [],
-    note: '投影形变实验仍在规划中；先通过阅读建立概念，实验开放后再进入操作。',
+    note: '提供地图投影讲解与互动案例。',
   },
   {
     id: 'survey',
@@ -171,7 +171,7 @@ export const COURSES: readonly CurriculumCourse[] = [
     prerequisites: ['earth', 'programming'],
     status: 'intro',
     caseIds: [],
-    note: '真实影像与 RustGIS 支持确认后再设计实验；当前仅提供课程介绍。',
+    note: '使用同一景真实影像比较波段，另有桌面 RustGIS 复现。',
   },
   {
     id: 'analysis',
@@ -254,6 +254,7 @@ export function statusLabel(status: CourseStatus) {
 }
 
 export function statusDescription(course: CurriculumCourse) {
+  if (course.id === 'earth') return '提供地图投影讲解与互动案例。完成案例不代表修完整门课程。';
   if (course.status === 'open') {
     const count = casesForCourse(course.id).length;
     return `已关联 ${count} 个可直接学习的案例。完成案例只代表这个案例完成，不代表修完整门课程。`;
@@ -262,7 +263,7 @@ export function statusDescription(course: CurriculumCourse) {
   return course.note ?? '课程介绍已提供；实验仍在规划中，暂不提供开始入口。';
 }
 
-export type CaseProgress = { page: 'learn' | 'lab'; scene: number; step: number };
+export type CaseProgress = { page: 'learn' | 'lab'; scene: number; step: number; updatedAt?: number };
 export type CasePhase = 'not-started' | 'in-progress' | 'done';
 
 export function casePhase(progress: CaseProgress | null, item: CurriculumCase): CasePhase {
@@ -293,7 +294,7 @@ export function readCaseProgress(item: CurriculumCase): CaseProgress | null {
     if ((value?.page === 'learn' || value?.page === 'lab')
       && Number.isInteger(value.scene) && value.scene >= 0 && value.scene < item.scenes
       && Number.isInteger(value.step) && value.step >= 0 && value.step <= item.labSteps) {
-      return value as CaseProgress;
+      return { page: value.page, scene: value.scene, step: value.step, updatedAt: Number.isFinite(value.updatedAt) ? value.updatedAt : undefined };
     }
   } catch { /* Unreadable progress starts the card as not started. */ }
   return null;
@@ -322,4 +323,16 @@ export function prerequisiteProblems(courses: readonly CurriculumCourse[] = COUR
   };
   for (const course of courses) visit(course.id, []);
   return problems;
+}
+
+const tasks: Record<string,string> = {remote:'比较同一片农田',survey:'计算两站高程',gnss:'确定候选位置',database:'筛选巡检设施',development:'设计设施查询流程',web3d:'辨认坡向',software:'复查校园分析成果'};
+export function courseAction(course: CurriculumCourse) {
+  const item = casesForCourse(course.id)[0];
+  if (item) {
+    const progress = readCaseProgress(item);
+    return {label:caseActionLabel(progress,item), href:caseHref(progress,item), device:'手机可读讲解 · 电脑实操', status:statusLabel(course.status)};
+  }
+  if (course.id === 'earth') return {label:'开始学习',href:'#/projection',device:'手机与电脑均可比较投影',status:'案例已开放'};
+  if (course.id === 'cartography') return {label:'进入试用练习',href:'#/cartography/lab',device:'校园符号与布局 · 电脑实操',status:'可试用'};
+  return {label:tasks[course.id] || '阅读课程目标',href:'',device:['database', 'remote', 'software'].includes(course.id) ? '手机可自练 · 电脑可用 RustGIS' : '手机与电脑均可阅读',status:tasks[course.id] ? '可自练' : '课程介绍'};
 }

@@ -95,8 +95,8 @@ try {
 
   // 首页状态与语言/主题切换
   await page.goto(`${base}/#/`, { waitUntil: 'networkidle' });
-  await expect(page.locator('.case-card').nth(0)).toContainText('学习中');
-  await expect(page.locator('.case-card').nth(1)).toContainText('学习中');
+  await expect(page.locator('.case-card').filter({ hasText: '校园建筑占地面积' })).toContainText('学习中');
+  await expect(page.locator('.case-card').filter({ hasText: '校园 AED 覆盖分析' })).toContainText('学习中');
   await page.screenshot({ path: '.verification/home-progress.png' });
 } catch (problem) {
   errors.push(`script: ${problem instanceof Error ? problem.message.split('\n').slice(0, 3).join(' | ') : String(problem)}`);

@@ -10,13 +10,13 @@
 
 ## 中文
 
-AGISTutor 是一个纯前端的 GIS 教学台。学习首页把 14 门课程组织成从基础到综合实践的专业路线，目前开放两个可以动手的案例，其余课程可以先读介绍；教师也能用四步编辑器创建自己的课程。「课程范例」收录外部 GIS 应用，作为课程之外的参考。讲解里的场景地图由 MapLibre 渲染，实操中的 GIS 操作在嵌入的 RustGIS 里完成。课程、工程与学习进度保存在本机浏览器，不需要后端，也不需要账号。
+AGISTutor 是一个纯前端的 GIS 教学台。学习首页把 14 门课程组织成从基础到综合实践的专业路线，目前开放三个可以体验的案例，其余课程可以先读介绍；教师也能用四步编辑器创建自己的课程。「课程范例」收录外部 GIS 应用，作为课程之外的参考。讲解里的场景地图由 MapLibre 渲染，实操中的 GIS 操作在嵌入的 RustGIS 里完成。课程、工程与学习进度保存在本机浏览器，不需要后端，也不需要账号。
 
-当前状态：本地原型，尚未部署。课程路线已就位，但只有两个案例开放；存储格式和界面仍可能调整。
+当前状态：本地原型，尚未部署。课程路线已就位，目前三个案例开放；存储格式和界面仍可能调整。
 
-内容分成四层：**14 门专业课程**（路线与介绍）、**2 个课程内案例**（可学习、可检查）、**自定义课程**（教师用编辑器创建）和**外部 GIS 应用范例**（仅供参观的参考项目）。
+内容分成四层：**14 门专业课程**（路线与介绍）、**3 个课程内案例**（可学习、可互动）、**自定义课程**（教师用编辑器创建）和**外部 GIS 应用范例**（仅供参观的参考项目）。
 
-手机可以阅读课程路线、详情和讲解；RustGIS 操作台面向桌面端，相关入口与直接访问会给出提示，不把手机端实操适配作为目标。首批新实践（投影比较、认识校园图层、校园专题地图）仍在评估，未标记为开放。
+手机可以阅读课程路线、详情和讲解；RustGIS 操作台面向桌面端，相关入口与直接访问会给出提示，不把手机端实操适配作为目标。投影比较已开放，认识校园图层与校园专题地图仍在评估。
 
 ### 这个项目服务谁
 
@@ -26,14 +26,15 @@ AGISTutor 是一个纯前端的 GIS 教学台。学习首页把 14 门课程组�
 
 它不适合这些用途：替代桌面 GIS 做生产制图；多人在线课堂与成绩管理；处理大数据量图层；完整的 SQL 教学环境。这里只覆盖入门教学需要的范围。
 
-### 课程路线：14 门课，两个已开放案例
+### 课程路线：14 门课，三个已开放案例
 
 学习首页按 **基础（5）→ 核心（4）→ 拓展（3）→ 实战（2）** 组织课程。桌面默认显示先修关系图，也可以切换成列表；手机默认列表，同样能切换。关系只作建议，不限制阅读介绍或进入已开放案例。
 
-点击课程进入详情（形如 `#/curriculum/gis`）：学习目标、建议先修、建设状态和关联案例。标记为“规划中”或“仅介绍”的课程可以阅读，但没有开始按钮；只有下面两个案例可以直接进入。
+点击课程进入详情（形如 `#/curriculum/gis`）：学习目标、建议先修、建设状态和关联案例。标记为“规划中”或“仅介绍”的课程可以阅读，但没有开始按钮；下面三个案例可以直接进入。
 
 | 案例 | 所属课程 | 讲解 | 实操 | 学生实际做什么 |
 | --- | --- | --- | --- | --- |
+| 地图为什么会变形？ | 地球科学概论 | 3 节 | 互动比较 | 对比墨卡托和等面积投影 |
 | 校园建筑占地面积 | 地理信息系统原理 | 3 | 3 | 用属性条件选出两栋建筑、计算几何面积、在属性表里比较占地 |
 | 校园 AED 覆盖分析 | GIS 空间分析 | 4 | 4 | 打开图层、做 300 米缓冲区、裁剪步道、复盘“覆盖范围”和“步行可达”的区别 |
 
@@ -59,7 +60,7 @@ AGISTutor 是一个纯前端的 GIS 教学台。学习首页把 14 门课程组�
 - **课程配置**：课程标题、图层索引、讲解与关卡设置，保存课程时写入 `localStorage`；没有保存过的草稿不在其中。
 - **课程数据**：随课程保存的 GeoJSON 要素，和配置一起受 2 MiB 上限约束。
 - **关卡工程**：每个学生、每个关卡一份 RustGIS 工程快照，与课程分开保存。
-- **学习进度**：每个案例的步骤位置，单独键保存；两个案例互不影响。
+- **学习进度**：两个校园案例分别保存步骤位置；投影互动暂不保存进度。
 - **编辑草稿**：只存在当前页面内存，刷新即丢失。
 
 编辑器的“高级 JSON”面板用于查看和读回当前配置，它不是课程数据或学习进度的导出、备份工具。清理站点数据、换浏览器或使用隐私模式后，课程、工程和进度都可能无法找回；要保留课程，请自行保存原始 JSON 与 GeoJSON 文件。
@@ -138,13 +139,13 @@ npm run test:browser   # 需要先起 5183 服务；默认使用本机 Edge
 
 ## English
 
-AGISTutor is a browser-only teaching workbench for GIS. Its home page lays out 14 courses as a route from foundations to integrated practice; two hands-on cases are open now, and the other courses can be read while their labs are planned. Instructors can also build their own courses with a four-step editor, and a separate Examples page points to external GIS applications. Scene maps in explanations are rendered with MapLibre; hands-on GIS work runs inside an embedded RustGIS build. Courses, projects and progress stay in the local browser. No backend, no account.
+AGISTutor is a browser-only teaching workbench for GIS. Its home page lays out 14 courses as a route from foundations to integrated practice; three interactive cases are open now, and the other courses can be read while their labs are planned. Instructors can also build their own courses with a four-step editor, and a separate Examples page points to external GIS applications. Scene maps in explanations are rendered with MapLibre; hands-on GIS work runs inside an embedded RustGIS build. Courses, projects and progress stay in the local browser. No backend, no account.
 
-Status: a local prototype, not deployed. The curriculum route is in place, but only two cases are open; storage formats and UI may still change.
+Status: a local prototype, not deployed. The curriculum route is in place, but three cases are open; storage formats and UI may still change.
 
-The content has four layers: **14 professional courses** (route and descriptions), **2 in-course cases** (learnable and checkable), **custom courses** (built by instructors in the editor), and **external GIS application examples** (reference projects only).
+The content has four layers: **14 professional courses** (route and descriptions), **3 in-course cases** (learnable and interactive), **custom courses** (built by instructors in the editor), and **external GIS application examples** (reference projects only).
 
-Phones can read the curriculum, course pages and lesson explanations. The RustGIS workbench is desktop-oriented: entry points and direct access show a notice, and mobile lab adaptation is not a goal. The first new practices (projection comparison, campus layers, thematic map) are still under evaluation and are not marked as open.
+Phones can read the curriculum, course pages and lesson explanations. The RustGIS workbench is desktop-oriented: entry points and direct access show a notice, and mobile lab adaptation is not a goal. Projection comparison is available; campus layers and thematic mapping remain under evaluation.
 
 ### Who it is for
 
@@ -154,14 +155,15 @@ Phones can read the curriculum, course pages and lesson explanations. The RustGI
 
 It is not meant to replace desktop GIS for production mapping, manage a multi-user classroom, process large datasets, or teach full SQL. The scope is introductory teaching.
 
-### The curriculum route: 14 courses, two open cases
+### The curriculum route: 14 courses, three open cases
 
 The home page groups courses into **Foundations (5) → Core (4) → Extension (3) → Practice (2)**. Desktop shows the prerequisite graph by default and can switch to a list; phones default to the list and can switch to the graph. Prerequisites are advisory: they never block reading a course or opening an open case.
 
-A course page (for example `#/curriculum/gis`) lists learning goals, suggested prerequisites, build status and linked cases. Courses marked “Planned” or “Introduction only” can be read but have no start button; only the two cases below open a lesson.
+A course page (for example `#/curriculum/gis`) lists learning goals, suggested prerequisites, build status and linked cases. Courses marked “Planned” or “Introduction only” can be read but have no start button; the three cases below open a lesson.
 
 | Case | Course | Scenes | Lab stages | What students actually do |
 | --- | --- | --- | --- | --- |
+| Why do maps distort? | Earth Science | 3 sections | Interactive comparison | Compare Mercator and equal-area projections |
 | Campus building footprints | GIS Fundamentals | 3 | 3 | Select two buildings by attribute, calculate geometry, compare footprint areas in the attribute table |
 | Campus AED coverage | Spatial Analysis | 4 | 4 | Inspect layers, build a 300 m buffer, clip paths to it, then discuss the difference between coverage and walkable distance |
 
@@ -187,7 +189,7 @@ A course (config plus data) is capped at 2 MiB. A saved course can be duplicated
 - **Course config** — title, layer index, scenes and stages, written to `localStorage` when a course is saved; unsaved drafts are not.
 - **Course data** — the GeoJSON features saved with the course, sharing the 2 MiB limit with the config.
 - **Stage projects** — one RustGIS project snapshot per student per stage, stored separately from the course.
-- **Progress** — the current step of each case, in its own key; the two cases are independent.
+- **Progress** — the two campus cases save steps independently; projection interaction progress is not saved yet.
 - **Editor draft** — memory only; refreshing loses it.
 
 The editor’s advanced JSON panel is for viewing and reading the current config, not for exporting or backing up course data or progress. Clearing site data, switching browsers or using private mode can lose all of these stores; keep the original JSON and GeoJSON files if you may need to restore a course.

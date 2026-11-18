@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import * as Collapsible from '@radix-ui/react-collapsible';
-import { ATTRIBUTION, BUILDINGS, LAYERS, buildingAreaEvidence, lessonEvidence, parseProject, seedProject, type BuiltinLesson, type Campus, type RustProject } from './campus';
+import { AED_PROJECT_KEY, ATTRIBUTION, BUILDINGS, LAYERS, buildingAreaEvidence, lessonEvidence, parseProject, seedProject, type BuiltinLesson, type Campus, type RustProject } from './campus';
 import { buildingAreaCopy, customQueryCopy, labCopy, type LabLanguage } from './lab-copy';
 import { stageMappingKey, type AttributeQuery, type StageMapping } from './custom-course';
 import { checkQuerySelection, type QueryCheck } from './query-check';
 
-const PROJECT_KEY = 'agistutor:uc-davis-central-v1:project';
+
 const PREFERENCES_KEY = 'agistutor:lab-preferences';
 
 function savedPreferences(): { language: LabLanguage; dark: boolean } {
@@ -43,6 +43,10 @@ type CustomLab = {
   task: { title: string; body: string; steps: string[] };
   query?: AttributeQuery & { layerName: string };
   mapping?: StageMapping;
+  successFeedback?: readonly string[];
+  startCollapsed?: boolean;
+  reviewLabel?: readonly [string, string];
+  checkStep?: (step: number, project: RustProject | null) => string | null;
   reset: () => void;
   resetStage?: () => void;
 };
@@ -52,7 +56,7 @@ type LabProps = ({ campus: Campus; custom?: undefined } | { campus?: undefined; 
 
 export default function Lab({ campus, custom, step, onAdvance, onReview, active = true, lesson = 'aed' }: LabProps) {
   const areaLesson = !custom && lesson === 'building-area';
-  const projectKey = custom?.projectKey ?? (areaLesson ? 'agistutor:building-area-v1:project' : PROJECT_KEY);
+  const projectKey = custom?.projectKey ?? (areaLesson ? 'agistutor:building-area-v1:project' : AED_PROJECT_KEY);
   const frame = useRef<HTMLIFrameElement>(null);
   const taskButton = useRef<HTMLButtonElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
@@ -67,10 +71,11 @@ export default function Lab({ campus, custom, step, onAdvance, onReview, active 
   const [{ language, dark }, setPreferences] = useState(savedPreferences);
   const initialLanguage = useRef(language);
   const [ready, setReady] = useState(false);
+  const [passedStep, setPassedStep] = useState<number | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [saveError, setSaveError] = useState(false);
   const [generation, setGeneration] = useState(0);
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(() => !custom?.startCollapsed || step >= custom.stageCount);
   const [full, setFull] = useState(Boolean(document.fullscreenElement));
   const [feedback, setFeedback] = useState('');
   const [answer, setAnswer] = useState('');
@@ -254,6 +259,7 @@ export default function Lab({ campus, custom, step, onAdvance, onReview, active 
     if (!query) return;
     const result = checkQuerySelection(query, project, savedMapping(projectKey));
     if (result.status === 'ok') {
+      setPassedStep(step + 1);
       setFeedback('');
       setQueryReset(false);
       setConfirmStageReset(false);
@@ -298,6 +304,7 @@ export default function Lab({ campus, custom, step, onAdvance, onReview, active 
       if (step > 0 && !areas.complete) { setFeedback(areaCopy.missing); return; }
       if (step === 2 && answer !== BUILDINGS[0]) { setFeedback(areaCopy.think); return; }
       setFeedback('');
+      setPassedStep(step + 1);
       onAdvance(step + 1);
       return;
     }
@@ -313,8 +320,15 @@ export default function Lab({ campus, custom, step, onAdvance, onReview, active 
       setFeedback(copy.checkClip(evidence.buffer!));
       return;
     }
-    setFeedback('');
+    setPassedStep(step + 1);
     onAdvance(step + 1);
+  }
+
+  function checkCustomStep() {
+    if (!custom?.checkStep) { onAdvance(step + 1); return; }
+    const problem = custom.checkStep(step, current.current);
+    setFeedback(problem ?? custom.successFeedback?.[step] ?? '');
+    if (!problem) { setPassedStep(step + 1); onAdvance(step + 1); }
   }
 
   function toggleCard(next: boolean) {
@@ -353,7 +367,7 @@ export default function Lab({ campus, custom, step, onAdvance, onReview, active 
       onMouseLeave={() => { hold.current.bar = false; scheduleHide(); }}
       onFocus={() => { hold.current.focus = true; showControls(); }}
       onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) { hold.current.focus = false; scheduleHide(); } }}>
-      <button ref={firstControl} className="button compact" onClick={onReview}>← {custom ? (language === 'zh' ? '课程目录' : 'Course library') : areaLesson ? areaCopy.review : copy.review[step] ?? copy.review[0]}</button>
+      <button ref={firstControl} className="button compact" onClick={onReview}>← {custom ? (custom.reviewLabel?.[language === 'zh' ? 0 : 1] ?? (language === 'zh' ? '课程目录' : 'Course library')) : areaLesson ? areaCopy.review : copy.review[step] ?? copy.review[0]}</button>
       <button className="button compact" onClick={() => { if (full) void document.exitFullscreen().catch(() => {}); else requestLabFullscreen(); }}>{full ? copy.exit : copy.fullscreen}</button>
       <select className="button compact" aria-label={copy.language} value={language} onChange={event => {
         setPreferences({ language: event.currentTarget.value === 'en' ? 'en' : 'zh', dark });
@@ -369,7 +383,7 @@ export default function Lab({ campus, custom, step, onAdvance, onReview, active 
       {loadError && <button className="button" onClick={restartFrame}>{copy.retry}</button>}
     </div>}
     <Collapsible.Root className="task-overlay" open={open} onOpenChange={toggleCard}>
-      {!open && <Collapsible.Trigger asChild><button ref={taskButton} className="button primary">{copy.task} · {Math.min(step + 1, stageCount)}/{stageCount}</button></Collapsible.Trigger>}
+      {!open && <Collapsible.Trigger asChild><button ref={taskButton} className="button primary">{custom?.startCollapsed && task ? task.title : copy.task} · {Math.min(step + 1, stageCount)}/{stageCount}</button></Collapsible.Trigger>}
       <Collapsible.Content className="task-card" onKeyDown={event => { if (event.key === 'Escape' && !full) toggleCard(false); }}>
         <div className="task-header">
           <span className="eyebrow">{task ? `${copy.practice} · ${step + 1}/${stageCount}` : recap ? copy.recap : copy.complete}</span>
@@ -405,14 +419,15 @@ export default function Lab({ campus, custom, step, onAdvance, onReview, active 
           {areaLesson && step === 2 && <fieldset className="quiz"><legend>{areaCopy.quiz}</legend>
             {BUILDINGS.map(name => <label key={name}><input type="radio" name="building-area" checked={answer === name} onChange={() => setAnswer(name)} /> {name}</label>)}
           </fieldset>}
+          {ready && !project && <p className="small-note" role="status">{language === 'zh' ? '正在等待 RustGIS 回传工程。' : 'Waiting for the project snapshot from RustGIS.'}</p>}
           <div className="task-buttons">
             {custom?.query ? <>
               <button type="button" className="button" disabled={!ready} onClick={openCustomQuery}>{queryCopy.open}</button>
               <button type="button" className="button primary" disabled={!ready || !project} onClick={checkCustomQuery}>{queryCopy.check}</button>
             </> : <>
               {!custom && (areaLesson || step > 0) && <button className="button" disabled={!ready} onClick={openTool}>{areaLesson ? (step === 1 ? areaCopy.openGeometry : areaCopy.openQuery) : `${copy.open} ${step === 1 ? 'Buffer' : 'Clip'}`}</button>}
-              <button className="button primary" disabled={!ready || !project || (areaLesson && step === 2 && !answer)} onClick={custom ? () => onAdvance(step + 1) : check}>
-                {custom ? (language === 'zh' ? '我已完成这一步' : 'Mark this step complete') : areaLesson && step === 0 ? areaCopy.found : areaLesson && step === 2 ? copy.submit : copy.check}
+              <button className="button primary" disabled={!ready || !project || (areaLesson && step === 2 && !answer)} onClick={custom ? checkCustomStep : check}>
+                {custom ? (custom.checkStep ? (language === 'zh' ? '检查这一步' : 'Check this step') : (language === 'zh' ? '我已完成这一步' : 'Mark this step complete')) : areaLesson && step === 0 ? areaCopy.found : areaLesson && step === 2 ? copy.submit : copy.check}
               </button>
             </>}
           </div>
@@ -446,6 +461,7 @@ export default function Lab({ campus, custom, step, onAdvance, onReview, active 
           </> : <button className="button" onClick={() => setConfirmReset(true)}>{copy.reset}</button>}
         </>}
         {feedback && <p className="feedback" role="status">{feedback}</p>}
+        {!feedback && passedStep === step && <p className="small-note" role="status">{custom?.successFeedback?.[step - 1] ?? (language === 'zh' ? '上一步已通过检查。' : 'The previous check passed.')}</p>}
         {!custom && !areaLesson && step === 2 && feedback && !evidence.buffer && <button className="text-button" onClick={() => { setFeedback(''); setHint(false); onAdvance(1); }}>{copy.backBuffer}</button>}
         {saveError && <p className="feedback" role="status">{copy.saveError}</p>}
       </Collapsible.Content>

@@ -2,8 +2,8 @@ import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ATTRIBUTION, loadCampus, type BuiltinLesson, type Campus } from './campus';
 import { buildLesson } from './lesson-scenes';
-import { LessonView } from './lesson-view';
 import Lab, { requestLabFullscreen } from './Lab';
+import type { CaseProgress } from './curriculum';
 import CurriculumHome from './curriculum-home';
 import CurriculumDetail from './curriculum-detail';
 import ExamplesPage from './examples';
@@ -11,6 +11,11 @@ import './style.css';
 
 const CustomCourses = lazy(() => import('./CustomCourses'));
 const CustomCoursePage = lazy(() => import('./custom-course-page'));
+const InspectionLab = lazy(() => import('./inspection-lab'));
+const ProjectionLab = lazy(() => import('./projection-lab'));
+const CartographyLab = lazy(() => import('./cartography-lab'));
+const ProjectionCourse = lazy(() => import('./projection-course'));
+const LessonView = lazy(() => import('./lesson-view').then(module => ({ default: module.LessonView })));
 
 const PROGRESS_KEYS: Record<BuiltinLesson, string> = {
   aed: 'agistutor:uc-davis-central-v1:progress',
@@ -22,7 +27,7 @@ const META = {
 } as const;
 
 type Page = 'home' | 'learn' | 'lab';
-type Progress = { page: 'learn' | 'lab'; scene: number; step: number };
+type Progress = CaseProgress;
 type CourseProgress = Record<BuiltinLesson, Progress | null>;
 type Route =
   | { kind: 'home' }
@@ -30,6 +35,10 @@ type Route =
   | { kind: 'lab'; lesson: BuiltinLesson }
   | { kind: 'curriculum'; id: string }
   | { kind: 'examples' }
+  | { kind: 'projection' }
+  | { kind: 'projection-lab' }
+  | { kind: 'inspection-lab' }
+  | { kind: 'cartography-lab' }
   | { kind: 'courses' }
   | { kind: 'custom'; id: string; mode: 'auto' | 'learn' | 'lab' };
 
@@ -43,6 +52,10 @@ function currentRoute(): Route {
   if (builtin) return { kind: builtin[1] as 'learn' | 'lab', lesson: builtin[2] ? 'building-area' : 'aed' };
   if (hash === '#/courses') return { kind: 'courses' };
   if (hash === '#/examples') return { kind: 'examples' };
+  if (hash === '#/projection') return { kind: 'projection' };
+  if (hash === '#/database/lab') return { kind: 'inspection-lab' };
+  if (hash === '#/projection/lab') return { kind: 'projection-lab' };
+  if (hash === '#/cartography/lab') return { kind: 'cartography-lab' };
   const curriculum = /^#\/curriculum\/([\w-]+)$/.exec(hash);
   if (curriculum) return { kind: 'curriculum', id: curriculum[1] };
   const custom = /^#\/course\/([\w-]+)(?:\/(learn|lab))?$/.exec(hash);
@@ -111,14 +124,15 @@ function Desktop({ route }: { route: Extract<Route, { kind: 'home' } | { kind: '
   const mountedLab = page === 'lab' ? lesson : lastLab === lesson ? lastLab : null;
 
   function updateProgress(target: BuiltinLesson, patch: Partial<Progress>) {
-    setProgress((previous) => ({ ...previous, [target]: { ...(previous[target] ?? initialProgress), ...patch } }));
+    setProgress((previous) => ({ ...previous, [target]: { ...(previous[target] ?? initialProgress), ...patch, updatedAt: Date.now() } }));
   }
 
   useEffect(() => {
+    if (page === 'home') return;
     let active = true;
     loadCampus().then((data) => { if (active) setCampus(data); }, () => { if (active) setDataError('校园地图暂时无法载入。'); });
     return () => { active = false; };
-  }, [loadAttempt]);
+  }, [loadAttempt, page === 'home']);
 
   useEffect(() => {
     if (page !== 'lab' && document.fullscreenElement) void document.exitFullscreen().catch(() => {});
@@ -150,7 +164,7 @@ function Desktop({ route }: { route: Extract<Route, { kind: 'home' } | { kind: '
         try { localStorage.setItem(DESKTOP_HINT_KEY, 'true'); } catch { /* Dismiss for this visit. */ }
       }}>我知道了</button>
     </div>}
-    {page === 'learn' && course && <LessonView
+    {page === 'learn' && course && <Suspense fallback={<main className="scene-placeholder">正在加载课程…</main>}><LessonView
       header={undefined}
       heading={<><a className="back" href="#/">← 学习首页</a><h1>{course.title}</h1></>}
       scenes={course.scenes}
@@ -168,7 +182,7 @@ function Desktop({ route }: { route: Extract<Route, { kind: 'home' } | { kind: '
       dataVersion={lesson}
       caption="UC Davis 中央教学区"
       entry={{ label: mountedLab === lesson || step > 0 ? '返回实验' : '进入全屏实验', disabled: !course, onClick: () => go('lab', lesson, true) }}
-    />}
+    /></Suspense>}
     {page === 'learn' && !course && <main className="scene-placeholder">
       <p>{dataError || '正在加载校园地图…'}</p>
       {dataError && <button className="button" onClick={() => { setDataError(''); setLoadAttempt(loadAttempt + 1); }}>重试</button>}
@@ -191,6 +205,10 @@ function App() {
     return () => removeEventListener('hashchange', update);
   }, []);
   if (route.kind === 'examples') return <><Header active="examples" /><ExamplesPage /></>;
+  if (route.kind === 'projection') return <><Header active="home" /><Suspense fallback={<main className="scene-placeholder">正在加载课程…</main>}><ProjectionCourse /></Suspense></>;
+  if (route.kind === 'inspection-lab') return <Suspense fallback={<main className="scene-placeholder">正在准备练习…</main>}><InspectionLab /></Suspense>;
+  if (route.kind === 'projection-lab') return <Suspense fallback={<main className="scene-placeholder">正在准备练习…</main>}><ProjectionLab /></Suspense>;
+  if (route.kind === 'cartography-lab') return <Suspense fallback={<main className="scene-placeholder">正在准备练习…</main>}><CartographyLab /></Suspense>;
   if (route.kind === 'curriculum') return <><Header active="home" /><CurriculumDetail id={route.id} /></>;
   if (route.kind === 'courses') return <Suspense fallback={<main className="scene-placeholder">正在加载课程目录…</main>}>
     <CustomCourses header={<Header active="courses" />} />

@@ -1,0 +1,53 @@
+{
+  "id": "landsat7-044033-20040501",
+  "platform": "Landsat 7",
+  "sensor": "ETM+",
+  "sceneId": "LE07_L1GT_044033_20040501_20160927_01_T2",
+  "wrsPath": 44,
+  "wrsRow": 33,
+  "acquired": "2004-05-01T18:34:50.8839971Z",
+  "cloudCoverPercent": 13.0,
+  "sunElevationDegrees": 59.38549732,
+  "collection": "Collection 1, Tier 2, L1GT",
+  "projection": "UTM zone 10N, WGS84, 30 m",
+  "source": "https://storage.googleapis.com/gcp-public-data-landsat/LE07/01/044/033/LE07_L1GT_044033_20040501_20160927_01_T2/",
+  "sourcePage": "https://registry.opendata.aws/usgs-landsat/",
+  "license": "USGS Landsat open data: no restrictions on use or redistribution; cite the USGS as the source.",
+  "licenseUrl": "https://www.usgs.gov/faqs/are-there-any-restrictions-use-or-redistribution-landsat-data",
+  "multibandFile": "davis-multiband-2004.tif",
+  "multibandBandOrder": [
+    "1=blue",
+    "2=green",
+    "3=red",
+    "4=near infrared"
+  ],
+  "multibandNote": "单页四波段 GeoTIFF，UTM 10N",
+  "bandsUsed": {
+    "trueColour": "R=B3, G=B2, B=B1",
+    "falseColour": "R=B4, G=B3, B=B2"
+  },
+  "crop": {
+    "centreLatLon": [
+      38.5382,
+      -121.752
+    ],
+    "sizeKm": 12.0,
+    "pixels": [
+      400,
+      400
+    ],
+    "windowInScene": [
+      3642,
+      4771,
+      4042,
+      5171
+    ]
+  },
+  "processing": "Per-band 2nd-98th percentile linear stretch on the crop, then assigned to R/G/B channels. Zero-valued (no-data) pixels drawn as flat dark grey. No colour adjustment, no sharpening, no gap filling.",
+  "knownLimitations": [
+    "Acquired after the 31 May 2003 scan line corrector failure, so diagonal data gaps are visible.",
+    "Bands 1-5 and 7 are flagged SATURATION_BAND = Y in the metadata, so some bright surfaces are clipped.",
+    "Tier 2, L1GT: systematic correction only, no terrain correction; not suitable for precise measurement.",
+    "Teaching crop only: a small window, not the full scene."
+  ]
+}

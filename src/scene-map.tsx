@@ -106,7 +106,8 @@ export default function SceneMap(props: Props) {
     const mountCamera = live.current.camera;
     const mountPadding = live.current.padding;
     const mountInset = live.current.bottomInset;
-    const initialKey = `${live.current.scene.id}|${cameraKey(mountCamera)}|${mountPadding}|${mountInset}|0`;
+    const mountViewKey = authorMode && !live.current.scene.map.bounds ? 'author-auto' : cameraKey(mountCamera);
+    const initialKey = `${live.current.scene.id}|${mountViewKey}|${mountPadding}|${mountInset}|0`;
     let instance: MapLibreMap | null = null;
     let disposed = false;
     setReady(false);
@@ -280,7 +281,8 @@ export default function SceneMap(props: Props) {
 
   function applyCamera(map: MapLibreMap, target: SceneCamera | null, base: number, inset: number, nonce: number) {
     if (!target) return;
-    const key = `${scene.id}|${cameraKey(target)}|${base}|${inset}|${nonce}`;
+    const viewKey = authorMode && !scene.map.bounds ? 'author-auto' : cameraKey(target);
+    const key = `${scene.id}|${viewKey}|${base}|${inset}|${nonce}`;
     if (lastCamera.current === key) return;
     lastCamera.current = key;
     map.stop();

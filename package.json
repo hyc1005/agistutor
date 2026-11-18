@@ -7,30 +7,36 @@
     "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 127.0.0.1",
-    "test": "node --test tests/config.test.mjs tests/feature-id.test.mjs tests/view-math.test.mjs tests/exercise-data.test.mjs tests/building-query.test.mjs tests/query-stage.test.mjs tests/curriculum.test.mjs",
+    "test": "node --test tests/config.test.mjs tests/feature-id.test.mjs tests/view-math.test.mjs tests/exercise-data.test.mjs tests/building-query.test.mjs tests/query-stage.test.mjs tests/curriculum.test.mjs tests/cartography-check.test.mjs tests/course-plan.test.mjs tests/landsat-source.test.mjs",
     "test:e2e": "node tests/scene-browser.mjs",
     "test:editor": "node tests/editor-browser.mjs",
     "test:study": "node tests/course-study-browser.mjs",
     "test:lessons": "node tests/builtin-lessons-browser.mjs",
     "test:review": "node tests/review-regressions.mjs",
     "test:queries": "node tests/attribute-query-native.mjs",
-    "test:browser": "node tests/scene-browser.mjs && node tests/editor-browser.mjs && node tests/course-study-browser.mjs && node tests/builtin-lessons-browser.mjs && node tests/review-regressions.mjs && node tests/author-exercise-browser.mjs && node tests/attribute-query-native.mjs && node tests/custom-query-browser.mjs && node tests/curriculum-browser.mjs",
+    "test:browser": "node tests/scene-browser.mjs && node tests/editor-browser.mjs && node tests/course-study-browser.mjs && node tests/builtin-lessons-browser.mjs && node tests/review-regressions.mjs && node tests/author-exercise-browser.mjs && node tests/attribute-query-native.mjs && node tests/custom-query-browser.mjs && node tests/curriculum-browser.mjs && node tests/cartography-browser.mjs",
     "test:exercise": "node tests/author-exercise-browser.mjs",
     "test:custom-query": "node tests/custom-query-browser.mjs",
-    "test:curriculum": "node tests/curriculum-browser.mjs"
+    "test:curriculum": "node tests/curriculum-browser.mjs",
+    "test:cartography": "node tests/cartography-browser.mjs"
   },
   "dependencies": {
     "@radix-ui/react-collapsible": "1.2.1",
     "@turf/buffer": "7.4.0",
+    "d3-geo": "^3.1.2",
+    "d3-geo-projection": "^4.0.0",
     "maplibre-gl": "6.15.0",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "topojson-client": "^3.1.0"
   },
   "devDependencies": {
     "@playwright/test": "1.64.1",
+    "@types/d3-geo": "^3.1.1",
     "@types/geojson": "7946.0.16",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
+    "@types/topojson-client": "^3.1.5",
     "typescript": "7.0.2",
     "vite": "8.3.5"
   }

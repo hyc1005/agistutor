@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { expect } from '@playwright/test';
 import { base, launch, report } from './helpers.mjs';
 
@@ -25,16 +26,16 @@ for (let index = 4; index <= 205; index += 1) {
   sites.features.push({ type: 'Feature', id: `site-${index}`, properties: { name: `巡检点${index}`, issue: '巡查', priority: 1 }, geometry: { type: 'Point', coordinates: [116.3014, 39.9003] } });
 }
 
-async function runNativeQuery(expression) {
+async function runNativeQuery(expression, target = page) {
   // The card button opens the native tool with the query layer prefilled.
-  await page.getByRole('button', { name: '打开按属性查询', exact: true }).click();
-  await page.waitForTimeout(800);
-  await page.mouse.click(1270, 376);
-  await page.keyboard.press('ControlOrMeta+A');
-  await page.keyboard.insertText(expression);
+  await target.getByRole('button', { name: '打开按属性查询', exact: true }).click();
+  await target.waitForTimeout(800);
+  await target.mouse.click(1270, 376);
+  await target.keyboard.press('ControlOrMeta+A');
+  await target.keyboard.insertText(expression);
   // The live match-count row grows the dialog; wait for the reflow before Run.
-  await page.waitForTimeout(500);
-  await page.mouse.click(1380, 419);
+  await target.waitForTimeout(500);
+  await target.mouse.click(1380, 419);
 }
 
 try {
@@ -170,6 +171,51 @@ try {
   await expect(page.getByRole('heading', { level: 1 })).toContainText('巡检查询验收');
   await page.screenshot({ path: '.verification/custom-query-reentry.png' });
   mark('re-entered from the library');
+
+  await page.goto(`${base}/#/courses`);
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('.course-row').filter({ hasText: '巡检查询验收' }).first().getByRole('button', { name: '导出课程包' }).click();
+  const download = await downloadPromise;
+  const buffer = await readFile(await download.path());
+  const exported = JSON.parse(buffer);
+  expect(exported.version).toBe(1);
+  expect(exported.attribution).toBe('教学用合成数据。');
+  expect(exported.layers.every(layer => layer.data?.features?.length > 0)).toBe(true);
+
+  const isolated = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  try {
+    const student = await isolated.newPage();
+    await student.goto(`${base}/#/courses`);
+    const input = student.getByLabel('导入课程包');
+    await input.setInputFiles({ name: 'broken.json', mimeType: 'application/json', buffer: Buffer.from('{') });
+    await expect(student.getByRole('alert')).toContainText('不是有效的 JSON');
+    const invalid = { ...exported, stages: exported.stages.map(stage => stage.attributeQuery
+      ? { ...stage, attributeQuery: { ...stage.attributeQuery, expectedFeatureIds: ['absent-site'] } } : stage) };
+    await input.setInputFiles(upload('invalid.json', invalid));
+    await expect(student.getByRole('alert')).toContainText('预期对象不在查询图层中');
+    await expect(student.locator('.course-row')).toHaveCount(0);
+    for (let count = 1; count <= 2; count += 1) {
+      await input.setInputFiles({ name: 'course.json', mimeType: 'application/json', buffer });
+      await expect(student.locator('.course-row')).toHaveCount(count);
+    }
+    const imported = await student.locator('.course-row-link').evaluateAll(links => links.map(link => link.getAttribute('href')));
+    expect(new Set(imported).size).toBe(2);
+    expect(imported).not.toContain(`#/course/${courseId}`);
+    await student.locator('.course-row-link').first().click();
+    await expect(student.getByRole('heading', { name: '巡检查询验收', exact: true })).toBeVisible();
+    const importedId = imported[0].split('/').at(-1);
+    await student.goto(`${base}/${imported[0]}/lab`);
+    await student.getByRole('button', { name: '我已完成这一步' }).click({ timeout: 30000 });
+    await runNativeQuery('priority = 3', student);
+    const check = student.getByRole('button', { name: '检查选择结果', exact: true });
+    await expect(async () => {
+      await check.click();
+      expect(await student.evaluate(id => localStorage.getItem(`agistutor:custom:${id}:progress`), importedId)).toBe('2');
+    }).toPass({ timeout: 10000 });
+    mark('portable package imported twice and checked in a clean browser context');
+  } finally {
+    await isolated.close();
+  }
 
   expect(errors).toEqual([]);
   console.log('Custom query stage passed: editor config, copy-edit, layer order, native query check.');

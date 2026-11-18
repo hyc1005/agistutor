@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { requestLabFullscreen } from './Lab';
-import { MAX_PACKAGE, readCourses, validateCourseConfig, type CourseConfig, type CustomCourse } from './custom-course';
+import { MAX_PACKAGE, courseConfigToJson, importCourse, readCourses, saveCourses, validateCourseConfig, type CourseConfig, type CustomCourse } from './custom-course';
 import CourseEditor from './course-editor';
 import { emptyConfig, type Draft } from './editor-types';
 
@@ -28,29 +28,52 @@ export default function CustomCourses({ header }: { header: ReactNode }) {
   const [courses, setCourses] = useState(readCourses);
   const [editing, setEditing] = useState<{ key: number; initial: Draft } | null>(null);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [reading, setReading] = useState(false);
   const generation = useRef(0);
 
   function startEditor(config: CourseConfig = emptyConfig()) {
     generation.current += 1;
+    setReading(false);
     setEditing({ key: generation.current, initial: { config, uploads: new Map() } });
     setError('');
   }
 
-  async function readConfig(file: File) {
+  async function readConfig(file: File, portable = false) {
     const token = ++generation.current;
     setReading(true);
+    setNotice('');
     setError('');
     try {
       if (file.size > MAX_PACKAGE) throw new Error('配置文件不能超过 2 MiB。');
-      const parsed = validateCourseConfig(JSON.parse(await file.text()));
+      const raw: unknown = JSON.parse(await file.text());
       if (token !== generation.current) return;
-      setEditing({ key: token, initial: { config: parsed, uploads: new Map() } });
+      if (portable) {
+        const course = importCourse(raw, new Map());
+        const next = [...readCourses(), course];
+        saveCourses(next);
+        setCourses(next);
+        setNotice(`已导入「${course.title}」。`);
+      } else {
+        setEditing({ key: token, initial: { config: validateCourseConfig(raw), uploads: new Map() } });
+      }
     } catch (problem) {
       if (token === generation.current) setError(problem instanceof SyntaxError ? '配置文件不是有效的 JSON。' : problem instanceof Error ? problem.message : '读取配置失败。');
     } finally {
       if (token === generation.current) setReading(false);
     }
+  }
+
+  function exportPackage(course: CustomCourse) {
+    setError('');
+    const blob = new Blob([JSON.stringify(courseConfigToJson(course))], { type: 'application/json' });
+    if (blob.size > MAX_PACKAGE) { setError('课程包超过 2 MiB，无法导出。'); return; }
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'agistutor-' + course.id + '.json';
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   if (editing) return <>
@@ -74,8 +97,14 @@ export default function CustomCourses({ header }: { header: ReactNode }) {
           event.currentTarget.value = '';
         }} />
       </label>
+      <label className="button">导入课程包<input type="file" aria-label="导入课程包" accept=".json,application/json" disabled={reading} onChange={event => {
+        const file = event.currentTarget.files?.[0];
+        if (file) void readConfig(file, true);
+        event.currentTarget.value = '';
+      }} /></label>
       <span className="small-note">数据用 WGS84 GeoJSON，配置与数据合计不超过 2 MiB。</span>
     </div>
+    {notice && <p role="status">{notice}</p>}
     {error && <p className="feedback" role="alert">{error}</p>}
 
     <section aria-label="已保存的课程" className="library-list">
@@ -90,6 +119,7 @@ export default function CustomCourses({ header }: { header: ReactNode }) {
         </a>
         <div className="course-row-actions">
           <button type="button" className="button compact" onClick={() => startEditor(draftFromCourse(course))}>复制并编辑</button>
+          <button type="button" className="button compact" onClick={() => exportPackage(course)}>导出课程包</button>
         </div>
       </div>)}
     </section>

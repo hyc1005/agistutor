@@ -1,5 +1,7 @@
 import type { Feature, FeatureCollection, LineString, Point, Polygon, Position } from 'geojson';
 
+export const AED_PROJECT_KEY = 'agistutor:uc-davis-central-v1:project';
+
 type CampusProperties = { kind: 'building' | 'path' | 'aed'; name: string };
 export type Campus = FeatureCollection<Polygon | LineString, CampusProperties>;
 export const CENTER: [number, number] = [-121.7484, 38.54025];

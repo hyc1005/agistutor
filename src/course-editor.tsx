@@ -491,7 +491,7 @@ export default function CourseEditor({ initial, onExit }: Props) {
       <div>
         <a className="back" href="#/courses" onClick={(event) => { event.preventDefault(); onExit(); }}>← 课程目录</a>
         <h1>{config.title || '新建课程'}</h1>
-        <p className="small-note">四步创建一门课程；保存后创建新课程，不修改已有课程。草稿只保存在当前页面内存中，刷新会丢失。</p>
+        <p className="small-note">四步创建一门课程；保存后创建新课程，不修改已有课程。完成当前步骤后，可在右侧核对图层、讲解或任务卡。草稿保存在当前页面，刷新后需重新编辑。</p>
       </div>
     </div>
     <AuthorGuide step={step} />

@@ -94,7 +94,7 @@ export function DataPanel({ config, resolved, fileErrors, update, onUpload, onRe
             <span className="status-chip">{layer ? `${layer.geometry} · ${layer.features.length} 个要素` : missing ? '待上传文件' : '数据无效'}</span>
           </div>
           <div className="layer-meta">
-            <span className="small-note">{source.file ?? '内嵌数据'} · {source.id}</span>
+            <span className="small-note">从底部数第 {position + 1} 层 · {source.file ?? '内嵌数据'} · {source.id}</span>
             {error && <span className="feedback inline" role="alert">{error}</span>}
           </div>
           <div className="layer-actions">

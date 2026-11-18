@@ -166,6 +166,7 @@ export default function CustomCoursePage({ id, mode, header }: Props) {
           initialProject,
           title: course.title,
           attribution: course.attribution,
+          reviewLabel: scenes.length ? ['返回讲解', 'Back to lesson'] : undefined,
           stageCount: course.stages.length,
           task: stage,
           mapping: mapping ?? undefined,
