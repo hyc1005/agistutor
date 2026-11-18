@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ProjectionComparison, useWorldMap } from './projection-map';
 import {
   CASES, COURSES, STAGES, STAGE_META, caseActionLabel, caseHref, casePhase, casePhaseLabel,
   casesForCourse, courseById, coursesInStage, readCaseProgress, courseAction,
@@ -124,20 +125,27 @@ function CaseCard({ item }: { item: CurriculumCase }) {
   const progress = readCaseProgress(item);
   const phase = casePhase(progress, item);
   const course = courseById(item.courseId);
+  const building = item.id === 'building-area';
   return <article className={`case-card is-${phase}`}>
     <div className="case-card-head">
       <span className="eyebrow">{course ? `${course.name} · 案例` : '案例'}</span>
       <span className={`status-chip status-${phase}`}>{casePhaseLabel(phase)}</span>
     </div>
-    <img className="case-thumbnail" src={`/data/${item.id}-preview.svg`} alt="" width="360" height="146" loading="lazy" />
+    <figure className="case-map">
+      <img className="case-thumbnail" src={`/data/${item.id}-preview.svg`}
+        alt={building ? '校园建筑轮廓，橙色为 Walker Hall，紫色为 Olson Hall' : '中央为教学 AED，绿色圆内的粗线为裁剪后步道'}
+        width="360" height="146" loading="lazy" />
+      <figcaption>{building ? 'Walker Hall 轮廓占地约 2,251 m²' : '教学 AED · 300 米缓冲圈 · 圈内步道'}</figcaption>
+    </figure>
     <small className="case-credit">校园地物 © OpenStreetMap 贡献者</small>
-    <h3>{item.title}</h3>
-    <p>{item.summary}</p>
+    <h3>{building ? '哪栋建筑占地更大？' : '离 AED 直线 300 米内有哪些步道？'}</h3>
+    <p>{item.title}</p>
     <a className="case-link" href={caseHref(progress, item)}>{caseActionLabel(progress, item)} →</a>
   </article>;
 }
 
 export default function CurriculumHome() {
+  const map = useWorldMap();
   const [view, setView] = useState<'graph' | 'list'>(() => (window.matchMedia('(max-width: 860px)').matches ? 'list' : 'graph'));
   const [filter, setFilter] = useState<DeviceFilter>('all');
   const [cases] = useState(() => CASES.map((item) => ({ item, progress: readCaseProgress(item) })));
@@ -146,24 +154,22 @@ export default function CurriculumHome() {
   return <main className="layout curriculum-home">
     <section className="curriculum-hero">
       <div className="hero-copy">
-        <span className="eyebrow">GIS 专业课程路线 · 从零基础开始</span>
-        <h1>先读懂地图，再动手解决一个空间问题</h1>
-        <p className="hero-lead">14 门课程按基础、核心、拓展、实战四个阶段组织。可以从投影、建筑或 AED 案例开始，也可以在课程页比较遥感影像、计算高程或完成自练。</p>
-        <div className="hero-actions">
-          {continueCase
-            ? <a className="button primary" href={caseHref(continueCase.progress, continueCase.item)}>继续：{continueCase.item.title}</a>
-            : null}
-          <a href="#course-route" onClick={event => {
-            event.preventDefault();
-            document.getElementById('course-route')?.focus();
-          }}>查看课程路线</a>
-        </div>
-        <p className="hero-note">先修关系只作建议，不限制阅读课程介绍或进入已开放的案例。</p>
+        <p className="eyebrow">AGISTutor · GIS 专业课程</p>
+        <h1>格陵兰真的和<span className="hero-place">非洲</span>一样大吗？</h1>
+        <p className="hero-lead">同一颗地球，摊到平面上会变成什么样？换一种投影，看看两块陆地的相对大小。</p>
       </div>
-      <a className="atlas-preview" href="#/projection">
-        <img src="/data/projection-preview.svg" alt="同一组非洲和格陵兰轮廓，在墨卡托和等面积投影下的对照" width="364" height="180" />
-        <strong>换一种投影，格陵兰看起来有多大？ <span>→</span></strong>
-      </a>
+      <div className="hero-map">
+        <ProjectionComparison compact data={map}>
+          <a href="#/projection">看完整讲解 →</a>
+        </ProjectionComparison>
+      </div>
+      <div className="hero-actions">
+        {continueCase && <a className="button primary" href={caseHref(continueCase.progress, continueCase.item)}>继续：{continueCase.item.title}</a>}
+        <a href="#course-route" onClick={event => {
+          event.preventDefault();
+          document.getElementById('course-route')?.focus();
+        }}>查看课程路线</a>
+      </div>
     </section>
 
     <section className="case-strip" aria-label="校园实操案例">

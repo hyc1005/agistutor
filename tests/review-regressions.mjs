@@ -148,7 +148,7 @@ try {
 
   const progressBeforeHome = await page.evaluate(() => localStorage.getItem('agistutor:uc-davis-central-v1:progress'));
   await page.goto(`${base}/#/`, { waitUntil: 'networkidle' });
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('先读懂地图');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('格陵兰真的和非洲一样大吗？');
   expect(await page.evaluate(() => localStorage.getItem('agistutor:uc-davis-central-v1:progress'))).toBe(progressBeforeHome);
   expect(errors).toEqual([]);
   console.log('Review regressions passed: editor fixes, live rendering, continuous wheel zoom, buffer ordering and side-effect-free curriculum home.');

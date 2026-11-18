@@ -14,6 +14,36 @@ try {
   await expect(page.locator('.route-node')).toHaveCount(14);
   await expect(page.locator('.route-graph')).toBeVisible();
 
+  const heroMap = page.locator('.hero-map');
+  const heroEqual = heroMap.getByRole('button', { name: '等面积投影', exact: true });
+  await expect(heroMap.getByRole('img')).toHaveAccessibleName(/墨卡托投影/);
+  const colors = () => heroMap.locator('svg path[fill="#71599c"], svg path[fill="#ba682e"]').evaluateAll(
+    paths => paths.map(path => path.getAttribute('fill'))
+  );
+  const originalColors = await colors();
+  expect(originalColors).toContain('#71599c');
+  expect(originalColors).toContain('#ba682e');
+  await heroMap.getByRole('button', { name: '墨卡托投影' }).focus();
+  await page.keyboard.press('Tab');
+  await expect(heroEqual).toBeFocused();
+  await page.keyboard.press('Space');
+  await expect(heroEqual).toHaveAttribute('aria-pressed', 'true');
+  await expect(heroMap.getByRole('img')).toHaveAccessibleName(/等面积投影/);
+  await expect(heroMap).toContainText('14 倍');
+  expect(await colors()).toEqual(originalColors);
+  await expect(page).toHaveURL(/#\/$/);
+  await heroMap.getByRole('link', { name: /看完整讲解/ }).click();
+  await expect(page).toHaveURL(/#\/projection$/);
+  await page.goto(`${base}/#/`);
+  await page.getByRole('link', { name: '查看课程路线' }).click();
+  await expect(page.locator('#course-route')).toBeFocused();
+  for (const [label, route] of [[/哪栋建筑/, /#\/learn\/building-area$/], [/离 AED/, /#\/learn$/]]) {
+    await page.locator('.case-card').filter({ hasText: label }).getByRole('link').click();
+    await expect(page).toHaveURL(route);
+    await page.evaluate(() => localStorage.clear());
+    await page.goto(`${base}/#/`);
+  }
+
   const analysis = page.locator('.route-node[href="#/curriculum/analysis"]');
   const prerequisites = await analysis.getAttribute('aria-label');
   await analysis.hover();
@@ -29,6 +59,10 @@ try {
   await expect(related).toHaveCount(1);
   await expect(page.locator('.curriculum-home a[href="#/projection"]')).toHaveCount(1);
   await expect(page.locator('.case-card')).toHaveCount(2);
+  for (const image of await page.locator('.case-card img').all()) {
+    await image.scrollIntoViewIfNeeded();
+    await expect.poll(() => image.evaluate(node => node.naturalWidth)).toBeGreaterThan(0);
+  }
 
   // The graph paints stage bands first, edges above them, nodes above edges.
   await page.locator('.route-graph').scrollIntoViewIfNeeded();
@@ -118,8 +152,18 @@ try {
   await page.goto(`${base}/#/curriculum/remote`);
   await page.getByRole('button', {name:'假彩色 4/3/2'}).click();
   await expect(page.locator('.crop-frame img')).toHaveAttribute('src', /false-colour/);
-  await page.getByText('核对我的解释', {exact:true}).click();
-  await expect(page.getByRole('cell',{name:'4 近红外'})).toBeVisible();
+  await expect(page.locator('.band-key')).toContainText('近红外（波段 4） → 红通道');
+  await expect(page.getByRole('button', { name: '检查答案' })).toHaveCount(0);
+
+  await page.goto(`${base}/#/curriculum/analysis`);
+  const clip = page.locator('.study-state');
+  const clipMap = clip.getByRole('img');
+  await expect(clipMap).toHaveAccessibleName(/原始步道/);
+  const originalLine = await clipMap.locator('polyline').first().getAttribute('points');
+  await clip.getByRole('button', { name: '裁剪后' }).click();
+  await expect(clipMap.locator('polyline')).toHaveCount(2);
+  await expect(clipMap.locator('polyline').first()).toHaveAttribute('points', originalLine);
+  await expect(clip).toContainText('沿路步行的距离还要看步道如何连接');
 
   await page.goto(`${base}/#/curriculum/not-a-course`);
   await expect(page.locator('.detail-missing h1')).toHaveText('没有找到这门课程');
@@ -170,9 +214,24 @@ try {
   await expect(page.getByRole('link', { name: /继续：校园 AED 覆盖分析/ })).toHaveAttribute('href', '#/lab');
   console.log('existing case progress reflected without migration');
 
-  const mobile = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   try {
     await mobile.goto(`${base}/#/`, { waitUntil: 'networkidle' });
+    const mobileMap = mobile.locator('.hero-map');
+    const mobileEqual = mobileMap.getByRole('button', { name: '等面积投影', exact: true });
+    await expect(mobileMap.getByRole('img')).toBeVisible();
+    await mobileEqual.tap();
+    await expect(mobileEqual).toHaveAttribute('aria-pressed', 'true');
+    await expect(mobileMap.locator('svg text')).toHaveText(['格陵兰', '非洲']);
+    const [titleBox, mapBox, toggleBox, linkBox] = await Promise.all([
+      mobile.locator('.hero-copy h1').boundingBox(),
+      mobileMap.getByRole('img').boundingBox(),
+      mobileEqual.boundingBox(),
+      mobileMap.getByRole('link').boundingBox(),
+    ]);
+    expect(titleBox.y).toBeLessThan(mapBox.y);
+    expect(mapBox.y + mapBox.height).toBeLessThan(toggleBox.y);
+    expect(toggleBox.y).toBeLessThan(linkBox.y);
     await expect(mobile.locator('.route-list')).toBeVisible();
     await expect(mobile.locator('.route-graph')).toHaveCount(0);
     await expect(mobile.locator('.route-item')).toHaveCount(14);
@@ -207,13 +266,12 @@ try {
     await expect(mobile.getByRole('link', { name: '开始案例', exact: true })).toBeVisible();
 
     await mobile.goto(`${base}/#/curriculum/database`);
-    await mobile.getByLabel('只选 B', { exact: true }).check();
-    await mobile.getByRole('button', { name: '检查答案', exact: true }).first().click();
-    await expect(mobile.getByText(/再试一次。B 的优先级不符/)).toBeVisible();
-    await mobile.getByRole('button', { name: '运行 AND／OR 筛选' }).click();
     await expect(mobile.getByText('结果 ID：A', { exact: true })).toBeVisible();
     await mobile.getByRole('button', { name: 'OR 满足其一' }).click();
     await expect(mobile.getByText('结果 ID：A、B、C', { exact: true })).toBeVisible();
+    await expect(mobile.getByRole('row', { name: /B 照明/ })).toContainText('仅类别满足');
+    await expect(mobile.getByRole('row', { name: /C 座椅/ })).toContainText('仅优先级满足');
+    await mobile.getByText('独立练习 · 筛选真实巡检记录', { exact: true }).click();
     const wrong = mobile.getByLabel(/site-1 · 西入口/);
     await wrong.check();
     await mobile.getByRole('button', { name: '核对设施 ID' }).click();
@@ -228,13 +286,19 @@ try {
     const frame = mobile.locator('.crop-frame span');
     const frameOffset = () => frame.evaluate(node => [node.offsetLeft, node.offsetTop, node.offsetWidth, node.offsetHeight]);
     const beforeFrame = await frameOffset();
+    const field = mobile.getByRole('button', { name: '标记区域 A' });
+    await field.click();
     await mobile.getByRole('button', { name: '假彩色 4/3/2' }).click();
     expect(await frameOffset()).toEqual(beforeFrame);
-    await expect(mobile.locator('.band-key')).toContainText('R 近红外 4');
-    const missing = mobile.getByRole('group', { name: /黑色斜纹/ });
-    await missing.getByLabel('标为缺失并跳过').check();
-    await missing.getByRole('button', { name: '检查答案' }).click();
-    await expect(missing.getByRole('status')).toContainText('答对了');
+    await expect(mobile.locator('.band-key')).toContainText('近红外（波段 4） → 红通道');
+    await field.click();
+    const checkMarks = mobile.getByRole('button', { name: '核对影像标记' });
+    await checkMarks.click();
+    await expect(mobile.getByRole('status')).toContainText('田块位置一致');
+    await mobile.getByRole('button', { name: '标记缺失条带' }).click();
+    await mobile.getByRole('button', { name: '标记区域 B' }).click();
+    await checkMarks.click();
+    await expect(mobile.getByRole('status')).toContainText('属于扫描缺失');
     await mobile.screenshot({ path: '.verification/landsat-study-mobile.png', fullPage: true });
 
     await mobile.goto(`${base}/#/learn/building-area`);

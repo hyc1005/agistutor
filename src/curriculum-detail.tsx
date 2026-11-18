@@ -1,4 +1,4 @@
-import { Answer, ClipReview, CourseTask, WrittenReview } from './course-task';
+import { ClipReview, CourseTask } from './course-task';
 import { STAGE_META, courseAction, courseById } from './curriculum';
 import { courseUnits } from './course-plan';
 
@@ -94,12 +94,28 @@ export default function CurriculumDetail({ id }: { id: string }) {
     <div className="lesson-reading">
       <section className="detail-main">
         {action.status === "可自练" && <section id="course-task" tabIndex={-1}><CourseTask key={id} id={id} /></section>}
-        {id === 'analysis' && <Answer key={id} prompt="先预测。裁剪后的步道能支持哪一句结论？"
-          options={['保留的步道位于 AED 的 300 米直线缓冲范围内', '沿路步行 300 米一定能到达所有保留下来的步道']}
-          correct={0} explanation="步行距离还要考虑路网连接、入口与通行条件。进入案例用 Buffer 和 Clip 核对。" />}
         {id === 'analysis' && <ClipReview />}
-        {id === 'gis' && <WrittenReview prompt="在建筑案例中，用地图点选和按名称查询核对同一栋建筑，再记录两栋建筑的占地与单位。"
-          criteria="用地图标注与属性表的 name 栏确认同一对象。面积读自原生计算结果 area_km2，换算成平方米时乘以 1,000,000；比较必须使用同一单位。" />}
+        {id === 'gis' && <section className="study-state">
+          <h2>同一栋楼在地图和属性表里长什么样？</h2>
+          <div className="visual-explainer">
+            <figure className="case-map">
+              <img className="case-thumbnail" src="/data/building-area-preview.svg" width="360" height="146"
+                alt="校园建筑轮廓，橙色为 Walker Hall，紫色为 Olson Hall" />
+              <figcaption>校园地物 © OpenStreetMap 贡献者</figcaption>
+            </figure>
+            <div>
+              <table className="study-table building-records">
+                <caption>对应的建筑属性与轮廓面积</caption>
+                <thead><tr><th scope="col">名称（name）</th><th scope="col">面积约（m²）</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row"><span className="building-swatch walker" />Walker Hall</th><td>2,251</td></tr>
+                  <tr><th scope="row"><span className="building-swatch olson" />Olson Hall</th><td>1,935</td></tr>
+                </tbody>
+              </table>
+              <p>根据同一份教学轮廓估算。RustGIS 的 <code>area_km2</code> 以平方千米记录面积，乘以 1,000,000 可换算为平方米。</p>
+            </div>
+          </div>
+        </section>}
         {(explanations[id] || courseUnits[id]) && <section className="course-topics">
           <h2>课程讲解与练习</h2>
           {explanations[id]?.map(section => <article key={section.title}><h3>{section.title}</h3><p>{section.body}</p></article>)}
@@ -116,12 +132,14 @@ export default function CurriculumDetail({ id }: { id: string }) {
           </details>}
         </section>}
         {id === 'cartography' && <section className="map-examples"><h2>地图实例</h2><p>观察地图的目的、符号和图例，再比较不同地图的表达方式。</p><ul>
-          <li><a href="https://wellcomecollection.org/works/dx4prdbj" target="_blank" rel="noreferrer">John Snow 霍乱分布图</a>：找出病例集中在哪些街道，并观察这些街道与水泵的位置关系。来源：Wellcome Collection，Public Domain Mark。</li>
-          <li><a href="https://www.nps.gov/yose/planyourvisit/upload/campgroundmap2013.jpg" target="_blank" rel="noreferrer">优胜美地国家公园露营地图</a>：选一个营地，顺着道路找出如何到达，再用图例核对营地符号。来源：美国国家公园管理局。</li>
-          <li><a href="https://mzj.beijing.gov.cn/attach/0/a1750b0e6cd940009ddb67405ea17b94.pdf" target="_blank" rel="noreferrer">北京市行政区域界线基础地理底图</a>：选一个相邻区，沿行政界线找出穿过界线的道路，再核对图例。来源：北京市规划和自然资源委员会、北京市民政局；审图号：京 S（2023）063 号。</li>
-        </ul><h2>成图评阅</h2><p>以第一次到校园的访客为读者。在 RustGIS 完成一张 A4 校园图，成图后回到这里自评。</p>
-          <WrittenReview prompt="你怎样突出教学 AED？访客能从图例认出步道吗？写出一项制图取舍。"
-            criteria="从读者视角检查。AED 应易于找到，步道符号与图例应对应，标题、比例尺和指北针可读，元素没有挡住需要辨认的地物。" />
+          <li><a href="https://wellcomecollection.org/works/dx4prdbj" target="_blank" rel="noreferrer">John Snow 霍乱分布图</a>
+            找出病例集中在哪些街道，并观察这些街道与水泵的位置关系。来源：Wellcome Collection，Public Domain Mark。</li>
+          <li><a href="https://www.nps.gov/yose/planyourvisit/upload/campgroundmap2013.jpg" target="_blank" rel="noreferrer">优胜美地国家公园露营地图</a>
+            选一个营地，顺着道路找出如何到达，再用图例核对营地符号。来源：美国国家公园管理局。</li>
+          <li><a href="https://mzj.beijing.gov.cn/attach/0/a1750b0e6cd940009ddb67405ea17b94.pdf" target="_blank" rel="noreferrer">北京市行政区域界线基础地理底图</a>
+            选一个相邻区，沿行政界线找出穿过界线的道路，再核对图例。来源：北京市规划和自然资源委员会、北京市民政局；审图号：京 S（2023）063 号。</li>
+        </ul><h2>成图评阅</h2><p>以第一次到校园的访客为读者。在 RustGIS 完成一张 A4 校园图，再对照下面的要点检查成图。</p>
+          <p className="visual-note">从访客角度检查。AED 要容易找到，步道符号要与图例对应，标题、比例尺和指北针要清楚，重要地物要完整露出。</p>
         </section>}
         <h2 id={action.status === "课程介绍" ? "course-task" : undefined} tabIndex={-1}>学习目标</h2>
         <ul className="goal-list">{course.goals.slice(0, 3).map((goal) => <li key={goal}>{goal}</li>)}</ul>

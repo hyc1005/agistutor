@@ -600,10 +600,6 @@ nav a[aria-current] { color: var(--accent); border-color: var(--accent); font-we
 .crop-frame img,.survey-photo img { display:block; width:100%; height:auto; }
 .crop-frame span { position:absolute; left:26%; top:63.5%; width:5%; height:9%; border:2px solid white; box-shadow:0 0 0 1px black; }
 .survey-photo { margin:0; max-width:44rem; }
-.atlas-preview { display:block; align-self:center; padding:14px 20px; border:1px solid #cfdbd2; border-radius:14px; background:#f3f4eb; color:#284b40; text-decoration:none; }
-.atlas-preview img { display:block; width:100%; height:auto; }
-.atlas-preview strong { display:flex; justify-content:space-between; padding-top:6px; }
-.atlas-preview:hover { border-color:#627e69; }
 .projection-course .atlas-study { display:grid; grid-template-columns:minmax(0,2fr) minmax(220px,1fr); align-items:center; gap:clamp(18px,3vw,44px); margin:20px 0 34px; }
 .atlas-surface { background:#f3f4eb; border:1px solid #cbd4c7; border-radius:16px; overflow:hidden; }
 .atlas-surface .projection-map { max-width:none; background:#f3f4eb; border:0; }
@@ -611,7 +607,7 @@ nav a[aria-current] { color: var(--accent); border-color: var(--accent); font-we
 .atlas-guide .projection-switch { display:flex; flex-wrap:wrap; gap:6px; }
 .atlas-guide .button[aria-pressed=true] { background:#285343; color:white; }
 .atlas-guide p { line-height:1.75; }
-@media(max-width:760px) { .projection-course .atlas-study { grid-template-columns:1fr; gap:12px; } .atlas-preview { width:100%; box-sizing:border-box; } .atlas-preview img { max-height:155px; } }
+@media(max-width:760px) { .projection-course .atlas-study { grid-template-columns:1fr; gap:12px; } }
 
 /* Teaching views */
 .layout { --ink:#252e29; --muted:#525e56; --accent:#245a46; }
@@ -670,9 +666,65 @@ fieldset.study-controls { border:1px solid var(--line); border-radius:8px; paddi
 .study-controls input[type=number] { width:7em; }
 .library-actions input[type=file] { max-width:100%; }
 @media (min-width:920px) { .curriculum-home .case-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
-.study-answer textarea { display:block; width:100%; margin:6px 0; font:inherit; }
 .course-topics .course-unit-details + .course-unit-details { margin-top:10px; }
 
 .image-region { position:absolute; transform:translate(-50%,-50%); border:1px solid white; border-radius:5px; padding:1px 4px; background:#14241fdc; color:white; cursor:pointer; }
 .image-region[aria-pressed=true] { background:#f9df7c; color:#17281e; border-color:#17281e; }
 .crop-frame span { pointer-events:none; }
+
+.curriculum-home .curriculum-hero {
+  grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
+  grid-template-areas: "copy map" "actions map";
+  align-items: start;
+  align-content: center;
+  gap: 20px clamp(24px, 5vw, 72px);
+  padding: clamp(24px, 4vw, 56px);
+  margin-top: 24px;
+  border: 1px solid #d5dfd2;
+  border-radius: 24px;
+  background: radial-gradient(ellipse at top right, #e0ebdf, transparent 65%), #f5f6ed;
+}
+.hero-copy { grid-area: copy; align-self: end; }
+.hero-copy h1 { font-size: clamp(32px, 4vw, 58px); text-wrap: balance; }
+.hero-place { white-space: nowrap; }
+.hero-copy .hero-lead { max-width: 28em; line-height: 1.75; }
+.hero-map { grid-area: map; min-width: 0; }
+.curriculum-hero .hero-actions { grid-area: actions; margin: 0; }
+.hero-map .atlas-study {
+  display: grid;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid #d2dfd4;
+  border-radius: 18px;
+  background: #fcfdf8;
+}
+.hero-map .atlas-surface { aspect-ratio: 3 / 2; }
+.hero-map .atlas-surface > p { padding: 12px; }
+.hero-map .atlas-guide { padding: 0 4px 4px; }
+.hero-map .atlas-guide p { margin: 8px 0; min-height: 3.5em; }
+.atlas-guide > a { color: var(--accent); font-weight: 650; text-underline-offset: 4px; }
+.case-map { margin: 0; min-width: 0; }
+.case-map figcaption { color: var(--muted); font-size: 13px; margin: 6px 0; }
+.case-map .case-thumbnail { height: auto; }
+.case-strip .case-card { padding: clamp(14px, 2vw, 24px); }
+.case-strip .case-card h3 { font-size: clamp(18px, 2vw, 24px); }
+.visual-explainer { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: center; gap: clamp(14px, 3vw, 28px); }
+.visual-note { background: #f6f8f0; border-inline-start: 3px solid #648b73; border-radius: 0 8px 8px 0; padding: 12px 16px; color: #334d3f; line-height: 1.65; }
+.visual-note p { margin: 0 0 .65em; }
+.visual-note p:last-child { margin-bottom: 0; }
+.building-records .building-swatch { display: inline-block; width: .75em; height: .75em; margin-inline-end: .45em; border-radius: 2px; }
+.building-swatch.walker { background: #ba682e; }
+.building-swatch.olson { background: #71599c; }
+.map-examples ul { display: grid; gap: 10px; padding: 0; list-style: none; }
+.map-examples li { background: #f6f8f0; border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+.map-examples li a { display: block; font-weight: 650; margin-bottom: 4px; }
+@media (max-width: 760px) {
+  .curriculum-home .curriculum-hero {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "copy" "map" "actions";
+    padding: 16px;
+    gap: 14px;
+    border-radius: 16px;
+  }
+  .visual-explainer { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+}
