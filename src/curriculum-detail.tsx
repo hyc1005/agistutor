@@ -1,5 +1,7 @@
+import { ConceptGuide, useObservationChoice } from './concept-guide';
+import { conceptLessons } from './concept-lessons';
 import { ClipReview, CourseTask } from './course-task';
-import { STAGE_META, courseAction, courseById } from './curriculum';
+import { STAGE_META, courseAction, courseById, practiceRoutes } from './curriculum';
 import { courseUnits } from './course-plan';
 
 const explanations: Record<string, { title: string; body: string }[]> = {
@@ -63,6 +65,57 @@ const relatedPractice: Record<string, [string, string]> = {
   '3s': ['remote', '到遥感原理与图像处理体验影像判读'],
 };
 
+function BuildingComparison({ step }: { step: number }) {
+  const [active, setActive] = useObservationChoice(step, step === 2 ? 1 : 0);
+  const buildings = [
+    { name: 'Walker Hall', area: '2,251', x: '15.7%', y: '60.7%', style: 'walker' },
+    { name: 'Olson Hall', area: '1,935', x: '89%', y: '37.7%', style: 'olson' },
+  ];
+  return <section className="study-state">
+    <div className="visual-explainer">
+      <figure className="case-map">
+        <div className="campus-symbol-map">
+          <img className="case-thumbnail" src="/data/building-area-preview.svg" width="360" height="146" alt="校园建筑轮廓，橙色为 Walker Hall，紫色为 Olson Hall" />
+          {buildings.map((building, index) => <button key={building.name} type="button" className="map-feature"
+            aria-label={`在地图选中 ${building.name}`} aria-pressed={index === active}
+            style={{ left: building.x, top: building.y }} onClick={() => setActive(index)} />)}
+        </div>
+        <figcaption>校园地物 © OpenStreetMap 贡献者</figcaption>
+      </figure>
+      <table className="study-table building-records">
+        <caption>对应的建筑属性与轮廓面积</caption>
+        <thead><tr><th scope="col">名称（name）</th><th scope="col">面积约（m²）</th></tr></thead>
+        <tbody>{buildings.map((building, index) => <tr key={building.name} className={step > 0 && step < 3 && index === active ? 'study-active' : ''}>
+          <th scope="row"><button className="text-button" aria-pressed={index === active} onClick={() => setActive(index)}>
+            <span className={`building-swatch ${building.style}`} />{building.name}</button></th><td className={step === 3 ? 'study-active' : undefined}>{building.area}</td>
+        </tr>)}</tbody>
+      </table>
+    </div>
+    <p aria-live="polite">地图当前选中 {buildings[active].name}，轮廓占地约 {buildings[active].area} m²。</p>
+    <p>RustGIS 的 <code>area_km2</code> 以平方千米记录面积，乘以 1,000,000 可换算为平方米。</p>
+  </section>;
+}
+
+function SymbolComparison({ step }: { step: number }) {
+  const [emphasis, setEmphasis] = useObservationChoice(step, step > 0);
+  return <figure className="case-map symbol-comparison">
+    <div className="study-controls" role="group" aria-label="校园地图符号对照">
+      <button className="button compact" aria-pressed={!emphasis} onClick={() => setEmphasis(false)}>统一灰度</button>
+      <button className="button compact" aria-pressed={emphasis} onClick={() => setEmphasis(true)}>突出 AED 与步道</button>
+    </div>
+    <div className={step === 3 ? 'cartography-paper' : undefined}>
+      {step === 3 && <div className="cartography-paper-title"><strong>校园 AED 与步道</strong><span aria-label="指北针">↑ 北</span></div>}
+      <img className={`case-thumbnail${emphasis ? '' : ' grayscale-map'}`} src="/data/aed-preview.svg" width="360" height="146" alt="同一幅校园步道和教学 AED 地图" />
+      {step >= 2 && <div className="cartography-key" aria-label="图例">
+        <span><i className="aed-key" />教学 AED</span>
+        <span><i className="trail-key" />缓冲范围内步道</span>
+      </div>}
+      {step === 3 && <small>布局示意 · 比例尺在 RustGIS 中随地图范围设置</small>}
+    </div>
+    <figcaption aria-live="polite">{emphasis ? '红点是教学 AED，绿色线段是缓冲范围内的校园步道。' : '灰度地图中，AED 点较难与道路交点区分。'} 校园地物 © OpenStreetMap 贡献者</figcaption>
+  </figure>;
+}
+
 export default function CurriculumDetail({ id }: { id: string }) {
   const course = courseById(id);
   if (!course) {
@@ -77,6 +130,7 @@ export default function CurriculumDetail({ id }: { id: string }) {
   }
   const prerequisites = course.prerequisites.map((item) => courseById(item)).filter((item): item is NonNullable<typeof item> => !!item);
   const action = courseAction(course);
+  const practice = practiceRoutes[id];
   return <main className="layout course-detail">
     <a className="back" href="#/">← 课程路线</a>
     <header className="detail-head">
@@ -88,36 +142,26 @@ export default function CurriculumDetail({ id }: { id: string }) {
       <p className="detail-en">{course.en}</p>
       <p className="detail-summary">{course.summary}</p>
       <p>{action.device}</p>
-      {action.href ? <a className="button primary" href={action.href}>{action.label}</a> : action.status === "可自练" ? <button className="button primary" onClick={() => document.getElementById('course-task')?.focus()}>{action.label}</button> : null}
+      <div className="study-controls">
+        {id === 'earth' && <a className="button" href="#/projection">打开投影对照</a>}
+        {practice ? <a className="button primary" href={practice}>进入 RustGIS 实操（电脑）</a> :
+          action.status === '可自练' && <button className="button" onClick={() => document.getElementById('course-task')?.focus()}>查看概念演示</button>}
+      </div>
     </header>
 
-    <div className="lesson-reading">
+    <div className={conceptLessons[id] && id !== 'earth' ? 'lesson-reading guided-reading' : 'lesson-reading'}>
       <section className="detail-main">
-        {action.status === "可自练" && <section id="course-task" tabIndex={-1}><CourseTask key={id} id={id} /></section>}
-        {id === 'analysis' && <ClipReview />}
-        {id === 'gis' && <section className="study-state">
-          <h2>同一栋楼在地图和属性表里长什么样？</h2>
-          <div className="visual-explainer">
-            <figure className="case-map">
-              <img className="case-thumbnail" src="/data/building-area-preview.svg" width="360" height="146"
-                alt="校园建筑轮廓，橙色为 Walker Hall，紫色为 Olson Hall" />
-              <figcaption>校园地物 © OpenStreetMap 贡献者</figcaption>
-            </figure>
-            <div>
-              <table className="study-table building-records">
-                <caption>对应的建筑属性与轮廓面积</caption>
-                <thead><tr><th scope="col">名称（name）</th><th scope="col">面积约（m²）</th></tr></thead>
-                <tbody>
-                  <tr><th scope="row"><span className="building-swatch walker" />Walker Hall</th><td>2,251</td></tr>
-                  <tr><th scope="row"><span className="building-swatch olson" />Olson Hall</th><td>1,935</td></tr>
-                </tbody>
-              </table>
-              <p>根据同一份教学轮廓估算。RustGIS 的 <code>area_km2</code> 以平方千米记录面积，乘以 1,000,000 可换算为平方米。</p>
-            </div>
-          </div>
+        {action.status === "可自练" && <section id="course-task" tabIndex={-1}><CourseTask key={id} id={id} practice={practice} /></section>}
+        {['gis', 'analysis', 'cartography'].includes(id) && <section>
+          <h2>{conceptLessons[id].question}</h2>
+          <ConceptGuide key={id} steps={conceptLessons[id].steps} practice={practice}>{step =>
+            id === 'gis' ? <BuildingComparison step={step} /> :
+            id === 'analysis' ? <ClipReview step={step} /> : <SymbolComparison step={step} />
+          }</ConceptGuide>
+          {id === 'analysis' && <p><a href="#/cartography/lab/aed">用分析成果制作校园图 →</a></p>}
         </section>}
-        {(explanations[id] || courseUnits[id]) && <section className="course-topics">
-          <h2>课程讲解与练习</h2>
+        {(explanations[id] || courseUnits[id]) && <details className="course-topics course-unit-details">
+          <summary>{conceptLessons[id] ? '拓展阅读' : '各主题学习内容'}</summary>
           {explanations[id]?.map(section => <article key={section.title}><h3>{section.title}</h3><p>{section.body}</p></article>)}
           {!!courseUnits[id]?.length && <details className="course-unit-details course-units">
             <summary>{explanations[id] ? '查看各主题的练习与实践方向' : '查看各主题学习内容'}</summary>
@@ -125,12 +169,12 @@ export default function CurriculumDetail({ id }: { id: string }) {
               {!explanations[id] && <p>{unit.goal} {unit.explanation}</p>}
               <p>{unit.practice}</p></article>)}
           </details>}
-          {courseUnits[id]?.some(unit => unit.paper) && <details className="course-unit-details">
+          {!practice && courseUnits[id]?.some(unit => unit.paper) && <details className="course-unit-details">
             <summary>纸面练习（待审）</summary>
             {courseUnits[id].map(unit => unit.paper && <article key={unit.title}><h3>{unit.title}</h3>
               <p>{unit.paper.task}</p><details><summary>查看参考要点</summary><p>{unit.paper.reference}</p></details></article>)}
           </details>}
-        </section>}
+        </details>}
         {id === 'cartography' && <section className="map-examples"><h2>地图实例</h2><p>观察地图的目的、符号和图例，再比较不同地图的表达方式。</p><ul>
           <li><a href="https://wellcomecollection.org/works/dx4prdbj" target="_blank" rel="noreferrer">John Snow 霍乱分布图</a>
             找出病例集中在哪些街道，并观察这些街道与水泵的位置关系。来源：Wellcome Collection，Public Domain Mark。</li>
@@ -140,7 +184,9 @@ export default function CurriculumDetail({ id }: { id: string }) {
             选一个相邻区，沿行政界线找出穿过界线的道路，再核对图例。来源：北京市规划和自然资源委员会、北京市民政局；审图号：京 S（2023）063 号。</li>
         </ul><h2>成图评阅</h2><p>以第一次到校园的访客为读者。在 RustGIS 完成一张 A4 校园图，再对照下面的要点检查成图。</p>
           <p className="visual-note">从访客角度检查。AED 要容易找到，步道符号要与图例对应，标题、比例尺和指北针要清楚，重要地物要完整露出。</p>
+          <p>请同学独立指出 AED，再根据图例辨认一段步道。记下对方停顿的位置，改图后请对方再找一次。</p>
         </section>}
+        {id === 'cartography' && <p><a href="#/cartography/lab/aed">用本机 AED 分析成果制图</a> · <a href="#/curriculum/software">进入工程复核</a></p>}
         <h2 id={action.status === "课程介绍" ? "course-task" : undefined} tabIndex={-1}>学习目标</h2>
         <ul className="goal-list">{course.goals.slice(0, 3).map((goal) => <li key={goal}>{goal}</li>)}</ul>
 

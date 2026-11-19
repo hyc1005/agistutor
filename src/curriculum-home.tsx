@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { ProjectionComparison, useWorldMap } from './projection-map';
 import {
-  CASES, COURSES, STAGES, STAGE_META, caseActionLabel, caseHref, casePhase, casePhaseLabel,
-  casesForCourse, courseById, coursesInStage, readCaseProgress, courseAction,
+  practiceRoutes, CASES, COURSES, STAGES, STAGE_META, caseActionLabel, caseHref, casePhase, casePhaseLabel,
+  casesForCourse, courseById, coursesInStage, readCaseProgress,
   type CurriculumCase, type CourseStage,
 } from './curriculum';
 
@@ -77,20 +77,19 @@ function CurriculumGraph() {
           onFocus={() => setFocus(course.id)} onBlur={() => setFocus(null)}
           style={{ left: position.left, top: position.top, width: NODE_WIDTH, height: NODE_HEIGHT }}
           title={`${course.summary} ${prerequisites}`}
-          aria-label={`${course.name}，${courseAction(course).status}，${prerequisites}`}>
+          aria-label={`${course.name}，${practiceRoutes[course.id] ? '含 RustGIS 实操' : '概念讲解'}，${prerequisites}`}>
           <strong>{course.name}</strong>
-          <span>{courseAction(course).status}{cases ? ` · ${cases} 个案例` : ''}</span>
+          <span>{practiceRoutes[course.id] ? '含 RustGIS 实操' : '概念讲解'}{cases ? ` · ${cases} 个案例` : ''}</span>
         </a>;
       })}
     </div>
   </div>;
 }
 
-type DeviceFilter = 'all' | 'mobile' | 'desktop';
+type DeviceFilter = 'all' | 'concept' | 'practice';
 function CurriculumList({ filter }: { filter: DeviceFilter }) {
   const visible = (course: typeof COURSES[number]) => filter === 'all'
-    || (filter === 'mobile' ? course.id === 'earth' || courseAction(course).status === '可自练'
-      : ['earth', 'remote', 'database', 'cartography', 'software'].includes(course.id) || casesForCourse(course.id).length > 0);
+    || (filter === 'practice' ? Boolean(practiceRoutes[course.id]) : !practiceRoutes[course.id]);
   const names = new Map(COURSES.map((course) => [course.id, course.name]));
   return <div className="route-list">
     {STAGES.filter(stage => coursesInStage(stage).some(visible)).map((stage) => <section key={stage} className="route-stage" aria-labelledby={`stage-${stageIndex(stage)}`}>
@@ -109,7 +108,7 @@ function CurriculumList({ filter }: { filter: DeviceFilter }) {
               : '无'}</p>
           </div>
           <div className="route-item-side">
-            <span className={`status-chip status-${course.status}`}>{courseAction(course).status}</span>
+            <span className={`status-chip status-${course.status}`}>{practiceRoutes[course.id] ? '含 RustGIS 实操' : '概念讲解'}</span>
             {casesForCourse(course.id).map((item) => {
               const progress = readCaseProgress(item);
               return <a key={item.id} className="case-chip" href={caseHref(progress, item)}>{item.title} · {casePhaseLabel(casePhase(progress, item))}</a>;
@@ -189,9 +188,9 @@ export default function CurriculumHome() {
         </div>
       </div>
       {view === 'graph' ? <CurriculumGraph /> : <>
-        <label className="study-controls">按设备筛选
+        <label className="study-controls">按学习形式筛选
           <select value={filter} onChange={event => setFilter(event.target.value as DeviceFilter)}>
-            <option value="all">全部</option><option value="mobile">可在手机体验</option><option value="desktop">含桌面实操</option>
+            <option value="all">全部</option><option value="concept">概念讲解</option><option value="practice">含 RustGIS 实操</option>
           </select>
         </label>
         <CurriculumList filter={filter} />

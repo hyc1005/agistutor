@@ -26,13 +26,13 @@ function snapshotFeatures(layer: { dataset?: { features?: unknown } }) {
  * Pure selection check. The mapping is the one recorded when the stage project
  * was created; the current course order is deliberately not consulted.
  */
-export function checkQuerySelection(
-  query: AttributeQuery,
+export function readQuerySelection(
+  layerId: string,
   snapshot: RustProject | null,
   mapping: StageMapping | null,
-): QueryCheck {
+): { ids: (string | number)[] } | Extract<QueryCheck, { status: 'unknown-mapping' | 'missing-layer' | 'invalid-snapshot' }> {
   if (!mapping || mapping.version !== 1) return { status: 'unknown-mapping' };
-  const target = mapping.layers.find((entry) => entry.courseLayerId === query.layerId);
+  const target = mapping.layers.find((entry) => entry.courseLayerId === layerId);
   if (!target) return { status: 'missing-layer' };
 
   const map = snapshot?.maps?.[snapshot.active_map];
@@ -51,7 +51,7 @@ export function checkQuerySelection(
   }
 
   const selection = layer.selection;
-  if (selection === undefined) return { status: 'empty' };
+  if (selection === undefined) return { ids: [] };
   if (!Array.isArray(selection)) return { status: 'invalid-snapshot', reason: 'selection' };
 
   const actual: (string | number)[] = [];
@@ -66,6 +66,13 @@ export function checkQuerySelection(
     actual.push(original);
   }
 
+  return { ids: actual };
+}
+
+export function checkQuerySelection(query: AttributeQuery, snapshot: RustProject | null, mapping: StageMapping | null): QueryCheck {
+  const selection = readQuerySelection(query.layerId, snapshot, mapping);
+  if ('status' in selection) return selection;
+  const actual = selection.ids;
   if (!actual.length) return { status: 'empty' };
   if (actual.length !== query.expectedFeatureIds.length) {
     return { status: 'count-mismatch', actual: actual.length, expected: query.expectedFeatureIds.length };

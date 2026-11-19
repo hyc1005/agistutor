@@ -1,5 +1,6 @@
 import type { Feature, FeatureCollection, LineString, Point, Polygon, Position } from 'geojson';
 
+export const AED_CARTOGRAPHY_PROJECT_KEY = 'agistutor:cartography-aed-v1:project';
 export const AED_PROJECT_KEY = 'agistutor:uc-davis-central-v1:project';
 
 type CampusProperties = { kind: 'building' | 'path' | 'aed'; name: string };
@@ -111,10 +112,10 @@ export function lessonEvidence(project: RustProject | null) {
     && run.params?.input === LAYERS.aed && run.params.distance === RADIUS
     && run.params.units === 'Meters' && !!output(run, 'Polygon'));
   const buffer = output(history[bufferIndex], 'Polygon');
-  const clip = !!buffer && history.slice(bufferIndex + 1).some(run => run.ok && run.tool === 'Clip'
-    && run.params?.input === LAYERS.paths && run.params.clip === buffer && !!output(run, 'Polyline'));
+  const clipOutput = buffer ? output(history.slice(bufferIndex + 1).findLast(run => run.ok && run.tool === 'Clip'
+    && run.params?.input === LAYERS.paths && run.params.clip === buffer && !!output(run, 'Polyline')), 'Polyline') : undefined;
   return {
     layers: [LAYERS.buildings, LAYERS.paths, LAYERS.aed].filter(name => layers.some(item => item.name === name && item.visible)),
-    buffer, clip,
+    buffer, clip: !!clipOutput, clipOutput,
   };
 }

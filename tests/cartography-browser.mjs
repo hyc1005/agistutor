@@ -6,7 +6,7 @@ try {
   await page.goto(`${base}/#/curriculum/cartography`);
   await expect(page.locator('.course-units article')).toHaveCount(4);
   await expect(page.locator('.map-examples a')).toHaveCount(3);
-  await page.getByRole('link', { name: '进入试用练习' }).click();
+  await page.getByRole('link', { name: '进入 RustGIS 实操（电脑）' }).click();
   const check = page.getByRole('button', { name: '检查这一步' });
   await expect(check).toBeEnabled({ timeout: 120000 });
   await check.click();

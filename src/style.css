@@ -728,3 +728,78 @@ fieldset.study-controls { border:1px solid var(--line); border-radius:8px; paddi
   }
   .visual-explainer { grid-template-columns: minmax(0, 1fr); gap: 10px; }
 }
+
+.practice-notice { padding-block: 48px; }
+.practice-notice input[readonly] { display:block; width:min(100%,32rem); }
+.remote-workspace { position:relative; height:100dvh; }
+.remote-workspace iframe { width:100%; height:100%; border:0; }
+.remote-guide { position:absolute; right:16px; bottom:44px; width:264px; max-height:55dvh; padding:12px; background:#f4f7f0; border:1px solid #ced9d0; border-radius:8px; overflow:auto; }
+.remote-guide h1 { font-size:20px; line-height:1.35; }
+.remote-guide p,.remote-guide li { font-size:14px; line-height:1.55; }
+.remote-guide > details { margin-top:16px; }
+.remote-guide button + button { margin-top:8px; }
+
+.remote-image { aspect-ratio:1; overflow:hidden; }
+.remote-zoom-1 img, .remote-zoom-2 img { position:absolute; width:230%; max-width:none; }
+.remote-zoom-1 img { left:-16%; top:-106%; }
+.remote-zoom-1 span { left:43.8%; top:40.05%; width:11.5%; height:20.7%; }
+.remote-zoom-2 img { left:-130%; top:-85%; }
+.remote-zoom-2 span { display:none; }
+
+.campus-symbol-map { position:relative; }
+.map-feature { position:absolute; transform:translate(-50%,-50%); width:20%; height:36%; border:1px solid transparent; border-radius:6px; background:transparent; cursor:pointer; }
+.map-feature[aria-pressed=true] { border:2px solid #213b2d; box-shadow:0 0 0 2px #fff; }
+.symbol-comparison .case-thumbnail { width:min(100%,680px); }
+.grayscale-map { filter:grayscale(1); }
+
+.task-overlay-left { left:16px; transform:none; }
+.guided-reading { max-width: 72rem; }
+.concept-guide {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(240px, 0.44fr);
+  grid-template-areas: "visual heading" "visual instructions" "visual .";
+  gap: 12px clamp(16px, 3vw, 32px);
+  padding: clamp(14px, 2.7vw, 28px);
+  margin: 0 0 28px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fafbf7;
+  align-items: start;
+}
+.concept-step-title { grid-area: heading; margin: 0; font-size: 1.15rem; }
+.concept-step-title span { display: block; margin-bottom: 5px; font-size: .78rem; color: #3f6251; font-variant-numeric: tabular-nums; }
+.concept-visual { grid-area: visual; min-width: 0; overflow-wrap: anywhere; }
+.concept-instructions { grid-area: instructions; min-width: 0; }
+.concept-instructions p { margin: 0 0 12px; line-height: 1.65; }
+.concept-instructions ol { padding: 0; list-style: none; margin: 14px 0 0; border-top: 1px solid var(--line); }
+.concept-instructions nav button {
+  display: flex; gap: .6em; align-items: baseline; width: 100%;
+  min-height: 42px; padding: 8px 10px; text-align: left; border: 0;
+  border-radius: 6px; background: transparent; color: #304c3d; font: inherit; cursor: pointer;
+}
+.concept-instructions nav button[aria-current="step"] { background: #e3ede3; color: #143c2b; font-weight: 700; }
+.concept-instructions nav button:hover { background: #edf2e9; }
+.concept-instructions button[aria-disabled="true"] { opacity: .55; cursor: default; }
+.projection-course .concept-visual .atlas-study { display: block; margin: 0; }
+.projection-course .concept-visual .atlas-guide { margin-top: 12px; }
+.concept-visual .study-sketch { max-width: 100%; height: auto; }
+.terrain-scene { margin: 16px 0 0; }
+.terrain-canvas { width: 100%; height: clamp(200px, 33vw, 380px); overflow: hidden; border-radius: 10px; }
+.terrain-canvas canvas { display: block; width: 100%; height: 100%; }
+.terrain-profile { margin-top: 12px; }
+.terrain-table .text-button[aria-pressed="true"] { color: #91411b; }
+.cartography-paper { background: #fff; border: 1px solid var(--line); padding: 14px; max-width: 29rem; margin-inline: auto; }
+.cartography-paper-title { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.cartography-key { display: flex; flex-wrap: wrap; gap: 8px 18px; padding-block: 8px; }
+.cartography-key i { display: inline-block; vertical-align: middle; margin-inline-end: 6px; }
+.aed-key { width: 10px; height: 10px; background: #a34930; border-radius: 50%; }
+.trail-key { width: 20px; height: 4px; background: #24704b; }
+@media (max-width: 760px) {
+  .concept-guide { grid-template-columns: minmax(0, 1fr); grid-template-areas: "heading" "visual" "instructions"; }
+  .concept-visual .study-table { table-layout: auto; font-size: .85rem; }
+}
+.concept-instructions nav { display: block; }
+@media (min-width: 1050px) {
+  .terrain-evidence-3d { display: grid; grid-template-columns: minmax(0, .86fr) minmax(0, 1.14fr); gap: 14px; align-items: center; }
+  .terrain-evidence-3d .terrain-canvas { height: 260px; }
+}

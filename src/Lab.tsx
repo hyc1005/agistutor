@@ -45,6 +45,8 @@ type CustomLab = {
   mapping?: StageMapping;
   successFeedback?: readonly string[];
   startCollapsed?: boolean;
+  taskDock?: 'left';
+  describeQueryFailure?: (project: RustProject | null, mapping: StageMapping | null) => string | undefined;
   reviewLabel?: readonly [string, string];
   checkStep?: (step: number, project: RustProject | null) => string | null;
   reset: () => void;
@@ -257,7 +259,8 @@ export default function Lab({ campus, custom, step, onAdvance, onReview, active 
   function checkCustomQuery() {
     const query = custom?.query;
     if (!query) return;
-    const result = checkQuerySelection(query, project, savedMapping(projectKey));
+    const mapping = savedMapping(projectKey);
+    const result = checkQuerySelection(query, current.current, mapping);
     if (result.status === 'ok') {
       setPassedStep(step + 1);
       setFeedback('');
@@ -266,7 +269,7 @@ export default function Lab({ campus, custom, step, onAdvance, onReview, active 
       onAdvance(step + 1);
       return;
     }
-    setFeedback(queryMessage(result));
+    setFeedback(custom.describeQueryFailure?.(current.current, mapping) ?? queryMessage(result));
     setConfirmStageReset(false);
     setQueryReset(result.status === 'unknown-mapping' || result.status === 'invalid-snapshot' || result.status === 'missing-layer');
   }
@@ -357,10 +360,6 @@ export default function Lab({ campus, custom, step, onAdvance, onReview, active 
   }
 
   return <main className="lab" data-theme={dark ? 'dark' : 'light'} lang={language === 'zh' ? 'zh-CN' : 'en'} aria-label={copy.workspace}>
-    <p className="desktop-hint lab-desktop-hint" role="note">
-      <span>{language === 'zh' ? 'RustGIS 操作台面向桌面端，建议在电脑上操作。' : 'The RustGIS workbench is designed for desktop; use a computer for hands-on work.'}</span>
-      <button type="button" className="text-button" onClick={onReview}>{language === 'zh' ? '返回讲解' : 'Back to lesson'}</button>
-    </p>
     <iframe ref={frame} key={generation} src={`/rustgis/index.html?embed&lang=${initialLanguage.current}&webgl`} title={copy.iframe} />
     <div ref={actions} className={`lab-actions${shown ? ' is-shown' : ''}`}
       onMouseEnter={() => { hold.current.bar = true; showControls(true); }}
@@ -382,7 +381,7 @@ export default function Lab({ campus, custom, step, onAdvance, onReview, active 
       <strong>{loadError ? copy.loadError : copy.loading}</strong>
       {loadError && <button className="button" onClick={restartFrame}>{copy.retry}</button>}
     </div>}
-    <Collapsible.Root className="task-overlay" open={open} onOpenChange={toggleCard}>
+    <Collapsible.Root className={`task-overlay${custom?.taskDock === 'left' ? ' task-overlay-left' : ''}`} open={open} onOpenChange={toggleCard}>
       {!open && <Collapsible.Trigger asChild><button ref={taskButton} className="button primary">{custom?.startCollapsed && task ? task.title : copy.task} · {Math.min(step + 1, stageCount)}/{stageCount}</button></Collapsible.Trigger>}
       <Collapsible.Content className="task-card" onKeyDown={event => { if (event.key === 'Escape' && !full) toggleCard(false); }}>
         <div className="task-header">

@@ -114,12 +114,12 @@ try {
   await expect(page.locator('.detail-head h1')).toHaveText('地理信息系统原理');
   await expect(page.locator('.goal-list li')).toHaveCount(3);
   await expect(page.locator('.detail-meta .status-chip')).toHaveText('案例已开放');
-  await expect(page.getByRole('link', { name: '开始案例', exact: true })).toHaveAttribute('href', '#/learn/building-area');
+  await expect(page.getByRole('link', { name: '进入 RustGIS 实操（电脑）', exact: true })).toHaveAttribute('href', '#/lab/building-area');
   await page.screenshot({ path: '.verification/curriculum-detail.png', fullPage: true });
 
   await page.goto(`${base}/#/curriculum/earth`);
   await expect(page.locator('.detail-head h1')).toHaveText('地球科学概论');
-  await page.getByRole('link', { name: '开始学习' }).click();
+  await page.getByRole('link', { name: '打开投影对照' }).click();
   await expect(page.locator('.projection-chapters details')).toHaveCount(2);
   await page.getByRole('button', { name: /地球表面接近球面/ }).click();
   await expect(page.locator('.illustration-pair figure')).toHaveCount(2);
@@ -137,7 +137,9 @@ try {
   await page.getByRole('button', { name: 'Equal Earth 等面积投影' }).click();
   assert.notEqual(await page.locator('.projection-practice .projection-map path').first().getAttribute('d'), before);
   await expect(page.getByRole('heading', { name: '格陵兰真的和非洲一样大吗？' })).toBeVisible();
-  await page.getByRole('link', { name: '进入 RustGIS 练习 →' }).click();
+  await page.getByRole('button', { name: /用面积比例解释变化/ }).click();
+  await expect(page.getByRole('img', { name: /等面积投影，非洲为橙色/ })).toBeVisible();
+  await page.getByRole('link', { name: '进入 RustGIS 实操（电脑）', exact: true }).click();
   await page.getByRole('button', { name: /找到坐标系并更换投影/ }).click();
   await expect(page.locator('.task-card h1')).toHaveText('找到坐标系并更换投影', { timeout: 120000 });
   await expect(page.locator('.lab-loading')).toHaveCount(0, { timeout: 120000 });
@@ -146,24 +148,122 @@ try {
   await expect(page.locator('.task-card')).toContainText('Equal Earth 等积投影');
 
   await page.goto(`${base}/#/curriculum/survey`);
-  await expect(page.getByRole('button', {name:'计算两站高程'})).toBeVisible();
-  await page.getByRole('button', {name:'计算两站高程'}).click();
+  await expect(page.getByRole('button', {name:'查看概念演示'})).toBeVisible();
+  await page.getByRole('button', {name:'查看概念演示'}).click();
   await expect(page.locator('#course-task')).toBeFocused();
+  await page.getByText('独立练习 · 换一组观测值').click();
+  await page.getByLabel('新题转点高程（m）').fill('79.5');
+  await page.getByLabel('新题终点高程（m）').fill('81');
+  await page.getByRole('button', { name: '核对计算' }).click();
+  await expect(page.getByText(/先核对符号/)).toBeVisible();
+  await expect(page.getByText(/从共用转点的 80.500 m 起算/)).toBeVisible();
+  await page.goto(`${base}/#/curriculum/gnss`);
+  await page.getByRole('button', { name: '只用 A 的距离' }).click();
+  await expect(page.getByRole('img', { name: '目标可能在 A 的距离圆上' })).toBeVisible();
+  await page.getByRole('button', { name: '加入 C 的距离' }).click();
+  await expect(page.getByText(/第三个距离圆只经过上方交点/)).toBeVisible();
+  await page.getByText('独立练习 · 将基线移到新坐标').click();
+  await page.getByLabel('P 到 C 的距离').fill('5');
+  await page.getByRole('button', { name: '核对计算' }).click();
+  await expect(page.getByText('P 到 C 的距离 · 正确')).toBeVisible();
   await page.goto(`${base}/#/curriculum/remote`);
-  await page.getByRole('button', {name:'假彩色 4/3/2'}).click();
+  await page.getByRole('button', {name:'假彩色 4/3/2'}).first().click();
   await expect(page.locator('.crop-frame img')).toHaveAttribute('src', /false-colour/);
   await expect(page.locator('.band-key')).toContainText('近红外（波段 4） → 红通道');
   await expect(page.getByRole('button', { name: '检查答案' })).toHaveCount(0);
 
+  await page.goto(`${base}/#/curriculum/gis`);
+  await page.getByRole('button', { name: /追踪同名记录/ }).click();
+  await expect(page.getByRole('row', { name: /Walker Hall/ })).toHaveClass('study-active');
+  await page.getByRole('button', { name: /切换到 Olson Hall/ }).click();
+  await expect(page.getByRole('button', { name: '在地图选中 Olson Hall' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('row', { name: /Olson Hall/ })).toHaveClass('study-active');
+
+  await page.goto(`${base}/#/curriculum/cartography`);
+  await page.getByRole('button', { name: /用图例核对一段步道/ }).click();
+  await expect(page.locator('.cartography-key')).toContainText('缓冲范围内步道');
+  await page.getByRole('button', { name: /从校园地图进入 A4 布局/ }).click();
+  await expect(page.locator('.cartography-paper')).toBeVisible();
+
   await page.goto(`${base}/#/curriculum/analysis`);
   const clip = page.locator('.study-state');
-  const clipMap = clip.getByRole('img');
+  const clipMap = clip.getByRole('img', { name: /原始步道|绿色部分保留/ });
   await expect(clipMap).toHaveAccessibleName(/原始步道/);
   const originalLine = await clipMap.locator('polyline').first().getAttribute('points');
   await clip.getByRole('button', { name: '裁剪后' }).click();
   await expect(clipMap.locator('polyline')).toHaveCount(2);
   await expect(clipMap.locator('polyline').first()).toHaveAttribute('points', originalLine);
   await expect(clip).toContainText('沿路步行的距离还要看步道如何连接');
+  await clip.getByText('放大步道与边界交接处').click();
+  const zoom = clip.getByRole('img', { name: '裁剪切点的局部放大图' });
+  await expect(zoom).toBeVisible();
+  const zoomBounds = await zoom.getAttribute('viewBox');
+  await clip.getByRole('button', { name: '裁剪前' }).click();
+  await expect(zoom).toHaveAttribute('viewBox', zoomBounds);
+  await page.getByRole('button', { name: /显示并放大裁剪结果/ }).click();
+  await expect(zoom).toBeVisible();
+  await expect(clipMap.locator('polyline')).toHaveCount(2);
+
+  await page.goto(`${base}/#/curriculum/development`);
+  await page.getByRole('button', { name: '查询设施' }).click();
+  await page.getByRole('button', { name: 'A · 照明' }).click();
+  await expect(page.locator('[data-facility-id="A"]')).toHaveAttribute('data-focused', 'true');
+  await page.getByLabel('设施类别').selectOption('饮水点');
+  await page.getByRole('button', { name: '查询设施' }).click();
+  await expect(page.getByRole('status')).toContainText('没有匹配记录');
+  await page.getByRole('button', { name: '模拟加载失败' }).click();
+  await expect(page.getByRole('alert')).toContainText('设施数据暂时无法载入');
+  await page.getByLabel('设施类别').selectOption('座椅');
+  await page.getByRole('button', { name: '重试', exact: true }).click();
+  await page.getByRole('button', { name: 'C · 座椅' }).click();
+  await expect(page.locator('[data-facility-id="C"]')).toHaveAttribute('data-focused', 'true');
+
+  await page.goto(`${base}/#/curriculum/web3d`);
+  const terrainGuide = page.locator('.concept-guide').first();
+  await terrainGuide.getByRole('button', { name: '北侧', exact: true }).click();
+  await expect(terrainGuide.getByRole('img', { name: /已选北侧测线/ })).toBeVisible();
+  await terrainGuide.getByRole('button', { name: '下一步' }).click();
+  await expect(terrainGuide.getByRole('img', { name: /北侧东西向剖面.*101、100、99/ })).toBeVisible();
+  await terrainGuide.getByRole('button', { name: '下一步' }).click();
+  await expect(terrainGuide.locator('canvas')).toBeVisible();
+  await terrainGuide.getByRole('button', { name: '俯视' }).click();
+  await expect(terrainGuide.getByRole('img', { name: /三维坡面，俯视/ })).toBeVisible();
+  await terrainGuide.getByRole('button', { name: '复位视角' }).click();
+  await expect(terrainGuide.getByRole('img', { name: /三维坡面，斜视/ })).toBeVisible();
+  await terrainGuide.getByRole('button', { name: /换样本验证下降方向/ }).click();
+  await terrainGuide.getByRole('button', { name: '地形样本 B' }).click();
+  await expect(terrainGuide.getByText(/平地没有唯一的下降方向/)).toBeVisible();
+  await expect(terrainGuide.getByRole('img', { name: /剖面.*100、100、100/ })).toBeVisible();
+  await terrainGuide.getByRole('button', { name: '地形样本 C' }).click();
+  await expect(terrainGuide.getByText(/向西下降 · 坡度比/)).toBeVisible();
+  await page.screenshot({ path: '.verification/concept-terrain.png', fullPage: true });
+  await page.getByText('独立练习 · 计算最短距离').click();
+  await page.getByLabel('当前最短步行距离（米）').fill('70');
+  await page.getByRole('button', { name: '核对计算' }).click();
+  await expect(page.getByText('当前最短步行距离（米） · 正确')).toBeVisible();
+  await page.getByLabel('关闭 B 到 D').check();
+  await page.getByLabel('当前最短步行距离（米）').fill('90');
+  await page.getByRole('button', { name: '核对计算' }).click();
+  await expect(page.getByText('当前最短步行距离（米） · 正确')).toBeVisible();
+
+  const fallbackPage = await browser.newPage({ viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true });
+  try {
+    await fallbackPage.addInitScript(() => {
+      const original = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (type, options) {
+        return type.startsWith('webgl') ? null : original.call(this, type, options);
+      };
+    });
+    await fallbackPage.goto(`${base}/#/curriculum/web3d`);
+    const fallbackGuide = fallbackPage.locator('.concept-guide').first();
+    await fallbackGuide.getByRole('button', { name: /换样本验证下降方向/ }).click();
+    await expect(fallbackGuide.getByText(/三维视图暂不可用/)).toBeVisible();
+    await fallbackGuide.getByRole('button', { name: '地形样本 B' }).click();
+    await expect(fallbackGuide.locator('.terrain-lesson').getByText(/各方向高差均为零/)).toBeVisible();
+    await expect(fallbackGuide.getByRole('img', { name: /剖面.*100、100、100/ })).toBeVisible();
+  } finally {
+    await fallbackPage.close();
+  }
 
   await page.goto(`${base}/#/curriculum/not-a-course`);
   await expect(page.locator('.detail-missing h1')).toHaveText('没有找到这门课程');
@@ -214,7 +314,45 @@ try {
   await expect(page.getByRole('link', { name: /继续：校园 AED 覆盖分析/ })).toHaveAttribute('href', '#/lab');
   console.log('existing case progress reflected without migration');
 
-  const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  await page.goto(`${base}/#/curriculum/software`);
+  await page.getByRole('button', { name: '待复核工程', exact: true }).click();
+  await expect(page.getByRole('table', { name: '操作记录与输出图层' })).toContainText('缺少使用该缓冲边界生成的裁剪步道');
+  await page.getByRole('button', { name: '完整对照工程', exact: true }).click();
+  await expect(page.getByRole('table', { name: '操作记录与输出图层' })).toContainText('Paths in Buffer');
+  await page.getByRole('link', { name: '进入 RustGIS 实操（电脑）' }).click();
+  const projectFile = page.locator('input[type="file"]');
+  await projectFile.setInputFiles({ name: 'invalid.rgis', mimeType: 'application/json', buffer: Buffer.from('invalid') });
+  await expect(page.getByRole('alert')).toContainText('无法读取这份工程');
+  await expect(page.getByRole('table', { name: '操作记录与输出图层' })).toHaveCount(0);
+  await projectFile.setInputFiles('public/data/aed-review-complete.rgis');
+  await expect(page.locator('.task-card h1')).toHaveText('沿操作记录复核校园 AED 工程');
+  const projectText = await (await page.request.get(`${base}/data/aed-review-complete.rgis`)).text();
+  await page.evaluate(text => localStorage.setItem('agistutor:uc-davis-central-v1:project', text), projectText);
+  await page.goto(`${base}/#/curriculum/gis`);
+  await page.getByRole('button', { name: /追踪同名记录/ }).click();
+  await expect(page.getByRole('row', { name: /Walker Hall/ })).toHaveClass('study-active');
+  await page.getByRole('button', { name: /切换到 Olson Hall/ }).click();
+  await expect(page.getByRole('button', { name: '在地图选中 Olson Hall' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('row', { name: /Olson Hall/ })).toHaveClass('study-active');
+
+  await page.goto(`${base}/#/curriculum/cartography`);
+  await page.getByRole('button', { name: /用图例核对一段步道/ }).click();
+  await expect(page.locator('.cartography-key')).toContainText('缓冲范围内步道');
+  await page.getByRole('button', { name: /从校园地图进入 A4 布局/ }).click();
+  await expect(page.locator('.cartography-paper')).toBeVisible();
+
+  await page.goto(`${base}/#/curriculum/analysis`);
+  await page.getByRole('link', { name: /用分析成果制作校园图/ }).click();
+  await expect(page.locator('.task-card h1')).toHaveText('点要素：突出教学 AED');
+  await expect(page.locator('.lab-loading')).toHaveCount(0, { timeout: 120000 });
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('agistutor:cartography-aed-v1:project'))).toContain('Paths in Buffer');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('agistutor:uc-davis-central-v1:project'))).toBe(projectText);
+  await page.goto(`${base}/#/software/lab`);
+  await page.getByRole('button', { name: '打开本机 AED 成果' }).click();
+  await expect(page.locator('.task-card h1')).toHaveText('沿操作记录复核校园 AED 工程');
+
+  const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true,
+    userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148' });
   try {
     await mobile.goto(`${base}/#/`, { waitUntil: 'networkidle' });
     const mobileMap = mobile.locator('.hero-map');
@@ -252,63 +390,59 @@ try {
     await mobile.getByRole('button', { name: '列表', exact: true }).click();
     await expect(mobile.locator('.route-list')).toBeVisible();
 
-    const filters = mobile.getByLabel('按设备筛选');
-    await filters.selectOption('mobile');
-    await expect(mobile.locator('.route-item a[href="#/curriculum/remote"]')).toBeVisible();
+    const filters = mobile.getByLabel('按学习形式筛选');
+    await filters.selectOption('concept');
+    await expect(mobile.locator('.route-item a[href="#/curriculum/survey"]')).toBeVisible();
     await expect(mobile.locator('.route-item a[href="#/curriculum/cartography"]')).toHaveCount(0);
-    await filters.selectOption('desktop');
+    await filters.selectOption('practice');
     await expect(mobile.locator('.route-item a[href="#/curriculum/cartography"]')).toBeVisible();
     await expect(mobile.locator('.route-item a[href="#/curriculum/survey"]')).toHaveCount(0);
     await filters.selectOption('all');
     await mobile.locator('.route-item').filter({ hasText: '地理信息系统原理' }).getByRole('link').first().click();
     await expect(mobile).toHaveURL(/#\/curriculum\/gis$/);
     await expect(mobile.locator('.detail-head h1')).toHaveText('地理信息系统原理');
-    await expect(mobile.getByRole('link', { name: '开始案例', exact: true })).toBeVisible();
+    await expect(mobile.getByRole('link', { name: '进入 RustGIS 实操（电脑）', exact: true })).toBeVisible();
 
     await mobile.goto(`${base}/#/curriculum/database`);
+    await expect(mobile.getByText('尚未启用筛选条件')).toBeVisible();
+    const guide = mobile.locator('.concept-guide');
+    const next = guide.getByRole('button', { name: '下一步' });
+    await next.focus();
+    await next.press('Enter');
+    await expect(mobile.getByText('结果 ID：A、B', { exact: true })).toBeVisible();
+    await guide.getByRole('button', { name: '只看优先级' }).click();
+    await expect(mobile.getByText('结果 ID：A、C', { exact: true })).toBeVisible();
+    await next.click();
     await expect(mobile.getByText('结果 ID：A', { exact: true })).toBeVisible();
-    await mobile.getByRole('button', { name: 'OR 满足其一' }).click();
+    await guide.getByRole('button', { name: /用 OR 查看并集/ }).click();
     await expect(mobile.getByText('结果 ID：A、B、C', { exact: true })).toBeVisible();
     await expect(mobile.getByRole('row', { name: /B 照明/ })).toContainText('仅类别满足');
     await expect(mobile.getByRole('row', { name: /C 座椅/ })).toContainText('仅优先级满足');
-    await mobile.getByText('独立练习 · 筛选真实巡检记录', { exact: true }).click();
-    const wrong = mobile.getByLabel(/site-1 · 西入口/);
-    await wrong.check();
-    await mobile.getByRole('button', { name: '核对设施 ID' }).click();
-    await expect(mobile.getByText(/数量正确，但设施 ID 不匹配/)).toBeVisible();
-    await wrong.uncheck();
-    await mobile.getByLabel(/site-2 · 观景平台/).check();
-    await mobile.getByRole('button', { name: '核对设施 ID' }).click();
-    await expect(mobile.getByText(/对象核对通过/)).toBeVisible();
-    await mobile.screenshot({ path: '.verification/inspection-study-mobile.png', fullPage: true });
-
+    await expect(mobile.getByRole('img', { name: /已选 A、B、C/ })).toBeVisible();
+    await expect(guide.getByRole('link', { name: '进入 RustGIS 实操（电脑）' })).toHaveAttribute('href', '#/database/lab');
+    await guide.getByRole('button', { name: '上一步' }).click();
+    await expect(mobile.getByText('结果 ID：A', { exact: true })).toBeVisible();
+    expect(await mobile.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual((await mobile.viewportSize()).width);
     await mobile.goto(`${base}/#/curriculum/remote`);
-    const frame = mobile.locator('.crop-frame span');
-    const frameOffset = () => frame.evaluate(node => [node.offsetLeft, node.offsetTop, node.offsetWidth, node.offsetHeight]);
-    const beforeFrame = await frameOffset();
-    const field = mobile.getByRole('button', { name: '标记区域 A' });
-    await field.click();
     await mobile.getByRole('button', { name: '假彩色 4/3/2' }).click();
-    expect(await frameOffset()).toEqual(beforeFrame);
     await expect(mobile.locator('.band-key')).toContainText('近红外（波段 4） → 红通道');
-    await field.click();
-    const checkMarks = mobile.getByRole('button', { name: '核对影像标记' });
-    await checkMarks.click();
-    await expect(mobile.getByRole('status')).toContainText('田块位置一致');
-    await mobile.getByRole('button', { name: '标记缺失条带' }).click();
-    await mobile.getByRole('button', { name: '标记区域 B' }).click();
-    await checkMarks.click();
-    await expect(mobile.getByRole('status')).toContainText('属于扫描缺失');
-    await mobile.screenshot({ path: '.verification/landsat-study-mobile.png', fullPage: true });
+    await mobile.getByRole('button', { name: '放大缺失条带' }).click();
+    await expect(mobile.getByRole('img', { name: /扫描缺失条带/ })).toBeVisible();
+
+    const rustgisRequests = [];
+    mobile.on('request', request => { if (request.url().includes('/rustgis/')) rustgisRequests.push(request.url()); });
+    for (const route of ['lab', 'lab/building-area', 'projection/lab', 'database/lab', 'remote/lab', 'cartography/lab', 'cartography/lab/aed', 'software/lab']) {
+      await mobile.goto(`${base}/#/${route}`);
+      await expect(mobile.getByRole('heading', { name: '本节实操需要使用电脑' })).toBeVisible();
+      await expect(mobile.getByRole('button', { name: '复制实操链接' })).toBeVisible();
+      await expect(mobile.getByRole('link', { name: '返回概念讲解' })).toBeVisible();
+      await expect(mobile.locator('iframe')).toHaveCount(0);
+    }
+    expect(rustgisRequests).toEqual([]);
 
     await mobile.goto(`${base}/#/learn/building-area`);
     await expect(mobile.locator('.page-desktop-hint')).toBeVisible();
     await mobile.locator('.page-desktop-hint').screenshot({ path: '.verification/mobile-learn-hint.png' });
-    await mobile.goto(`${base}/#/lab/building-area`);
-    await expect(mobile.locator('.lab-desktop-hint')).toBeVisible();
-    await expect(mobile.locator('.lab-desktop-hint')).toContainText('面向桌面端');
-    await mobile.locator('.lab-desktop-hint').screenshot({ path: '.verification/mobile-lab-hint.png' });
-
     await mobile.goto(`${base}/#/learn/building-area`);
     await mobile.locator('.page-desktop-hint').getByRole('button', { name: '我知道了' }).click();
     await expect(mobile.locator('.page-desktop-hint')).toHaveCount(0);

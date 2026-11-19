@@ -39,7 +39,7 @@ async function revealControls() {
 
 try {
   await page.goto(`${base}/#/learn/building-area`, { waitUntil: 'networkidle' });
-  await page.getByRole('button', { name: /进入全屏实验|返回实验/ }).click();
+  await page.getByRole('button', { name: /(?:进入|继续) RustGIS 实操/ }).click();
   await expect(page).toHaveURL(/#\/lab\/building-area/);
   await expect(page.locator('.lab-loading')).toHaveCount(0, { timeout: 120000 });
   await expect(page.locator('.task-card h1')).toHaveText('按属性查询两栋建筑');
@@ -80,8 +80,8 @@ try {
 
   // 第一课入口与进度互不影响
   await page.goto(`${base}/#/learn`, { waitUntil: 'networkidle' });
-  await expect(page.getByRole('button', { name: /进入全屏实验|返回实验/ })).toBeVisible();
-  await page.getByRole('button', { name: /进入全屏实验|返回实验/ }).click();
+  await expect(page.getByRole('button', { name: /(?:进入|继续) RustGIS 实操/ })).toBeVisible();
+  await page.getByRole('button', { name: /(?:进入|继续) RustGIS 实操/ }).click();
   await page.waitForTimeout(1500);
   await revealControls();
   await expect(page.locator('.lab')).toBeVisible();

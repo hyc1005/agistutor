@@ -1,3 +1,4 @@
+import { useObservationChoice } from './concept-guide';
 import { useEffect, useState, type ReactNode } from 'react';
 import { geoEqualEarth, geoGraticule10, geoMercator, geoPath, type GeoProjection } from 'd3-geo';
 import { feature } from 'topojson-client';
@@ -33,12 +34,13 @@ export function useWorldMap() {
   return { world, error };
 }
 
-export function ProjectionComparison({ compact = false, data, children }: {
+export function ProjectionComparison({ compact = false, data, children, step = 0 }: {
   compact?: boolean;
   data: ReturnType<typeof useWorldMap>;
-  children: ReactNode;
+  children?: ReactNode;
+  step?: number;
 }) {
-  const [example, setExample] = useState<'mercator' | 'equal'>('mercator');
+  const [example, setExample] = useObservationChoice<'mercator' | 'equal'>(step, step < 2 ? 'mercator' : 'equal');
   const { world, error } = data;
   const mercator = example === 'mercator';
   return <section className={compact ? "atlas-study" : "projection-practice atlas-study"} aria-label="非洲与格陵兰的投影比较">

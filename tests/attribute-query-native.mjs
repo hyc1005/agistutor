@@ -33,6 +33,7 @@ async function runBuildingQuery(expression) {
   await page.mouse.click(1270, 376);
   await page.keyboard.press('ControlOrMeta+A');
   await page.keyboard.insertText(expression);
+  await page.waitForTimeout(500);
   await page.mouse.click(1380, 419);
 }
 
@@ -95,6 +96,25 @@ try {
   await expect.poll(() => selectedRecords('巡检点'), { timeout: 20000 })
     .toEqual([{ name: '观景平台', issue: '护栏松动', priority: 3 }]);
   await page.screenshot({ path: '.verification/attribute-query-inspection.png' });
+  await page.goto(`${base}/#/database/lab`);
+  await expect(page.locator('.task-card h1')).toContainText('工单一');
+  await expect(page.locator('.lab-loading')).toHaveCount(0, { timeout: 120000 });
+  await runBuildingQuery('priority = 2');
+  await expect.poll(async () => (await selectedRecords('巡检设施')).map(row => row.name)).toEqual(['西入口']);
+  await page.getByRole('button', { name: '检查选择结果', exact: true }).click();
+  await expect(page.locator('.feedback')).toContainText('漏选 1 处');
+  await expect(page.locator('.feedback')).toContainText('西入口的优先级为 2');
+  await runBuildingQuery("priority = 3 AND issue = '护栏松动'");
+  await expect.poll(async () => (await selectedRecords('巡检设施')).map(row => row.name)).toEqual(['观景平台']);
+  await page.getByRole('button', { name: '检查选择结果', exact: true }).click();
+  await expect(page.locator('.task-card h1')).toContainText('工单二');
+  await page.reload();
+  await expect(page.locator('.task-card h1')).toContainText('工单二');
+  await expect(page.locator('.lab-loading')).toHaveCount(0, { timeout: 120000 });
+  await runBuildingQuery("priority >= 2 AND issue != '无异常'");
+  await expect.poll(async () => (await selectedRecords('巡检设施')).map(row => row.name).sort()).toEqual(['西入口', '观景平台'].sort());
+  await page.getByRole('button', { name: '检查选择结果', exact: true }).click();
+  await expect(page.locator('.task-card h1')).toHaveText('巡检设施查询已完成');
   expect(errors).toEqual([]);
   console.log('Native SQL queries passed: zero-match feedback, OR selects the two buildings, numeric priority selects the inspection point.');
 } catch (error) {

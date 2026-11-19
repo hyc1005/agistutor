@@ -107,7 +107,7 @@ try {
   await page.locator('.scene-list button').nth(1).click();
   await page.waitForTimeout(800);
   await expect(page.locator('.layer-controls input').first()).toBeChecked();
-  await expect(page.getByRole('button', { name: /进入全屏实验|返回实验/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /(?:进入|继续) RustGIS 实操/ })).toBeVisible();
 } catch (problem) {
   errors.push(`script: ${problem instanceof Error ? problem.message.split('\n')[0] : String(problem)}`);
 }

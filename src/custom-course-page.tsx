@@ -1,3 +1,4 @@
+import { DesktopPracticeNotice, isHandheldPractice } from './desktop-practice';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import Lab, { requestLabFullscreen } from './Lab';
 import { LessonView } from './lesson-view';
@@ -113,7 +114,7 @@ export default function CustomCoursePage({ id, mode, header }: Props) {
     setLabMounted(true);
     setView('lab');
     location.hash = `#/course/${id}/lab`;
-    requestLabFullscreen();
+    if (!isHandheldPractice()) requestLabFullscreen();
   }
 
   function returnFromLab() {
@@ -137,6 +138,7 @@ export default function CustomCoursePage({ id, mode, header }: Props) {
   const query = stage?.attributeQuery;
   const queryLayer = query ? course.layers.find((layer) => layer.id === query.layerId) : undefined;
 
+  if (view === 'lab' && isHandheldPractice()) return <>{header}<DesktopPracticeNotice review={scenes.length ? `#/course/${id}/learn` : '#/courses'} /></>;
   return <>
     {view === 'learn' && scenes.length > 0 && <LessonView
       header={header}

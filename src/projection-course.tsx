@@ -1,3 +1,5 @@
+import { ConceptGuide } from './concept-guide';
+import { conceptLessons } from './concept-lessons';
 import { ProjectionComparison, useWorldMap, WorldMap } from './projection-map';
 import { useState } from 'react';
 import { geoAzimuthalEqualArea, geoConicEqualArea, geoEqualEarth, geoMercator, geoOrthographic, geoStereographic } from 'd3-geo';
@@ -27,9 +29,9 @@ export default function ProjectionCourse() {
   return <main className="layout projection-course">
     <a className="back" href="#/curriculum/earth">← 返回课程</a>
     <header><p>地球科学概论 · 地图投影</p><h1>格陵兰真的和非洲一样大吗？</h1></header>
-    <ProjectionComparison data={data}>
-      <a href="#/projection/lab">进入 RustGIS 练习 →</a>
-    </ProjectionComparison>
+    <ConceptGuide steps={conceptLessons.earth.steps} practice="#/projection/lab">
+      {step => <ProjectionComparison data={data} step={step} />}
+    </ConceptGuide>
     <section aria-labelledby="projection-theory"><h2 id="projection-theory">课程讲解</h2>
       <div className="projection-chapters">
         <details open><summary><span>01</span> 地球是个球体</summary><div className="chapter-content">
