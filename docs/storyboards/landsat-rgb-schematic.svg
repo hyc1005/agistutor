@@ -1,0 +1,144 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 420" width="1240" height="420" role="img" aria-labelledby="t2 d2">
+  <title id="t2">遥感 RGB 通道映射分镜（示意版）</title>
+  <desc id="d2">四步线框示意图：选择组合、查看通道、对照地物、检查数据限制。无人物，纯信息结构。</desc>
+
+  <defs>
+    <marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0L10 5L0 10z" fill="#111"/>
+    </marker>
+    <style>
+      .box { fill: #fff; stroke: #111; stroke-width: 1.6; }
+      .dash { fill: #fff; stroke: #111; stroke-width: 1.4; stroke-dasharray: 6 4; }
+      .bar { fill: #111; }
+      .h { font: 700 14px "Noto Sans SC", system-ui, sans-serif; fill: #111; }
+      .s { font: 12px "Noto Sans SC", system-ui, sans-serif; fill: #4a554a; }
+      .m { font: 700 13px "IBM Plex Mono", ui-monospace, monospace; fill: #111; }
+      .k { font: 11px "IBM Plex Mono", ui-monospace, monospace; fill: #5c665c; }
+      .rule { font: 11px "Noto Sans SC", system-ui, sans-serif; fill: #7a8279; }
+    </style>
+  </defs>
+
+  <rect width="1240" height="420" fill="#fff"/>
+  <text x="26" y="32" class="h" style="font-size:16px">遥感原理 · 波段组合四步（线框示意版）</text>
+  <text x="1214" y="32" class="rule" text-anchor="end">待审 · 非手绘</text>
+  <line x1="26" y1="44" x2="1214" y2="44" stroke="#c9cfc9" stroke-width="1"/>
+
+  <!-- step 1 -->
+  <g transform="translate(26,68)">
+    <rect x="0" y="0" width="270" height="300" rx="10" class="box"/>
+    <rect x="0" y="0" width="270" height="36" rx="10" class="bar"/>
+    <rect x="0" y="26" width="270" height="10" class="bar"/>
+    <text x="16" y="24" class="h" fill="#fff">1 · 选组合</text>
+
+    <text x="16" y="66" class="k">Band Combination</text>
+    <g transform="translate(16,78)">
+      <rect x="0" y="0" width="238" height="34" rx="6" class="box"/>
+      <text x="12" y="22" class="s">自然色 Natural Colour</text>
+      <text x="224" y="22" class="m" text-anchor="end">3 · 2 · 1</text>
+    </g>
+    <g transform="translate(16,120)">
+      <rect x="0" y="0" width="238" height="34" rx="6" class="box"/>
+      <text x="12" y="22" class="s">彩色红外 Colour Infrared</text>
+      <text x="224" y="22" class="m" text-anchor="end">4 · 3 · 2</text>
+    </g>
+    <g transform="translate(16,162)">
+      <rect x="0" y="0" width="238" height="34" rx="6" class="dash"/>
+      <text x="12" y="22" class="s">自选任意三个波段</text>
+      <text x="224" y="22" class="m" text-anchor="end">? · ? · ?</text>
+    </g>
+
+    <line x1="16" y1="216" x2="254" y2="216" stroke="#c9cfc9" stroke-width="1"/>
+    <text x="16" y="242" class="k">图层样式 › Rendering</text>
+    <text x="16" y="266" class="s">同一份四波段文件，只改这里</text>
+    <text x="16" y="286" class="rule">不重做数据，不换影像</text>
+  </g>
+
+  <!-- arrow -->
+  <path d="M306 218 H336" stroke="#111" stroke-width="1.6" marker-end="url(#a2)"/>
+
+  <!-- step 2 -->
+  <g transform="translate(346,68)">
+    <rect x="0" y="0" width="270" height="300" rx="10" class="box"/>
+    <rect x="0" y="0" width="270" height="36" rx="10" class="bar"/>
+    <rect x="0" y="26" width="270" height="10" class="bar"/>
+    <text x="16" y="24" class="h" fill="#fff">2 · 看通道</text>
+
+    <g transform="translate(20,58)">
+      <text x="0" y="0" class="k">R</text><rect x="18" y="-12" width="34" height="20" rx="4" class="box"/><text x="35" y="3" class="m" text-anchor="middle">3</text>
+      <text x="66" y="0" class="k">G</text><rect x="84" y="-12" width="34" height="20" rx="4" class="box"/><text x="101" y="3" class="m" text-anchor="middle">2</text>
+      <text x="132" y="0" class="k">B</text><rect x="150" y="-12" width="34" height="20" rx="4" class="box"/><text x="167" y="3" class="m" text-anchor="middle">1</text>
+    </g>
+    <g transform="translate(20,100)">
+      <text x="0" y="0" class="k">R</text><rect x="18" y="-12" width="34" height="20" rx="4" class="box"/><text x="35" y="3" class="m" text-anchor="middle">4</text>
+      <text x="66" y="0" class="k">G</text><rect x="84" y="-12" width="34" height="20" rx="4" class="box"/><text x="101" y="3" class="m" text-anchor="middle">3</text>
+      <text x="132" y="0" class="k">B</text><rect x="150" y="-12" width="34" height="20" rx="4" class="box"/><text x="167" y="3" class="m" text-anchor="middle">2</text>
+    </g>
+
+    <rect x="20" y="136" width="230" height="1" fill="#c9cfc9"/>
+    <text x="20" y="164" class="s">波段的物理含义</text>
+    <text x="20" y="184" class="k">1 蓝 · 2 绿 · 3 红 · 4 近红外</text>
+
+    <text x="20" y="216" class="s">植被在近红外反射强 →</text>
+    <text x="20" y="238" class="s">放进红通道就显红</text>
+    <line x1="20" y1="256" x2="250" y2="256" stroke="#c9cfc9" stroke-width="1"/>
+    <text x="20" y="280" class="rule">三个通道只是“分配”，不是“上色”</text>
+  </g>
+
+  <path d="M626 218 H656" stroke="#111" stroke-width="1.6" marker-end="url(#a2)"/>
+
+  <!-- step 3 -->
+  <g transform="translate(666,68)">
+    <rect x="0" y="0" width="270" height="300" rx="10" class="box"/>
+    <rect x="0" y="0" width="270" height="36" rx="10" class="bar"/>
+    <rect x="0" y="26" width="270" height="10" class="bar"/>
+    <text x="16" y="24" class="h" fill="#fff">3 · 对照地物</text>
+
+    <g transform="translate(18,60)">
+      <rect x="0" y="0" width="110" height="86" rx="6" class="box"/>
+      <line x1="0" y1="22" x2="110" y2="22" stroke="#c9cfc9"/>
+      <line x1="0" y1="44" x2="110" y2="44" stroke="#c9cfc9"/>
+      <line x1="0" y1="66" x2="110" y2="66" stroke="#c9cfc9"/>
+      <line x1="37" y1="0" x2="37" y2="86" stroke="#c9cfc9"/>
+      <line x1="74" y1="0" x2="74" y2="86" stroke="#c9cfc9"/>
+      <text x="55" y="102" class="k" text-anchor="middle">3/2/1</text>
+    </g>
+    <g transform="translate(142,60)">
+      <rect x="0" y="0" width="110" height="86" rx="6" class="box"/>
+      <g stroke="#111" stroke-width="1.6">
+        <path d="M0 20H110M0 42H110M0 64H110M28 0V86M56 0V86M84 0V86"/>
+      </g>
+      <text x="55" y="102" class="k" text-anchor="middle">4/3/2</text>
+    </g>
+    <path d="M132 100 H138" stroke="#111" stroke-width="1.4"/>
+
+    <text x="18" y="196" class="s">同一片农田、同一时刻</text>
+    <text x="18" y="218" class="s">只有通道对应关系不同</text>
+
+    <rect x="18" y="236" width="234" height="44" rx="6" class="dash"/>
+    <text x="30" y="262" class="s">问：哪几块变了？哪些没变？</text>
+  </g>
+
+  <path d="M946 218 H976" stroke="#111" stroke-width="1.6" marker-end="url(#a2)"/>
+
+  <!-- step 4 -->
+  <g transform="translate(986,68)">
+    <rect x="0" y="0" width="228" height="300" rx="10" class="box"/>
+    <rect x="0" y="0" width="228" height="36" rx="10" class="bar"/>
+    <rect x="0" y="26" width="228" height="10" class="bar"/>
+    <text x="16" y="24" class="h" fill="#fff">4 · 查限制</text>
+
+    <g stroke="#111" stroke-width="1.8" fill="none">
+      <path d="M26 118V178M62 118V178M98 118V178M134 118V178"/>
+    </g>
+    <text x="16" y="66" class="k">缺失条带（SLC-off）</text>
+    <text x="16" y="88" class="s">条带处没有数据</text>
+    <text x="16" y="200" class="k">云 · 阴影 · 季节</text>
+    <text x="16" y="222" class="s">颜色会随条件改变</text>
+
+    <line x1="16" y1="240" x2="212" y2="240" stroke="#c9cfc9" stroke-width="1"/>
+    <text x="16" y="264" class="s">先看日期与云量，</text>
+    <text x="16" y="284" class="s">再判断颜色是否可信</text>
+  </g>
+
+  <text x="26" y="400" class="rule">版式要点：等宽标题条 + 统一 6px 圆角 + 12/13/14 三级字号 + 虚线表示“可选/待定”。</text>
+</svg>

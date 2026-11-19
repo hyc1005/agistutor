@@ -1,0 +1,182 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 520" width="1240" height="520" role="img" aria-labelledby="t d">
+  <title id="t">遥感 RGB 通道映射分镜（叙事版）</title>
+  <desc id="d">四格黑白线条分镜：真彩色 3/2/1、彩色红外 4/3/2、同一片农田对比、判读前检查数据质量。</desc>
+
+  <defs>
+    <pattern id="cropsA" width="8" height="8" patternUnits="userSpaceOnUse">
+      <path d="M0 0H8M0 4H8" stroke="#9aa39a" stroke-width="0.8"/>
+    </pattern>
+    <pattern id="cropsB" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <path d="M0 0V7" stroke="#111" stroke-width="1.1"/>
+    </pattern>
+    <pattern id="town" width="5" height="5" patternUnits="userSpaceOnUse">
+      <circle cx="2.5" cy="2.5" r="0.9" fill="#111"/>
+    </pattern>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0 0L10 5L0 10z" fill="#111"/>
+    </marker>
+    <style>
+      .frame { fill: #fff; stroke: #111; stroke-width: 1.8; }
+      .thin { fill: none; stroke: #111; stroke-width: 1.4; }
+      .hair { fill: none; stroke: #b7bdb7; stroke-width: 1; }
+      .panel-title { font: 700 15px "Noto Sans SC", system-ui, sans-serif; fill: #111; }
+      .cap { font: 12.5px "Noto Sans SC", system-ui, sans-serif; fill: #3f4a3f; }
+      .label { font: 12px "Noto Sans SC", system-ui, sans-serif; fill: #111; }
+      .tiny { font: 10.5px "Noto Sans SC", system-ui, sans-serif; fill: #5c665c; }
+      .slot { font: 700 12px "Noto Sans SC", system-ui, sans-serif; fill: #111; }
+      .band { font: 700 14px "IBM Plex Mono", ui-monospace, monospace; fill: #111; }
+      .num { font: 700 12px "IBM Plex Mono", ui-monospace, monospace; fill: #fff; }
+      .sheet { fill: #fff; stroke: #111; stroke-width: 1.6; }
+      .foot { font: 11px "Noto Sans SC", system-ui, sans-serif; fill: #7a8279; }
+    </style>
+  </defs>
+
+  <rect x="0" y="0" width="1240" height="520" fill="#fff"/>
+  <text x="26" y="34" class="panel-title" style="font-size:17px">遥感原理 · 真彩色与标准假彩色（分镜示意，非手绘定稿）</text>
+  <text x="1214" y="34" class="tiny" text-anchor="end">AGISTutor · 待审</text>
+  <line x1="26" y1="46" x2="1214" y2="46" class="hair"/>
+
+  <!-- ============ 格 1 ============ -->
+  <g transform="translate(26,66)">
+    <rect x="0" y="0" width="284" height="404" rx="10" class="frame"/>
+    <circle cx="20" cy="22" r="10" fill="#111"/>
+    <text x="20" y="26.5" text-anchor="middle" class="num">1</text>
+    <text x="40" y="27" class="panel-title">真彩色 3/2/1</text>
+
+    <g transform="translate(18,48)">
+      <rect x="0" y="0" width="46" height="30" rx="5" class="sheet"/><text x="23" y="20" text-anchor="middle" class="band">3</text>
+      <rect x="0" y="40" width="46" height="30" rx="5" class="sheet"/><text x="23" y="60" text-anchor="middle" class="band">2</text>
+      <rect x="0" y="80" width="46" height="30" rx="5" class="sheet"/><text x="23" y="100" text-anchor="middle" class="band">1</text>
+    </g>
+    <g class="thin">
+      <path d="M70 63 H96" marker-end="url(#arrow)"/>
+      <path d="M70 103 H96" marker-end="url(#arrow)"/>
+      <path d="M70 143 H96" marker-end="url(#arrow)"/>
+    </g>
+    <g transform="translate(104,48)">
+      <rect x="0" y="0" width="60" height="30" rx="5" class="sheet"/><text x="30" y="20" text-anchor="middle" class="slot">R</text>
+      <rect x="0" y="40" width="60" height="30" rx="5" class="sheet"/><text x="30" y="60" text-anchor="middle" class="slot">G</text>
+      <rect x="0" y="80" width="60" height="30" rx="5" class="sheet"/><text x="30" y="100" text-anchor="middle" class="slot">B</text>
+    </g>
+    <text x="252" y="103" class="tiny" text-anchor="end">→ 屏幕</text>
+
+    <g transform="translate(18,168)">
+      <rect x="0" y="0" width="248" height="146" rx="6" class="sheet"/>
+      <path d="M0 0H248V146H0Z" fill="url(#cropsA)" opacity="0.85"/>
+      <rect x="146" y="16" width="72" height="44" fill="url(#town)"/>
+      <path d="M8 116 C60 98 120 126 232 94" class="thin" stroke-width="2"/>
+      <text x="12" y="22" class="label">农田：灰绿</text>
+      <text x="152" y="80" class="label">城区：灰蓝</text>
+      <!-- 小人物站在图上 -->
+      <g transform="translate(198,96) scale(0.78)">
+        <circle cx="10" cy="6" r="7" class="thin"/>
+        <path d="M10 13V33M10 18L1 27M10 18L19 27M10 33L2 47M10 33L18 47" class="thin" stroke-linecap="round"/>
+        <circle cx="27" cy="34" r="7" class="thin"/>
+        <path d="M32 39L39 46" class="thin" stroke-linecap="round"/>
+      </g>
+    </g>
+    <text x="18" y="340" class="cap">3、2、1 依次插进 R、G、B，</text>
+    <text x="18" y="358" class="cap">得到接近肉眼所见的颜色。</text>
+    <text x="18" y="386" class="tiny">示意图，不是软件截图</text>
+  </g>
+
+  <!-- ============ 格 2 ============ -->
+  <g transform="translate(330,66)">
+    <rect x="0" y="0" width="284" height="404" rx="10" class="frame"/>
+    <circle cx="20" cy="22" r="10" fill="#111"/>
+    <text x="20" y="26.5" text-anchor="middle" class="num">2</text>
+    <text x="40" y="27" class="panel-title">彩色红外 4/3/2</text>
+
+    <g transform="translate(18,48)">
+      <rect x="0" y="0" width="46" height="30" rx="5" class="sheet"/><text x="23" y="20" text-anchor="middle" class="band">4</text>
+      <rect x="0" y="40" width="46" height="30" rx="5" class="sheet"/><text x="23" y="60" text-anchor="middle" class="band">3</text>
+      <rect x="0" y="80" width="46" height="30" rx="5" class="sheet"/><text x="23" y="100" text-anchor="middle" class="band">2</text>
+    </g>
+    <g class="thin">
+      <path d="M70 63 H96" marker-end="url(#arrow)"/>
+      <path d="M70 103 H96" marker-end="url(#arrow)"/>
+      <path d="M70 143 H96" marker-end="url(#arrow)"/>
+    </g>
+    <g transform="translate(104,48)">
+      <rect x="0" y="0" width="60" height="30" rx="5" class="sheet"/><text x="30" y="20" text-anchor="middle" class="slot">R</text>
+      <rect x="0" y="40" width="60" height="30" rx="5" class="sheet"/><text x="30" y="60" text-anchor="middle" class="slot">G</text>
+      <rect x="0" y="80" width="60" height="30" rx="5" class="sheet"/><text x="30" y="100" text-anchor="middle" class="slot">B</text>
+    </g>
+    <text x="252" y="103" class="tiny" text-anchor="end">→ 屏幕</text>
+
+    <g transform="translate(18,168)">
+      <rect x="0" y="0" width="248" height="146" rx="6" class="sheet"/>
+      <path d="M0 0H248V146H0Z" fill="url(#cropsB)" opacity="0.55"/>
+      <rect x="146" y="16" width="72" height="44" fill="url(#town)"/>
+      <path d="M8 116 C60 98 120 126 232 94" class="thin" stroke-width="2"/>
+      <text x="12" y="22" class="label">农田：红色</text>
+      <text x="152" y="80" class="label">城区：青灰</text>
+    </g>
+    <text x="18" y="340" class="cap">近红外放进 R：作物反射得多，</text>
+    <text x="18" y="358" class="cap">于是在图上“烧”成红色。</text>
+    <text x="18" y="386" class="tiny">颜色是通道排列的结果，不是地物本色</text>
+  </g>
+
+  <!-- ============ 格 3 ============ -->
+  <g transform="translate(634,66)">
+    <rect x="0" y="0" width="284" height="404" rx="10" class="frame"/>
+    <circle cx="20" cy="22" r="10" fill="#111"/>
+    <text x="20" y="26.5" text-anchor="middle" class="num">3</text>
+    <text x="40" y="27" class="panel-title">同一片农田</text>
+
+    <g transform="translate(16,56)">
+      <rect x="0" y="0" width="112" height="96" rx="5" class="sheet"/>
+      <path d="M0 0H112V96H0Z" fill="url(#cropsA)" opacity="0.8"/>
+      <text x="56" y="114" text-anchor="middle" class="tiny">3/2/1</text>
+    </g>
+    <g transform="translate(156,56)">
+      <rect x="0" y="0" width="112" height="96" rx="5" class="sheet"/>
+      <path d="M0 0H112V96H0Z" fill="url(#cropsB)" opacity="0.55"/>
+      <text x="56" y="114" text-anchor="middle" class="tiny">4/3/2</text>
+    </g>
+    <path d="M132 104 H148" class="thin" marker-end="url(#arrow)"/>
+
+    <g transform="translate(16,200)">
+      <rect x="0" y="0" width="252" height="86" rx="8" class="sheet" stroke-dasharray="5 4"/>
+      <text x="14" y="26" class="label">课堂问法</text>
+      <text x="14" y="48" class="cap">“哪几块田变了颜色？哪些没变？”</text>
+      <text x="14" y="70" class="cap">先答，再去 RustGIS 里切换验证。</text>
+    </g>
+
+    <text x="18" y="340" class="cap">同一景、同一块地，只改波段</text>
+    <text x="18" y="358" class="cap">到 RGB 的对应关系。</text>
+    <text x="18" y="386" class="tiny">对照用，不是“正确答案”配色</text>
+  </g>
+
+  <!-- ============ 格 4 ============ -->
+  <g transform="translate(938,66)">
+    <rect x="0" y="0" width="284" height="404" rx="10" class="frame"/>
+    <circle cx="20" cy="22" r="10" fill="#111"/>
+    <text x="20" y="26.5" text-anchor="middle" class="num">4</text>
+    <text x="40" y="27" class="panel-title">判读前先看数据</text>
+
+    <g transform="translate(18,56)">
+      <rect x="0" y="0" width="248" height="132" rx="6" class="sheet"/>
+      <path d="M0 0H248V132H0Z" fill="url(#cropsA)" opacity="0.5"/>
+      <g stroke="#111" stroke-width="2.2" fill="none">
+        <path d="M44 0V132M100 0V132M156 0V132M212 0V132"/>
+      </g>
+      <path d="M18 34 q16 -14 30 -3 q8 10 -5 15 q-16 5 -25 -12z" class="thin"/>
+      <text x="54" y="30" class="tiny">云</text>
+    </g>
+    <text x="18" y="212" class="tiny">竖线处没有数据；云、阴影同样会改变颜色。</text>
+
+    <g transform="translate(18,228)">
+      <rect x="0" y="0" width="248" height="76" rx="8" class="sheet" stroke-dasharray="5 4"/>
+      <text x="12" y="24" class="label">先检查</text>
+      <text x="12" y="46" class="cap">日期 · 云量 · 波段 · 是否填补过</text>
+      <text x="12" y="66" class="tiny">来源与限制要写进图注</text>
+    </g>
+
+    <text x="18" y="340" class="cap" style="font-weight:700">颜色受条件影响，</text>
+    <text x="18" y="358" class="cap" style="font-weight:700">不能单凭颜色断定地物。</text>
+    <text x="18" y="386" class="tiny">USGS Landsat 7 ETM+ · 2004-05-01</text>
+  </g>
+
+  <text x="26" y="500" class="foot">说明：本图仅用于确认版式与信息层级；正式插图按 AGENTS.md 由用户确认后制作。灰度纹理代表“颜色不同”，不代表真实色相。</text>
+</svg>
