@@ -1,25 +1,14 @@
 import { ConceptGuide, useObservationChoice } from './concept-guide';
 import { conceptLessons, networkSteps } from './concept-lessons';
-import TerrainLesson from './terrain-lesson';
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import D8Stage from './stage-d8';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { LAYERS, lessonEvidence, parseProject } from './campus';
-import { ease, useMotionScript } from './motion';
+import { ease, prefersReducedMotion, useMotionScript } from './motion';
 import { NetworkStage } from './stage-network';
 import { ClipStage } from './stage-clip';
+import { SurveyStage } from './stage-survey';
 
 export { ClipStage as ClipReview };
-
-function Answer({ prompt, options, correct, explanation }: { prompt: string; options: string[]; correct: number; explanation: string }) {
-  const group = useId();
-  const [choice, setChoice] = useState(-1);
-  const [submitted, setSubmitted] = useState(false);
-  return <fieldset className="study-answer">
-    <legend>{prompt}</legend>
-    {options.map((option, index) => <label key={option}><input type="radio" name={group} checked={choice === index} onChange={() => { setChoice(index); setSubmitted(false); }} /> {option}</label>)}
-    <button type="button" className="button compact" disabled={choice < 0} onClick={() => setSubmitted(true)}>检查答案</button>
-    {submitted && <p role="status">{choice === correct ? '答对了。' : '再试一次。'}{explanation}</p>}
-  </fieldset>;
-}
 
 const bandLabel = { true: '真彩色 3/2/1', false: '假彩色 4/3/2' };
 
@@ -33,34 +22,73 @@ type ColourMode = 'true' | 'false';
 function RemoteTask({ step }: { step: number }) {
   const [mode, setMode] = useObservationChoice<ColourMode>(step, step === 0 ? 'true' : 'false');
   const [zoom, setZoom] = useObservationChoice(step, Math.max(0, step - 1));
-  const image = `/data/landsat/landsat7-davis-${mode}-colour-2004.png`;
-  const previousMode = useRef<ColourMode>(mode);
-  const underlayMode = previousMode.current !== mode ? previousMode.current : null;
-  const underlayImage = underlayMode ? `/data/landsat/landsat7-davis-${underlayMode}-colour-2004.png` : null;
-  const imgRef = useRef<HTMLImageElement>(null);
+  const defaultSplit = step === 0 ? 100 : step === 2 ? 49 : 0;
+  const [split, setSplit] = useObservationChoice(step, defaultSplit);
+  const frameRef = useRef<HTMLElement>(null);
+  const dragging = useRef(false);
 
-  // Circular reveal from the highlighted field when switching true/false colour bands.
+  const trueImg = '/data/landsat/landsat7-davis-true-colour-2004.png';
+  const falseImg = '/data/landsat/landsat7-davis-false-colour-2004.png';
+  const primaryImage = mode === 'true' ? trueImg : falseImg;
+  const secondaryImage = mode === 'true' ? falseImg : trueImg;
+
+  // Step 1: automatically wipe the false-colour curtain from right to left across the field.
   useMotionScript(async ({ tween }) => {
-    const img = imgRef.current;
-    const changed = previousMode.current !== mode;
-    previousMode.current = mode;
-    if (!img || !changed) return;
-    const origin = zoom === 1 ? '49% 50%' : zoom === 2 ? '50% 50%' : '28.5% 68%';
-    img.style.clipPath = `circle(0% at ${origin})`;
-    await tween(650, t => {
-      img.style.clipPath = `circle(${(ease.out(t) * 150).toFixed(1)}% at ${origin})`;
-    });
-    img.style.clipPath = '';
-  }, [mode]);
+    if (step !== 1 || mode !== 'false') return;
+    setSplit(100);
+    await tween(680, t => setSplit(Math.round(100 * (1 - ease.inOut(t)))));
+    setSplit(0);
+  }, [step]);
 
-  return <div>
-    <BandSwitch mode={mode} change={setMode} />
-    <Choices labels={['全景', '放大田界', '放大缺失条带']} value={zoom} onChange={setZoom} />
-    <div className="visual-explainer">
-      <figure className={`crop-frame remote-image remote-zoom-${zoom}`}>
-        {underlayImage && <i className="remote-underlay" aria-hidden="true" style={{ backgroundImage: `url(${underlayImage})` }} />}
-        <img ref={imgRef} src={image} width="400" height="400" alt={['Davis 同景影像，白框标出一块田', '白框田块及周围田界', '右侧多块农田上连续的扫描缺失条带'][zoom]} />
+  const selectMode = (next: ColourMode) => {
+    setMode(next);
+    setSplit(next === 'true' ? 100 : 0);
+  };
+
+  const updateFromPointer = (clientX: number) => {
+    const rect = frameRef.current?.getBoundingClientRect();
+    if (!rect || rect.width <= 0) return;
+    const pct = Math.max(0, Math.min(100, Math.round(((clientX - rect.left) / rect.width) * 100)));
+    setSplit(pct);
+    setMode(pct > 50 ? 'true' : 'false');
+  };
+
+  // Left side is always 3/2/1 True Colour; right side is always 4/3/2 False Colour.
+  const overlayClip = mode === 'true'
+    ? `inset(0 0 0 ${split}%)`
+    : `inset(0 ${100 - split}% 0 0)`;
+
+  return <div className="visual-stage remote-stage">
+    <div className="stage-header">
+      <BandSwitch mode={mode} change={selectMode} />
+      <Choices labels={['全景', '放大田界', '放大缺失条带']} value={zoom} onChange={setZoom} />
+    </div>
+    <div className="remote-stage-body">
+      <figure
+        ref={frameRef}
+        className={`crop-frame remote-image remote-zoom-${zoom} remote-curtain`}
+        onPointerDown={event => {
+          dragging.current = true;
+          event.currentTarget.setPointerCapture?.(event.pointerId);
+          updateFromPointer(event.clientX);
+        }}
+        onPointerMove={event => { if (dragging.current) updateFromPointer(event.clientX); }}
+        onPointerUp={() => { dragging.current = false; }}
+        onPointerCancel={() => { dragging.current = false; }}
+      >
+        <img src={primaryImage} width="400" height="400" draggable={false}
+          alt={['Davis 同景影像，白框标出一块田', '白框田块及周围田界', '右侧多块农田上连续的扫描缺失条带'][zoom]} />
+        <div className="remote-curtain-clip" aria-hidden="true" style={{ clipPath: overlayClip }}>
+          <i className="remote-curtain-layer" style={{ backgroundImage: `url(${secondaryImage})` }} />
+        </div>
         <span aria-hidden="true" />
+        <div className="remote-divider" aria-hidden="true" style={{ left: `${split}%` }}>
+          <b className="remote-handle">↔</b>
+        </div>
+        <div className="remote-curtain-tags" aria-hidden="true">
+          <em style={{ opacity: split > 14 ? 1 : 0 }}>← 3/2/1 真彩</em>
+          <em style={{ opacity: split < 86 ? 1 : 0 }}>4/3/2 假彩 →</em>
+        </div>
       </figure>
       <div className="visual-note" aria-live="polite">
         <p className="band-key"><strong>{mode === 'true' ? '红光（波段 3） → 红通道' : '近红外（波段 4） → 红通道'}</strong></p>
@@ -68,7 +96,20 @@ function RemoteTask({ step }: { step: number }) {
         <p>右侧细暗纹穿过多个地块，是扫描缺失。判读时将这些像元标记为缺失。</p>
       </div>
     </div>
-    <p>USGS Landsat 7 ETM+ · Davis · 2004-05-01 · 30 米。<a href="/data/landsat/source.json">数据来源与处理说明</a></p>
+    <div className="stage-dock">
+      <label className="stage-slider">
+        <span>拖动分割帘对比</span>
+        <input type="range" min="0" max="100" step="1" value={split}
+          aria-label="拖动分割帘对比真彩色与假彩色"
+          onChange={event => {
+            const pct = Number(event.target.value);
+            setSplit(pct);
+            setMode(pct > 50 ? 'true' : 'false');
+          }} />
+        <strong>{split === 100 ? '全真彩' : split === 0 ? '全假彩' : `${split}%`}</strong>
+      </label>
+      <span className="stage-hint">USGS Landsat 7 · 30 m · <a href="/data/landsat/source.json">数据说明</a></span>
+    </div>
   </div>;
 }
 
@@ -82,42 +123,150 @@ function Sketch({ title, children }: { title: string; children: ReactNode }) {
   return <svg className="study-sketch" viewBox="0 0 360 245" role="img" aria-label={title}>{children}</svg>;
 }
 
+function GnssMapStage({ mode }: { mode: number }) {
+  const pulseRef = useRef<SVGCircleElement>(null);
+  const roamRef = useRef<SVGGElement>(null);
+
+  // Fire expanding radio-wave pulse whenever satellite count changes
+  useMotionScript(async ({ tween }) => {
+    const wave = pulseRef.current;
+    if (!wave) return;
+    const cfg = [
+      { cx: 174, cy: 134, r: 80, color: '#1f5c45' },
+      { cx: 286, cy: 134, r: 80, color: '#236b8e' },
+      { cx: 230, cy: 24, r: 52.9, color: '#c46624' },
+    ][mode];
+    if (!cfg) return;
+    wave.setAttribute('cx', String(cfg.cx));
+    wave.setAttribute('cy', String(cfg.cy));
+    wave.setAttribute('stroke', cfg.color);
+    await tween(540, t => {
+      wave.setAttribute('r', (cfg.r * ease.out(t)).toFixed(1));
+      wave.style.opacity = String(0.75 * (1 - t));
+    });
+    wave.style.opacity = '0';
+  }, [mode]);
+
+  // Smoothly roam the "你在这？" pin around Circle A in 1-satellite mode
+  useEffect(() => {
+    const pin = roamRef.current;
+    if (mode !== 0 || !pin) return;
+    if (prefersReducedMotion()) {
+      pin.setAttribute('transform', 'translate(230 76.9)');
+      return;
+    }
+    let raf = 0;
+    let angle = -0.78;
+    const tick = () => {
+      angle += 0.016;
+      const x = 174 + Math.cos(angle) * 80;
+      const y = 134 + Math.sin(angle) * 80;
+      pin.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [mode]);
+
+  return <>
+    <svg className="study-sketch gnss-map-svg" viewBox="0 0 460 236" role="img"
+      aria-label={[
+        '只用卫星 A 测距，小蓝点沿 500 米圆环游走，还无法确定位置',
+        '卫星 A 与 B 两个测距圆相交，地图上只剩图书馆与湖心亭两个闪烁候选地标',
+        '加入卫星 C 测距圆后，湖心亭被排除，位置唯一锁定在北侧图书馆',
+      ][mode]}>
+      {/* Warm cartographic campus basemap */}
+      <g aria-hidden="true">
+        <rect width="460" height="236" fill="#f3f7f1" />
+        <path d="M18 18 Q120 12 186 48 Q206 118 148 164 Q66 176 22 124 Z" fill="#e5efe2" />
+        <path d="M196 174 Q236 160 278 176 Q296 206 254 220 Q206 222 192 198 Z" fill="#d3e6f0" stroke="#b3d1e2" strokeWidth="1" />
+        <path d="M18 134 Q120 116 230 124 T442 108" fill="none" stroke="#fff" strokeWidth="6" strokeLinecap="round" />
+        <path d="M18 134 Q120 116 230 124 T442 108" fill="none" stroke="#d5dfd3" strokeWidth="1.2" />
+        <path d="M230 18 Q232 110 230 226" fill="none" stroke="#fff" strokeWidth="5" />
+        <path d="M230 18 Q232 110 230 226" fill="none" stroke="#d5dfd3" strokeWidth="1" />
+        <rect x="212" y="64" width="36" height="22" rx="4" fill="#dce5d9" stroke="#b8c7b6" strokeWidth="1" />
+        <rect x="86" y="72" width="30" height="20" rx="4" fill="#e4ebe1" stroke="#c7d4c5" strokeWidth="1" />
+        <rect x="334" y="138" width="38" height="22" rx="4" fill="#e4ebe1" stroke="#c7d4c5" strokeWidth="1" />
+        <text x="101" y="104" textAnchor="middle" fontSize="9.5" fill="#778a7f">西侧操场</text>
+        <text x="353" y="172" textAnchor="middle" fontSize="9.5" fill="#778a7f">教学楼</text>
+      </g>
+
+      {/* Expanding radio signal wave */}
+      <circle ref={pulseRef} cx="174" cy="134" r="0" fill="none" stroke="#1f5c45" strokeWidth="2.2" style={{ opacity: 0 }} />
+
+      {/* Distance rings */}
+      <circle cx="174" cy="134" r="80" fill="none" stroke="#1f5c45" strokeWidth="2.2" opacity={mode === 0 ? 0.95 : 0.45} />
+      {mode >= 1 && <circle cx="286" cy="134" r="80" fill="none" stroke="#236b8e" strokeWidth="2.2" opacity={mode === 1 ? 0.95 : 0.45} />}
+      {mode === 2 && <circle cx="230" cy="24" r="52.9" fill="none" stroke="#c46624" strokeWidth="2.2" opacity="0.95" />}
+
+      {/* Roaming pin in 1-sat mode */}
+      {mode === 0 && (
+        <g ref={roamRef} transform="translate(230 76.9)">
+          <circle r="11" fill="#1f7a4c" fillOpacity="0.18" />
+          <circle r="4.5" fill="#1f7a4c" stroke="#fff" strokeWidth="1.6" />
+          <g transform="translate(12 -14)">
+            <rect x="0" y="-10" width="52" height="19" rx="9.5" fill="#1f5c45" />
+            <text x="26" y="3" textAnchor="middle" fontSize="10" fontWeight="700" fill="#fff">你在这？</text>
+          </g>
+        </g>
+      )}
+
+      {/* Candidate 1: North Library (230, 76.9) — blinks in mode 1 & pulses locked in mode 2 */}
+      {mode >= 1 && (
+        <g transform="translate(230 76.9)">
+          <circle className={mode === 2 ? 'gnss-beacon is-locked' : 'gnss-beacon'} r="14"
+            fill="#1f7a4c" fillOpacity="0.22" stroke="#1f7a4c" strokeWidth="2" />
+          <circle className={mode === 1 ? 'gnss-dot-blink' : undefined} r="5.5" fill="#1f7a4c" stroke="#fff" strokeWidth="1.8" />
+          <rect x="12" y="-11" width="98" height="22" rx="11" fill="#fff" stroke="#1f7a4c" strokeWidth="1.4" />
+          <text x="61" y="3.5" textAnchor="middle" fontSize="10.5" fontWeight="700" fill="#1f5c45">
+            {mode === 2 ? '✓ 锁定：图书馆' : '候选 ① 图书馆'}
+          </text>
+        </g>
+      )}
+
+      {/* Candidate 2: South Pavilion (230, 191.1) — blinks in mode 1, dimmed & excluded in mode 2 */}
+      {mode >= 1 && (
+        <g transform="translate(230 191.1)">
+          {mode === 1 && (
+            <circle className="gnss-beacon is-alt" r="14" fill="#236b8e" fillOpacity="0.22" stroke="#236b8e" strokeWidth="2" />
+          )}
+          <circle className={mode === 1 ? 'gnss-dot-blink is-alt' : undefined} r="5.5"
+            fill={mode === 2 ? '#aab7ae' : '#236b8e'} stroke="#fff" strokeWidth="1.8" />
+          <rect x="12" y="-11" width="98" height="22" rx="11"
+            fill={mode === 2 ? '#f4f6f4' : '#fff'} stroke={mode === 2 ? '#cbd5ce' : '#236b8e'} strokeWidth="1.4" />
+          <text x="61" y="3.5" textAnchor="middle" fontSize="10.5" fontWeight="700"
+            fill={mode === 2 ? '#85948a' : '#1d5673'}>
+            {mode === 2 ? '✕ 湖心亭（排除）' : '候选 ② 湖心亭'}
+          </text>
+        </g>
+      )}
+
+      {/* Satellites */}
+      <g fontSize="10.5" fontWeight="700">
+        <circle cx="174" cy="134" r="5" fill="#1f5c45" stroke="#fff" strokeWidth="1.5" />
+        <text x="164" y="138" textAnchor="end" fill="#1f5c45">卫星 A (500 m)</text>
+        <g opacity={mode >= 1 ? 1 : 0.3}>
+          <circle cx="286" cy="134" r="5" fill="#236b8e" stroke="#fff" strokeWidth="1.5" />
+          <text x="296" y="138" fill="#236b8e">卫星 B (500 m)</text>
+        </g>
+        <g opacity={mode === 2 ? 1 : 0.3}>
+          <circle cx="230" cy="24" r="5" fill="#c46624" stroke="#fff" strokeWidth="1.5" />
+          <text x="240" y="28" fill="#9e4d12">卫星 C (330 m)</text>
+        </g>
+      </g>
+    </svg>
+    <p className="visual-note" aria-live="polite" style={{ margin: '0', borderRadius: 0 }}>{[
+      '卫星 A 发来信号算出离你 500 米：整条圆环上的操场、图书馆、湖边都满足条件，小蓝点沿圆环巡游，还定不了位置。',
+      '加上卫星 B（500 米），两圆相交——整张地图上瞬间只剩「北侧图书馆」和「南侧湖心亭」两个闪烁候选地标！',
+      '卫星 C 的 330 米测距圈正好扫过图书馆，南侧湖心亭不在圈上被排除。真实三维定位还需第 4 颗星校准手机钟差（见下方延伸图解）。',
+    ][mode]}</p>
+  </>;
+}
+
 function TaskVisual({ id, step }: { id: string; step: number }) {
   const [mode, setMode] = useObservationChoice(step, id === 'gnss' ? step : Number(step === 3));
   const [lighting, setLighting] = useObservationChoice(step, step >= 1);
   const [priority, setPriority] = useObservationChoice(step, step >= 2);
-  // GNSS: grow the new distance circle, then confirm (3,4) and dim (3,-4) in causal order.
-  const newestCircle = useRef<SVGCircleElement>(null);
-  const gnssRing = useRef<SVGCircleElement>(null);
-  const excludedDot = useRef<SVGCircleElement>(null);
-  const excludedTag = useRef<SVGTSpanElement>(null);
-  useMotionScript(async ({ tween, wait }) => {
-    const circle = newestCircle.current;
-    if (id !== 'gnss' || !circle) return;
-    const radius = Number(circle.dataset.r);
-    const ring = gnssRing.current;
-    const dropped = excludedDot.current;
-    const tag = excludedTag.current;
-    circle.setAttribute('r', '0');
-    if (ring) { ring.setAttribute('r', '0'); ring.style.opacity = '0'; }
-    if (mode === 2) {
-      dropped?.setAttribute('fill', '#245a46');
-      if (tag) tag.style.opacity = '0';
-    }
-    await tween(650, t => circle.setAttribute('r', (radius * ease.back(t)).toFixed(1)));
-    circle.setAttribute('r', String(radius));
-    if (mode === 2) {
-      await wait(80);
-      if (ring) {
-        await tween(450, t => {
-          ring.setAttribute('r', (6 + t * 20).toFixed(1));
-          ring.style.opacity = String(0.75 * (1 - t));
-        });
-      }
-      dropped?.setAttribute('fill', '#aab8b0');
-      if (tag) await tween(260, t => { tag.style.opacity = String(t); });
-    }
-  }, [id, mode]);
 
   // Database (AND/OR): scan A → B → C sequentially so students see each record tested.
   const dbScanRing = useRef<SVGCircleElement>(null);
@@ -161,51 +310,17 @@ function TaskVisual({ id, step }: { id: string; step: number }) {
     ring.style.opacity = '0';
   }, [id, lighting, priority, mode]);
   if (id === 'remote') return <RemoteTask step={step} />;
-  if (id === 'survey') return <>
-    <figure className="survey-photo"><img src="/data/survey-stations.webp" width="1080" height="720" loading="lazy" alt="校园中左右各一架水准仪，中央水准尺立在同一块石上" /><figcaption>写实教学示意 · 两次设站合并展示</figcaption></figure>
-    <Choices labels={['第一站 A → 转点', '第二站 转点 → B']} value={mode} onChange={setMode} />
-    <table className="study-table"><caption>两次设站共用同一个转点</caption><thead><tr><th>设站</th><th>后视</th><th>前视</th></tr></thead><tbody>
-      <tr className={mode === 0 ? 'study-active' : ''}><th>第一站</th><td>A · 1.500 m{step === 0 && <strong>（已知高程 100.000 m）</strong>}</td><td>转点 · 1.000 m{step === 2 && <strong>（高程 100.500 m）</strong>}</td></tr>
-      <tr className={mode === 1 ? 'study-active' : ''}><th>第二站</th><td>转点 · 1.200 m</td><td>B · 1.700 m</td></tr>
-    </tbody></table>
-    <p className="visual-note" aria-live="polite">{step < 2 && mode === 0 ? 'A 点已知高程为 100.000 m。第一站从 A 读到转点。' : mode === 0
-      ? '转点高程 = 100.000 + 1.500 − 1.000 = 100.500 m。'
-      : '以转点高程起算，B 点高程 = 100.500 + 1.200 − 1.700 = 100.000 m。'}</p>
-    <details className="course-unit-details"><summary>独立练习 · 换一组观测值</summary>
-      <p>A 点高程 80.000 m。第一站后视 1.350 m、前视 0.850 m。第二站从同一转点后视 1.100 m、对 B 前视 1.600 m。</p>
-      <NumericReview fields={[['新题转点高程（m）', 80.5, '先核对符号。用 A 的 80.000 加后视 1.350，再减前视 0.850。'], ['新题终点高程（m）', 80, '第二站从共用转点的 80.500 m 起算，再加后视 1.100、减前视 1.600。']]} />
-      <Answer prompt="有人第二站从 A 点高程重新算起。问题在哪里？" options={['应从同一转点的高程起算', '应把后视与前视互换']} correct={0} explanation="两次设站用同一个转点传递高程。" />
-    </details>
-  </>;
-  if (id === 'gnss') return <>
-    <Choices labels={['只用 A 的距离', '只用 A 与 B', '加入 C 的距离']} value={mode} onChange={setMode} />
-    <Sketch title={['目标可能在 A 的距离圆上', '两个距离圆相交于 (3,4) 和 (3,−4)', '加入第三个距离后只有 (3,4) 满足条件'][mode]}>
-      <path d="M60 23H307M60 49H307M60 75H307M60 101H307M60 127H307M60 179H307M60 205H307M86 15V228M112 15V228M164 15V228M190 15V228M216 15V228M242 15V228M268 15V228M294 15V228" stroke="#dce4da" />
-      <path d="M60 153H307M138 15V228" stroke="#aab8b0" />
-      <circle ref={mode === 0 ? newestCircle : undefined} data-r="65" cx="138" cy="153" r="65" className="study-circle" />
-      {mode >= 1 && <circle ref={mode === 1 ? newestCircle : undefined} data-r="65" cx="216" cy="153" r="65" className="study-circle alt" />}
-      {mode === 2 && <><circle ref={newestCircle} data-r="52" cx="177" cy="49" r="52" className="study-circle third" /><circle cx="177" cy="49" r="3" /><text x="185" y="48">C (3,8)</text></>}
-      <circle cx="138" cy="153" r="3" /><text x="108" y="172">A</text>
-      <circle cx="216" cy="153" r="3" /><text x="222" y="171">B</text>
-      {mode >= 1 && <>
-        <circle ref={gnssRing} className="motion-ring" cx="177" cy="101" r="0" />
-        <circle cx="177" cy="101" r="5" fill="#245a46" /><text x="187" y="101">(3,4)</text>
-        <circle ref={excludedDot} cx="177" cy="205" r="5" fill={mode === 2 ? '#aab8b0' : '#245a46'} />
-        <text x="187" y="209">(3,−4){mode === 2 && <tspan ref={excludedTag}> 已排除</tspan>}</text>
-      </>}
-    </Sketch>
-    <p className="visual-note" aria-live="polite">{[
-      '只知道 A 到目标的距离 5，整个圆周都是可能位置。',
-      '同时满足 A、B 两个距离的点有两个，对应图中两个圆的交点。',
-      '上方交点到 C 的距离是 4，下方是 12。第三个距离圆只经过上方交点。',
-    ][mode]}</p>
-    <details className="course-unit-details"><summary>独立练习 · 将基线移到新坐标</summary>
-      <p>已知 A(2,2)、B(8,2)，目标距两点均为 5。候选点为 P(5,6) 与 Q(5,−2)。加入 C(8,10)，观测距离为 5。</p>
-      <Answer prompt="哪个候选点满足 C 的距离？" options={['P(5,6)', 'Q(5,−2)']} correct={0} explanation="P 与 C 的横纵坐标差为 3 和 4。Q 与 C 的纵坐标差已经超过 5。" />
-      <NumericReview fields={[[ 'P 到 C 的距离', 5, '计算 √(3² + 4²)。' ]]} />
-      <p>这是平面距离模型。实际 GNSS 还要解算三维坐标与接收机钟差。</p>
-    </details>
-  </>;
+  if (id === 'survey') return <SurveyStage step={step} />;
+  if (id === 'gnss') return <div className="visual-stage">
+    <div className="stage-header">
+      <span className="stage-kicker">卫星测距交会 · 光速 × 传播时间 → 等距圆一步步锁定位置</span>
+      <div className="study-controls stage-pills" role="group" aria-label="切换观察条件">
+        {['1 颗星 · 卫星 A', '2 颗星 · A + B', '3 颗星 · 加入 C'].map((label, i) =>
+          <button key={label} type="button" className="button compact" aria-pressed={mode === i} onClick={() => setMode(i)}>{label}</button>)}
+      </div>
+    </div>
+    <GnssMapStage mode={mode} />
+  </div>;
   if (id === 'database') {
     const rows = [['A', '照明', 3], ['B', '照明', 1], ['C', '座椅', 3]] as const;
     const filtering = lighting || priority;
@@ -240,7 +355,7 @@ function TaskVisual({ id, step }: { id: string; step: number }) {
     </>;
   }
   if (id === 'development') return <QueryDesign step={step} />;
-  if (id === 'web3d') return <TerrainLesson step={step} />;
+  if (id === 'web3d') return <D8Stage step={step} />;
   if (id === 'software') return <ProjectReview step={step} />;
   return null;
 }
@@ -394,28 +509,13 @@ function ProjectReview({ step }: { step: number }) {
   </>;
 }
 
-function NumericReview({ fields }: { fields: [string, number, string][] }) {
-  const [values, setValues] = useState<string[]>([]);
-  const [checked, setChecked] = useState(false);
-  return <div className="study-answer">
-    {fields.map(([label], index) => <label key={label}>{label} <input type="number" step="any"
-      value={values[index] ?? ''} onChange={event => {
-        const next = [...values]; next[index] = event.target.value; setValues(next); setChecked(false);
-      }} /></label>)}
-    <button className="button compact" disabled={!fields.every((_, i) => values[i]?.trim())} onClick={() => setChecked(true)}>核对计算</button>
-    {checked && <ul aria-live="polite">{fields.map(([label, target, hint], i) =>
-      <li key={label}>{label} · {Math.abs(Number(values[i]) - target) < 0.0005 ? '正确' : hint}</li>)}</ul>}
-  </div>;
-}
-
 export function CourseTask({ id, practice }: { id: string; practice?: string }) {
   const lesson = conceptLessons[id];
   if (!lesson) return null;
-  return <article><h2>{lesson.question}</h2>
-    <ConceptGuide steps={lesson.steps} practice={practice}>{step => <TaskVisual id={id} step={step} />}</ConceptGuide>
+  return <article>
+    <ConceptGuide question={lesson.question} steps={lesson.steps} practice={practice}>{step => <TaskVisual id={id} step={step} />}</ConceptGuide>
     {id === 'web3d' && <section className="network-lesson">
-      <h2>道路关闭后怎样绕行？</h2>
-      <ConceptGuide steps={networkSteps}>{step => <NetworkStage step={step} />}</ConceptGuide>
+      <ConceptGuide question="从 Walker Hall 急跑到 AED，走哪条校园路最快？" steps={networkSteps}>{step => <NetworkStage step={step} />}</ConceptGuide>
     </section>}
   </article>;
 }

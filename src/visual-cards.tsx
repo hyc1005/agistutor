@@ -1,0 +1,450 @@
+import { useState, type ReactNode } from 'react';
+
+type VisualCard = {
+  title: string;
+  body: string;
+  svg?: ReactNode;
+  viewBox?: string;
+  image?: string;
+  overlay?: ReactNode;
+  alt?: string;
+  custom?: ReactNode;
+};
+
+const D8_CELLS = [
+  { val: 32, dir: '西北', c: 0, r: 0, bit: 5 },
+  { val: 64, dir: '正北', c: 1, r: 0, bit: 6 },
+  { val: 128, dir: '东北', c: 2, r: 0, bit: 7 },
+  { val: 16, dir: '正西', c: 0, r: 1, bit: 4 },
+  { val: 0, dir: '平地/洼地', c: 1, r: 1, bit: -1 },
+  { val: 1, dir: '正东', c: 2, r: 1, bit: 0 },
+  { val: 8, dir: '西南', c: 0, r: 2, bit: 3 },
+  { val: 4, dir: '正南', c: 1, r: 2, bit: 2 },
+  { val: 2, dir: '东南', c: 2, r: 2, bit: 1 },
+] as const;
+
+function D8BinaryVisual() {
+  const [activeVal, setActiveVal] = useState<number>(8);
+  const active = D8_CELLS.find(x => x.val === activeVal) ?? D8_CELLS[6];
+  const binStr = active.val.toString(2).padStart(8, '0');
+
+  const uOx = 228, uOy = 24;
+  const iso = (c: number, r: number): [number, number] => [uOx + c * 34 - r * 34, uOy + c * 15 + r * 15];
+  const lOx = 148, lOy = 176, bitW = 34, bitH = 25, skew = -14;
+
+  const activeCellPos = (() => {
+    const p0 = iso(active.c, active.r);
+    const p2 = iso(active.c + 1, active.r + 1);
+    return [(p0[0] + p2[0]) / 2, (p0[1] + p2[1]) / 2 + 8] as const;
+  })();
+  const activeBitX = active.bit >= 0 ? lOx + (7 - active.bit) * bitW + (bitW - 2) / 2 + skew / 2 : null;
+
+  return (
+    <svg className="visual-card-svg d8-binary-svg" viewBox="0 0 460 226" role="img"
+      aria-label={`D8 方向编码 ${active.val} 对应 8 位二进制 ${binStr}`}>
+      <defs>
+        <linearGradient id="d8BeamG" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#1f7a4c" stopOpacity="0.28" />
+          <stop offset="100%" stopColor="#1f7a4c" stopOpacity="0.06" />
+        </linearGradient>
+      </defs>
+
+      <g fontSize="11" fontWeight="700" fill="#46594f">
+        <text x="16" y="62" fill="#1f5c45">上层 · 方向编码表</text>
+        <text x="16" y="77" fontSize="10" fontWeight="500" fill="#6b7c73">点击或悬停格子</text>
+        <text x="16" y="175" fill="#236b8e">下层 · 1 字节二进制</text>
+        <text x="16" y="190" fontSize="10" fontWeight="500" fill="#6b7c73">每方向独占 1 个 bit</text>
+      </g>
+
+      {/* Lower tilted 8-bit byte strip */}
+      <polygon
+        points={`${lOx - 6},${lOy - 4} ${lOx + 8 * bitW + 6},${lOy - 4} ${lOx + 8 * bitW + skew + 6},${lOy + bitH + 6} ${lOx + skew - 6},${lOy + bitH + 6}`}
+        fill="#edf3f6" stroke="#bfd2dc" strokeWidth="1.2" />
+      {Array.from({ length: 8 }, (_, i) => {
+        const bitIdx = 7 - i;
+        const pow = 1 << bitIdx;
+        const isOn = active.bit === bitIdx;
+        const x0 = lOx + i * bitW;
+        const pts = `${x0},${lOy} ${x0 + bitW - 2},${lOy} ${x0 + bitW - 2 + skew},${lOy + bitH} ${x0 + skew},${lOy + bitH}`;
+        const cx = x0 + (bitW - 2) / 2 + skew / 2;
+        const cy = lOy + bitH / 2;
+        return (
+          <g key={bitIdx}>
+            <polygon points={pts} fill={isOn ? '#1f7a4c' : '#fff'} stroke={isOn ? '#155836' : '#c6d6df'} strokeWidth={isOn ? 1.6 : 1} />
+            <text x={cx} y={cy + 4} textAnchor="middle" fontFamily="ui-monospace, Consolas, monospace"
+              fontSize="12" fontWeight="800" fill={isOn ? '#fff' : '#6f828c'}>{isOn ? '1' : '0'}</text>
+            <text x={cx + skew * 0.45} y={lOy + bitH + 15} textAnchor="middle" fontFamily="ui-monospace, Consolas, monospace"
+              fontSize="9.5" fontWeight={isOn ? '700' : '500'} fill={isOn ? '#1f5c45' : '#7b8c94'}>{pow}</text>
+          </g>
+        );
+      })}
+
+      {/* Projection light beam */}
+      {activeBitX !== null && (
+        <polygon
+          points={`${activeCellPos[0] - 10},${activeCellPos[1]} ${activeCellPos[0] + 10},${activeCellPos[1]} ${activeBitX + 14},${lOy} ${activeBitX - 14},${lOy}`}
+          fill="url(#d8BeamG)" pointerEvents="none" />
+      )}
+
+      {/* Upper tilted 3x3 isometric grid */}
+      {D8_CELLS.map(cell => {
+        const p0 = iso(cell.c, cell.r);
+        const p1 = iso(cell.c + 1, cell.r);
+        const p2 = iso(cell.c + 1, cell.r + 1);
+        const p3 = iso(cell.c, cell.r + 1);
+        const cx = (p0[0] + p2[0]) / 2;
+        const cy = (p0[1] + p2[1]) / 2;
+        const isAct = cell.val === activeVal;
+        return (
+          <g key={cell.val} className="d8-iso-cell" role="button" tabIndex={0}
+            aria-label={`D8 方向 ${cell.dir}，编码 ${cell.val}`}
+            onClick={() => setActiveVal(cell.val)}
+            onPointerEnter={() => setActiveVal(cell.val)}
+            onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setActiveVal(cell.val); } }}>
+            <polygon points={`${p0.join(',')} ${p1.join(',')} ${p2.join(',')} ${p3.join(',')}`}
+              fill={isAct ? '#1f5c45' : cell.val === 0 ? '#eef3ee' : '#fff'}
+              stroke={isAct ? '#134230' : '#bfd0c3'} strokeWidth={isAct ? 1.8 : 1.1} />
+            <text x={cx} y={cy + 4} textAnchor="middle" fontFamily="ui-monospace, Consolas, monospace"
+              fontSize="11" fontWeight="700" fill={isAct ? '#fff' : '#1d3528'}>{cell.val}</text>
+          </g>
+        );
+      })}
+
+      {/* Right readout */}
+      <g transform="translate(342 32)">
+        <rect width="106" height="58" rx="9" fill="#fff" stroke="#cddcd0" strokeWidth="1.2" />
+        <text x="53" y="20" textAnchor="middle" fontSize="11.5" fontWeight="700" fill="#1f5c45">{active.dir} · {active.val}</text>
+        <text x="53" y="39" textAnchor="middle" fontSize="12" fontWeight="800" fontFamily="ui-monospace, Consolas, monospace" fill="#236b8e">{binStr}</text>
+        <text x="53" y="52" textAnchor="middle" fontSize="9.5" fill="#687a70">{active.bit >= 0 ? `仅第 ${active.bit + 1} 位亮起` : '全 0（无流向）'}</text>
+      </g>
+    </svg>
+  );
+}
+
+const cardsByCourse: Record<string, VisualCard[]> = {
+  survey: [
+    {
+      title: '高程、高差和楼高有什么区别？',
+      body: '高程是从海平面（高程基准 0 m）往上量的绝对高度；高差是地面两点之间的落差 Δh；楼高只是建筑自己从地基到屋顶的高度，三者千万别混用。',
+      image: '/data/illus-elevation-compare.jpg',
+      alt: '淡彩手绘剖面示意：左侧海平面为高程基准，中部山坡石桩标示 A 点高程，右侧教学楼标示高差 Δh 与建筑自身楼高',
+      overlay: <>
+        {/* Sea-level datum dashed reference line */}
+        <line x1="24" y1="272" x2="614" y2="272" stroke="#236b8e" strokeWidth="2" strokeDasharray="8 5" />
+        <rect x="34" y="232" width="136" height="28" rx="14" fill="rgba(255,255,255,0.92)" stroke="#a7cadb" strokeWidth="1.4" />
+        <text x="102" y="250.5" textAnchor="middle" fontSize="13.5" fontWeight="700" fill="#185275">海平面基准 (0 m)</text>
+
+        {/* Elevation of Point A: from y=272 to y=194 */}
+        <line x1="336" y1="196" x2="336" y2="270" stroke="#1f5c45" strokeWidth="2.6" />
+        <polygon points="336,193 331,203 341,203" fill="#1f5c45" />
+        <polygon points="336,272 331,262 341,262" fill="#1f5c45" />
+        <rect x="218" y="216" width="108" height="28" rx="14" fill="rgba(255,255,255,0.94)" stroke="#9ac3aa" strokeWidth="1.4" />
+        <text x="272" y="234.5" textAnchor="middle" fontSize="14" fontWeight="700" fill="#1f5c45">A 点高程</text>
+
+        {/* Height difference Δh between A (y=194) and B ground (y=160) */}
+        <line x1="336" y1="194" x2="482" y2="194" stroke="#c46624" strokeWidth="1.6" strokeDasharray="5 4" />
+        <line x1="468" y1="162" x2="468" y2="192" stroke="#c46624" strokeWidth="2.6" />
+        <polygon points="468,159 463,168 473,168" fill="#c46624" />
+        <polygon points="468,194 463,185 473,185" fill="#c46624" />
+        <rect x="364" y="138" width="96" height="28" rx="14" fill="rgba(255,255,255,0.94)" stroke="#df9d66" strokeWidth="1.4" />
+        <text x="412" y="156.5" textAnchor="middle" fontSize="14" fontWeight="700" fill="#9a4a12">高差 Δh</text>
+
+        {/* Building own height: from y=160 to y=100 */}
+        <line x1="600" y1="102" x2="600" y2="158" stroke="#b3412e" strokeWidth="2.6" />
+        <polygon points="600,99 595,109 605,109" fill="#b3412e" />
+        <polygon points="600,160 595,150 605,150" fill="#b3412e" />
+        <rect x="492" y="56" width="124" height="28" rx="14" fill="rgba(255,255,255,0.94)" stroke="#dca396" strokeWidth="1.4" />
+        <text x="554" y="74.5" textAnchor="middle" fontSize="14" fontWeight="700" fill="#9e3422">楼高（自身高）</text>
+      </>,
+    },
+  ],
+  earth: [
+    {
+      title: '橘子皮摊平：为什么投影一定会变形？',
+      body: '把球面剥开硬压到平面方格上，边缘要么撕裂，要么被拉胖——任何地图投影都是在决定把变形藏在哪儿。',
+      image: '/data/illus-orange-peel.jpg',
+      alt: '淡彩手绘示意：剥开橘子皮压平到平面网格时自然撕裂与拉伸',
+    },
+    {
+      title: '把球面摊平的三种思路',
+      body: '像拿纸包橘子：卷成圆筒（圆柱）、折成甜筒（圆锥）或贴成平板（方位），切口不同，变形位置也不同。',
+      svg: <>
+        <ellipse cx="42" cy="30" rx="18" ry="6" fill="none" stroke="#1f5c45" strokeWidth="1.8" />
+        <path d="M24 30V72A18 6 0 0 0 60 72V30" fill="#e7f0e9" stroke="#1f5c45" strokeWidth="1.8" />
+        <text x="42" y="92" textAnchor="middle" fontSize="11" fontWeight="700" fill="#1f5c45">圆柱投影</text>
+        <text x="42" y="106" textAnchor="middle" fontSize="9.5" fill="#516158">保赤道附近</text>
+        <path d="M110 20L88 74A22 6 0 0 0 132 74Z" fill="#f5e6d3" stroke="#ba682e" strokeWidth="1.8" />
+        <text x="110" y="92" textAnchor="middle" fontSize="11" fontWeight="700" fill="#9a5220">圆锥投影</text>
+        <text x="110" y="106" textAnchor="middle" fontSize="9.5" fill="#516158">保中纬度带</text>
+        <circle cx="178" cy="52" r="19" fill="#ebe7f5" stroke="#71599c" strokeWidth="1.8" />
+        <line x1="152" y1="31" x2="204" y2="31" stroke="#71599c" strokeWidth="2.4" />
+        <text x="178" y="92" textAnchor="middle" fontSize="11" fontWeight="700" fill="#5a4584">方位投影</text>
+        <text x="178" y="106" textAnchor="middle" fontSize="9.5" fill="#516158">保极区中心</text>
+      </>,
+    },
+    {
+      title: '为什么手机导航偏爱墨卡托？',
+      body: '墨卡托把十字路口永远画成直角、正北永远朝上，开车转弯不迷糊；只是别拿它去比南北大洲的面积。',
+      svg: <>
+        <path d="M34 22V92M74 22V92M114 22V92M22 36H126M22 62H126M22 86H126" stroke="#cfe0d3" strokeWidth="1.2" />
+        <path d="M74 86V62H114" fill="none" stroke="#1f5c45" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+        <rect x="74" y="62" width="9" height="9" fill="none" stroke="#ba682e" strokeWidth="1.6" />
+        <text x="144" y="54" fontSize="12" fontWeight="700" fill="#1f5c45">90° 保真</text>
+        <text x="144" y="72" fontSize="11" fill="#516158">路口不歪</text>
+      </>,
+    },
+  ],
+  analysis: [
+    {
+      title: '点、线、面的缓冲区长什么样？',
+      body: '点向外扩成圆，线向外扩成跑道形，面则向外胖出一圈——本质都是“到原图形距离 ≤ R 的区域”。',
+      svg: <>
+        <circle cx="40" cy="54" r="24" fill="#dcebe0" stroke="#1f5c45" strokeDasharray="4 3" strokeWidth="1.6" />
+        <circle cx="40" cy="54" r="4" fill="#b3412e" />
+        <text x="40" y="98" textAnchor="middle" fontSize="11" fill="#46594f">点 → 圆</text>
+        <rect x="86" y="40" width="52" height="28" rx="14" fill="#dcebe0" stroke="#1f5c45" strokeDasharray="4 3" strokeWidth="1.6" />
+        <line x1="98" y1="54" x2="126" y2="54" stroke="#1f5c45" strokeWidth="3.5" strokeLinecap="round" />
+        <text x="112" y="98" textAnchor="middle" fontSize="11" fill="#46594f">线 → 跑道</text>
+        <rect x="156" y="34" width="46" height="40" rx="10" fill="#dcebe0" stroke="#1f5c45" strokeDasharray="4 3" strokeWidth="1.6" />
+        <rect x="167" y="44" width="24" height="20" rx="3" fill="#ba682e" opacity="0.8" />
+        <text x="179" y="98" textAnchor="middle" fontSize="11" fill="#46594f">面 → 外扩环</text>
+      </>,
+    },
+    {
+      title: '单环缓冲 vs 多环分级',
+      body: '急救站常画 150 m / 300 m / 500 m 三圈同心环，一眼分出“1 分钟冲到”“3 分钟跑到”的梯度。',
+      svg: <>
+        <circle cx="90" cy="58" r="42" fill="#e8f2ea" stroke="#7aa38c" strokeDasharray="3 3" strokeWidth="1.3" />
+        <circle cx="90" cy="58" r="28" fill="#cde3d3" stroke="#3f7a5c" strokeDasharray="3 3" strokeWidth="1.4" />
+        <circle cx="90" cy="58" r="14" fill="#9bc7ae" stroke="#1f5c45" strokeWidth="1.5" />
+        <circle cx="90" cy="58" r="3.5" fill="#b3412e" />
+        <text x="142" y="40" fontSize="11" fill="#1f5c45">150 m 核心圈</text>
+        <text x="142" y="58" fontSize="11" fill="#3f7a5c">300 m 覆盖圈</text>
+        <text x="142" y="76" fontSize="11" fill="#697a70">500 m 外围圈</text>
+      </>,
+    },
+    {
+      title: '直线圈 ≠ 实际走得到',
+      body: '缓冲圈像鸟飞的直线距离；遇到围墙或河沟，人必须绕桥，真算可达性得靠路网分析。',
+      svg: <>
+        <circle cx="62" cy="58" r="38" fill="#e7f0e9" stroke="#3f7a5c" strokeDasharray="4 3" strokeWidth="1.5" />
+        <rect x="74" y="20" width="8" height="76" rx="2" fill="#89b8d4" />
+        <circle cx="52" cy="58" r="4" fill="#b3412e" />
+        <circle cx="94" cy="58" r="4" fill="#ba682e" />
+        <line x1="56" y1="58" x2="90" y2="58" stroke="#b3412e" strokeWidth="1.6" strokeDasharray="3 3" />
+        <text x="116" y="52" fontSize="11.5" fontWeight="700" fill="#8f3020">隔河无桥</text>
+        <text x="116" y="70" fontSize="11" fill="#516158">在圈内但走不过</text>
+      </>,
+    },
+  ],
+  web3d: [
+    {
+      title: '为什么 D8 编码是 1、2、4、8…128？',
+      body: '全是 2 的幂次：在电脑底层 1 字节（8 位二进制）里，每个方向刚好独占 1 个开关位，既绝不混淆，又极致省空间。',
+      custom: <D8BinaryVisual />,
+    },
+    {
+      title: '河网阈值怎么决定支流疏密？',
+      body: '阈值调低（如 ≥ 3），连小水沟都被画成河；阈值调高（如 ≥ 10），只留下主干大河。',
+      image: '/data/illus-stream-threshold.jpg',
+      alt: '淡彩手绘流域对比示意：左侧低阈值呈现细密树枝状支流，右侧高阈值只保留粗壮主干河道',
+      overlay: <>
+        <rect x="64" y="18" width="186" height="32" rx="16" fill="rgba(255,255,255,0.9)" stroke="#bfd4c6" strokeWidth="1.5" />
+        <text x="157" y="39" textAnchor="middle" fontSize="15.5" fontWeight="700" fill="#185275">低阈值 (≥ 3)：支流密</text>
+        <rect x="392" y="18" width="186" height="32" rx="16" fill="rgba(255,255,255,0.9)" stroke="#bfd4c6" strokeWidth="1.5" />
+        <text x="485" y="39" textAnchor="middle" fontSize="15.5" fontWeight="700" fill="#144463">高阈值 (≥ 10)：留主干</text>
+      </>,
+    },
+    {
+      title: '洼地（Sink）为什么会掐断河道？',
+      body: '四周都比自己高的低坑没有出水方向，水全积在里面。真实水文分析第一步往往要先“填洼（Fill）”。',
+      image: '/data/illus-dem-sink.jpg',
+      alt: '淡彩手绘地形纵剖面示意：山坡低坑积水断流，经填洼抬平水面后水流越过垭口继续下泄',
+      overlay: <>
+        <line x1="202" y1="226" x2="424" y2="216" stroke="#b3412e" strokeWidth="3.2" strokeDasharray="9 6" strokeLinecap="round" />
+        <path d="M430 212 Q490 214 542 258" fill="none" stroke="#1f7a4c" strokeWidth="3.2" strokeLinecap="round" />
+        <polygon points="546,262 533,260 541,249" fill="#1f7a4c" />
+        <rect x="218" y="138" width="176" height="34" rx="17" fill="rgba(255,255,255,0.92)" stroke="#dca396" strokeWidth="1.6" />
+        <text x="306" y="160" textAnchor="middle" fontSize="15.5" fontWeight="700" fill="#9e3422">① 先填平洼地 (Fill)</text>
+        <line x1="306" y1="172" x2="306" y2="216" stroke="#b3412e" strokeWidth="1.8" strokeDasharray="4 3" />
+        <rect x="424" y="156" width="182" height="32" rx="16" fill="rgba(255,255,255,0.92)" stroke="#9ac3aa" strokeWidth="1.6" />
+        <text x="515" y="177" textAnchor="middle" fontSize="15" fontWeight="700" fill="#1f5c45">② 水流越过垭口下泄</text>
+      </>,
+    },
+  ],
+  remote: [
+    {
+      title: '为什么健康植物在近红外最亮？',
+      body: '叶绿素吸收红光做光合作用，叶片细胞结构却把近红外光猛烈反射回去——卫星靠这道陡坡认出植被。',
+      svg: <>
+        <path d="M26 90H202M26 90V16" stroke="#7c8f83" strokeWidth="1.5" />
+        <text x="30" y="24" fontSize="9.5" fill="#516158">反射率 ↑</text>
+        <rect x="114" y="18" width="46" height="72" fill="#b3412e" opacity="0.11" />
+        <path d="M36 74Q62 60 82 76Q108 82 128 28Q156 24 190 38" fill="none" stroke="#1f7a4c" strokeWidth="3" strokeLinecap="round" />
+        <circle cx="136" cy="27" r="3.5" fill="#b3412e" />
+        <text x="150" y="24" fontSize="9.5" fontWeight="700" fill="#8f3020">叶片强反射</text>
+        <text x="64" y="104" textAnchor="middle" fontSize="10" fill="#516158">可见光（蓝·绿·红）</text>
+        <text x="137" y="104" textAnchor="middle" fontSize="10" fontWeight="700" fill="#8f3020">近红外波段</text>
+      </>,
+    },
+    {
+      title: '30 米分辨率 vs 1 米分辨率',
+      body: '30 米一格适合看整片农田和森林；想数清校园里单棵树和汽车，得换更高分辨率影像。',
+      svg: <>
+        <rect x="24" y="22" width="70" height="70" fill="#7aa38c" stroke="#fff" strokeWidth="2" />
+        <path d="M59 22V92M24 57H94" stroke="#fff" strokeWidth="2" />
+        <text x="59" y="106" textAnchor="middle" fontSize="11" fill="#46594f">粗像元（30 m）</text>
+        <g transform="translate(124 22)">
+          <rect width="70" height="70" fill="#e7f0e9" stroke="#7aa38c" />
+          {[14, 28, 42, 56].map(p => <g key={p}><line x1={p} y1="0" x2={p} y2="70" stroke="#c3d4c7" /><line x1="0" y1={p} x2="70" y2={p} stroke="#c3d4c7" /></g>)}
+          <circle cx="35" cy="35" r="11" fill="#1f7a4c" />
+        </g>
+        <text x="159" y="106" textAnchor="middle" fontSize="11" fill="#46594f">细像元（1 m）</text>
+      </>,
+    },
+  ],
+  gis: [
+    {
+      title: '图层叠放的黄金顺序',
+      body: '大面积的面放最底，线条放中间，点要素放最上面——不然底图一大片直接把小点盖没了。',
+      svg: <>
+        <polygon points="18,84 78,68 138,84 78,100" fill="#dcebe0" stroke="#4b7560" strokeWidth="1.5" />
+        <polygon points="18,58 78,42 138,58 78,74" fill="#fff" fillOpacity="0.86" stroke="#2676a6" strokeWidth="1.5" />
+        <path d="M46 58L110 58" stroke="#2676a6" strokeWidth="2.6" strokeLinecap="round" />
+        <polygon points="18,32 78,16 138,32 78,48" fill="#fff" fillOpacity="0.86" stroke="#b3412e" strokeWidth="1.5" />
+        <circle cx="78" cy="32" r="4.5" fill="#b3412e" />
+        <line x1="138" y1="32" x2="152" y2="32" stroke="#b3412e" strokeWidth="1.2" />
+        <text x="156" y="36" fontSize="10.5" fontWeight="700" fill="#8f3020">点（最上）</text>
+        <line x1="138" y1="58" x2="152" y2="58" stroke="#2676a6" strokeWidth="1.2" />
+        <text x="156" y="62" fontSize="10.5" fontWeight="700" fill="#185b84">线（居中）</text>
+        <line x1="138" y1="84" x2="152" y2="84" stroke="#4b7560" strokeWidth="1.2" />
+        <text x="156" y="88" fontSize="10.5" fontWeight="700" fill="#1f5c45">面（最底）</text>
+      </>,
+    },
+  ],
+  database: [
+    {
+      title: 'AND 是交集，OR 是并集',
+      body: 'AND 要求落进两圆重叠的小块里；OR 只要沾上任意一个圆就全部放行。',
+      svg: <>
+        <circle cx="48" cy="54" r="26" fill="#dcebe0" stroke="#1f5c45" strokeWidth="1.5" />
+        <circle cx="74" cy="54" r="26" fill="#dcebe0" fillOpacity="0.6" stroke="#1f5c45" strokeWidth="1.5" />
+        <path d="M61 32A26 26 0 0 1 61 76A26 26 0 0 1 61 32Z" fill="#1f5c45" opacity="0.72" />
+        <text x="61" y="98" textAnchor="middle" fontSize="11" fontWeight="700" fill="#1f5c45">AND 交集</text>
+        <circle cx="148" cy="54" r="26" fill="#1f5c45" opacity="0.45" stroke="#1f5c45" strokeWidth="1.5" />
+        <circle cx="174" cy="54" r="26" fill="#1f5c45" opacity="0.45" stroke="#1f5c45" strokeWidth="1.5" />
+        <text x="161" y="98" textAnchor="middle" fontSize="11" fontWeight="700" fill="#1f5c45">OR 并集</text>
+      </>,
+    },
+  ],
+  gnss: [
+    {
+      title: '表快 1 微秒，每颗星的距离都多算 300 米',
+      body: '卫星用原子钟报时，手机用普通石英钟做减法。光 1 微秒能跑 300 米——只要手机表快了 1 微秒，每颗星算出的距离（伪距）都会同步多出 300 米；表慢了则同步少算 300 米。',
+      viewBox: '0 0 360 190',
+      svg: <>
+        <rect x="20" y="24" width="102" height="50" rx="10" fill="#eaf4ee" stroke="#1f5c45" strokeWidth="1.5" />
+        <text x="71" y="45" textAnchor="middle" fontSize="11.5" fontWeight="700" fill="#1f5c45">卫星原子钟</text>
+        <text x="71" y="63" textAnchor="middle" fontSize="10.5" fontFamily="ui-monospace, Consolas, monospace" fill="#2b5241">发: 0 μs</text>
+
+        <line x1="126" y1="49" x2="224" y2="49" stroke="#236b8e" strokeWidth="1.8" strokeDasharray="5 4" />
+        <polygon points="224,44.5 233,49 224,53.5" fill="#236b8e" />
+        <text x="178" y="39" textAnchor="middle" fontSize="10.5" fontWeight="600" fill="#236b8e">真实飞 70,000 μs</text>
+
+        <rect x="236" y="24" width="104" height="50" rx="10" fill="#fdf2ef" stroke="#b3412e" strokeWidth="1.5" />
+        <text x="288" y="45" textAnchor="middle" fontSize="11.5" fontWeight="700" fill="#9e3422">手机表 (+1 μs)</text>
+        <text x="288" y="63" textAnchor="middle" fontSize="10.5" fontFamily="ui-monospace, Consolas, monospace" fill="#9e3422">收: 70,001 μs</text>
+
+        <rect x="26" y="102" width="224" height="28" rx="6" fill="#d9eadf" stroke="#4f856b" strokeWidth="1.3" />
+        <text x="138" y="120" textAnchor="middle" fontSize="11.5" fontWeight="700" fill="#1f5c45">真实距离</text>
+        <rect x="250" y="102" width="84" height="28" rx="6" fill="#f7d8d1" stroke="#b3412e" strokeWidth="1.3" />
+        <text x="292" y="120" textAnchor="middle" fontSize="11.5" fontWeight="700" fill="#9e3422">+300 m</text>
+
+        <text x="180" y="160" textAnchor="middle" fontSize="11.5" fill="#46594f">同一块手机表出错 → 所有卫星算出的距离同增同减</text>
+      </>,
+    },
+    {
+      title: '3 颗星已经交出一点了，为什么还要第 4 颗？',
+      body: '手机表不准时，3 颗星的测距球依然能交出一个点，但这个点往往已经漂到半空、沉进地下或偏离你脚下，手机自己却察觉不到。加入第 4 颗星后，它的测距球碰不到这个假点，逼着手机同步扣回钟差 Δt，一举解出 (X, Y, Z, Δt)，位置才真正落回地面上你的脚下。',
+      viewBox: '0 0 360 190',
+      svg: <>
+        <rect x="18" y="18" width="144" height="132" rx="11" fill="#fff" stroke="#d7e1d7" strokeWidth="1.4" />
+        <text x="90" y="38" textAnchor="middle" fontSize="11.5" fontWeight="700" fill="#9e3422">只用 3 颗星</text>
+        <circle cx="66" cy="72" r="23" fill="none" stroke="#1f5c45" strokeWidth="1.4" opacity="0.78" />
+        <circle cx="114" cy="72" r="23" fill="none" stroke="#236b8e" strokeWidth="1.4" opacity="0.78" />
+        <circle cx="90" cy="101" r="21" fill="none" stroke="#6d5296" strokeWidth="1.4" opacity="0.78" />
+        <circle cx="90" cy="80" r="4.5" fill="#b3412e" stroke="#fff" strokeWidth="1.2" />
+        <text x="90" y="126" textAnchor="middle" fontSize="10" fontWeight="700" fill="#9e3422">交出了一点，但真的在地面吗？</text>
+        <text x="90" y="141" textAnchor="middle" fontSize="9.5" fill="#687a70">表不准时会漂到半空或偏离脚下</text>
+
+        <path d="M170 84H188M183 78L189 84L183 90" fill="none" stroke="#1f5c45" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+
+        <rect x="196" y="18" width="146" height="132" rx="11" fill="#f3f9f5" stroke="#8fb89f" strokeWidth="1.5" />
+        <text x="269" y="38" textAnchor="middle" fontSize="11.5" fontWeight="700" fill="#1f5c45">加入第 4 颗星</text>
+        <rect x="212" y="51" width="114" height="30" rx="7" fill="#fff" stroke="#c7dbce" />
+        <text x="269" y="70" textAnchor="middle" fontSize="12.5" fontWeight="800" fontFamily="ui-monospace, Consolas, monospace" fill="#1f5c45">X · Y · Z · Δt</text>
+        <text x="269" y="103" textAnchor="middle" fontSize="10.5" fontWeight="700" fill="#1f5c45">戳穿假点 · 解出 4 个未知数</text>
+        <text x="269" y="122" textAnchor="middle" fontSize="10" fill="#46594f">同步扣回手机钟差 Δt</text>
+        <text x="269" y="138" textAnchor="middle" fontSize="10" fill="#46594f">把定位真正拉回你脚下</text>
+
+        <text x="180" y="173" textAnchor="middle" fontSize="10.8" fill="#516158">3 颗星定三维坐标 · 第 4 颗星“对表”并把假点拉回地面</text>
+      </>,
+    },
+  ],
+  cartography: [
+    {
+      title: '一眼看懂的地图四件套',
+      body: '标题交代主题，图例翻译符号，比例尺给距离感，指北针定方向——缺了哪件都容易让人看懵。',
+      svg: <>
+        <rect x="16" y="10" width="188" height="96" rx="7" fill="#fff" stroke="#7aa38c" strokeWidth="1.5" />
+        <rect x="26" y="18" width="112" height="16" rx="4" fill="#e7f0e9" />
+        <text x="82" y="29" textAnchor="middle" fontSize="9.5" fontWeight="700" fill="#1f5c45">① 标题：校园绿地分布</text>
+        <text x="180" y="29" textAnchor="middle" fontSize="10" fontWeight="700" fill="#1f5c45">② ↑N</text>
+        <rect x="26" y="40" width="106" height="44" rx="4" fill="#edf4ee" stroke="#cde0d1" />
+        <text x="79" y="66" textAnchor="middle" fontSize="10" fill="#516158">主图区域</text>
+        <rect x="138" y="40" width="56" height="44" rx="4" fill="#f7f8f3" stroke="#d6dfd5" />
+        <text x="166" y="54" textAnchor="middle" fontSize="9.5" fontWeight="700" fill="#1f5c45">③ 图例</text>
+        <rect x="145" y="60" width="10" height="7" rx="1.5" fill="#3f7a5c" />
+        <text x="159" y="67" fontSize="8.5" fill="#46594f">林地</text>
+        <rect x="145" y="71" width="10" height="7" rx="1.5" fill="#2676a6" />
+        <text x="159" y="78" fontSize="8.5" fill="#46594f">水体</text>
+        <line x1="26" y1="96" x2="74" y2="96" stroke="#1f5c45" strokeWidth="2.2" />
+        <line x1="26" y1="92" x2="26" y2="99" stroke="#1f5c45" strokeWidth="1.5" />
+        <line x1="74" y1="92" x2="74" y2="99" stroke="#1f5c45" strokeWidth="1.5" />
+        <text x="82" y="99" fontSize="9.5" fontWeight="700" fill="#46594f">④ 比例尺 0—500 m</text>
+      </>,
+    },
+  ],
+};
+
+export function VisualCards({ id }: { id: string }) {
+  const cards = cardsByCourse[id];
+  if (!cards?.length) return null;
+  return <section className="visual-cards-section" aria-label="延伸图解">
+    <h2>延伸图解</h2>
+    <div className="visual-cards-grid">
+      {cards.map(card => (
+        <article key={card.title} className="visual-card">
+          {card.custom ? (
+            card.custom
+          ) : card.image ? (
+            <div className="visual-card-media">
+              <img className="visual-card-img" src={card.image} width="640" height="360" loading="lazy" alt={card.alt ?? card.title} />
+              {card.overlay && (
+                <svg className="visual-card-overlay" viewBox="0 0 640 360" aria-hidden="true">
+                  {card.overlay}
+                </svg>
+              )}
+            </div>
+          ) : (
+            <svg className="visual-card-svg" viewBox={card.viewBox ?? '0 0 220 116'} aria-hidden="true">{card.svg}</svg>
+          )}
+          <div className="visual-card-body">
+            <h3>{card.title}</h3>
+            <p>{card.body}</p>
+          </div>
+        </article>
+      ))}
+    </div>
+  </section>;
+}

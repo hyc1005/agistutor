@@ -1,13 +1,13 @@
 {
   "name": "agistutor",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 127.0.0.1",
-    "test": "node --test tests/config.test.mjs tests/feature-id.test.mjs tests/view-math.test.mjs tests/exercise-data.test.mjs tests/building-query.test.mjs tests/query-stage.test.mjs tests/curriculum.test.mjs tests/cartography-check.test.mjs tests/course-plan.test.mjs tests/landsat-source.test.mjs tests/motion.test.mjs",
+    "test": "node --test tests/config.test.mjs tests/feature-id.test.mjs tests/view-math.test.mjs tests/exercise-data.test.mjs tests/building-query.test.mjs tests/query-stage.test.mjs tests/curriculum.test.mjs tests/cartography-check.test.mjs tests/course-plan.test.mjs tests/landsat-source.test.mjs tests/motion.test.mjs tests/d8.test.mjs",
     "test:e2e": "node tests/scene-browser.mjs",
     "test:editor": "node tests/editor-browser.mjs",
     "test:study": "node tests/course-study-browser.mjs",
@@ -25,6 +25,7 @@
     "@turf/buffer": "7.4.0",
     "d3-geo": "^3.1.2",
     "d3-geo-projection": "^4.0.0",
+    "kubai-icons-react": "^0.16.1",
     "maplibre-gl": "6.15.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",

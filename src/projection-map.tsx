@@ -1,16 +1,34 @@
 import { useObservationChoice } from './concept-guide';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { geoEqualEarth, geoGraticule10, geoMercator, geoPath, geoProjection, type GeoProjection } from 'd3-geo';
+import { geoCircle, geoEqualEarth, geoGraticule10, geoMercator, geoPath, geoProjection, type GeoProjection } from 'd3-geo';
 import { feature } from 'topojson-client';
-import type { FeatureCollection, Geometry } from 'geojson';
+import type { Feature, FeatureCollection, Geometry, Polygon } from 'geojson';
 import type { GeometryCollection, Topology } from 'topojson-specification';
 import { ease, prefersReducedMotion, useMotionScript } from './motion';
 
 const africa = new Set('12 24 72 108 120 132 140 148 174 178 180 204 226 231 232 262 266 270 288 324 384 404 426 430 434 450 454 466 478 480 504 508 516 562 566 624 638 646 654 678 686 690 694 706 710 716 728 729 732 748 768 788 800 818 834 854 894'.split(' ').map(Number));
 
 /**
- * Blend between Mercator (t = 0) and Equal Earth (t = 1) in screen coordinates so
- * students can watch Greenland shrink relative to Africa in one continuous motion.
+ * Standalone simplified Greenland outline (WGS84 lon/lat) used exclusively for the
+ * animated "fly Greenland onto Africa" ghost instance — never touches loaded world GeoJSON.
+ */
+const GREENLAND_GHOST: Feature<Polygon> = {
+  type: 'Feature',
+  properties: { name: 'Greenland (simplified)' },
+  geometry: {
+    type: 'Polygon',
+    coordinates: [[
+      [-44, 60], [-51, 64], [-54, 69], [-58, 75], [-68, 77], [-72, 79],
+      [-58, 82], [-34, 83.5], [-18, 81.5], [-17, 77], [-21, 73],
+      [-22, 70], [-30, 68], [-38, 65], [-42, 61], [-44, 60],
+    ]],
+  },
+};
+
+/**
+ * Blend between Mercator (t = 0) and Equal Earth (t = 1) in screen coordinates.
+ * Note: d3-geo's geoProjection negates raw Y (screenY = ty - scale * rawY),
+ * so we negate the interpolated screen Y here to keep the map dead-center.
  */
 export function interpolateProjection(t: number): { projection: GeoProjection; centerY: number } {
   const k = Math.max(0, Math.min(1, t));
@@ -24,39 +42,109 @@ export function interpolateProjection(t: number): { projection: GeoProjection; c
     const a = merc([lon, lat]);
     const b = eq([lon, lat]);
     if (!a || !b) return [0, 0];
-    return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
-  }).scale(1).translate([0, 0]);
+    const x = a[0] + (b[0] - a[0]) * k;
+    const y = a[1] + (b[1] - a[1]) * k;
+    return [x, -y];
+  }).scale(1).translate([360, 305 + (240 - 305) * k]);
   return { projection: blended, centerY: 0 };
 }
 
-export function WorldMap({ world, projection, highlight = false, centerY = 240, label, overlayGreenland = false }: {
+export function WorldMap({ world, projection, highlight = false, centerY = 240, label, overlayGreenland = false, showTissot = false, probeLat }: {
   world: FeatureCollection<Geometry>;
   projection: GeoProjection;
   highlight?: boolean;
   centerY?: number;
   label: string;
   overlayGreenland?: boolean;
+  showTissot?: boolean;
+  probeLat?: number;
 }) {
   const configured = centerY === 0
     ? projection.clipExtent([[2, 2], [718, 478]])
     : projection.translate([360, centerY]).clipExtent([[2, 2], [718, 478]]);
   const path = geoPath(configured);
-  const greenland = overlayGreenland ? world.features.find(item => Number(item.id) === 304) : null;
-  const gPoint = configured([-42, 72]);
-  const aPoint = configured([20, 6]);
-  const dx = gPoint && aPoint ? aPoint[0] - gPoint[0] : 0;
-  const dy = gPoint && aPoint ? aPoint[1] - gPoint[1] : 0;
+
+  // Independent ghost Greenland outline projected at true Equal Earth scale, animated along an arc to Africa.
+  const ghostRef = useRef<SVGGElement>(null);
+  const arcRef = useRef<SVGPathElement>(null);
+  const badgeRef = useRef<SVGGElement>(null);
+
+  const ghostProjection = useMemo(() => geoEqualEarth().scale(130).translate([360, 240]), []);
+  const ghostPathD = useMemo(() => geoPath(ghostProjection)(GREENLAND_GHOST) ?? '', [ghostProjection]);
+  const gStart = ghostProjection([-42, 72]) ?? [270, 90];
+  const aEnd = ghostProjection([20, 6]) ?? [400, 225];
+  const dx = aEnd[0] - gStart[0];
+  const dy = aEnd[1] - gStart[1];
+  const ctrlX = (gStart[0] + aEnd[0]) / 2 + 48;
+  const ctrlY = (gStart[1] + aEnd[1]) / 2 - 26;
+  const arcD = `M${gStart[0].toFixed(1)},${gStart[1].toFixed(1)} Q${ctrlX.toFixed(1)},${ctrlY.toFixed(1)} ${aEnd[0].toFixed(1)},${aEnd[1].toFixed(1)}`;
+
+  useMotionScript(async ({ tween }) => {
+    const ghost = ghostRef.current, arc = arcRef.current, badge = badgeRef.current;
+    if (!overlayGreenland || !ghost) return;
+    if (badge) badge.style.opacity = '0';
+    if (arc) {
+      const len = arc.getTotalLength?.() || 1;
+      arc.style.strokeDasharray = `${len}`;
+      arc.style.strokeDashoffset = `${len}`;
+    }
+    if (prefersReducedMotion()) {
+      ghost.setAttribute('transform', `translate(${dx.toFixed(1)} ${dy.toFixed(1)})`);
+      if (arc) { arc.style.strokeDasharray = '5 4'; arc.style.strokeDashoffset = '0'; }
+      if (badge) badge.style.opacity = '1';
+      return;
+    }
+    ghost.setAttribute('transform', 'translate(0 0)');
+    await tween(760, t => {
+      const k = ease.inOut(t);
+      // Quadratic Bezier offset from gStart
+      const bx = (1 - k) * (1 - k) * gStart[0] + 2 * (1 - k) * k * ctrlX + k * k * aEnd[0];
+      const by = (1 - k) * (1 - k) * gStart[1] + 2 * (1 - k) * k * ctrlY + k * k * aEnd[1];
+      ghost.setAttribute('transform', `translate(${(bx - gStart[0]).toFixed(1)} ${(by - gStart[1]).toFixed(1)})`);
+      if (arc) {
+        const len = arc.getTotalLength?.() || 1;
+        arc.style.strokeDashoffset = (len * (1 - k)).toFixed(1);
+      }
+    });
+    ghost.setAttribute('transform', `translate(${dx.toFixed(1)} ${dy.toFixed(1)})`);
+    if (arc) { arc.style.strokeDasharray = '5 4'; arc.style.strokeDashoffset = '0'; }
+    if (badge) await tween(240, t => { badge.style.opacity = String(t); });
+  }, [overlayGreenland]);
+
+  const tissotCircles = useMemo(() => showTissot ? [
+    geoCircle().center([20, 4]).radius(9)(),
+    geoCircle().center([-42, 72]).radius(9)(),
+  ] : [], [showTissot]);
+
+  const probeCircle = useMemo(() => (
+    probeLat !== undefined ? geoCircle().center([10, probeLat]).radius(9)() : null
+  ), [probeLat]);
+  const equatorRefCircle = useMemo(() => (
+    probeLat !== undefined && probeLat > 2 ? geoCircle().center([10, 0]).radius(9)() : null
+  ), [probeLat]);
 
   return <svg className="projection-map" viewBox="0 0 720 480" role="img" aria-label={label}>
     <path d={path(geoGraticule10()) ?? ''} fill="none" stroke="#bdccc2" strokeWidth="0.6" />
     {world.features.map((item, index) => <path key={index} d={path(item) ?? ''} fill={highlight && Number(item.id) === 304 ? '#71599c' : highlight && africa.has(Number(item.id)) ? '#ba682e' : highlight ? '#d5d2c7' : '#7fa790'} stroke="#fff" strokeWidth="0.5" />)}
-    {greenland && aPoint && <g className="greenland-overlay" style={{ transform: `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)` }}>
-      <path d={path(greenland) ?? ''} fill="rgba(113, 89, 156, 0.52)" stroke="#3e2666" strokeWidth="1.6" strokeDasharray="4 3" />
-    </g>}
-    {overlayGreenland && aPoint && <g className="stage-callout is-neutral" transform={`translate(${aPoint[0].toFixed(1)} ${(aPoint[1] - 32).toFixed(1)})`}>
-      <rect x="-62" y="-13" width="124" height="24" rx="12" />
-      <text y="3" textAnchor="middle">真实面积约 1 / 14</text>
-    </g>}
+    {tissotCircles.map((circle, idx) => (
+      <path key={idx} d={path(circle) ?? ''} fill="rgba(179, 65, 46, 0.24)" stroke="#b3412e" strokeWidth="1.6" />
+    ))}
+    {equatorRefCircle && (
+      <path d={path(equatorRefCircle) ?? ''} fill="none" stroke="#b3412e" strokeWidth="1.3" strokeDasharray="4 3" opacity="0.55" />
+    )}
+    {probeCircle && (
+      <path d={path(probeCircle) ?? ''} fill="rgba(196, 56, 38, 0.28)" stroke="#b3412e" strokeWidth="2.1" />
+    )}
+    {overlayGreenland && <>
+      <path ref={arcRef} d={arcD} fill="none" stroke="#5b3e8c" strokeWidth="1.8" strokeDasharray="5 4" opacity="0.72" />
+      <g ref={ghostRef} className="greenland-ghost">
+        <path d={ghostPathD} fill="rgba(113, 89, 156, 0.56)" stroke="#3e2666" strokeWidth="1.8" strokeDasharray="4 3" />
+      </g>
+      <g ref={badgeRef} className="stage-callout is-neutral" transform={`translate(${aEnd[0].toFixed(1)} ${(aEnd[1] - 32).toFixed(1)})`} style={{ opacity: 0 }}>
+        <rect x="-64" y="-13" width="128" height="24" rx="12" />
+        <text y="3" textAnchor="middle">真实面积约 1 / 14</text>
+      </g>
+    </>}
     {highlight && ([['格陵兰', -42, 73], ['非洲', 20, 4]] as const).map(([name, lon, lat]) => {
       const point = configured([lon, lat]);
       return point && <text key={name} x={point[0]} y={point[1]} className="atlas-label">{name}</text>;
@@ -118,7 +206,7 @@ export function ProjectionComparison({ compact = false, data, children, step = 0
     });
     morphRef.current = target;
     setMorph(target);
-  }, [target]);
+  }, [target, step]);
 
   const { projection, centerY } = useMemo(() => interpolateProjection(morph), [morph]);
   const visualRatio = (1.6 + morph * 12.4).toFixed(morph >= 0.99 ? 0 : 1);
@@ -161,8 +249,8 @@ export function ProjectionComparison({ compact = false, data, children, step = 0
         </label>
       </div>}
       <p aria-live="polite">{mercator
-        ? '墨卡托投影保留局部角度，却会放大高纬度地区。看看北方的格陵兰在图上占了多大一块。'
-        : '等面积投影保留面积比例。切换后，非洲的面积约为格陵兰的 14 倍。'}</p>
+        ? '墨卡托保住了局部角度，代价是越往两极拉得越胖——格陵兰看着快赶上非洲了。'
+        : '切到等面积投影后，面积比例回归真实：非洲大约是格陵兰的 14 倍。'}</p>
       {children}
     </div>
   </section>;

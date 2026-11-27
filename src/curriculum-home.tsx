@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { CourseIcon } from './course-icons';
 import { ProjectionComparison, useWorldMap } from './projection-map';
 import {
   practiceRoutes, CASES, COURSES, STAGES, STAGE_META, caseActionLabel, caseHref, casePhase, casePhaseLabel,
@@ -78,8 +79,10 @@ function CurriculumGraph() {
           style={{ left: position.left, top: position.top, width: NODE_WIDTH, height: NODE_HEIGHT }}
           title={`${course.summary} ${prerequisites}`}
           aria-label={`${course.name}，${practiceRoutes[course.id] ? '含 RustGIS 实操' : '概念讲解'}，${prerequisites}`}>
-          <strong>{course.name}</strong>
-          <span>{practiceRoutes[course.id] ? '含 RustGIS 实操' : '概念讲解'}{cases ? ` · ${cases} 个案例` : ''}</span>
+          <span className="route-node-text">
+            <strong>{course.name}</strong>
+            <span>{practiceRoutes[course.id] ? '含 RustGIS 实操' : '概念讲解'}{cases ? ` · ${cases} 个案例` : ''}</span>
+          </span>
         </a>;
       })}
     </div>
@@ -98,21 +101,29 @@ function CurriculumList({ filter }: { filter: DeviceFilter }) {
           <p>{STAGE_META[stage].note}</p></div>
         <span>{coursesInStage(stage).filter(visible).length} 门</span>
       </header>
-      <ul>
-        {coursesInStage(stage).filter(visible).map((course) => <li key={course.id} className={`route-item is-${course.status}`}>
-          <div className="route-item-main">
-            <a href={`#/curriculum/${course.id}`}><strong>{course.name}</strong><span className="route-item-en">{course.en}</span></a>
-            <p>{course.summary}</p>
-            <p className="route-item-prereq">先修：{course.prerequisites.length
-              ? course.prerequisites.map((id) => names.get(id) ?? id).join('、')
-              : '无'}</p>
+      <ul className="route-card-grid">
+        {coursesInStage(stage).filter(visible).map((course) => <li key={course.id} className={`route-item is-${course.status}`} data-kubai-trigger="">
+          <div className="route-item-icon" aria-hidden="true">
+            <CourseIcon courseId={course.id} size={22} />
           </div>
-          <div className="route-item-side">
-            <span className={`status-chip status-${course.status}`}>{practiceRoutes[course.id] ? '含 RustGIS 实操' : '概念讲解'}</span>
-            {casesForCourse(course.id).map((item) => {
-              const progress = readCaseProgress(item);
-              return <a key={item.id} className="case-chip" href={caseHref(progress, item)}>{item.title} · {casePhaseLabel(casePhase(progress, item))}</a>;
-            })}
+          <div className="route-item-body">
+            <div className="route-item-top">
+              <a className="route-item-title" href={`#/curriculum/${course.id}`}>
+                <strong>{course.name}</strong>
+                <span className="route-item-en">{course.en}</span>
+              </a>
+              <span className={`status-chip status-${course.status}`}>{practiceRoutes[course.id] ? '含 RustGIS 实操' : '概念讲解'}</span>
+            </div>
+            <p className="route-item-summary">{course.summary}</p>
+            <div className="route-item-foot">
+              <span className="route-item-prereq">先修：{course.prerequisites.length
+                ? course.prerequisites.map((id) => names.get(id) ?? id).join('、')
+                : '无（零基础可学）'}</span>
+              {casesForCourse(course.id).map((item) => {
+                const progress = readCaseProgress(item);
+                return <a key={item.id} className="case-chip" href={caseHref(progress, item)}>{item.title} · {casePhaseLabel(casePhase(progress, item))}</a>;
+              })}
+            </div>
           </div>
         </li>)}
       </ul>
@@ -153,9 +164,9 @@ export default function CurriculumHome() {
   return <main className="layout curriculum-home">
     <section className="curriculum-hero">
       <div className="hero-copy">
-        <p className="eyebrow">AGISTutor · GIS 专业课程</p>
+        <p className="eyebrow">AGISTutor 1.0 · GIS 交互导学</p>
         <h1>格陵兰真的和<span className="hero-place">非洲</span>一样大吗？</h1>
-        <p className="hero-lead">同一颗地球，摊到平面上会变成什么样？换一种投影，看看两块陆地的相对大小。</p>
+        <p className="hero-lead">把球面地球摊成平面，面积一定会撒谎。点一下右边切换投影，亲眼看看两块陆地的真实比例。</p>
       </div>
       <div className="hero-map">
         <ProjectionComparison compact data={map}>
@@ -171,6 +182,31 @@ export default function CurriculumHome() {
       </div>
     </section>
 
+    <section className="starter-strip" aria-label="零基础推荐起点">
+      <div className="strip-heading">
+        <h2>3 分钟看懂 GIS（推荐起点）</h2>
+        <p className="starter-note">不用装软件，先从这 4 个交互舞台动手试一试</p>
+      </div>
+      <div className="starter-grid">
+        <a className="starter-card" href="#/curriculum/earth">
+          <div className="starter-card-head"><span>01 · 投影</span></div>
+          <strong>格陵兰和非洲谁更大？</strong><p>亲手拖动投影变形，把格陵兰飞到非洲上比大小。</p>
+        </a>
+        <a className="starter-card" href="#/curriculum/analysis">
+          <div className="starter-card-head"><span>02 · 缓冲裁剪</span></div>
+          <strong>300 米圈怎么切开步道？</strong><p>拖动半径滑块，实时看缓冲圈怎样裁出可达线段。</p>
+        </a>
+        <a className="starter-card" href="#/curriculum/remote">
+          <div className="starter-card-head"><span>03 · 遥感</span></div>
+          <strong>绿田怎么一秒变红？</strong><p>左右拉动真/假彩色分割帘，看清近红外秘密。</p>
+        </a>
+        <a className="starter-card" href="#/curriculum/web3d">
+          <div className="starter-card-head"><span>04 · 水文与路网</span></div>
+          <strong>雨水怎么汇成河？校园哪条路最快？</strong><p>亲手改地形看 D8 河道改道，再跑一场校园最短路竞速。</p>
+        </a>
+      </div>
+    </section>
+
     <section className="case-strip" aria-label="校园实操案例">
       <div className="strip-heading"><h2>校园实操案例</h2></div>
       <div className="case-grid">{CASES.map(item => <CaseCard key={item.id} item={item} />)}</div>
@@ -179,8 +215,11 @@ export default function CurriculumHome() {
     <section id="course-route" tabIndex={-1} className="curriculum-route" aria-label="课程路线">
       <div className="route-toolbar">
         <div>
-          <h2>课程路线</h2>
-          <p>按阶段查看 14 门课程；关系图展示建议先修，列表补充简介与状态。</p>
+          <div className="route-title-row">
+            <h2>课程路线</h2>
+            <span className="route-track-stats">14 门课 · 11 门交互舞台 · 6 项 RustGIS 实操</span>
+          </div>
+          <p>按阶段探索 GIS 完整轨道；切换「列表」体验卡片网格，切换「关系图」查看建议先修。</p>
         </div>
         <div className="view-toggle" role="group" aria-label="课程路线视图">
           <button type="button" className="button compact" aria-pressed={view === 'graph'} onClick={() => setView('graph')}>关系图</button>

@@ -105,16 +105,16 @@ test('clipPolylineToCircle handles inside, outside, one-sided and two-sided cros
 });
 
 test('raceProgress eliminates slower route when open and blocked route when closed', () => {
-  const openEnd = raceProgress(70, false);
-  assert.equal(openEnd.abd.status, 'winner');
-  assert.equal(openEnd.acd.status, 'eliminated-slow');
-  assert.equal(openEnd.acd.remaining, 20);
+  const openEnd = raceProgress(287, false);
+  assert.equal(openEnd.fast.status, 'winner');
+  assert.equal(openEnd.detour.status, 'eliminated-slow');
+  assert.equal(openEnd.detour.remaining, 63);
 
-  const closedMid = raceProgress(55, true);
-  assert.equal(closedMid.abd.status, 'eliminated-blocked');
-  assert.equal(closedMid.acd.status, 'running');
+  const closedMid = raceProgress(165, true);
+  assert.equal(closedMid.fast.status, 'eliminated-blocked');
+  assert.equal(closedMid.detour.status, 'running');
 
-  const closedEnd = raceProgress(90, true);
-  assert.equal(closedEnd.abd.status, 'eliminated-blocked');
-  assert.equal(closedEnd.acd.status, 'winner');
+  const closedEnd = raceProgress(350, true);
+  assert.equal(closedEnd.fast.status, 'eliminated-blocked');
+  assert.equal(closedEnd.detour.status, 'winner');
 });

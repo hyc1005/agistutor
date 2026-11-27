@@ -75,7 +75,6 @@ export function clipPolylineToCircle(points: Point2D[], radius: number): ClipRes
   return { segments, cuts, clippedLength, totalLength };
 }
 
-export type RaceLeg = { points: Point2D[]; metres: number };
 export type RunnerStatus = 'running' | 'winner' | 'eliminated-slow' | 'eliminated-blocked';
 export type RunnerState = {
   metres: number;
@@ -87,104 +86,85 @@ export type RunnerState = {
   status: RunnerStatus;
 };
 
-// Coordinates in the 560x320 network race stage.
-export const NETWORK_NODES = {
-  A: [110, 245] as Point2D,
-  B: [420, 245] as Point2D,
-  C: [110, 95] as Point2D,
-  D: [420, 95] as Point2D,
-};
+/**
+ * Real UC Davis campus routes (in local metres centered on Teaching AED = [0, 0]),
+ * extracted via Dijkstra on public/data/uc-davis.geojson from Walker Hall to AED.
+ */
+export const CAMPUS_ORIGIN: Point2D = [-206, -78];
+export const CAMPUS_DEST: Point2D = [-8, 2];
+export const CAMPUS_STRAIGHT_METRES = 214;
 
-export const ROUTE_ABD: RaceLeg[] = [
-  { points: [NETWORK_NODES.A, NETWORK_NODES.B], metres: 40 },
-  { points: [NETWORK_NODES.B, NETWORK_NODES.D], metres: 30 },
+export const CAMPUS_ROUTE_FAST_POINTS: Point2D[] = [
+  [-206, -78], [-205, -90], [-189, -87], [-173, -83], [-144, -76], [-135, -74],
+  [-141, -54], [-140, -44], [-134, -36], [-135, -24], [-137, -13], [-131, -5],
+  [-88, 5], [-65, 14], [-39, 16], [-12, 22], [-8, 2],
 ];
+export const CAMPUS_ROUTE_FAST_METRES = 287;
+export const CAMPUS_BARRIER_METRES = 165; // Midpoint along north central walkway
 
-export const ROUTE_ACD: RaceLeg[] = [
-  { points: [NETWORK_NODES.A, NETWORK_NODES.C], metres: 30 },
-  { points: [NETWORK_NODES.C, [195, 58], [305, 48], NETWORK_NODES.D], metres: 60 },
+export const CAMPUS_ROUTE_DETOUR_POINTS: Point2D[] = [
+  [-206, -78], [-205, -90], [-189, -87], [-174, -120], [-145, -120], [-113, -120],
+  [-98, -120], [-82, -117], [4, -97], [11, -93], [9, -85], [4, -60],
+  [0, -44], [-2, -28], [-4, -14], [-8, 2],
 ];
+export const CAMPUS_ROUTE_DETOUR_METRES = 350;
 
-export const BARRIER_METRES = 55; // Midpoint of B→D (40 m + 15 m)
+/** Sample a real-metre polyline at `metres` walked. */
+export function samplePolylineAtMetres(points: Point2D[], totalMetres: number, walkedMetres: number): { x: number; y: number; trail: Point2D[] } {
+  const segs = points.slice(1).map((p, i) => Math.hypot(p[0] - points[i][0], p[1] - points[i][1]));
+  const geomLen = segs.reduce((a, b) => a + b, 0);
+  const frac = Math.max(0, Math.min(1, totalMetres > 0 ? walkedMetres / totalMetres : 0));
+  let left = frac * geomLen;
+  const trail: Point2D[] = [points[0]];
+  let last = points[0];
 
-/** Sample position and partial trail along a multi-leg route at `metres` walked. */
-export function sampleRouteAtMetres(legs: RaceLeg[], metres: number): { x: number; y: number; trail: Point2D[] } {
-  let left = Math.max(0, metres);
-  const trail: Point2D[] = [legs[0].points[0]];
-  let lastPoint = legs[0].points[0];
-
-  for (const leg of legs) {
+  for (let i = 0; i < segs.length; i++) {
     if (left <= 0) break;
-    const frac = Math.min(1, left / leg.metres);
-    const pts = leg.points;
-    const segLengths = pts.slice(1).map((p, i) => Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]));
-    const legPx = segLengths.reduce((a, b) => a + b, 0);
-    let pxLeft = frac * legPx;
-
-    for (let i = 0; i < segLengths.length; i++) {
-      const segPx = segLengths[i];
-      if (pxLeft >= segPx - 1e-6) {
-        trail.push(pts[i + 1]);
-        lastPoint = pts[i + 1];
-        pxLeft -= segPx;
-      } else {
-        const k = segPx > 0 ? pxLeft / segPx : 0;
-        const p: Point2D = [
-          pts[i][0] + (pts[i + 1][0] - pts[i][0]) * k,
-          pts[i][1] + (pts[i + 1][1] - pts[i][1]) * k,
-        ];
-        trail.push(p);
-        lastPoint = p;
-        pxLeft = 0;
-        break;
-      }
+    const len = segs[i];
+    if (left >= len - 1e-6) {
+      trail.push(points[i + 1]);
+      last = points[i + 1];
+      left -= len;
+    } else {
+      const k = len > 0 ? left / len : 0;
+      const p: Point2D = [
+        points[i][0] + (points[i + 1][0] - points[i][0]) * k,
+        points[i][1] + (points[i + 1][1] - points[i][1]) * k,
+      ];
+      trail.push(p);
+      last = p;
+      left = 0;
+      break;
     }
-    left -= leg.metres;
   }
-
-  return { x: lastPoint[0], y: lastPoint[1], trail };
+  return { x: last[0], y: last[1], trail };
 }
 
 /**
- * Compute concurrent race state for both routes at `elapsedMetres` (both depart A at
- * identical speed: 1 metre per tick).
+ * Concurrent shortest-path race on the real UC Davis campus network:
+ * - Open: Fast north path (287 m) arrives first (winner); South Hutchison detour (350 m) is eliminated 63 m short.
+ * - Closed: Fast north path hits the roadblock at 165 m (eliminated-blocked); South detour wins at 350 m.
  */
-export function raceProgress(elapsedMetres: number, closed: boolean): { abd: RunnerState; acd: RunnerState } {
+export function raceProgress(elapsedMetres: number, closed: boolean): { fast: RunnerState; detour: RunnerState } {
   const d = Math.max(0, elapsedMetres);
   if (!closed) {
-    const abdMetres = Math.min(d, 70);
-    const acdMetres = Math.min(d, 70);
-    const abdSample = sampleRouteAtMetres(ROUTE_ABD, abdMetres);
-    const acdSample = sampleRouteAtMetres(ROUTE_ACD, acdMetres);
-    const finished = d >= 70;
+    const fM = Math.min(d, CAMPUS_ROUTE_FAST_METRES);
+    const dM = Math.min(d, CAMPUS_ROUTE_FAST_METRES);
+    const fS = samplePolylineAtMetres(CAMPUS_ROUTE_FAST_POINTS, CAMPUS_ROUTE_FAST_METRES, fM);
+    const dS = samplePolylineAtMetres(CAMPUS_ROUTE_DETOUR_POINTS, CAMPUS_ROUTE_DETOUR_METRES, dM);
+    const done = d >= CAMPUS_ROUTE_FAST_METRES;
     return {
-      abd: {
-        metres: abdMetres, total: 70, remaining: Math.max(0, 70 - abdMetres),
-        ...abdSample,
-        status: finished ? 'winner' : 'running',
-      },
-      acd: {
-        metres: acdMetres, total: 90, remaining: Math.max(0, 90 - acdMetres),
-        ...acdSample,
-        status: finished ? 'eliminated-slow' : 'running',
-      },
+      fast: { metres: fM, total: CAMPUS_ROUTE_FAST_METRES, remaining: Math.max(0, CAMPUS_ROUTE_FAST_METRES - fM), ...fS, status: done ? 'winner' : 'running' },
+      detour: { metres: dM, total: CAMPUS_ROUTE_DETOUR_METRES, remaining: Math.max(0, CAMPUS_ROUTE_DETOUR_METRES - dM), ...dS, status: done ? 'eliminated-slow' : 'running' },
     };
   }
 
-  const abdMetres = Math.min(d, BARRIER_METRES);
-  const acdMetres = Math.min(d, 90);
-  const abdSample = sampleRouteAtMetres(ROUTE_ABD, abdMetres);
-  const acdSample = sampleRouteAtMetres(ROUTE_ACD, acdMetres);
+  const fM = Math.min(d, CAMPUS_BARRIER_METRES);
+  const dM = Math.min(d, CAMPUS_ROUTE_DETOUR_METRES);
+  const fS = samplePolylineAtMetres(CAMPUS_ROUTE_FAST_POINTS, CAMPUS_ROUTE_FAST_METRES, fM);
+  const dS = samplePolylineAtMetres(CAMPUS_ROUTE_DETOUR_POINTS, CAMPUS_ROUTE_DETOUR_METRES, dM);
   return {
-    abd: {
-      metres: abdMetres, total: 70, remaining: Math.max(0, 70 - abdMetres),
-      ...abdSample,
-      status: d >= BARRIER_METRES ? 'eliminated-blocked' : 'running',
-    },
-    acd: {
-      metres: acdMetres, total: 90, remaining: Math.max(0, 90 - acdMetres),
-      ...acdSample,
-      status: d >= 90 ? 'winner' : 'running',
-    },
+    fast: { metres: fM, total: CAMPUS_ROUTE_FAST_METRES, remaining: Math.max(0, CAMPUS_ROUTE_FAST_METRES - fM), ...fS, status: d >= CAMPUS_BARRIER_METRES ? 'eliminated-blocked' : 'running' },
+    detour: { metres: dM, total: CAMPUS_ROUTE_DETOUR_METRES, remaining: Math.max(0, CAMPUS_ROUTE_DETOUR_METRES - dM), ...dS, status: d >= CAMPUS_ROUTE_DETOUR_METRES ? 'winner' : 'running' },
   };
 }

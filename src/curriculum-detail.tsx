@@ -3,60 +3,62 @@ import { ConceptGuide, useObservationChoice } from './concept-guide';
 import { conceptLessons } from './concept-lessons';
 import { ClipReview, CourseTask } from './course-task';
 import { STAGE_META, courseAction, courseById, practiceRoutes } from './curriculum';
-import { courseUnits } from './course-plan';
+import { ProjectionComparison, useWorldMap } from './projection-map';
+import { VisualCards } from './visual-cards';
 
 const explanations: Record<string, { title: string; body: string }[]> = {
   survey: [
-    { title: '位置、坐标与基准', body: '坐标用一组数值描述位置，但坐标值必须配合坐标参考系统与单位使用。不同参考系统下，同一地点的坐标可以不同。' },
-    { title: '距离、高程与高差', body: '水平距离沿水平面测量，斜距沿倾斜测线测量。高程是点相对于约定高程基准的高度；高差是两点高程之差，建筑楼高则描述建筑自身的高度。' },
-    { title: '水准测量如何传递高程', body: '已知点高程加后视读数可得仪器视线高程；视线高程减前视读数可得下一点高程。换站时，用同一个转点连接前后两站。' },
-    { title: '检查闭合差', body: '水准路线测回已知点时，可以比较计算高程与已知高程，差值称为闭合差。超出适用限差时应检查记录和观测，不能直接把结果当成准确值。' },
+    { title: '坐标不是孤立的数字', body: '同一栋楼换套坐标系，经纬度或平面坐标就会变样。拿到一组数，先问清楚坐标系和单位。' },
+    { title: '高程、高差和楼高', body: '高程是相对海平面（高程基准）有多高，高差是两点谁比谁高，楼高只是建筑自己从地基到屋顶的高度。' },
+    { title: '水准测量怎么接力', body: '已知点加后视算出仪器视线有多高，再减前视就得到下一点的高程。搬站时靠中间同一个转点接上。' },
+    { title: '测回来对不对得上', body: '绕一圈测回已知点，算出的高程和原值差了多少就是闭合差。差太多就得查读数和记录，别硬着头皮用。' },
   ],
   gnss: [
-    { title: '距离如何约束位置', body: '在平面上，知道到一个已知点的距离会得到一条圆周；增加到其他已知点的距离，可以进一步缩小可能位置。实际卫星定位还需要处理三维坐标与其他误差。' },
-    { title: '卫星、信号与接收机', body: '接收机利用卫星信号估计距离，并结合卫星位置求解自身位置。接收机时钟误差也是未知量，因此常见单点定位通常需要至少四颗可用卫星的观测。' },
-    { title: '卫星分布与误差', body: '可见卫星在天空中的分布会影响定位解对观测误差的敏感程度。建筑遮挡、信号反射和大气等因素也会影响结果；卫星数量多不一定代表位置就准确。' },
+    { title: '一个距离画一个圈', body: '卫星广播发出信号的时间，手机用「光速 × 传播时间」算出自己离卫星有多远。平面上只知道离一颗星多远，只能画出一个等距圆；多加几颗星，交点越缩越少，位置才定得下来。' },
+    { title: '手机表快 1 微秒，距离就多算 300 米', body: '卫星装的是极准的原子钟，手机只有廉价石英钟。光 1 微秒能跑 300 米：只要手机表快了 1 微秒，手机就会误以为每颗星的信号都多飞了 1 微秒，算出的距离同时多出 300 米（表慢了则同时少算 300 米）。' },
+    { title: '为什么 3 颗星不够，必须第 4 颗星？', body: '如果只有 3 颗星，即使手机表不准、3 个测距球同时变大，它们在三维空间里依然能严丝合缝交出一个「假位置」，手机根本察觉不到。加入第 4 颗星后，第 4 个球不经过那个假点，立刻拆穿表不准；手机统一扣回钟差 Δt，4 球交于一点，一举解出 (X, Y, Z, Δt) 四个未知数。' },
+    { title: '星多不一定准', body: '卫星挤在天空同一块，几何交会角度差，误差会被放大；高楼遮挡和信号反射也会把定位拉偏。' },
   ],
   remote: [
-    { title: '遥感影像与像元', body: '遥感传感器记录来自地表和大气的电磁辐射。栅格影像由像元组成，空间分辨率描述像元对应的地面尺度；一个像元也可能混合多种地物。' },
-    { title: 'Landsat 7 ETM+ 波段', body: 'Landsat 7 搭载 ETM+ 传感器。波段 1、2、3 分别位于蓝、绿、红光范围，波段 4 为近红外；不同波段可以帮助观察不同地表特征。' },
-    { title: '真彩色与标准假彩色', body: '显示器使用红、绿、蓝三个通道。将 ETM+ 波段 3、2、1 分别放入红、绿、蓝通道，可形成真彩色；将波段 4、3、2 放入这三个通道，可形成常见标准假彩色，植被通常呈红色。' },
-    { title: '观察颜色，也检查数据', body: '影像颜色会受波段组合和显示拉伸影响。云、阴影、时间、分辨率和数据缺失都会影响判读；不能仅凭一种颜色断定地物类型。' },
+    { title: '栅格就是像素拼成的地图', body: '遥感影像由一个个像元组成，30 米分辨率意味着每个格子覆盖地面 30×30 米，里面往往混着多种地物。' },
+    { title: 'Landsat 7 的四个常用波段', body: '波段 1、2、3 分别是蓝、绿、红可见光，波段 4 是人眼看不见的近红外——它对绿色植物特别敏感。' },
+    { title: '真彩色 vs 标准假彩色', body: '把 3/2/1 放进红绿蓝通道就是人眼看到的真彩色；把 4/3/2 塞进去，植被在红通道里最亮，整片农田就红了。' },
+    { title: '看颜色，更要挑毛病', body: '云、阴影、季节和传感器故障都会改变画面。看到奇怪的黑条或异色块，先查数据有没有缺失。' },
   ],
   database: [
-    { title: '用记录描述空间对象', body: '空间对象既有位置和形状，也有名称、类别等属性。表中的一条记录可以对应一个设施；几何字段保存其位置，坐标参考系统说明坐标如何解释。' },
-    { title: '设计设施数据', body: '先明确需要回答的问题，再确定字段和类型。例如设施可以包含唯一编号、名称、类别和位置。编号用于区分对象，字段约束可以减少缺失或不合理的数据。' },
-    { title: '属性与空间条件', body: '属性查询根据字段值筛选记录；空间查询根据距离、包含或相交等关系筛选。组合条件时，需要明确同时满足还是满足其中任意一个，并注意距离单位和边界。' },
-    { title: '检查查询结果', body: '查看结果数量、对象名称和地图位置，确认没有漏选或误选。数据缺失、坐标参考系统不一致和条件错误都可能让结果看起来合理却不可靠。' },
+    { title: '空间对象 = 形状 + 属性', body: '设施表里一行就是一个对象：除了编号、名称和类别，还多了一列几何字段记它长在哪儿。' },
+    { title: '先想问题再建字段', body: '巡检要按类别和优先级排班，表里就得有唯一编号、类别和优先级；定好字段类型能少踩很多脏数据坑。' },
+    { title: 'AND 严，OR 宽', body: 'AND 要求所有条件同时成立，结果越筛越少；OR 只要满足一条就放行，结果会变多。' },
+    { title: '查完一定要回地图看一眼', body: '数量对、名字对，还要看点是不是落在对的地方。坐标错位或空值常常让结果表面正常、实际跑偏。' },
   ],
   software: [
-    { title: '管理工程与数据', body: '工程组织地图、图层和分析结果。开始前确认数据来源与坐标，保存后重新打开检查，避免把图层列表误认为原始数据本身。' },
-    { title: '表达与筛选', body: '图层顺序、符号和可见性共同影响地图表达。通过属性表和查询筛选对象时，检查条件、图层和选中记录是否一致。' },
-    { title: '分析与成果检查', body: '空间分析需要核对输入图层、参数、单位及输出。完成后检查结果位置和范围，并保存工程，让其他人能够理解和复查。' },
+    { title: '工程文件不等于原始数据', body: '工程记录的是图层顺序、配色和分析步骤，数据本身还在图层文件里。交付前记得重新打开验一遍。' },
+    { title: '图层顺序决定谁盖住谁', body: '面放下面、线放中间、点放最上，小地物才不会被大块底图糊住。' },
+    { title: '留好参数，别人才复现得了', body: '输入图层是谁、缓冲半径多少米、单位是什么、输出叫什么——把这几件事写清楚，同学就能原样跑出你的结果。' },
   ],
   web3d: [
-    { title: '从二维到三维', body: '三维场景在平面位置之外加入高程或建筑高度。改变视角可以帮助观察空间关系，但遮挡与透视也会影响判断。' },
-    { title: '数字高程模型', body: '数字高程模型（DEM）用离散数据表达地表高程。栅格 DEM 的每个像元记录一个高程值；像元大小与数据质量会影响能够辨认的地形细节。' },
-    { title: '坡度与坡向', body: '坡度描述地表的倾斜程度；坡向一般表示坡面最陡下降方向。平坦地区的坡向缺乏明确意义，靠近边界和缺失值处的结果也需要谨慎解释。' },
-    { title: '山谷与山脊', body: '山谷一般沿相对低洼处延伸，山脊沿相对高处延伸。结合高程、等高线和坡面形态观察，比仅凭某一个坡向值判断更可靠。' },
+    { title: '加上高程，平面就立起来了', body: '三维场景让起伏一眼可见，但透视和遮挡也会骗人，拿不准方向时切回俯视核对一下。' },
+    { title: 'DEM 就是装满高程的网格', body: '数字高程模型把地形切成小格子，每个格子填一个海拔数。格子越细，山沟和坡坎越清楚。' },
+    { title: '坡度看陡不陡，坡向看水往哪流', body: '坡度是高差比水平距离；坡向指向最陡的下降方向。平地到处一样高，也就谈不上朝哪边斜。' },
+    { title: '山脊和山谷别只盯一个点', body: '把等高线、剖面和三维坡面合在一起看，山谷往低处收、山脊往高处凸，比单看一个数字靠谱得多。' },
   ],
   cartography: [
-    { title: '地图要回答什么问题？', body: '先想清楚地图的读者和用途，再选择需要表达的地物。同一座校园可以用一张地图展示道路，另一张突出急救设施。' },
-    { title: '用符号区分类别', body: '地图通过点、线、面及其形状、颜色等视觉变量表达地物。不同类别的符号应容易区分，并在图例中说明。' },
-    { title: '用分级表达数值', body: '把数值分组并用有顺序的颜色表达大小，可以帮助读者比较地区；分级方法和边界不同，地图呈现也可能不同。' },
-    { title: '阅读完整的地图', body: '标题说明主题，图例解释符号，比例尺帮助理解距离，数据来源和日期有助于判断内容。地图要素应根据用途选择，不必机械套用同一种版式。' },
+    { title: '先问这张图给谁看', body: '给新生找急救点的图，主角是 AED 和路；给物业修路灯的图，主角是灯杆。别想在一张图里塞进所有东西。' },
+    { title: '用颜色和粗细拉开主次', body: '重要的地物跳出来，背景底图往后退。图例里写什么，图上就得长什么样。' },
+    { title: '分级配色决定第一眼印象', body: '同一组数据换种分段方法，地图冷暖就会大变样——给数值分档时，记得把边界标清楚。' },
+    { title: '完整成图的四件套', body: '标题说明看什么，图例解释符号，比例尺给距离感，来源和日期交代可信度。' },
   ],
   gis: [
-    { title: 'GIS 回答什么问题？', body: '地理信息系统把位置与描述对象的信息组织在一起，用地图和空间计算回答“在哪里”“有什么”和“它们有什么关系”等问题。' },
-    { title: '点、线、面与图层', body: '设施可以用点表示，道路可以用线表示，建筑轮廓可以用面表示。表达方式取决于问题和地图尺度；同类对象通常组织在同一图层。' },
-    { title: '位置与属性', body: '位置描述对象在哪里，属性描述名称、类别等信息。地图上的一个建筑面与属性表中的一条记录对应；选择记录可以帮助定位对象。' },
-    { title: '叠加和测量', body: '将建筑、道路和设施图层叠加，可以分析它们之间的关系。计算面积时要注意坐标、测量方法与单位；占地面积不等于所有楼层面积之和。' },
+    { title: 'GIS 专门回答“在哪”和“有什么关系”', body: '把位置和表格绑到一起，地图就不再只是挂在墙上的画，而成了能查、能算的空间数据库。' },
+    { title: '点、线、面各司其职', body: '急救点用点，步道用线，教学楼轮廓用面；同类地物放进同一图层，方便一起上色和计算。' },
+    { title: '图动表动，表动图动', body: '地图上的多边形和属性表里的一行是同一个对象的两面，点哪边都能立刻定位另一边。' },
+    { title: '算面积别忘看单位和口径', body: '轮廓占地面积只是建筑底面的投影大小，不等于所有楼层加起来的建筑面积；平方千米和平方米相差一百万倍。' },
   ],
   analysis: [
-    { title: '从问题到空间分析', body: '先明确要回答的问题、输入数据和结果的用途，再选择空间操作。例如，先确定设施位置和距离阈值，才能讨论一定范围内有哪些道路。' },
-    { title: '距离与缓冲区', body: '缓冲区表示距离某个对象不超过指定距离的区域。点的缓冲区可以近似表现为圆形范围；结果依赖距离单位、坐标和计算方法。' },
-    { title: '用裁剪限定范围', body: '裁剪把输入要素限制在边界内。例如，道路穿过缓冲区边界时，结果只保留边界内的部分；原道路图层仍然存在。' },
-    { title: '覆盖不等于可达', body: '直线距离范围不能说明人们沿道路需要走多远或花多久。要评价步行可达性，还需要路网连接、通行条件等数据。' },
+    { title: '先有具体问题，再挑工具', body: '别为了点工具而点工具——先问清楚“离 AED 300 米内有哪些路”，再去选缓冲和裁剪。' },
+    { title: '缓冲区画的是直线距离圈', body: '点的 300 米缓冲区就是一个半径 300 米的圆。算之前一定看一眼坐标系单位是不是米。' },
+    { title: '裁剪像拿饼干模具压一下', body: '用缓冲圈把步道压出圈内那一段，生成新图层，原来的完整步道图层不会被改坏。' },
+    { title: '圈内不等于走得到', body: '直线 300 米里可能隔着围墙或河沟；真要算步行几分钟能到，还得上路网分析。' },
   ],
 };
 
@@ -124,6 +126,11 @@ function SymbolComparison({ step }: { step: number }) {
   </figure>;
 }
 
+function EarthStage({ step }: { step: number }) {
+  const data = useWorldMap();
+  return <ProjectionComparison data={data} step={step} />;
+}
+
 export default function CurriculumDetail({ id }: { id: string }) {
   const course = courseById(id);
   if (!course) {
@@ -142,46 +149,43 @@ export default function CurriculumDetail({ id }: { id: string }) {
   return <main className="layout course-detail">
     <a className="back" href="#/">← 课程路线</a>
     <header className="detail-head">
-      <div className="detail-meta">
-        <span>{course.stage} · {STAGE_META[course.stage].en}</span>
-        <span className={`status-chip status-${course.status}`}>{action.status}</span>
+      <div className="detail-head-main">
+        <div className="detail-meta">
+          <span>{course.stage} · {STAGE_META[course.stage].en}</span>
+          <span className={`status-chip status-${course.status}`}>{action.status}</span>
+        </div>
+        <h1>{course.name}</h1>
+        <p className="detail-en">{course.en}</p>
+        <p className="detail-summary">{course.summary}</p>
       </div>
-      <h1>{course.name}</h1>
-      <p className="detail-en">{course.en}</p>
-      <p className="detail-summary">{course.summary}</p>
-      <p>{action.device}</p>
-      <div className="study-controls">
-        {id === 'earth' && <a className="button" href="#/projection">打开投影对照</a>}
-        {practice ? <a className="button primary" href={practice}>进入 RustGIS 实操（电脑）</a> :
-          action.status === '可自练' && <button className="button" onClick={() => document.getElementById('course-task')?.focus()}>查看概念演示</button>}
+      <div className="detail-head-actions">
+        <div className="study-controls">
+          {id === 'earth' && <a className="button" href="#/projection">打开投影对照</a>}
+          {practice ? <a className="button primary" href={practice}>进入 RustGIS 实操（电脑）</a> :
+            action.status === '可自练' && <button className="button" onClick={() => document.getElementById('course-task')?.focus()}>查看概念演示</button>}
+        </div>
+        <p className="detail-device-note">{action.device}</p>
       </div>
     </header>
 
-    <div className={conceptLessons[id] && id !== 'earth' ? 'lesson-reading guided-reading' : 'lesson-reading'}>
+    <div className={conceptLessons[id] ? 'lesson-reading guided-reading' : 'lesson-reading'}>
       <section className="detail-main">
+        {id === 'earth' && <section>
+          <ConceptGuide key="earth" question={conceptLessons.earth.question} steps={conceptLessons.earth.steps} practice={practice}>{step => <EarthStage step={step} />}</ConceptGuide>
+        </section>}
         {action.status === "可自练" && <section id="course-task" tabIndex={-1}><CourseTask key={id} id={id} practice={practice} /></section>}
         {['gis', 'analysis', 'cartography'].includes(id) && <section>
-          <h2>{conceptLessons[id].question}</h2>
-          <ConceptGuide key={id} steps={conceptLessons[id].steps} practice={practice}>{step =>
+          <ConceptGuide key={id} question={conceptLessons[id].question} steps={conceptLessons[id].steps} practice={practice}>{step =>
             id === 'gis' ? <BuildingComparison step={step} /> :
             id === 'analysis' ? <ClipReview step={step} /> : <SymbolComparison step={step} />
           }</ConceptGuide>
           {id === 'analysis' && <p><a href="#/cartography/lab/aed">用分析成果制作校园图 →</a></p>}
         </section>}
-        {(explanations[id] || courseUnits[id]) && <details className="course-topics course-unit-details">
-          <summary>{conceptLessons[id] ? '拓展阅读' : '各主题学习内容'}</summary>
-          {explanations[id]?.map(section => <article key={section.title}><h3>{section.title}</h3><p>{section.body}</p></article>)}
-          {!!courseUnits[id]?.length && <details className="course-unit-details course-units">
-            <summary>{explanations[id] ? '查看各主题的练习与实践方向' : '查看各主题学习内容'}</summary>
-            {courseUnits[id].map(unit => <article key={unit.title}><h3>{unit.title}</h3>
-              {!explanations[id] && <p>{unit.goal} {unit.explanation}</p>}
-              <p>{unit.practice}</p></article>)}
-          </details>}
-          {!practice && courseUnits[id]?.some(unit => unit.paper) && <details className="course-unit-details">
-            <summary>纸面练习（待审）</summary>
-            {courseUnits[id].map(unit => unit.paper && <article key={unit.title}><h3>{unit.title}</h3>
-              <p>{unit.paper.task}</p><details><summary>查看参考要点</summary><p>{unit.paper.reference}</p></details></article>)}
-          </details>}
+        <div className="course-reference">
+        <VisualCards id={id} />
+        {explanations[id] && <details className="course-topics course-unit-details">
+          <summary>更多概念速查</summary>
+          {explanations[id].map(section => <article key={section.title}><h3>{section.title}</h3><p>{section.body}</p></article>)}
         </details>}
         {id === 'cartography' && <section className="map-examples"><h2>地图实例</h2><p>观察地图的目的、符号和图例，再比较不同地图的表达方式。</p><ul>
           <li><a href="https://wellcomecollection.org/works/dx4prdbj" target="_blank" rel="noreferrer">John Snow 霍乱分布图</a>
@@ -206,6 +210,7 @@ export default function CurriculumDetail({ id }: { id: string }) {
             <span>{courseAction(item).status}</span>
           </li>)}</ul>
           : <p className="detail-plain">无</p>}
+        </div>
       </section>
 
     </div>
