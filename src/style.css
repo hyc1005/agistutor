@@ -783,6 +783,28 @@ fieldset.study-controls { border:1px solid var(--line); border-radius:8px; paddi
 .projection-course .concept-visual .atlas-study { display: block; margin: 0; }
 .projection-course .concept-visual .atlas-guide { margin-top: 12px; }
 .concept-visual .study-sketch { max-width: 100%; height: auto; }
+/* Motion layer (see src/motion.ts): progress rail, animated route walker, playback toolbar. */
+.concept-progress { display: block; height: 3px; margin-top: 10px; border-radius: 3px; background: #e3e8df; overflow: hidden; }
+.concept-progress b { display: block; height: 100%; background: #3f7a5c; transform-origin: left; transition: transform .5s cubic-bezier(0.16, 1, 0.3, 1); }
+.motion-toolbar { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; }
+.motion-walker circle:first-child { fill: #22784c; opacity: .18; }
+.motion-walker circle:last-child { fill: #22784c; stroke: #fafbf7; stroke-width: 2; }
+.motion-ring { fill: none; stroke: #22784c; stroke-width: 2; }
+.motion-odometer { font: 600 13px system-ui, sans-serif; font-variant-numeric: tabular-nums; fill: #143c2b; }
+.clip-controls { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+.remote-underlay { position: absolute; inset: 0; background-size: 100% 100%; background-repeat: no-repeat; pointer-events: none; }
+.remote-zoom-1 .remote-underlay, .remote-zoom-2 .remote-underlay { inset: auto; width: 230%; height: 230%; }
+.remote-zoom-1 .remote-underlay { left: -16%; top: -106%; }
+.remote-zoom-2 .remote-underlay { left: -130%; top: -85%; }
+.feature-pulse { position: absolute; inset: -4px; border-radius: 8px; border: 2px solid #245a46; pointer-events: none; animation: feature-pulse-out .75s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+.feature-pulse.walker { border-color: #ba682e; }
+.feature-pulse.olson { border-color: #71599c; }
+.study-table tr { transition: background-color .24s ease; }
+@keyframes feature-pulse-out { from { transform: scale(.85); opacity: .9; } to { transform: scale(1.28); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .concept-progress b, .study-table tr { transition: none; }
+  .feature-pulse { animation: none; opacity: 0; }
+}
 .terrain-scene { margin: 16px 0 0; }
 .terrain-canvas { width: 100%; height: clamp(200px, 33vw, 380px); overflow: hidden; border-radius: 10px; }
 .terrain-canvas canvas { display: block; width: 100%; height: 100%; }

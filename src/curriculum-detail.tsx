@@ -78,7 +78,9 @@ function BuildingComparison({ step }: { step: number }) {
           <img className="case-thumbnail" src="/data/building-area-preview.svg" width="360" height="146" alt="校园建筑轮廓，橙色为 Walker Hall，紫色为 Olson Hall" />
           {buildings.map((building, index) => <button key={building.name} type="button" className="map-feature"
             aria-label={`在地图选中 ${building.name}`} aria-pressed={index === active}
-            style={{ left: building.x, top: building.y }} onClick={() => setActive(index)} />)}
+            style={{ left: building.x, top: building.y }} onClick={() => setActive(index)}>
+            {index === active && <i key={`${building.name}-${step}`} className={`feature-pulse ${building.style}`} aria-hidden="true" />}
+          </button>)}
         </div>
         <figcaption>校园地物 © OpenStreetMap 贡献者</figcaption>
       </figure>
@@ -154,7 +156,7 @@ export default function CurriculumDetail({ id }: { id: string }) {
         {action.status === "可自练" && <section id="course-task" tabIndex={-1}><CourseTask key={id} id={id} practice={practice} /></section>}
         {['gis', 'analysis', 'cartography'].includes(id) && <section>
           <h2>{conceptLessons[id].question}</h2>
-          <ConceptGuide key={id} steps={conceptLessons[id].steps} practice={practice}>{step =>
+          <ConceptGuide key={id} steps={conceptLessons[id].steps} practice={practice} playback={id === 'analysis'}>{step =>
             id === 'gis' ? <BuildingComparison step={step} /> :
             id === 'analysis' ? <ClipReview step={step} /> : <SymbolComparison step={step} />
           }</ConceptGuide>

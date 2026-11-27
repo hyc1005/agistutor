@@ -194,15 +194,20 @@ try {
   await expect(clipMap.locator('polyline')).toHaveCount(2);
   await expect(clipMap.locator('polyline').first()).toHaveAttribute('points', originalLine);
   await expect(clip).toContainText('沿路步行的距离还要看步道如何连接');
-  await clip.getByText('放大步道与边界交接处').click();
+  await clip.getByRole('button', { name: '放大步道与边界交接处' }).click();
   const zoom = clip.getByRole('img', { name: '裁剪切点的局部放大图' });
   await expect(zoom).toBeVisible();
+  await expect(zoom).toHaveAttribute('data-camera', 'cut');
+  await expect.poll(async () => {
+    const [, , w] = (await zoom.getAttribute('viewBox') ?? '0 0 360 245').split(/\s+/).map(Number);
+    return Math.round(w);
+  }).toBe(48);
   const zoomBounds = await zoom.getAttribute('viewBox');
   await clip.getByRole('button', { name: '裁剪前' }).click();
   await expect(zoom).toHaveAttribute('viewBox', zoomBounds);
   await page.getByRole('button', { name: /显示并放大裁剪结果/ }).click();
   await expect(zoom).toBeVisible();
-  await expect(clipMap.locator('polyline')).toHaveCount(2);
+  await expect(zoom.locator('polyline')).toHaveCount(2);
 
   await page.goto(`${base}/#/curriculum/development`);
   await page.getByRole('button', { name: '查询设施' }).click();
