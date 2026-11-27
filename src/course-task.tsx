@@ -2,9 +2,12 @@ import { ConceptGuide, useObservationChoice } from './concept-guide';
 import { conceptLessons, networkSteps } from './concept-lessons';
 import TerrainLesson from './terrain-lesson';
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { CENTER, LAYERS, loadCampus, lessonEvidence, parseProject } from './campus';
-import { pathsInBuffer } from './lesson-scenes';
-import { ease, pointAt, tweenViewBox, useMotionScript, type ViewBox } from './motion';
+import { LAYERS, lessonEvidence, parseProject } from './campus';
+import { ease, useMotionScript } from './motion';
+import { NetworkStage } from './stage-network';
+import { ClipStage } from './stage-clip';
+
+export { ClipStage as ClipReview };
 
 function Answer({ prompt, options, correct, explanation }: { prompt: string; options: string[]; correct: number; explanation: string }) {
   const group = useId();
@@ -405,195 +408,14 @@ function NumericReview({ fields }: { fields: [string, number, string][] }) {
   </div>;
 }
 
-// Each route is a list of roads: a sketch polyline plus its real walking distance.
-// Pixel lengths are not to scale (C→D bends), so the odometer interpolates per road.
-export type Road = { points: number[][]; metres: number };
-export const openRoute = { d: 'M80 180H240V60', roads: [{ points: [[80, 180], [240, 180]], metres: 40 }, { points: [[240, 180], [240, 60]], metres: 30 }] };
-export const detourRoute = { d: 'M80 180V60L119 39L170 31L240 60', roads: [{ points: [[80, 180], [80, 60]], metres: 30 }, { points: [[80, 60], [119, 39], [170, 31], [240, 60]], metres: 60 }] };
-
-const roadPixels = ({ points }: Road) => points.slice(1).reduce((sum, [x, y], i) => sum + Math.hypot(x - points[i][0], y - points[i][1]), 0);
-
-/** Metres walked after travelling `fraction` of the drawn route. */
-export function metresAlong(roads: Road[], fraction: number) {
-  const px = roads.map(roadPixels);
-  let left = Math.max(0, Math.min(1, fraction)) * px.reduce((a, b) => a + b, 0);
-  let metres = 0;
-  roads.forEach((road, i) => { const used = Math.min(left, px[i]); metres += road.metres * used / px[i]; left -= used; });
-  return metres;
-}
-
-function NetworkPractice({ step }: { step: number }) {
-  const [closed, setClosed] = useObservationChoice(step, step >= 1);
-  const showRoute = step !== 1 || !closed;
-  const route = closed ? detourRoute : openRoute;
-  const total = route.roads.reduce((sum, road) => sum + road.metres, 0);
-  const routePath = useRef<SVGPathElement>(null);
-  const walker = useRef<SVGGElement>(null);
-  const ring = useRef<SVGCircleElement>(null);
-  const odometer = useRef<SVGTextElement>(null);
-  const closure = useRef<SVGPathElement>(null);
-
-  // Draw the route, send a walker along it, then pulse the arrival.
-  // Only flash the closed segment when showing the closure step (no 900ms delay before detour).
-  useMotionScript(async ({ tween, wait }) => {
-    const path = routePath.current, dot = walker.current, pulse = ring.current, text = odometer.current, cut = closure.current;
-    if (cut && closed && !showRoute) {
-      await tween(750, t => { cut.style.opacity = String(0.35 + 0.65 * Math.abs(Math.cos(t * Math.PI * 2))); });
-    }
-    if (cut) cut.style.opacity = '1';
-    if (!path || !dot || !text) return;
-    const length = path.getTotalLength?.() || 1;
-    path.style.strokeDasharray = String(length); path.style.strokeDashoffset = String(length);
-    dot.style.opacity = '0'; pulse?.setAttribute('r', '0');
-    text.textContent = `已走 0 / ${total} m`;
-    await tween(650, t => { path.style.strokeDashoffset = String(length * (1 - ease.inOut(t))); });
-    dot.style.opacity = '1';
-    await tween(1800, t => {
-      const f = ease.inOut(t), { x, y } = pointAt(path, f);
-      dot.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
-      text.textContent = `已走 ${Math.round(metresAlong(route.roads, f))} / ${total} m`;
-    });
-    await wait(80);
-    if (pulse) await tween(700, t => { pulse.setAttribute('r', String(8 + t * 26)); pulse.style.opacity = String(0.7 * (1 - t)); });
-  }, [closed, showRoute]);
-
-  return <section className="study-state">
-    <p>A 到 D 的直线距离为 50 米。B、C 是两个可经过的路口，图中数字表示实际通行距离。C 到 D 的道路有弯折。</p>
-    <label><input type="checkbox" checked={closed} onChange={event => setClosed(event.target.checked)} /> 关闭 B 到 D</label>
-    <Sketch title={closed ? 'B 到 D 已关闭，可走 A 到 C 到 D' : '两条路线，经过 B 或经过 C'}>
-      <path d="M80 180H240M80 180V60M80 60L119 39L170 31L240 60" fill="none" stroke="#5c7061" strokeWidth="3" />
-      <path ref={closure} d="M240 180V60" fill="none" stroke={closed ? '#9b4837' : '#5c7061'} strokeWidth="3" strokeDasharray={closed ? '6 5' : undefined} />
-      {showRoute && <path ref={routePath} key={route.d} d={route.d} fill="none" stroke="#22784c" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />}
-      <path d="M80 180L240 60" fill="none" stroke="#909a94" strokeDasharray="3 6" />
-      <text x="63" y="202">A</text><text x="244" y="202">B</text><text x="63" y="58">C</text><text x="249" y="58">D</text>
-      <text x="133" y="203">40 m</text><text x="35" y="125">30 m</text><text x="147" y="24">60 m</text>
-      <text x="251" y="127">{closed ? '关闭' : '30 m'}</text>
-      {showRoute && <>
-        <circle ref={ring} className="motion-ring" cx="240" cy="60" r="0" />
-        <g ref={walker} className="motion-walker" transform="translate(80 180)" style={{ opacity: 0 }}><circle r="11" /><circle r="5" /></g>
-        <text ref={odometer} className="motion-odometer" x="250" y="230">已走 0 / {total} m</text>
-      </>}
-    </Sketch>
-    <details key={closed ? 'route-closed' : 'route-open'}><summary>查看可走路线</summary><p>{closed ? 'A → C → D（30 + 60 米）' : 'A → B → D（40 + 30 米），或 A → C → D（30 + 60 米）'}</p></details>
-    <details className="course-unit-details"><summary>独立练习 · 计算最短距离</summary>
-      <NumericReview key={String(closed)} fields={[[ '当前最短步行距离（米）', closed ? 90 : 70, '只使用开放道路，把每一段的长度相加。' ]]} />
-    </details>
-  </section>;
-}
-
-export function ClipReview({ step }: { step: number }) {
-  const [sample, setSample] = useState<ReturnType<typeof pathsInBuffer>['features'][number] | null>(null);
-  const [failed, setFailed] = useState(false);
-  const [showResult, setShowResult] = useObservationChoice(step, step >= 2);
-  const [zoom, setZoom] = useObservationChoice(step, step === 2);
-  const [showBuffer, setShowBuffer] = useObservationChoice(step, step >= 1);
-  const svgRef = useRef<SVGSVGElement>(null);
-  const clippedRef = useRef<SVGPolylineElement>(null);
-  const cutRingRef = useRef<SVGCircleElement>(null);
-  const currentBox = useRef<ViewBox>([0, 0, 360, 245]);
-
-  useEffect(() => {
-    let active = true;
-    loadCampus().then(campus => {
-      const segment = pathsInBuffer(campus).features.find(item => {
-        const [start, end] = item.geometry.coordinates;
-        const [a, b] = item.properties.original;
-        return Math.hypot(start[0] - a[0], start[1] - a[1]) > 1e-8 || Math.hypot(end[0] - b[0], end[1] - b[1]) > 1e-8;
-      });
-      if (!active) return;
-      if (segment) setSample(segment);
-      else setFailed(true);
-    }).catch(() => { if (active) setFailed(true); });
-    return () => { active = false; };
-  }, []);
-
-  const xScale = 111195 * Math.cos(CENTER[1] * Math.PI / 180);
-  const metres = ([x, y]: number[]) => [(x - CENTER[0]) * xScale, (y - CENTER[1]) * 111195];
-  const original = sample ? sample.properties.original.map(metres) : [];
-  const scale = sample ? Math.min(0.23, 315 / Math.max(1, ...original.map(([x]) => Math.abs(x))) / 2, 190 / Math.max(1, ...original.map(([, y]) => Math.abs(y))) / 2) : 0.2;
-  const result = sample ? sample.geometry.coordinates.map(metres) : [];
-  const cut = sample ? result.find(([x, y], index) => Math.hypot(x - original[index][0], y - original[index][1]) > 1e-6)! : [0, 0];
-  const [cutX, cutY] = [180 + cut[0] * scale, 120 - cut[1] * scale];
-  const fullBox: ViewBox = [0, 0, 360, 245];
-  const cutBox: ViewBox = [cutX - 24, cutY - 16.33, 48, 32.66];
-
-  // Smooth SVG viewBox camera zoom onto the cut point (replaces the separate zoomed SVG).
-  useMotionScript(async ({ token, clock }) => {
-    const svg = svgRef.current;
-    if (!sample || !svg) return;
-    const target = zoom ? cutBox : fullBox;
-    const parsed = (svg.getAttribute('viewBox') ?? '').split(/\s+/).map(Number);
-    const from: ViewBox = parsed.length === 4 && parsed.every(Number.isFinite) ? parsed as ViewBox : currentBox.current;
-    if (from.every((v, i) => Math.abs(v - target[i]) < 0.01)) {
-      svg.setAttribute('viewBox', target.map(v => v.toFixed(2)).join(' '));
-      currentBox.current = target;
-      return;
-    }
-    await tweenViewBox(svg, from, target, 720, token, clock);
-    if (!token.cancelled) currentBox.current = target;
-  }, [Boolean(sample), zoom]);
-
-  // Draw the clipped green trail and pulse the cut point when clipping is shown.
-  useMotionScript(async ({ tween }) => {
-    if (!sample || !showResult) return;
-    const line = clippedRef.current, ring = cutRingRef.current;
-    if (line) {
-      // With non-scaling-stroke, dash units are screen pixels; scale length on zoom and clear after draw.
-      const len = (line.getTotalLength?.() || 1) * (zoom ? 8 : 1);
-      line.style.strokeDasharray = String(len);
-      line.style.strokeDashoffset = String(len);
-      await tween(620, t => { line.style.strokeDashoffset = String(len * (1 - ease.out(t))); });
-      line.style.strokeDasharray = '';
-      line.style.strokeDashoffset = '';
-    }
-    if (ring) {
-      const baseR = zoom ? 1.2 : 5;
-      const spread = zoom ? 4.5 : 18;
-      await tween(520, t => {
-        ring.setAttribute('r', (baseR + t * spread).toFixed(2));
-        ring.style.opacity = String(0.8 * (1 - t));
-      });
-      ring.style.opacity = '0';
-    }
-  }, [Boolean(sample), showResult, zoom]);
-
-  if (!sample) return <p>{failed ? '无法载入跨边界步道，请刷新重试。' : '正在加载核查步道…'}</p>;
-  const polyline = (points: number[][]) => points.map(([x, y]) => `${180 + x * scale},${120 - y * scale}`).join(' ');
-  const label = zoom
-    ? '裁剪切点的局部放大图'
-    : showResult ? '绿色部分保留，灰线延伸出边界' : '原始步道线段与缓冲边界';
-  return <section className="study-state">
-    <p>{sample.properties.name || '校园步道'} · 灰线为原始线段，红点为教学 AED。</p>
-    <div className="clip-controls">
-      <Choices labels={['裁剪前', '裁剪后']} value={Number(showResult)} onChange={value => { setShowResult(value === 1); setShowBuffer(true); }} />
-      <Choices labels={['全景视野', '放大步道与边界交接处']} value={Number(zoom)} onChange={value => { setZoom(value === 1); setShowBuffer(true); }} />
-    </div>
-    <svg ref={svgRef} className="study-sketch" viewBox="0 0 360 245" data-camera={zoom ? 'cut' : 'full'} role="img" aria-label={label}>
-      {showBuffer && <circle cx="180" cy="120" r={300 * scale} fill="#e6eee4" stroke="#4b7560" strokeWidth="1.8" strokeDasharray="6 5" vectorEffect="non-scaling-stroke" />}
-      <circle cx="180" cy="120" r="3" fill="#a34930" />
-      <polyline points={polyline(original)} fill="none" stroke="#737b77" strokeWidth="4" vectorEffect="non-scaling-stroke" />
-      {showResult && <>
-        <polyline ref={clippedRef} points={polyline(result)} fill="none" stroke="#24704b" strokeWidth="6" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-        <circle ref={cutRingRef} className="motion-ring" cx={cutX} cy={cutY} r="0" vectorEffect="non-scaling-stroke" style={{ stroke: '#a34930', opacity: 0 }} />
-        <circle cx={cutX} cy={cutY} r={zoom ? 1.1 : 5} fill="#fff" stroke="#a34930" strokeWidth="2" vectorEffect="non-scaling-stroke" />
-      </>}
-    </svg>
-    <p className="visual-note" aria-live="polite">{showResult
-      ? '绿色线段位于 300 米直线缓冲范围内。沿路步行的距离还要看步道如何连接、从哪里进入，以及各段是否开放通行。'
-      : showBuffer ? '灰线跨过缓冲边界。切换到裁剪后，看看这条步道在哪儿被切断。' : '先沿灰线观察原始步道的位置。'}</p>
-  </section>;
-}
-
-const playbackLessons = new Set(['gnss', 'database', 'software']);
-
 export function CourseTask({ id, practice }: { id: string; practice?: string }) {
   const lesson = conceptLessons[id];
   if (!lesson) return null;
   return <article><h2>{lesson.question}</h2>
-    <ConceptGuide steps={lesson.steps} practice={practice} playback={playbackLessons.has(id)}>{step => <TaskVisual id={id} step={step} />}</ConceptGuide>
+    <ConceptGuide steps={lesson.steps} practice={practice}>{step => <TaskVisual id={id} step={step} />}</ConceptGuide>
     {id === 'web3d' && <section className="network-lesson">
       <h2>道路关闭后怎样绕行？</h2>
-      <ConceptGuide steps={networkSteps} playback>{step => <NetworkPractice step={step} />}</ConceptGuide>
+      <ConceptGuide steps={networkSteps}>{step => <NetworkStage step={step} />}</ConceptGuide>
     </section>}
   </article>;
 }

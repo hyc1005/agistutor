@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { ConceptGuide, useObservationChoice } from './concept-guide';
 import { conceptLessons } from './concept-lessons';
 import { ClipReview, CourseTask } from './course-task';
@@ -100,17 +101,22 @@ function BuildingComparison({ step }: { step: number }) {
 
 function SymbolComparison({ step }: { step: number }) {
   const [emphasis, setEmphasis] = useObservationChoice(step, step > 0);
+  const [focusKey, setFocusKey] = useState<'aed' | 'trail' | null>(null);
   return <figure className="case-map symbol-comparison">
     <div className="study-controls" role="group" aria-label="校园地图符号对照">
       <button className="button compact" aria-pressed={!emphasis} onClick={() => setEmphasis(false)}>统一灰度</button>
       <button className="button compact" aria-pressed={emphasis} onClick={() => setEmphasis(true)}>突出 AED 与步道</button>
     </div>
-    <div className={step === 3 ? 'cartography-paper' : undefined}>
+    <div className={step === 3 ? 'cartography-paper cartography-paper-enter' : undefined}>
       {step === 3 && <div className="cartography-paper-title"><strong>校园 AED 与步道</strong><span aria-label="指北针">↑ 北</span></div>}
       <img className={`case-thumbnail${emphasis ? '' : ' grayscale-map'}`} src="/data/aed-preview.svg" width="360" height="146" alt="同一幅校园步道和教学 AED 地图" />
       {step >= 2 && <div className="cartography-key" aria-label="图例">
-        <span><i className="aed-key" />教学 AED</span>
-        <span><i className="trail-key" />缓冲范围内步道</span>
+        <span className={focusKey === 'aed' ? 'is-highlighted' : undefined} tabIndex={0}
+          onMouseEnter={() => setFocusKey('aed')} onMouseLeave={() => setFocusKey(null)}
+          onFocus={() => setFocusKey('aed')} onBlur={() => setFocusKey(null)}><i className="aed-key" />教学 AED</span>
+        <span className={focusKey === 'trail' ? 'is-highlighted' : undefined} tabIndex={0}
+          onMouseEnter={() => setFocusKey('trail')} onMouseLeave={() => setFocusKey(null)}
+          onFocus={() => setFocusKey('trail')} onBlur={() => setFocusKey(null)}><i className="trail-key" />缓冲范围内步道</span>
       </div>}
       {step === 3 && <small>布局示意 · 比例尺在 RustGIS 中随地图范围设置</small>}
     </div>
@@ -156,7 +162,7 @@ export default function CurriculumDetail({ id }: { id: string }) {
         {action.status === "可自练" && <section id="course-task" tabIndex={-1}><CourseTask key={id} id={id} practice={practice} /></section>}
         {['gis', 'analysis', 'cartography'].includes(id) && <section>
           <h2>{conceptLessons[id].question}</h2>
-          <ConceptGuide key={id} steps={conceptLessons[id].steps} practice={practice} playback={id === 'analysis'}>{step =>
+          <ConceptGuide key={id} steps={conceptLessons[id].steps} practice={practice}>{step =>
             id === 'gis' ? <BuildingComparison step={step} /> :
             id === 'analysis' ? <ClipReview step={step} /> : <SymbolComparison step={step} />
           }</ConceptGuide>

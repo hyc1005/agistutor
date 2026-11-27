@@ -4,38 +4,13 @@ import {
   MotionClockProvider,
   createMotionClock,
   prefersReducedMotion,
-  useMotionClockState,
 } from './motion';
 
 export type Observation = [title: string, explanation: string];
 
-function PlaybackControls({ clock }: { clock: ReturnType<typeof createMotionClock> }) {
-  const { paused, speed } = useMotionClockState(clock);
-  return <div className="motion-toolbar" role="group" aria-label="演示动画控制">
-    <button
-      type="button"
-      className="button compact"
-      aria-pressed={paused}
-      onClick={() => (paused ? clock.resume() : clock.pause())}
-    >{paused ? '继续' : '暂停'}</button>
-    <button
-      type="button"
-      className="button compact"
-      aria-pressed={speed < 1}
-      onClick={() => clock.setSpeed(speed < 1 ? 1 : 0.5)}
-    >{speed < 1 ? '0.5× 慢速' : '1× 常速'}</button>
-    <button
-      type="button"
-      className="button compact"
-      onClick={() => clock.replay()}
-    >重播</button>
-  </div>;
-}
-
-export function ConceptGuide({ steps, practice, playback = false, children }: {
+export function ConceptGuide({ steps, practice, children }: {
   steps: Observation[];
   practice?: string;
-  playback?: boolean;
   children: (step: number) => ReactNode;
 }) {
   const [step, setStep] = useState(0);
@@ -51,14 +26,12 @@ export function ConceptGuide({ steps, practice, playback = false, children }: {
     if (previousStep.current === step) return;
     const direction = step > previousStep.current ? 1 : -1;
     previousStep.current = step;
-    // Resume if paused so stepping forward always plays the new step's motion.
     if (clock.paused) clock.resume();
-    // Direction-aware entrance on the explanation copy, leaving WebGL/tables stable.
     slideAnimation.current?.cancel();
     if (!prefersReducedMotion()) {
       slideAnimation.current = instructions.current?.animate?.(
         [{ opacity: 0.35, transform: `translateX(${direction * 12}px)` }, { opacity: 1, transform: 'none' }],
-        { duration: 300, easing: EASE_OUT_CSS },
+        { duration: 280, easing: EASE_OUT_CSS },
       ) ?? null;
     }
     const title = headingElement.current;
@@ -83,7 +56,6 @@ export function ConceptGuide({ steps, practice, playback = false, children }: {
             : <button className="button compact primary" type="button" aria-disabled={last}
                 onClick={() => { if (!last) setStep(step + 1); }}>下一步</button>}
         </div>
-        {playback && <PlaybackControls clock={clock} />}
         <nav aria-label="观察步骤"><ol>{steps.map(([title], index) => <li key={title}>
           <button type="button" aria-current={step === index ? 'step' : undefined} onClick={() => setStep(index)}>
             <span>{index + 1}</span> {title}

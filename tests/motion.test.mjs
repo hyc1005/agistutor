@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createMotionClock, ease, tween } from '../src/motion.ts';
+import { clipPolylineToCircle, raceProgress } from '../src/stage-math.ts';
 
 test('createMotionClock isolates independent instances and notifies subscribers', () => {
   const a = createMotionClock();
@@ -78,4 +79,42 @@ test('easing functions start at 0 and finish at 1', () => {
     assert.ok(Math.abs(fn(0)) < 1e-9);
     assert.ok(Math.abs(fn(1) - 1) < 1e-9);
   }
+});
+
+test('clipPolylineToCircle handles inside, outside, one-sided and two-sided crossings', () => {
+  // Completely inside
+  const inside = clipPolylineToCircle([[-50, 0], [50, 0]], 100);
+  assert.equal(inside.cuts.length, 0);
+  assert.ok(Math.abs(inside.clippedLength - 100) < 1e-6);
+
+  // Completely outside
+  const outside = clipPolylineToCircle([[200, 0], [300, 0]], 100);
+  assert.equal(outside.segments.length, 0);
+  assert.equal(outside.clippedLength, 0);
+
+  // One-sided crossing (starts inside at 0, exits at x = 100)
+  const oneSide = clipPolylineToCircle([[0, 0], [200, 0]], 100);
+  assert.equal(oneSide.cuts.length, 1);
+  assert.ok(Math.abs(oneSide.cuts[0][0] - 100) < 1e-6);
+  assert.ok(Math.abs(oneSide.clippedLength - 100) < 1e-6);
+
+  // Two-sided crossing (secant from -200 to +200 across radius 100)
+  const twoSide = clipPolylineToCircle([[-200, 0], [200, 0]], 100);
+  assert.equal(twoSide.cuts.length, 2);
+  assert.ok(Math.abs(twoSide.clippedLength - 200) < 1e-6);
+});
+
+test('raceProgress eliminates slower route when open and blocked route when closed', () => {
+  const openEnd = raceProgress(70, false);
+  assert.equal(openEnd.abd.status, 'winner');
+  assert.equal(openEnd.acd.status, 'eliminated-slow');
+  assert.equal(openEnd.acd.remaining, 20);
+
+  const closedMid = raceProgress(55, true);
+  assert.equal(closedMid.abd.status, 'eliminated-blocked');
+  assert.equal(closedMid.acd.status, 'running');
+
+  const closedEnd = raceProgress(90, true);
+  assert.equal(closedEnd.abd.status, 'eliminated-blocked');
+  assert.equal(closedEnd.acd.status, 'winner');
 });
