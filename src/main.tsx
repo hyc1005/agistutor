@@ -7,7 +7,6 @@ import Lab, { requestLabFullscreen } from './Lab';
 import type { CaseProgress } from './curriculum';
 import CurriculumHome from './curriculum-home';
 import CurriculumDetail from './curriculum-detail';
-import ExamplesPage from './examples';
 import { assetUrl } from './base-url';
 import './style.css';
 
@@ -38,7 +37,6 @@ type Route =
   | { kind: 'learn'; lesson: BuiltinLesson }
   | { kind: 'lab'; lesson: BuiltinLesson }
   | { kind: 'curriculum'; id: string }
-  | { kind: 'examples' }
   | { kind: 'projection' }
   | { kind: 'projection-lab' }
   | { kind: 'inspection-lab' }
@@ -57,7 +55,6 @@ function currentRoute(): Route {
   const builtin = /^#\/(learn|lab)(\/building-area)?$/.exec(hash);
   if (builtin) return { kind: builtin[1] as 'learn' | 'lab', lesson: builtin[2] ? 'building-area' : 'aed' };
   if (hash === '#/courses') return { kind: 'courses' };
-  if (hash === '#/examples') return { kind: 'examples' };
   if (hash === '#/projection') return { kind: 'projection' };
   if (hash === '#/remote/lab') return { kind: 'remote-lab' };
   if (hash === '#/software/lab') return { kind: 'software-lab' };
@@ -116,7 +113,7 @@ function useTheme() {
   return [dark, () => setDark(v => !v)] as const;
 }
 
-function Header({ active, gateOnHero = false }: { active: 'home' | 'courses' | 'examples'; gateOnHero?: boolean }) {
+function Header({ active, gateOnHero = false }: { active: 'home' | 'courses'; gateOnHero?: boolean }) {
   const [dark, toggleTheme] = useTheme();
   const [visible, setVisible] = useState(false);
   const hoveredRef = useRef(false);
@@ -220,7 +217,6 @@ function Header({ active, gateOnHero = false }: { active: 'home' | 'courses' | '
     <div className="header-inner"><Brand /><nav aria-label="主要导航">
       <a href="#/" aria-current={active === 'home' ? 'page' : undefined}>学习首页</a>
       <a href="#/courses" aria-current={active === 'courses' ? 'page' : undefined}>自定义课程</a>
-      <a href="#/examples" aria-current={active === 'examples' ? 'page' : undefined}>课程范例</a>
     </nav>
     <button
       type="button"
@@ -358,7 +354,6 @@ function App() {
   if (returnLink && isHandheldPractice()) return <><Header active="home" /><DesktopPracticeNotice key={location.hash} review={returnLink} /></>;
   if (route.kind === 'remote-lab') return <Suspense fallback={<main className="scene-placeholder">正在准备影像实操…</main>}><RemoteLab /></Suspense>;
   if (route.kind === 'software-lab') return <Suspense fallback={<main className="scene-placeholder">正在准备工程复核…</main>}><SoftwareLab /></Suspense>;
-  if (route.kind === 'examples') return <><Header active="examples" /><ExamplesPage /></>;
   if (route.kind === 'projection') return <><Header active="home" /><Suspense fallback={<main className="scene-placeholder">正在加载课程…</main>}><ProjectionCourse /></Suspense></>;
   if (route.kind === 'inspection-lab') return <Suspense fallback={<main className="scene-placeholder">正在准备练习…</main>}><InspectionLab /></Suspense>;
   if (route.kind === 'projection-lab') return <Suspense fallback={<main className="scene-placeholder">正在准备练习…</main>}><ProjectionLab /></Suspense>;

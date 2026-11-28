@@ -9,7 +9,7 @@ page.setDefaultNavigationTimeout(30000);
 try {
   await page.goto(`${base}/#/`, { waitUntil: 'networkidle' });
   const nav = page.locator('nav a');
-  await expect(nav).toHaveText(['学习首页', '自定义课程', '课程范例']);
+  await expect(nav).toHaveText(['学习首页', '自定义课程']);
   await expect(nav.first()).toHaveAttribute('aria-current', 'page');
   await expect(page.locator('.route-node')).toHaveCount(14);
   await expect(page.locator('.route-graph')).toBeVisible();
@@ -294,19 +294,10 @@ try {
   await page.mouse.move(240, 120);
   await page.mouse.move(240, 16);
   await expect(page.locator('.site-header')).not.toHaveClass(/is-hidden/);
-  await page.getByRole('link', { name: '课程范例' }).click();
-  await expect(page).toHaveURL(/#\/examples$/);
-  await expect(page.locator('nav a[aria-current="page"]')).toHaveText('课程范例');
-  await expect(page.locator('.example-body h2')).toHaveText('山海寻踪 / MythMap');
-  await expect(page.locator('.example-disclaimer')).toContainText('不由 AGISTutor 制作');
-  const repository = page.getByRole('link', { name: /GitHub 仓库/ });
-  await expect(repository).toHaveAttribute('href', 'https://github.com/hyc1005/mythmap');
-  await expect(repository).toHaveAttribute('target', '_blank');
-  const rel = await repository.getAttribute('rel');
-  assert.match(rel ?? '', /noopener/);
-  assert.match(rel ?? '', /noreferrer/);
-  await page.screenshot({ path: '.verification/examples.png', fullPage: true });
-  console.log('examples page and external link passed');
+  await page.getByRole('link', { name: '自定义课程' }).click();
+  await expect(page).toHaveURL(/#\/courses$/);
+  await expect(page.locator('nav a[aria-current="page"]')).toHaveText('自定义课程');
+  console.log('header navigation to custom courses passed');
 
   await page.goto(`${base}/#/learn/building-area`, { waitUntil: 'networkidle' });
   await expect(page.locator('.page-desktop-hint')).toBeHidden();
@@ -405,7 +396,7 @@ try {
       const box = node.getBoundingClientRect();
       return { text: node.textContent, left: box.left, right: box.right, width: box.width };
     }));
-    assert.deepEqual(boxes.map((box) => box.text), ['学习首页', '自定义课程', '课程范例']);
+    assert.deepEqual(boxes.map((box) => box.text), ['学习首页', '自定义课程']);
     for (let index = 0; index < boxes.length; index += 1) {
       assert.ok(boxes[index].width > 0, '导航项不可见');
       assert.ok(boxes[index].left >= 0 && boxes[index].right <= 390, '导航项超出屏幕');
@@ -489,9 +480,8 @@ try {
       window.scrollTo(0, 850);
       window.dispatchEvent(new Event('scroll'));
     });
-    await mobile.getByRole('link', { name: '课程范例' }).click();
-    await expect(mobile.locator('nav a[aria-current="page"]')).toHaveText('课程范例');
-    await expect(mobile.locator('.example-body h2')).toHaveText('山海寻踪 / MythMap');
+    await mobile.getByRole('link', { name: '自定义课程' }).click();
+    await expect(mobile.locator('nav a[aria-current="page"]')).toHaveText('自定义课程');
     console.log('mobile list default, navigation and pages passed');
   } finally {
     await mobile.close();

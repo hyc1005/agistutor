@@ -64,7 +64,6 @@
 | Campus building footprints | GIS Fundamentals | 3 scenes + 3 lab stages | Select buildings by attribute, compute geometry areas, and compare |
 | Campus AED coverage | Spatial Analysis | 4 scenes + 4 lab stages | Run a 300 m buffer & path clip; contrast coverage vs. walkable distance |
 | Remote sensing bands | Remote Sensing | Curtain + RustGIS | Interpret Landsat 7 true-colour (3-2-1), false-colour (4-3-2), and SLC-off gaps |
-| External Examples | Examples (`#/examples`) | External Reference | Showcases real-world WebGIS projects such as [MythMap](https://github.com/hyc1005/mythmap) |
 
 ---
 
