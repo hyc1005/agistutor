@@ -71,8 +71,10 @@
 ## Tech Stack & Structure
 
 - **Frontend**: `React 19` · `TypeScript` · `Vite 8` · `cobe` v2 · `d3-geo` · `MapLibre GL` · `Three.js`
-- **GIS Engine**: Pinned prebuilt [RustGIS](https://github.com/opengeos/RustGIS) (Rust → WebAssembly, Apache-2.0)
+- **GIS Workbench Engine**: Powered by open-source [RustGIS](https://github.com/opengeos/RustGIS) (Rust → WebAssembly, Apache-2.0)
 - **Testing & CI**: `node:test` (84 unit tests) · `Playwright` E2E suite · GitHub Actions deployment to GitHub Pages
+
+> **Workbench Attribution (RustGIS)**: AGISTutor does not build its own GIS engine — it **embeds and builds upon the open-source [RustGIS](https://github.com/opengeos/RustGIS) project (Apache-2.0)** as the in-browser GIS workbench (pinned WASM bundle in `public/rustgis/`, integrated via same-origin `iframe` + `postMessage`; you can also try its standalone hosted build at [web.rustgis.app](https://web.rustgis.app)). See [provenance.json](public/rustgis/provenance.json) and [LICENSE.txt](public/rustgis/LICENSE.txt).
 
 ```text
 src/                  React app (3D hero, curriculum route, concept stages, RustGIS lab, editor)

@@ -71,8 +71,10 @@
 ## 技术栈与目录
 
 - **前端**：`React 19` · `TypeScript` · `Vite 8` · `cobe` v2 · `d3-geo` · `MapLibre GL` · `Three.js`
-- **GIS 引擎**：固定发行版 [RustGIS](https://github.com/opengeos/RustGIS)（Rust → WebAssembly，Apache-2.0）
+- **GIS 工作台引擎**：借用开源项目 [RustGIS](https://github.com/opengeos/RustGIS)（Rust → WebAssembly，Apache-2.0）
 - **测试与部署**：`node:test`（84 项单测）· `Playwright` 端到端回归 · GitHub Actions 自动部署至 GitHub Pages
+
+> **关于工作台（RustGIS）**：AGISTutor 不自研底层 GIS 引擎，而是直接**借用并内嵌开源项目 [RustGIS](https://github.com/opengeos/RustGIS)（Apache-2.0）** 作为浏览器端原生 GIS 工作台（`public/rustgis/` 固定发行版，通过同源 `iframe` + `postMessage` 联动，离线可用；也可前往 [web.rustgis.app](https://web.rustgis.app) 体验其独立在线版）。详情见 [provenance.json](public/rustgis/provenance.json) 与 [LICENSE.txt](public/rustgis/LICENSE.txt)。
 
 ```text
 src/                  React 应用（首屏 3D 地球、课程路线、交互舞台、RustGIS Lab、建课编辑器）
