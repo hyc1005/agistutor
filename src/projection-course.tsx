@@ -4,6 +4,7 @@ import { ProjectionComparison, useWorldMap, WorldMap } from './projection-map';
 import { useState } from 'react';
 import { geoAzimuthalEqualArea, geoConicEqualArea, geoEqualEarth, geoMercator, geoOrthographic, geoStereographic } from 'd3-geo';
 import { geoGuyou } from 'd3-geo-projection';
+import { assetUrl } from './base-url';
 
 type Family = 'equal' | 'conformal';
 const options = {
@@ -41,7 +42,7 @@ export default function ProjectionCourse() {
       <div className="projection-chapters">
         <details open><summary><span>01</span> 球面摊平，总得有一头让步</summary><div className="chapter-content">
           <figure className="editorial-illus">
-            <img src="/data/illus-orange-peel.jpg" width="1280" height="720" loading="lazy" alt="手绘科普示意：把球面橘子皮剥开压平到方格网上，边缘自然裂开拉伸" />
+            <img src={assetUrl('/data/illus-orange-peel.jpg')} width="1280" height="720" loading="lazy" alt="手绘科普示意：把球面橘子皮剥开压平到方格网上，边缘自然裂开拉伸" />
             <figcaption>球面展平为平面必然产生裂隙或拉伸，地图投影本质上是在分配变形的位置与类型。</figcaption>
           </figure>
           <div className="study-controls">

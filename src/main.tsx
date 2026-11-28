@@ -8,6 +8,7 @@ import type { CaseProgress } from './curriculum';
 import CurriculumHome from './curriculum-home';
 import CurriculumDetail from './curriculum-detail';
 import ExamplesPage from './examples';
+import { assetUrl } from './base-url';
 import './style.css';
 
 const CustomCourses = lazy(() => import('./CustomCourses'));
@@ -91,7 +92,7 @@ function persistProgress(lesson: BuiltinLesson, progress: Progress | null) {
 
 function Brand() {
   return <a href="#/" className="brand" aria-label="AGISTutor 学习首页">
-    <img src="/brand.svg" width="31" height="31" alt="" />
+    <img src={assetUrl('/brand.svg')} width="31" height="31" alt="" />
     <span>AGIS<span>Tutor</span></span>
   </a>;
 }

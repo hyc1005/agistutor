@@ -4,6 +4,7 @@ import { AED_PROJECT_KEY, ATTRIBUTION, BUILDINGS, LAYERS, buildingAreaEvidence, 
 import { buildingAreaCopy, customQueryCopy, labCopy, type LabLanguage } from './lab-copy';
 import { stageMappingKey, type AttributeQuery, type StageMapping } from './custom-course';
 import { checkQuerySelection, type QueryCheck } from './query-check';
+import { assetUrl } from './base-url';
 
 
 const PREFERENCES_KEY = 'agistutor:lab-preferences';
@@ -443,7 +444,7 @@ export default function Lab({ campus, custom, step, onAdvance, onReview, active 
   }
 
   return <main ref={labRef} className={`lab${draggingCard ? ' is-dragging-card' : ''}`} data-theme={dark ? 'dark' : 'light'} lang={language === 'zh' ? 'zh-CN' : 'en'} aria-label={copy.workspace}>
-    <iframe ref={frame} key={generation} src={`/rustgis/index.html?embed&lang=${initialLanguage.current}&webgl`} title={copy.iframe} />
+    <iframe ref={frame} key={generation} src={assetUrl(`/rustgis/index.html?embed&lang=${initialLanguage.current}&webgl`)} title={copy.iframe} />
     <div ref={actions} className={`lab-actions${shown ? ' is-shown' : ''}`}
       onMouseEnter={() => { hold.current.bar = true; showControls(true); }}
       onMouseLeave={() => { hold.current.bar = false; scheduleHide(); }}

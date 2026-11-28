@@ -7,6 +7,7 @@ import { ease, prefersReducedMotion, useMotionScript } from './motion';
 import { NetworkStage } from './stage-network';
 import { ClipStage } from './stage-clip';
 import { SurveyStage } from './stage-survey';
+import { assetUrl } from './base-url';
 
 export { ClipStage as ClipReview };
 
@@ -27,8 +28,8 @@ function RemoteTask({ step }: { step: number }) {
   const frameRef = useRef<HTMLElement>(null);
   const dragging = useRef(false);
 
-  const trueImg = '/data/landsat/landsat7-davis-true-colour-2004.png';
-  const falseImg = '/data/landsat/landsat7-davis-false-colour-2004.png';
+  const trueImg = assetUrl('/data/landsat/landsat7-davis-true-colour-2004.png');
+  const falseImg = assetUrl('/data/landsat/landsat7-davis-false-colour-2004.png');
   const primaryImage = mode === 'true' ? trueImg : falseImg;
   const secondaryImage = mode === 'true' ? falseImg : trueImg;
 
@@ -108,7 +109,7 @@ function RemoteTask({ step }: { step: number }) {
           }} />
         <strong>{split === 100 ? '全真彩' : split === 0 ? '全假彩' : `${split}%`}</strong>
       </label>
-      <span className="stage-hint">USGS Landsat 7 · 30 m · <a href="/data/landsat/source.json">数据说明</a></span>
+      <span className="stage-hint">USGS Landsat 7 · 30 m · <a href={assetUrl('/data/landsat/source.json')}>数据说明</a></span>
     </div>
   </div>;
 }
@@ -400,7 +401,7 @@ function ProjectReview({ step }: { step: number }) {
     setLoading(true);
     setError('');
     try {
-      const response = await fetch('/data/' + file);
+      const response = await fetch(assetUrl('/data/' + file));
       if (!response.ok) throw new Error();
       const project = parseProject(await response.text());
       if (token !== request.current) return;

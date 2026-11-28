@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { assetUrl } from './base-url';
 
 type VisualCard = {
   title: string;
@@ -126,7 +127,7 @@ const cardsByCourse: Record<string, VisualCard[]> = {
     {
       title: '高程、高差和楼高有什么区别？',
       body: '高程是从海平面（高程基准 0 m）往上量的绝对高度；高差是地面两点之间的落差 Δh；楼高只是建筑自己从地基到屋顶的高度，三者千万别混用。',
-      image: '/data/illus-elevation-compare.jpg',
+      image: assetUrl('/data/illus-elevation-compare.jpg'),
       alt: '淡彩手绘剖面示意：左侧海平面为高程基准，中部山坡石桩标示 A 点高程，右侧教学楼标示高差 Δh 与建筑自身楼高',
       overlay: <>
         {/* Sea-level datum dashed reference line */}
@@ -162,13 +163,13 @@ const cardsByCourse: Record<string, VisualCard[]> = {
     {
       title: '橘子皮摊平：为什么投影一定会变形？',
       body: '把球面剥开硬压到平面方格上，边缘要么撕裂，要么被拉胖——任何地图投影都是在决定把变形藏在哪儿。',
-      image: '/data/illus-orange-peel.jpg',
+      image: assetUrl('/data/illus-orange-peel.jpg'),
       alt: '淡彩手绘示意：剥开橘子皮压平到平面网格时自然撕裂与拉伸',
     },
     {
       title: '把球面摊平的三种思路',
       body: '像拿纸包地球仪：卷成圆筒（圆柱）、折成甜筒（圆锥）或贴成平板（方位），切口不同，变形位置也不同。',
-      image: '/data/illus-proj-surfaces.jpg',
+      image: assetUrl('/data/illus-proj-surfaces.jpg'),
       alt: '淡彩手绘示意：三个地球仪分别被半透明圆柱、圆锥和极区平面包裹，展示三种地图投影面',
       overlay: <>
         <text x="128" y="304" textAnchor="middle" fontSize="18" fontWeight="700" fill="#1f5c45">圆柱投影</text>
@@ -182,7 +183,7 @@ const cardsByCourse: Record<string, VisualCard[]> = {
     {
       title: '为什么手机导航偏爱墨卡托？',
       body: '墨卡托把十字路口永远画成直角、正北永远朝上，开车转弯不迷糊；只是别拿它去比南北大洲的面积。',
-      image: '/data/illus-mercator-angles.jpg',
+      image: assetUrl('/data/illus-mercator-angles.jpg'),
       alt: '淡彩手绘城市直角街区俯视图：墨绿色导航路线在十字路口呈精准 90 度右转',
       overlay: <>
         {/* Crisp 90-degree right-angle symbol at the green turn corner */}
@@ -246,7 +247,7 @@ const cardsByCourse: Record<string, VisualCard[]> = {
     {
       title: '河网阈值怎么决定支流疏密？',
       body: '阈值调低（如 ≥ 3），连小水沟都被画成河；阈值调高（如 ≥ 10），只留下主干大河。',
-      image: '/data/illus-stream-threshold.jpg',
+      image: assetUrl('/data/illus-stream-threshold.jpg'),
       alt: '淡彩手绘流域对比示意：左侧低阈值呈现细密树枝状支流，右侧高阈值只保留粗壮主干河道',
       overlay: <>
         <rect x="64" y="18" width="186" height="32" rx="16" fill="rgba(255,255,255,0.9)" stroke="#bfd4c6" strokeWidth="1.5" />
@@ -258,7 +259,7 @@ const cardsByCourse: Record<string, VisualCard[]> = {
     {
       title: '洼地（Sink）为什么会掐断河道？',
       body: '四周都比自己高的低坑没有出水方向，水全积在里面。真实水文分析第一步往往要先“填洼（Fill）”。',
-      image: '/data/illus-dem-sink.jpg',
+      image: assetUrl('/data/illus-dem-sink.jpg'),
       alt: '淡彩手绘地形纵剖面示意：山坡低坑积水断流，经填洼抬平水面后水流越过垭口继续下泄',
       overlay: <>
         <line x1="202" y1="226" x2="424" y2="216" stroke="#b3412e" strokeWidth="3.2" strokeDasharray="9 6" strokeLinecap="round" />
@@ -440,7 +441,7 @@ const cardsByCourse: Record<string, VisualCard[]> = {
     {
       title: 'GIS 三层结构与数据层内部顺序',
       body: '左：一幅完整的 GIS 专题图自下而上由「基础底图（无专题要素）→ 业务数据层 → 完整专题视图」叠成；右：把中间的数据层展开，内部要素严格按「点最上、线居中、面最底」叠放，防止大面盖住小点。',
-      image: '/data/illus-gis-dual-stack.jpg',
+      image: assetUrl('/data/illus-gis-dual-stack.jpg'),
       alt: '淡彩手绘双三层透视叠放示意：左侧自下而上为基础底图、专题数据层、完整专题视图，中间数据层向右放大展开为右侧的面、线、点三层黄金顺序',
       overlay: <>
         {/* Column headers */}
@@ -478,7 +479,7 @@ const cardsByCourse: Record<string, VisualCard[]> = {
     {
       title: '同一栋楼的两面：图形 + 属性行',
       body: 'GIS 里的一栋建筑不是死图片：左侧的多边形记它“长在哪儿”，右侧的一行属性表记它“叫什么、有多大”，两边永远一一绑定。',
-      image: '/data/illus-gis-attr.jpg',
+      image: assetUrl('/data/illus-gis-attr.jpg'),
       alt: '淡彩手绘示意：左侧地图上的橙色建筑轮廓通过箭头与右侧属性记录卡片一一绑定',
       overlay: <>
         {/* Connector arrow from orange building to index card */}

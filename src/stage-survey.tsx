@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { prefersReducedMotion } from './motion';
+import { assetUrl } from './base-url';
 
 type SurveyPhase =
   | 's1-place-a'
@@ -251,7 +252,7 @@ export function SurveyStage({ step, onStepChange }: { step: number; onStepChange
   // Preload hand-painted watercolor backdrop
   useEffect(() => {
     const img = new Image();
-    img.src = '/data/survey-backdrop.jpg';
+    img.src = assetUrl('/data/survey-backdrop.jpg');
     img.onload = () => {
       backdropRef.current = img;
       setBackdropReady(true);

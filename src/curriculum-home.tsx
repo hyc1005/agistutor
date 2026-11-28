@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { CourseIcon } from './course-icons';
 import { HeroGlobe } from './hero-globe';
+import { assetUrl } from './base-url';
 import { ProjectionComparison, useWorldMap } from './projection-map';
 import { prefersReducedMotion } from './motion';
 import {
@@ -174,7 +175,7 @@ function CaseCard({ item }: { item: CurriculumCase }) {
   const building = item.id === 'building-area';
   return <article className={`case-card is-${phase}`}>
     <figure className="case-map">
-      <img className="case-thumbnail" src={`/data/${item.id}-preview.svg`}
+      <img className="case-thumbnail" src={assetUrl(`/data/${item.id}-preview.svg`)}
         alt={building ? '校园建筑轮廓，橙色为 Walker Hall，紫色为 Olson Hall' : '中央为教学 AED，绿色圆内的粗线为裁剪后步道'}
         width="360" height="146" loading="lazy" />
     </figure>

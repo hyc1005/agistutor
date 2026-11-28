@@ -4,6 +4,7 @@ import type { GeometryCollection, Topology } from 'topojson-specification';
 import type { FeatureCollection, Geometry } from 'geojson';
 import Lab from './Lab';
 import type { RustProject } from './custom-course';
+import { assetUrl } from './base-url';
 
 const KEY = 'agistutor:projection-practice-v2:project';
 const PROGRESS = 'agistutor:projection-practice-v2:step';
@@ -40,7 +41,7 @@ export default function ProjectionLab() {
   const [step, setStep] = useState(() => { try { return localStorage.getItem(PROGRESS) === '1' ? 1 : 0; } catch { return 0; } });
   useEffect(() => {
     let active = true;
-    fetch('/data/world-110m.topo.json').then((response) => {
+    fetch(assetUrl('/data/world-110m.topo.json')).then((response) => {
       if (!response.ok) throw new Error();
       return response.json();
     }).then((data: Topology<{ countries: GeometryCollection }>) => {

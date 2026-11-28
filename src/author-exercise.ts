@@ -30,7 +30,8 @@ export type GuideBlock =
 export type GuideSection = { title: string; blocks: GuideBlock[] };
 export type GuideStep = { label: string; intro: string; sections: GuideSection[] };
 
-const DIRECTORY = '/data/author-exercises/riverside-inspection';
+const BASE = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
+const DIRECTORY = `${BASE.endsWith('/') ? BASE : `${BASE}/`}data/author-exercises/riverside-inspection`;
 
 export const RIVERSIDE_EXERCISE = {
   title: '滨河公园巡检',

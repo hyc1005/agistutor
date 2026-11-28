@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import Lab from './Lab';
 import { AED_CARTOGRAPHY_PROJECT_KEY, AED_PROJECT_KEY, ATTRIBUTION, parseProject, type RustProject } from './campus';
+import { assetUrl } from './base-url';
 
 const task = {
   title: '沿操作记录复核校园 AED 工程',
@@ -41,7 +42,7 @@ export default function SoftwareLab() {
     <h1>选择要复核的校园 AED 工程</h1>
     <div className="study-controls">
       {['待复核工程', '完整对照工程'].map((label, index) => <button key={label} type="button" className="button" onClick={() => void open(async () => {
-        const response = await fetch(index === 0 ? '/data/aed-review-exercise.rgis' : '/data/aed-review-complete.rgis');
+        const response = await fetch(assetUrl(index === 0 ? '/data/aed-review-exercise.rgis' : '/data/aed-review-complete.rgis'));
         if (!response.ok) throw new Error();
         return response.text();
       })}>{label}</button>)}

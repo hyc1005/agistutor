@@ -5,6 +5,7 @@ import { ClipReview, CourseTask } from './course-task';
 import { courseAction, courseById, practiceRoutes } from './curriculum';
 import { ProjectionComparison, useWorldMap } from './projection-map';
 import { VisualCards } from './visual-cards';
+import { assetUrl } from './base-url';
 
 type ExplanationItem = {
   title: string;
@@ -126,7 +127,7 @@ function BuildingComparison({ step }: { step: number }) {
     <div className="visual-explainer" style={{ padding: '16px' }}>
       <figure className="case-map">
         <div className="campus-symbol-map">
-          <img className="case-thumbnail" src="/data/building-area-preview.svg" width="360" height="146" alt="校园建筑轮廓，橙色为 Walker Hall，紫色为 Olson Hall" />
+          <img className="case-thumbnail" src={assetUrl('/data/building-area-preview.svg')} width="360" height="146" alt="校园建筑轮廓，橙色为 Walker Hall，紫色为 Olson Hall" />
           {buildings.map((building, index) => <button key={building.name} type="button" className="map-feature"
             aria-label={`在地图选中 ${building.name}`} aria-pressed={index === active}
             style={{ left: building.x, top: building.y }} onClick={() => setActive(index)}>
@@ -173,7 +174,7 @@ function SymbolComparison({ step }: { step: number }) {
     </div>
     <div className={step === 3 ? 'cartography-paper cartography-paper-enter' : undefined}>
       {step === 3 && <div className="cartography-paper-title"><strong>校园 AED 与步道</strong><span aria-label="指北针">↑ 北</span></div>}
-      <img className={`case-thumbnail${emphasis ? '' : ' grayscale-map'}`} src="/data/aed-preview.svg" width="360" height="146" alt="同一幅校园步道和教学 AED 地图" />
+      <img className={`case-thumbnail${emphasis ? '' : ' grayscale-map'}`} src={assetUrl('/data/aed-preview.svg')} width="360" height="146" alt="同一幅校园步道和教学 AED 地图" />
       {step >= 2 && <div className="cartography-key" aria-label="图例">
         <span className={focusKey === 'aed' ? 'is-highlighted' : undefined} tabIndex={0}
           onMouseEnter={() => setFocusKey('aed')} onMouseLeave={() => setFocusKey(null)}

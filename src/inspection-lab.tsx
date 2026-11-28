@@ -2,8 +2,9 @@ import { useEffect, useMemo, useState } from 'react';
 import Lab from './Lab';
 import { readQuerySelection } from './query-check';
 import { customProject, importCourse, stageMapping, stageMappingKey, type CustomCourse } from './custom-course';
+import { assetUrl } from './base-url';
 
-const DATA = '/data/author-exercises/riverside-inspection/inspection-sites.geojson';
+const DATA = assetUrl('/data/author-exercises/riverside-inspection/inspection-sites.geojson');
 const PROJECT = 'agistutor:inspection-practice-v1:project';
 const PROGRESS = 'agistutor:inspection-practice-v1:complete';
 const layer = { id: 'sites', name: '巡检设施', visible: true };

@@ -18,7 +18,8 @@ export const AED: Feature<Point, CampusProperties> = {
 };
 
 export async function loadCampus(): Promise<Campus> {
-  const response = await fetch('/data/uc-davis.geojson');
+  const base = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
+  const response = await fetch(`${base.endsWith('/') ? base : `${base}/`}data/uc-davis.geojson`);
   if (!response.ok) throw new Error('校园地图暂时无法载入。');
   return response.json();
 }
