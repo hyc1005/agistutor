@@ -115,7 +115,7 @@ function useTheme() {
   return [dark, () => setDark(v => !v)] as const;
 }
 
-function Header({ active }: { active: 'home' | 'courses' | 'examples' }) {
+function Header({ active, gateOnHero = false }: { active: 'home' | 'courses' | 'examples'; gateOnHero?: boolean }) {
   const [dark, toggleTheme] = useTheme();
   const [visible, setVisible] = useState(false);
   const hoveredRef = useRef(false);
@@ -124,6 +124,15 @@ function Header({ active }: { active: 'home' | 'courses' | 'examples' }) {
   const hideTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
+    const isPastHero = () => {
+      if (!gateOnHero) return true;
+      const hero = document.querySelector('.hero-scrolly-track') ?? document.querySelector('.hero-stage');
+      if (!hero) return window.scrollY > window.innerHeight * 0.65;
+      return hero.getBoundingClientRect().bottom <= 88;
+    };
+
+    if (!isPastHero() && !focusedRef.current) setVisible(false);
+
     const clearHideTimer = () => {
       if (hideTimerRef.current !== null) {
         window.clearTimeout(hideTimerRef.current);
@@ -141,6 +150,11 @@ function Header({ active }: { active: 'home' | 'courses' | 'examples' }) {
       const y = window.scrollY;
       const delta = y - lastScrollY.current;
       lastScrollY.current = y;
+      if (!isPastHero()) {
+        clearHideTimer();
+        if (!focusedRef.current) setVisible(false);
+        return;
+      }
       if (delta < -6) {
         clearHideTimer();
         setVisible(true);
@@ -151,6 +165,7 @@ function Header({ active }: { active: 'home' | 'courses' | 'examples' }) {
     };
 
     const onMouseMove = (event: MouseEvent) => {
+      if (!isPastHero()) return;
       if (event.clientY <= 44) {
         clearHideTimer();
         setVisible(true);
@@ -166,7 +181,7 @@ function Header({ active }: { active: 'home' | 'courses' | 'examples' }) {
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('mousemove', onMouseMove);
     };
-  }, []);
+  }, [gateOnHero]);
 
   return <header
     className={`site-header is-auto-hide${visible ? '' : ' is-hidden'}`}
@@ -283,7 +298,7 @@ function Desktop({ route }: { route: Extract<Route, { kind: 'home' } | { kind: '
   }
 
   return <>
-    {page !== 'lab' && <Header active="home" />}
+    {page !== 'lab' && <Header active="home" gateOnHero={page === 'home'} />}
     {page === 'home' && <CurriculumHome />}
     {page === 'learn' && !hintDismissed && <div className="desktop-hint page-desktop-hint" role="note">
       <span>RustGIS 实验面向桌面端；手机可阅读讲解，建议在电脑上操作。</span>

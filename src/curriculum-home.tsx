@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CourseIcon } from './course-icons';
 import { HeroGlobe } from './hero-globe';
 import { ProjectionComparison, useWorldMap } from './projection-map';
+import { prefersReducedMotion } from './motion';
 import {
   practiceRoutes, CASES, COURSES, STAGES, caseActionLabel, caseHref, casePhase, casePhaseLabel,
   casesForCourse, courseById, coursesInStage, readCaseProgress,
@@ -195,40 +196,101 @@ export default function CurriculumHome() {
   const [cases] = useState(() => CASES.map((item) => ({ item, progress: readCaseProgress(item) })));
   const continueCase = cases.filter(({ item, progress }) => casePhase(progress, item) === 'in-progress')
     .sort((a, b) => (b.progress?.updatedAt ?? 0) - (a.progress?.updatedAt ?? 0))[0];
+  const trackRef = useRef<HTMLDivElement>(null);
+  const viewportRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const track = trackRef.current;
+    const viewport = viewportRef.current;
+    if (!track || !viewport) return;
+    if (prefersReducedMotion()) {
+      viewport.style.setProperty('--hero-p', '0');
+      viewport.dataset.act = '1';
+      return;
+    }
+
+    let raf = 0;
+    const sync = () => {
+      raf = 0;
+      if (window.innerWidth <= 860) {
+        viewport.style.setProperty('--hero-p', '0');
+        viewport.dataset.act = 'both';
+        return;
+      }
+      const scrollable = Math.max(1, track.offsetHeight - window.innerHeight);
+      const p = Math.max(0, Math.min(1, -track.getBoundingClientRect().top / scrollable));
+      viewport.style.setProperty('--hero-p', p.toFixed(4));
+      viewport.dataset.act = p >= 0.44 ? '2' : '1';
+    };
+    const onScrollOrResize = () => {
+      if (!raf) raf = requestAnimationFrame(sync);
+    };
+    sync();
+    window.addEventListener('scroll', onScrollOrResize, { passive: true });
+    window.addEventListener('resize', onScrollOrResize, { passive: true });
+    return () => {
+      if (raf) cancelAnimationFrame(raf);
+      window.removeEventListener('scroll', onScrollOrResize);
+      window.removeEventListener('resize', onScrollOrResize);
+    };
+  }, []);
+
   return <main className="layout curriculum-home">
     <section className="curriculum-hero">
-      <div className="hero-stage">
-        <HeroGlobe />
-        <div className="hero-header hero-copy">
-          <h1>AGISTutor</h1>
-          <p className="hero-lead">面向初学者的地理信息交互导学。</p>
-        </div>
-        <a
-          className="hero-scroll-cue"
-          href="#hero-explore"
-          onClick={event => {
-            event.preventDefault();
-            document.getElementById('hero-explore')?.scrollIntoView({ behavior: 'smooth' });
-          }}
-        >
-          <span>向下探索</span>
-          <span aria-hidden="true">↓</span>
-        </a>
-      </div>
+      <div className="hero-scrolly-track" ref={trackRef}>
+        <div className="hero-sticky-viewport" ref={viewportRef} data-act="1">
+          <HeroGlobe />
 
-      <div id="hero-explore" className="hero-reveal-bar">
-        <div className="hero-reveal-copy">
-          <strong>从一个直观的问题开始认识地理信息</strong>
-          <span>无需安装软件，直接在线体验核心概念与校园实操</span>
-        </div>
-        <div className="hero-actions">
-          {continueCase
-            ? <a className="button primary" href={caseHref(continueCase.progress, continueCase.item)}>继续：{continueCase.item.title}</a>
-            : <a className="button primary" href="#/curriculum/earth">开始第一课 →</a>}
-          <a className="button" href="#course-route" onClick={event => {
-            event.preventDefault();
-            document.getElementById('course-route')?.focus();
-          }}>查看课程路线</a>
+          <div className="hero-act1-layer">
+            <div className="hero-header hero-copy">
+              <h1>AGISTutor</h1>
+              <p className="hero-lead">面向初学者的地理信息交互导学。</p>
+            </div>
+            <a
+              className="hero-scroll-cue"
+              href="#hero-explore"
+              onClick={event => {
+                event.preventDefault();
+                const track = trackRef.current;
+                if (track && window.innerWidth > 860) {
+                  const targetY = track.offsetTop + (track.offsetHeight - window.innerHeight) * 0.78;
+                  window.scrollTo({ top: targetY, behavior: 'smooth' });
+                } else {
+                  document.getElementById('hero-explore')?.scrollIntoView({ behavior: 'smooth' });
+                }
+              }}
+            >
+              <span>向下探索</span>
+              <span aria-hidden="true">↓</span>
+            </a>
+          </div>
+
+          <div id="hero-explore" className="hero-act2-layer">
+            <div className="hero-act2-inner">
+              <div className="hero-act2-panel">
+                <span className="hero-act2-eyebrow">交互式 GIS 导学</span>
+                <h2>从一个直观的问题开始认识地理信息</h2>
+                <p className="hero-act2-desc">
+                  无需安装桌面软件，在浏览器中通过交互图解与真实空间计算，建立从地球投影到空间分析的完整直觉。
+                </p>
+                <ul className="hero-act2-tags" aria-label="核心学习方式">
+                  <li>14 门课程路线</li>
+                  <li>浏览器内 RustGIS 实操</li>
+                  <li>交互式概念图解</li>
+                </ul>
+                <div className="hero-actions">
+                  {continueCase
+                    ? <a className="button primary" href={caseHref(continueCase.progress, continueCase.item)}>继续：{continueCase.item.title}</a>
+                    : <a className="button primary" href="#/curriculum/earth">开始第一课 →</a>}
+                  <a className="button" href="#course-route" onClick={event => {
+                    event.preventDefault();
+                    document.getElementById('course-route')?.scrollIntoView({ behavior: 'smooth' });
+                    document.getElementById('course-route')?.focus({ preventScroll: true });
+                  }}>查看课程路线</a>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 

@@ -284,8 +284,16 @@ try {
   console.log('course detail open, planned and missing states passed');
 
   await page.goto(`${base}/#/`);
-  // Reveal auto-hiding top header by moving cursor to top edge, then click 课程范例.
+  // Inside Hero fold, top-edge hover stays suppressed; scrolling past Hero allows header reveal.
   await page.mouse.move(240, 12);
+  await expect(page.locator('.site-header')).toHaveClass(/is-hidden/);
+  await page.evaluate(() => {
+    const hero = document.querySelector('.hero-scrolly-track') ?? document.querySelector('.hero-stage');
+    window.scrollTo(0, (hero?.offsetHeight ?? window.innerHeight) + 40);
+  });
+  await page.mouse.move(240, 120);
+  await page.mouse.move(240, 16);
+  await expect(page.locator('.site-header')).not.toHaveClass(/is-hidden/);
   await page.getByRole('link', { name: '课程范例' }).click();
   await expect(page).toHaveURL(/#\/examples$/);
   await expect(page.locator('nav a[aria-current="page"]')).toHaveText('课程范例');
@@ -473,12 +481,12 @@ try {
 
     await mobile.goto(`${base}/#/`);
     await mobile.evaluate(() => {
-      window.scrollTo(0, 900);
+      window.scrollTo(0, 1200);
       window.dispatchEvent(new Event('scroll'));
     });
     await mobile.waitForTimeout(80);
     await mobile.evaluate(() => {
-      window.scrollTo(0, 620);
+      window.scrollTo(0, 850);
       window.dispatchEvent(new Event('scroll'));
     });
     await mobile.getByRole('link', { name: '课程范例' }).click();
