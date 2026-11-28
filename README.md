@@ -116,3 +116,7 @@ npm run test:browser   # 运行完整 Playwright 浏览器回归（需先启动 
 - **仓库许可**：本仓库自有代码尚未附带开源许可证文件，复用或分发前请通过 GitHub Issues 联系维护者。
 
 </details>
+
+---
+
+> 💬 **欢迎交流与反馈**：如果对课程路线、交互图解或实操内容有任何建议，欢迎多提 [GitHub Issues](https://github.com/hyc1005/agistutor/issues)，帮助我持续改进课程规划！
