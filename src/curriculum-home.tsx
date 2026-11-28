@@ -200,21 +200,39 @@ export default function CurriculumHome() {
       <div className="hero-stage">
         <HeroGlobe />
         <div className="hero-header hero-copy">
-          <h1>亲手做一遍，才算真正看懂 GIS</h1>
-          <p className="hero-lead">覆盖投影、测量、遥感、空间分析与三维水文，在浏览器内完成交互实验，并直连 RustGIS 实操。</p>
-          <div className="hero-actions">
-            {continueCase
-              ? <a className="button primary" href={caseHref(continueCase.progress, continueCase.item)}>继续：{continueCase.item.title}</a>
-              : <a className="button primary" href="#/curriculum/earth">开始第一课 →</a>}
-            <a className="button" href="#course-route" onClick={event => {
-              event.preventDefault();
-              document.getElementById('course-route')?.focus();
-            }}>查看课程路线</a>
-          </div>
+          <h1>AGISTutor</h1>
+          <p className="hero-lead">面向初学者的地理信息交互导学。</p>
+        </div>
+        <a
+          className="hero-scroll-cue"
+          href="#hero-explore"
+          onClick={event => {
+            event.preventDefault();
+            document.getElementById('hero-explore')?.scrollIntoView({ behavior: 'smooth' });
+          }}
+        >
+          <span>向下探索</span>
+          <span aria-hidden="true">↓</span>
+        </a>
+      </div>
+
+      <div id="hero-explore" className="hero-reveal-bar">
+        <div className="hero-reveal-copy">
+          <strong>从一个直观的问题开始认识地理信息</strong>
+          <span>无需安装软件，直接在线体验核心概念与校园实操</span>
+        </div>
+        <div className="hero-actions">
+          {continueCase
+            ? <a className="button primary" href={caseHref(continueCase.progress, continueCase.item)}>继续：{continueCase.item.title}</a>
+            : <a className="button primary" href="#/curriculum/earth">开始第一课 →</a>}
+          <a className="button" href="#course-route" onClick={event => {
+            event.preventDefault();
+            document.getElementById('course-route')?.focus();
+          }}>查看课程路线</a>
         </div>
       </div>
 
-      <div className="hero-map hero-specimen-band">
+      <div id="hero-specimen" className="hero-map hero-specimen-band">
         <div className="hero-panel-bar">
           <span className="hero-panel-tag">平面投影对照</span>
           <span className="hero-panel-meta">格陵兰 vs 非洲</span>

@@ -710,45 +710,64 @@ fieldset.study-controls { border: 1px solid var(--line); border-radius: 10px; pa
   grid-template-areas: none;
   justify-items: stretch;
   gap: 24px;
-  padding: 20px 0 48px;
+  padding: 0 0 48px;
   margin-top: 0;
   border: 0;
   border-radius: 0;
   background: transparent;
 }
 
-/* Full-bleed orbital 3D Earth backdrop stage */
+/* Smart auto-hiding fixed header across the site (maximizes main viewport) */
+.site-header.is-auto-hide {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 40;
+  transition: transform .3s var(--ease-emil), opacity .24s var(--ease-emil);
+}
+.site-header.is-hidden {
+  transform: translateY(-100%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Full-bleed edge-to-edge orbital 3D Earth opening fold (commanding viewport scale) */
+html, body { overflow-x: clip; }
 .hero-stage {
   position: relative;
-  min-height: 410px;
+  width: 100vw;
+  margin-left: calc(50% - 50vw);
+  min-height: 100svh;
   display: grid;
   align-content: center;
   justify-items: center;
-  padding: 56px 24px 88px;
+  padding: 48px 24px 80px;
   overflow: hidden;
-  border-radius: 20px;
+  border-radius: 0;
 }
 .hero-globe-backdrop {
   position: absolute;
   inset: 0;
-  display: grid;
-  justify-items: center;
-  align-items: start;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   pointer-events: auto;
   cursor: grab;
   touch-action: none;
-  -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, .92) 55%, transparent 100%);
-  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, .92) 55%, transparent 100%);
 }
 .hero-globe-backdrop:active { cursor: grabbing; }
 .hero-globe-bg-canvas,
 .hero-globe-fallback-bg {
-  width: min(720px, 118%);
-  max-width: 720px;
-  height: auto;
-  aspect-ratio: 1;
-  margin-top: 32px;
-  opacity: .92;
+  flex: none;
+  width: min(98svh, 96vw, 1140px);
+  height: min(98svh, 96vw, 1140px);
+  max-width: 1140px;
+  max-height: 1140px;
+  margin: 0 auto;
+  opacity: .98;
   display: block;
 }
 .hero-header {
@@ -757,34 +776,83 @@ fieldset.study-controls { border: 1px solid var(--line); border-radius: 10px; pa
   display: grid;
   justify-items: center;
   text-align: center;
-  gap: 14px;
-  max-width: 640px;
+  gap: 12px;
+  max-width: 600px;
   margin: 0 auto;
-  padding: 20px 28px;
-  border-radius: 20px;
-  background: radial-gradient(ellipse at center, rgba(244, 246, 248, .86) 35%, rgba(244, 246, 248, 0) 78%);
+  padding: 20px 32px;
+  border-radius: 24px;
+  background: radial-gradient(ellipse at center, rgba(244, 246, 248, .82) 32%, rgba(244, 246, 248, 0) 76%);
 }
 .hero-header h1 {
-  font-size: clamp(32px, 4.2vw, 48px);
-  line-height: 1.16;
+  font-size: clamp(40px, 5.2vw, 60px);
+  line-height: 1.1;
   font-weight: 700;
-  letter-spacing: -.03em;
+  letter-spacing: -.035em;
   color: var(--ink);
   text-wrap: balance;
 }
 .hero-header .hero-lead {
-  font-size: 16px;
-  line-height: 1.7;
-  color: #374151;
-  max-width: 540px;
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.55;
+  color: #1f2937;
+  max-width: 480px;
 }
-.curriculum-hero .hero-actions {
+.hero-header .hero-sub {
+  font-size: 14.5px;
+  line-height: 1.65;
+  color: var(--muted);
+  max-width: 540px;
+  margin: 0;
+  text-wrap: balance;
+}
+.hero-scroll-cue {
+  position: absolute;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+  transition: color .15s var(--ease-emil);
+}
+.hero-scroll-cue:hover { color: var(--ink); }
+.hero-reveal-bar {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
-  gap: 12px;
-  margin-top: 8px;
-  pointer-events: auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 24px;
+  padding: 20px 24px;
+  margin-top: 24px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--panel);
+  scroll-margin-top: 76px;
+}
+.hero-reveal-copy {
+  display: grid;
+  gap: 4px;
+}
+.hero-reveal-copy strong {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.hero-reveal-copy span {
+  font-size: 13.5px;
+  color: var(--muted);
+}
+.hero-reveal-bar .hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0;
 }
 
 /* Full-width 980px horizontal 2D projection specimen below orbital Hero */
@@ -1451,9 +1519,26 @@ fieldset.study-controls { border: 1px solid var(--line); border-radius: 10px; pa
 .concept-body { font-size: 14.5px; }
 .concept-goals-card .goal-list { font-size: 14px; }
 .route-item-foot:empty { display: none; }
-.example-card { border-radius: 16px; overflow: hidden; border: 1px solid var(--line); }
+.example-card { border-radius: 16px; overflow: hidden; border: 1px solid var(--line); background: var(--panel); }
 .example-tag { border-radius: 6px; padding: 3px 8px; background: var(--surface); }
 .example-disclaimer { border-left-color: var(--line-strong); color: var(--muted) !important; }
+
+/* Theme-aware SVG tokens for Examples & Remote Sensing visual cards */
+.example-art-bg { fill: #edf3f0; }
+.example-art-grid { stroke: #c5d4cc; }
+.example-art-primary { stroke: #0f766e; }
+.example-art-secondary { stroke: #648f85; }
+.example-art-ridge { stroke: #2c6e63; }
+.example-art-dots { fill: #0f766e; }
+.example-art-dots-alt { fill: #648f85; }
+.example-art-label { fill: #1e3a38; }
+.example-art-north, .example-art-north-text { fill: #0f766e; }
+
+.remote-svg-grid { stroke: #cbd5e1; }
+.remote-svg-axis { stroke: #475569; }
+.remote-svg-ink { fill: #111827; }
+.remote-svg-muted { fill: #525d6e; }
+.remote-svg-pill { fill: #ffffff; }
 
 /* Theme toggle button in header */
 .theme-toggle { margin-left: auto; min-height: 34px; width: 38px; padding: 0; }
@@ -1620,3 +1705,82 @@ html[data-theme="dark"] .study-controls select {
   color: var(--ink);
   border-color: var(--line-strong);
 }
+
+/* Complete Dark Mode coverage: Examples, Route icons, Remote SVGs, Projection & Remote Lab */
+html[data-theme="dark"] .route-node-icon { color: #cbd5e1; }
+html[data-theme="dark"] .route-node:hover .route-node-icon,
+html[data-theme="dark"] .route-node[data-related="true"] .route-node-icon,
+html[data-theme="dark"] .route-node[data-track="true"] .route-node-icon { color: #5eead4; }
+html[data-theme="dark"] .example-card,
+html[data-theme="dark"] .projection-chapters details,
+html[data-theme="dark"] .cartography-paper,
+html[data-theme="dark"] .map-examples li,
+html[data-theme="dark"] .course-preview,
+html[data-theme="dark"] .editor-preview {
+  background: var(--panel);
+  border-color: var(--line);
+  color: var(--ink);
+}
+html[data-theme="dark"] .projection-illustration,
+html[data-theme="dark"] .projection-demo {
+  background: var(--surface);
+  border-color: var(--line);
+}
+html[data-theme="dark"] .example-art-bg { fill: #0f1720; }
+html[data-theme="dark"] .example-art-grid { stroke: #1e2d3d; }
+html[data-theme="dark"] .example-art-primary { stroke: #2dd4bf; }
+html[data-theme="dark"] .example-art-secondary { stroke: #5eead4; opacity: .55; }
+html[data-theme="dark"] .example-art-ridge { stroke: #14b8a6; }
+html[data-theme="dark"] .example-art-dots { fill: #2dd4bf; }
+html[data-theme="dark"] .example-art-dots-alt { fill: #5eead4; }
+html[data-theme="dark"] .example-art-label { fill: #e2e8f0; }
+html[data-theme="dark"] .example-art-north,
+html[data-theme="dark"] .example-art-north-text { fill: #2dd4bf; }
+html[data-theme="dark"] .remote-svg-grid { stroke: #263445; }
+html[data-theme="dark"] .remote-svg-axis { stroke: #94a3b8; }
+html[data-theme="dark"] .remote-svg-ink { fill: #edf2f7; }
+html[data-theme="dark"] .remote-svg-muted { fill: #94a3b8; }
+html[data-theme="dark"] .remote-svg-pill { fill: #131a22; }
+.remote-workspace[data-theme="dark"] .remote-guide {
+  background: #131a22;
+  border-color: #293645;
+  color: #edf2f7;
+}
+.remote-workspace[data-theme="dark"] .remote-guide a { color: #2dd4bf; }
+
+/* Clickable deep-dive glossary items inside 更多概念速查 */
+.concept-glossary-more {
+  margin-top: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  padding: 10px 14px;
+}
+.concept-glossary-more > summary {
+  cursor: pointer;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--accent);
+}
+.concept-glossary-body {
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.concept-glossary-body p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.7;
+  color: var(--muted);
+}
+.concept-glossary-table {
+  margin-top: 4px;
+  font-size: 13px;
+}
+.concept-glossary-table th,
+.concept-glossary-table td {
+  padding: 8px 10px;
+}
+html[data-theme="dark"] .hero-header .hero-sub { color: #94a3b8; }

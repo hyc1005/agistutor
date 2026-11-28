@@ -1,5 +1,5 @@
 import { DesktopPracticeNotice, isHandheldPractice } from './desktop-practice';
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ATTRIBUTION, loadCampus, type BuiltinLesson, type Campus } from './campus';
 import { buildLesson } from './lesson-scenes';
@@ -97,6 +97,10 @@ function Brand() {
 }
 
 const THEME_KEY = 'agistutor:theme';
+try {
+  const initialTheme = localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light';
+  document.documentElement.dataset.theme = initialTheme;
+} catch { /* Ignore storage errors */ }
 
 function useTheme() {
   const [dark, setDark] = useState<boolean>(() => {
@@ -113,7 +117,90 @@ function useTheme() {
 
 function Header({ active }: { active: 'home' | 'courses' | 'examples' }) {
   const [dark, toggleTheme] = useTheme();
-  return <header className="site-header">
+  const [visible, setVisible] = useState(false);
+  const hoveredRef = useRef(false);
+  const focusedRef = useRef(false);
+  const lastScrollY = useRef(typeof window !== 'undefined' ? window.scrollY : 0);
+  const hideTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const clearHideTimer = () => {
+      if (hideTimerRef.current !== null) {
+        window.clearTimeout(hideTimerRef.current);
+        hideTimerRef.current = null;
+      }
+    };
+    const scheduleHide = (delay = 550) => {
+      clearHideTimer();
+      hideTimerRef.current = window.setTimeout(() => {
+        if (!hoveredRef.current && !focusedRef.current) setVisible(false);
+      }, delay);
+    };
+
+    const onScroll = () => {
+      const y = window.scrollY;
+      const delta = y - lastScrollY.current;
+      lastScrollY.current = y;
+      if (delta < -6) {
+        clearHideTimer();
+        setVisible(true);
+      } else if (delta > 8 && !hoveredRef.current && !focusedRef.current) {
+        clearHideTimer();
+        setVisible(false);
+      }
+    };
+
+    const onMouseMove = (event: MouseEvent) => {
+      if (event.clientY <= 44) {
+        clearHideTimer();
+        setVisible(true);
+      } else if (event.clientY > 84 && !hoveredRef.current && !focusedRef.current) {
+        scheduleHide(550);
+      }
+    };
+
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('mousemove', onMouseMove, { passive: true });
+    return () => {
+      clearHideTimer();
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('mousemove', onMouseMove);
+    };
+  }, []);
+
+  return <header
+    className={`site-header is-auto-hide${visible ? '' : ' is-hidden'}`}
+    onMouseEnter={() => {
+      hoveredRef.current = true;
+      if (hideTimerRef.current !== null) {
+        window.clearTimeout(hideTimerRef.current);
+        hideTimerRef.current = null;
+      }
+      setVisible(true);
+    }}
+    onMouseLeave={() => {
+      hoveredRef.current = false;
+      if (!focusedRef.current) {
+        hideTimerRef.current = window.setTimeout(() => {
+          if (!hoveredRef.current && !focusedRef.current) setVisible(false);
+        }, 550);
+      }
+    }}
+    onFocus={() => {
+      focusedRef.current = true;
+      setVisible(true);
+    }}
+    onBlur={event => {
+      if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+        focusedRef.current = false;
+        if (!hoveredRef.current) {
+          hideTimerRef.current = window.setTimeout(() => {
+            if (!hoveredRef.current && !focusedRef.current) setVisible(false);
+          }, 550);
+        }
+      }
+    }}
+  >
     <div className="header-inner"><Brand /><nav aria-label="主要导航">
       <a href="#/" aria-current={active === 'home' ? 'page' : undefined}>学习首页</a>
       <a href="#/courses" aria-current={active === 'courses' ? 'page' : undefined}>自定义课程</a>

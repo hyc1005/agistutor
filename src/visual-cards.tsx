@@ -275,31 +275,164 @@ const cardsByCourse: Record<string, VisualCard[]> = {
   remote: [
     {
       title: '为什么健康植物在近红外最亮？',
-      body: '叶绿素吸收红光做光合作用，叶片细胞结构却把近红外光猛烈反射回去——卫星靠这道陡坡认出植被。',
+      body: '在 400–1000 nm 波谱里，健康植被在红光（B3）被叶绿素强烈吸收，跨过 700 nm「红边」后在近红外形成明显高反射平台；而水体在近红外几乎全吸收，裸土则平缓上升。',
+      viewBox: '0 0 640 360',
       svg: <>
-        <path d="M26 90H202M26 90V16" stroke="#7c8f83" strokeWidth="1.5" />
-        <text x="30" y="24" fontSize="9.5" fill="#516158">反射率 ↑</text>
-        <rect x="114" y="18" width="46" height="72" fill="#b3412e" opacity="0.11" />
-        <path d="M36 74Q62 60 82 76Q108 82 128 28Q156 24 190 38" fill="none" stroke="#1f7a4c" strokeWidth="3" strokeLinecap="round" />
-        <circle cx="136" cy="27" r="3.5" fill="#b3412e" />
-        <text x="150" y="24" fontSize="9.5" fontWeight="700" fill="#8f3020">叶片强反射</text>
-        <text x="64" y="104" textAnchor="middle" fontSize="10" fill="#516158">可见光（蓝·绿·红）</text>
-        <text x="137" y="104" textAnchor="middle" fontSize="10" fontWeight="700" fill="#8f3020">近红外波段</text>
+        {/* Subtle band columns: B1 Blue, B2 Green, B3 Red, B4 NIR */}
+        <rect x="92" y="42" width="66" height="238" fill="#3b82f6" opacity="0.11" />
+        <rect x="166" y="42" width="68" height="238" fill="#22c55e" opacity="0.11" />
+        <rect x="254" y="42" width="58" height="238" fill="#ef4444" opacity="0.12" />
+        <rect x="378" y="42" width="136" height="238" fill="#f97316" opacity="0.14" />
+
+        {/* Horizontal reflectance gridlines (0% - 60%) */}
+        {[
+          [280, '0%'],
+          [206, '20%'],
+          [132, '40%'],
+          [58, '60%'],
+        ].map(([y, lbl]) => (
+          <g key={String(lbl)}>
+            <line x1="72" y1={Number(y)} x2="592" y2={Number(y)} className="remote-svg-grid" strokeWidth="1" strokeDasharray={lbl === '0%' ? undefined : '4 4'} />
+            <text x="62" y={Number(y) + 4} textAnchor="end" fontFamily="var(--mono)" fontSize="12" className="remote-svg-muted">{lbl}</text>
+          </g>
+        ))}
+
+        {/* Axes */}
+        <path d="M72 42 V280 H592" fill="none" className="remote-svg-axis" strokeWidth="1.6" />
+        <text x="72" y="28" fontSize="13" fontWeight="700" className="remote-svg-ink">反射率 (%)</text>
+        <text x="592" y="328" textAnchor="end" fontSize="12.5" className="remote-svg-muted">波长 λ (nm)</text>
+
+        {/* Wavelength ticks */}
+        {[
+          [72, '400'],
+          [158, '500'],
+          [244, '600'],
+          [330, '700'],
+          [416, '800'],
+          [502, '900'],
+          [588, '1000'],
+        ].map(([x, nm]) => (
+          <g key={String(nm)}>
+            <line x1={Number(x)} y1="280" x2={Number(x)} y2="286" className="remote-svg-axis" strokeWidth="1.4" />
+            <text x={Number(x)} y="302" textAnchor="middle" fontFamily="var(--mono)" fontSize="12" className="remote-svg-muted">{nm}</text>
+          </g>
+        ))}
+
+        {/* Band labels at top of shaded columns */}
+        <text x="125" y="58" textAnchor="middle" fontSize="12" fontWeight="700" fill="#2563eb">B1 蓝</text>
+        <text x="200" y="58" textAnchor="middle" fontSize="12" fontWeight="700" fill="#16a34a">B2 绿</text>
+        <text x="283" y="58" textAnchor="middle" fontSize="12" fontWeight="700" fill="#dc2626">B3 红</text>
+        <text x="446" y="58" textAnchor="middle" fontSize="12.5" fontWeight="700" fill="#c2410c">B4 近红外 (NIR)</text>
+
+        {/* Red Edge vertical guide at 700 nm */}
+        <line x1="330" y1="68" x2="330" y2="280" stroke="#c2410c" strokeWidth="1.3" strokeDasharray="4 4" opacity="0.7" />
+        <text x="336" y="182" fontSize="12" fontWeight="700" fill="#c2410c">红边陡升 →</text>
+
+        {/* Curve 1: Clear Water (blue) */}
+        <path d="M72 256 C125 248, 175 242, 225 258 C270 268, 320 274, 410 276 L588 278"
+          fill="none" stroke="#2563eb" strokeWidth="2.6" strokeLinecap="round" />
+
+        {/* Curve 2: Bare Soil (amber-brown) */}
+        <path d="M72 246 C150 232, 240 212, 330 194 C420 176, 510 162, 588 154"
+          fill="none" stroke="#b45309" strokeWidth="2.6" strokeDasharray="7 4" strokeLinecap="round" />
+
+        {/* Curve 3: Healthy Vegetation (deep emerald) */}
+        <path d="M72 260 C118 258, 162 224, 198 222 C232 220, 260 262, 294 260 C322 258, 344 102, 386 92 C442 82, 514 88, 588 100"
+          fill="none" stroke="#0f766e" strokeWidth="3.6" strokeLinecap="round" />
+
+        {/* Key physical callout points on Vegetation curve */}
+        <circle cx="288" cy="259" r="4.5" fill="#dc2626" stroke="#fff" strokeWidth="1.5" />
+        <text x="288" y="246" textAnchor="middle" fontSize="11.5" fontWeight="700" fill="#dc2626">叶绿素吸收谷</text>
+
+        <circle cx="446" cy="86" r="5" fill="#0f766e" stroke="#fff" strokeWidth="1.6" />
+        <text x="446" y="76" textAnchor="middle" fontSize="12" fontWeight="700" fill="#0f766e">近红外高反射平台</text>
+
+        {/* Clean legend in bottom-left / right */}
+        <g transform="translate(88 320)">
+          <line x1="0" y1="6" x2="22" y2="6" stroke="#0f766e" strokeWidth="3.5" strokeLinecap="round" />
+          <text x="28" y="10" fontSize="12.5" fontWeight="600" className="remote-svg-ink">健康植被</text>
+          <line x1="108" y1="6" x2="130" y2="6" stroke="#b45309" strokeWidth="2.6" strokeDasharray="6 3" strokeLinecap="round" />
+          <text x="136" y="10" fontSize="12.5" fontWeight="600" className="remote-svg-ink">裸土</text>
+          <line x1="190" y1="6" x2="212" y2="6" stroke="#2563eb" strokeWidth="2.6" strokeLinecap="round" />
+          <text x="218" y="10" fontSize="12.5" fontWeight="600" className="remote-svg-ink">水体</text>
+        </g>
       </>,
     },
     {
-      title: '30 米分辨率 vs 1 米分辨率',
-      body: '30 米一格适合看整片农田和森林；想数清校园里单棵树和汽车，得换更高分辨率影像。',
+      title: '同坐标对照：30 米粗像元 vs 1 米细像元',
+      body: '左侧 60 m × 60 m 地面在 30 m 分辨率下只剩 4 个混合色块；将左上角同一块 30 m × 30 m 像元按 1 m 展开后，树冠、步道与建筑边角立刻清晰可辨。',
+      viewBox: '0 0 640 360',
       svg: <>
-        <rect x="24" y="22" width="70" height="70" fill="#7aa38c" stroke="#fff" strokeWidth="2" />
-        <path d="M59 22V92M24 57H94" stroke="#fff" strokeWidth="2" />
-        <text x="59" y="106" textAnchor="middle" fontSize="11" fill="#46594f">粗像元（30 m）</text>
-        <g transform="translate(124 22)">
-          <rect width="70" height="70" fill="#e7f0e9" stroke="#7aa38c" />
-          {[14, 28, 42, 56].map(p => <g key={p}><line x1={p} y1="0" x2={p} y2="70" stroke="#c3d4c7" /><line x1="0" y1={p} x2="70" y2={p} stroke="#c3d4c7" /></g>)}
-          <circle cx="35" cy="35" r="11" fill="#1f7a4c" />
+        {/* Titles */}
+        <text x="148" y="34" textAnchor="middle" fontSize="14.5" fontWeight="700" className="remote-svg-ink">30 m 粗像元（同一 60×60 m 地面）</text>
+        <text x="478" y="34" textAnchor="middle" fontSize="14.5" fontWeight="700" className="remote-svg-ink">1 m 细像元（展开左上 30×30 m）</text>
+
+        {/* Left 60m x 60m coordinate frame (2x2 coarse pixels, each 100x100 SVG units = 30m) */}
+        <g transform="translate(48 62)">
+          {/* 4 mixed average pixels */}
+          <rect x="0" y="0" width="100" height="100" fill="#7fa38f" />
+          <rect x="100" y="0" width="100" height="100" fill="#92ab94" />
+          <rect x="0" y="100" width="100" height="100" fill="#a8b49f" />
+          <rect x="100" y="100" width="100" height="100" fill="#779b88" />
+          {/* Coarse pixel grid lines */}
+          <path d="M100 0 V200 M0 100 H200" stroke="#ffffff" strokeWidth="2.5" opacity="0.85" />
+          <rect x="0" y="0" width="200" height="200" fill="none" className="remote-svg-axis" strokeWidth="1.6" />
+          {/* Highlighted top-left 30m pixel being expanded */}
+          <rect x="1.5" y="1.5" width="97" height="97" fill="none" stroke="#ea580c" strokeWidth="3" />
+          <text x="50" y="47" textAnchor="middle" fontSize="13" fontWeight="700" fill="#ffffff">1 个像元</text>
+          <text x="50" y="65" textAnchor="middle" fontFamily="var(--mono)" fontSize="11.5" fontWeight="600" fill="#fef3c7">30 m × 30 m</text>
+          {/* Coordinate scale ticks */}
+          <text x="0" y="220" textAnchor="middle" fontFamily="var(--mono)" fontSize="12" className="remote-svg-muted">0 m</text>
+          <text x="100" y="220" textAnchor="middle" fontFamily="var(--mono)" fontSize="12" className="remote-svg-muted">30 m</text>
+          <text x="200" y="220" textAnchor="middle" fontFamily="var(--mono)" fontSize="12" className="remote-svg-muted">60 m</text>
+          <text x="-8" y="5" textAnchor="end" fontFamily="var(--mono)" fontSize="11.5" className="remote-svg-muted">0</text>
+          <text x="-8" y="104" textAnchor="end" fontFamily="var(--mono)" fontSize="11.5" className="remote-svg-muted">30</text>
+          <text x="-8" y="202" textAnchor="end" fontFamily="var(--mono)" fontSize="11.5" className="remote-svg-muted">60</text>
         </g>
-        <text x="159" y="106" textAnchor="middle" fontSize="11" fill="#46594f">细像元（1 m）</text>
+
+        {/* Dashed projection zoom cone connecting top-left 30m pixel -> Right 1m detail box */}
+        <polygon points="148,62 374,62 374,262 148,162" fill="#ea580c" fillOpacity="0.08" />
+        <line x1="148" y1="62" x2="374" y2="62" stroke="#ea580c" strokeWidth="1.6" strokeDasharray="5 4" />
+        <line x1="148" y1="162" x2="374" y2="262" stroke="#ea580c" strokeWidth="1.6" strokeDasharray="5 4" />
+        <rect x="260" y="148" width="96" height="26" rx="13" className="remote-svg-pill" stroke="#ea580c" strokeWidth="1.4" />
+        <text x="308" y="165" textAnchor="middle" fontSize="12" fontWeight="700" fill="#ea580c">同坐标展开 ▸</text>
+
+        {/* Right expanded 30m x 30m box at 1m resolution (same 0-30m X/Y coordinates!) */}
+        <g transform="translate(374 62)">
+          {/* Lawn base */}
+          <rect x="0" y="0" width="200" height="200" fill="#d9eadc" />
+          {/* Curved footpath across the 30m patch */}
+          <path d="M0 144 Q92 132 136 74 T200 28" fill="none" stroke="#e2d9c8" strokeWidth="22" strokeLinecap="round" />
+          <path d="M0 144 Q92 132 136 74 T200 28" fill="none" stroke="#b5a892" strokeWidth="1.2" strokeDasharray="4 4" />
+          {/* Building roof corner in top-left */}
+          <rect x="10" y="10" width="66" height="48" rx="3" fill="#c87b48" stroke="#8f4f24" strokeWidth="1.4" />
+          {/* Individual tree canopies */}
+          <circle cx="54" cy="100" r="19" fill="#2d7a57" />
+          <circle cx="136" cy="148" r="24" fill="#1f6346" />
+          <circle cx="164" cy="116" r="15" fill="#3a8c67" />
+          <circle cx="102" cy="40" r="14" fill="#2d7a57" />
+          {/* Fine 1m pixel mesh (represented as crisp 10x10 visual grid = 3m/1m fine cadence) */}
+          {Array.from({ length: 9 }, (_, i) => (i + 1) * 20).map(p => (
+            <g key={p} stroke="#0f172a" strokeOpacity="0.14" strokeWidth="0.8">
+              <line x1={p} y1="0" x2={p} y2="200" />
+              <line x1="0" y1={p} x2="200" y2={p} />
+            </g>
+          ))}
+          <rect x="0" y="0" width="200" height="200" fill="none" stroke="#ea580c" strokeWidth="2.4" />
+          {/* Clear feature callouts */}
+          <text x="43" y="38" textAnchor="middle" fontSize="11.5" fontWeight="700" fill="#ffffff">建筑</text>
+          <text x="136" y="152" textAnchor="middle" fontSize="11.5" fontWeight="700" fill="#ffffff">树冠</text>
+          <text x="104" y="122" textAnchor="middle" fontSize="11.5" fontWeight="700" fill="#5c4c34">步道</text>
+          {/* Identical 0m - 30m coordinate ticks */}
+          <text x="0" y="220" textAnchor="middle" fontFamily="var(--mono)" fontSize="12" className="remote-svg-muted">0 m</text>
+          <text x="100" y="220" textAnchor="middle" fontFamily="var(--mono)" fontSize="12" className="remote-svg-muted">15 m</text>
+          <text x="200" y="220" textAnchor="middle" fontFamily="var(--mono)" fontSize="12" className="remote-svg-muted">30 m</text>
+        </g>
+
+        {/* Bottom concise takeaway */}
+        <text x="320" y="328" textAnchor="middle" fontSize="12.5" className="remote-svg-muted">
+          像元越粗，同一格内的建筑、树冠与步道越容易混合成一个均值色块（混合像元效应）
+        </text>
       </>,
     },
   ],

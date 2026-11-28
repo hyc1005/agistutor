@@ -7,12 +7,23 @@ import { checkQuerySelection, type QueryCheck } from './query-check';
 
 
 const PREFERENCES_KEY = 'agistutor:lab-preferences';
+const SITE_THEME_KEY = 'agistutor:theme';
 
 function savedPreferences(): { language: LabLanguage; dark: boolean } {
+  let language: LabLanguage = 'zh';
+  let labDark: boolean | null = null;
   try {
     const value = JSON.parse(localStorage.getItem(PREFERENCES_KEY) ?? 'null');
-    return { language: value?.language === 'en' ? 'en' : 'zh', dark: value?.dark === true };
-  } catch { return { language: 'zh', dark: false }; }
+    if (value?.language === 'en') language = 'en';
+    if (typeof value?.dark === 'boolean') labDark = value.dark;
+  } catch { /* fallback below */ }
+  try {
+    const siteTheme = document.documentElement.dataset.theme || localStorage.getItem(SITE_THEME_KEY);
+    if (siteTheme === 'dark' || siteTheme === 'light') {
+      return { language, dark: siteTheme === 'dark' };
+    }
+  } catch { /* fallback below */ }
+  return { language, dark: labDark === true };
 }
 
 function savedProject(key: string) {
@@ -187,8 +198,11 @@ export default function Lab({ campus, custom, step, onAdvance, onReview, active 
   }, [campus, custom?.initialProject, generation, projectKey, active, lesson]);
 
   useEffect(() => {
-    try { localStorage.setItem(PREFERENCES_KEY, JSON.stringify({ language, dark })); }
-    catch { /* Preferences still apply in this tab. */ }
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    try {
+      localStorage.setItem(PREFERENCES_KEY, JSON.stringify({ language, dark }));
+      localStorage.setItem(SITE_THEME_KEY, dark ? 'dark' : 'light');
+    } catch { /* Preferences still apply in this tab. */ }
   }, [language, dark]);
 
   useEffect(() => {

@@ -6,7 +6,17 @@ import { courseAction, courseById, practiceRoutes } from './curriculum';
 import { ProjectionComparison, useWorldMap } from './projection-map';
 import { VisualCards } from './visual-cards';
 
-const explanations: Record<string, { title: string; body: string }[]> = {
+type ExplanationItem = {
+  title: string;
+  body: string;
+  more?: {
+    summary: string;
+    paragraphs: string[];
+    table?: { headers: string[]; rows: string[][] };
+  };
+};
+
+const explanations: Record<string, ExplanationItem[]> = {
   survey: [
     { title: '坐标不是孤立的数字', body: '同一栋楼换套坐标系，经纬度或平面坐标就会变样。拿到一组数，先问清楚坐标系和单位。' },
     { title: '高程、高差和楼高', body: '高程是相对海平面（高程基准）有多高，高差是两点谁比谁高，楼高只是建筑自己从地基到屋顶的高度。' },
@@ -21,8 +31,37 @@ const explanations: Record<string, { title: string; body: string }[]> = {
   ],
   remote: [
     { title: '栅格就是像素拼成的地图', body: '遥感影像由一个个像元组成，30 米分辨率意味着每个格子覆盖地面 30×30 米，里面往往混着多种地物。' },
-    { title: 'Landsat 7 的四个常用波段', body: '波段 1、2、3 分别是蓝、绿、红可见光，波段 4 是人眼看不见的近红外——它对绿色植物特别敏感。' },
-    { title: '真彩色 vs 标准假彩色', body: '把 3/2/1 放进红绿蓝通道就是人眼看到的真彩色；把 4/3/2 塞进去，植被在红通道里最亮，整片农田就红了。' },
+    {
+      title: 'Landsat 7（ETM+）卫星与波段',
+      body: 'Landsat 7 是 NASA 与 USGS 联合运行的经典陆地观测卫星，本课使用其 30 米分辨率的蓝、绿、红与近红外 4 个核心波段。',
+      more: {
+        summary: '展开 Landsat 7 详细介绍与 4 个波段对照',
+        paragraphs: [
+          'Landsat 7 于 1999 年发射，搭载增强型专题制图仪（ETM+），在约 705 km 高的太阳同步轨道运行，每 16 天对全球同一地点重访一次。其免费开放的长期存档，是农业、生态与城市变化监测最常用的中等分辨率数据源之一。',
+          '为什么本课影像边缘会出现规则黑条？2003 年 5 月起，Landsat 7 的扫描行校正器（SLC）发生硬件故障（称为 SLC-off），导致影像两侧约 22% 区域缺少扫描数据。我们在判读地物时，需要把这类传感器缺失条带和真实地表区分开。',
+        ],
+        table: {
+          headers: ['波段', '光谱范围', '分辨率', '核心作用'],
+          rows: [
+            ['B1 蓝光', '0.45–0.52 μm', '30 m', '穿透浅水，辅助区分土壤与植被、针叶与阔叶'],
+            ['B2 绿光', '0.52–0.60 μm', '30 m', '对应健康叶片的绿光反射小峰，观察植被活力'],
+            ['B3 红光', '0.63–0.69 μm', '30 m', '叶绿素强吸收区，用来区分植被与裸土、道路'],
+            ['B4 近红外 (NIR)', '0.77–0.90 μm', '30 m', '健康植物强烈反射、水体强烈吸收，最适合识别植被与水岸边界'],
+          ],
+        },
+      },
+    },
+    {
+      title: '真彩色（3-2-1）vs 标准假彩色（4-3-2）',
+      body: '屏幕只有红、绿、蓝三个显示通道。把不同波段填进这三个通道，就能得到贴近人眼的真彩色，或突出植被的假彩色。',
+      more: {
+        summary: '展开波段组合与地物显色对照',
+        paragraphs: [
+          '真彩色（R=B3 红、G=B2 绿、B=B1 蓝）与人眼在飞机上看到的自然颜色一致，适合直观辨认道路、建筑与农田轮廓；但森林、农田与阴影在暗绿色区有时不易拉开差距。',
+          '标准假彩色（R=B4 近红外、G=B3 红、B=B2 绿）把人眼看不见的近红外放进红色通道：健康植被因为近红外反射极强而呈现鲜明红色，水体吸收近红外而呈深蓝或黑色，裸土与城镇建筑呈灰白或浅青色。',
+        ],
+      },
+    },
     { title: '看颜色，更要挑毛病', body: '云、阴影、季节和传感器故障都会改变画面。看到奇怪的黑条或异色块，先查数据有没有缺失。' },
   ],
   database: [
@@ -207,7 +246,26 @@ export default function CurriculumDetail({ id }: { id: string }) {
         <VisualCards id={id} />
         {explanations[id] && <details className="course-topics course-unit-details">
           <summary>更多概念速查</summary>
-          {explanations[id].map(section => <article key={section.title}><h3>{section.title}</h3><p>{section.body}</p></article>)}
+          {explanations[id].map(section => <article key={section.title}>
+            <h3>{section.title}</h3>
+            <p>{section.body}</p>
+            {section.more && <details className="concept-glossary-more">
+              <summary>{section.more.summary}</summary>
+              <div className="concept-glossary-body">
+                {section.more.paragraphs.map(text => <p key={text}>{text}</p>)}
+                {section.more.table && <table className="study-table concept-glossary-table">
+                  <thead>
+                    <tr>{section.more.table.headers.map(h => <th key={h} scope="col">{h}</th>)}</tr>
+                  </thead>
+                  <tbody>
+                    {section.more.table.rows.map(row => <tr key={row[0]}>
+                      {row.map((cell, idx) => idx === 0 ? <th key={cell} scope="row">{cell}</th> : <td key={cell}>{cell}</td>)}
+                    </tr>)}
+                  </tbody>
+                </table>}
+              </div>
+            </details>}
+          </article>)}
         </details>}
         {id === 'cartography' && <section className="map-examples"><h2>地图实例</h2><p>观察地图的目的、符号和图例，再比较不同地图的表达方式。</p><ul>
           <li><a href="https://wellcomecollection.org/works/dx4prdbj" target="_blank" rel="noreferrer">John Snow 霍乱分布图</a>

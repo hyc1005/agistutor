@@ -284,6 +284,8 @@ try {
   console.log('course detail open, planned and missing states passed');
 
   await page.goto(`${base}/#/`);
+  // Reveal auto-hiding top header by moving cursor to top edge, then click 课程范例.
+  await page.mouse.move(240, 12);
   await page.getByRole('link', { name: '课程范例' }).click();
   await expect(page).toHaveURL(/#\/examples$/);
   await expect(page.locator('nav a[aria-current="page"]')).toHaveText('课程范例');
@@ -470,6 +472,15 @@ try {
     await expect(mobile.locator('.page-desktop-hint')).toHaveCount(0);
 
     await mobile.goto(`${base}/#/`);
+    await mobile.evaluate(() => {
+      window.scrollTo(0, 900);
+      window.dispatchEvent(new Event('scroll'));
+    });
+    await mobile.waitForTimeout(80);
+    await mobile.evaluate(() => {
+      window.scrollTo(0, 620);
+      window.dispatchEvent(new Event('scroll'));
+    });
     await mobile.getByRole('link', { name: '课程范例' }).click();
     await expect(mobile.locator('nav a[aria-current="page"]')).toHaveText('课程范例');
     await expect(mobile.locator('.example-body h2')).toHaveText('山海寻踪 / MythMap');
