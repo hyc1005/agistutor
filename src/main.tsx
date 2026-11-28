@@ -96,13 +96,47 @@ function Brand() {
   </a>;
 }
 
+const THEME_KEY = 'agistutor:theme';
+
+function useTheme() {
+  const [dark, setDark] = useState<boolean>(() => {
+    try { return localStorage.getItem(THEME_KEY) === 'dark'; }
+    catch { return false; }
+  });
+  useEffect(() => {
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    try { localStorage.setItem(THEME_KEY, dark ? 'dark' : 'light'); }
+    catch { /* Ignore storage quota/privacy mode errors */ }
+  }, [dark]);
+  return [dark, () => setDark(v => !v)] as const;
+}
+
 function Header({ active }: { active: 'home' | 'courses' | 'examples' }) {
+  const [dark, toggleTheme] = useTheme();
   return <header className="site-header">
     <div className="header-inner"><Brand /><nav aria-label="主要导航">
       <a href="#/" aria-current={active === 'home' ? 'page' : undefined}>学习首页</a>
       <a href="#/courses" aria-current={active === 'courses' ? 'page' : undefined}>自定义课程</a>
       <a href="#/examples" aria-current={active === 'examples' ? 'page' : undefined}>课程范例</a>
-    </nav><span className="header-label">GIS 互动导学</span></div>
+    </nav>
+    <button
+      type="button"
+      className="button compact theme-toggle"
+      aria-label={dark ? '切换至日间模式' : '切换至夜间模式'}
+      aria-pressed={dark}
+      onClick={toggleTheme}
+    >
+      {dark ? (
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+        </svg>
+      ) : (
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+        </svg>
+      )}
+    </button>
+    </div>
   </header>;
 }
 

@@ -85,7 +85,7 @@ export default function CustomCourses({ header }: { header: ReactNode }) {
   </>;
 
   return <>{header}<main className="layout lesson course-library">
-    <div className="lesson-heading"><h1>自定义课程</h1><p>导入数据、编排讲解与实操，保存在当前浏览器里。</p></div>
+    <div className="lesson-heading"><h1>自定义课程</h1><p>编排本地 GeoJSON 课程，保存在当前浏览器。</p></div>
 
     <div className="library-actions">
       <button type="button" className="button primary" onClick={() => startEditor()}>创建课程</button>
@@ -102,14 +102,13 @@ export default function CustomCourses({ header }: { header: ReactNode }) {
         if (file) void readConfig(file, true);
         event.currentTarget.value = '';
       }} /></label>
-      <span className="small-note">数据用 WGS84 GeoJSON，配置与数据合计不超过 2 MiB。</span>
     </div>
     {notice && <p role="status">{notice}</p>}
     {error && <p className="feedback" role="alert">{error}</p>}
 
     <section aria-label="已保存的课程" className="library-list">
       <h2 className="panel-title">已保存的课程（{courses.length}）</h2>
-      {!courses.length && <p className="small-note">还没有课程。点击「创建课程」开始。</p>}
+      {!courses.length && <p className="detail-plain">暂无已保存课程。</p>}
       {courses.map((course) => <div key={course.id} className="course-row">
         <a className="course-row-link" href={`#/course/${course.id}`}
           onClick={() => { if (!course.scenes.length) requestLabFullscreen(); }}>
@@ -123,6 +122,5 @@ export default function CustomCourses({ header }: { header: ReactNode }) {
         </div>
       </div>)}
     </section>
-    <p className="small-note">课程保存在浏览器本地；换浏览器或清理站点数据后需要重新导入。「复制并编辑」会打开四步编辑器，保存后创建新课程，原课程及其进度不变。</p>
   </main></>;
 }

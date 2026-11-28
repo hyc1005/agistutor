@@ -226,7 +226,7 @@ export function NetworkStage({ step }: { step: number }) {
 
       <div className="stage-dock">
         <label className="stage-check"><input type="checkbox" checked={closed} onChange={event => setClosed(event.target.checked)} /> 施工封闭北侧步道</label>
-        <span className="stage-hint">也可直接点击图上北侧校园步道切换通断 · 底图 © OpenStreetMap</span>
+        <span className="stage-hint">底图 © OpenStreetMap</span>
       </div>
     </div>
   </section>;

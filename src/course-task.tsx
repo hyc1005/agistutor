@@ -263,7 +263,7 @@ function GnssMapStage({ mode }: { mode: number }) {
   </>;
 }
 
-function TaskVisual({ id, step }: { id: string; step: number }) {
+function TaskVisual({ id, step, onStepChange }: { id: string; step: number; onStepChange?: (next: number) => void }) {
   const [mode, setMode] = useObservationChoice(step, id === 'gnss' ? step : Number(step === 3));
   const [lighting, setLighting] = useObservationChoice(step, step >= 1);
   const [priority, setPriority] = useObservationChoice(step, step >= 2);
@@ -310,13 +310,13 @@ function TaskVisual({ id, step }: { id: string; step: number }) {
     ring.style.opacity = '0';
   }, [id, lighting, priority, mode]);
   if (id === 'remote') return <RemoteTask step={step} />;
-  if (id === 'survey') return <SurveyStage step={step} />;
+  if (id === 'survey') return <SurveyStage step={step} onStepChange={onStepChange} />;
   if (id === 'gnss') return <div className="visual-stage">
     <div className="stage-header">
-      <span className="stage-kicker">卫星测距交会 · 光速 × 传播时间 → 等距圆一步步锁定位置</span>
+      <span className="stage-kicker">卫星测距交会</span>
       <div className="study-controls stage-pills" role="group" aria-label="切换观察条件">
         {['1 颗星 · 卫星 A', '2 颗星 · A + B', '3 颗星 · 加入 C'].map((label, i) =>
-          <button key={label} type="button" className="button compact" aria-pressed={mode === i} onClick={() => setMode(i)}>{label}</button>)}
+          <button key={label} type="button" className="button compact" aria-pressed={mode === i} onClick={() => { setMode(i); onStepChange?.(i); }}>{label}</button>)}
       </div>
     </div>
     <GnssMapStage mode={mode} />
@@ -509,11 +509,11 @@ function ProjectReview({ step }: { step: number }) {
   </>;
 }
 
-export function CourseTask({ id, practice }: { id: string; practice?: string }) {
+export function CourseTask({ id, practice, goals }: { id: string; practice?: string; goals?: string[] }) {
   const lesson = conceptLessons[id];
   if (!lesson) return null;
   return <article>
-    <ConceptGuide question={lesson.question} steps={lesson.steps} practice={practice}>{step => <TaskVisual id={id} step={step} />}</ConceptGuide>
+    <ConceptGuide question={lesson.question} steps={lesson.steps} practice={practice} goals={goals}>{(step, setStep) => <TaskVisual id={id} step={step} onStepChange={setStep} />}</ConceptGuide>
     {id === 'web3d' && <section className="network-lesson">
       <ConceptGuide question="从 Walker Hall 急跑到 AED，走哪条校园路最快？" steps={networkSteps}>{step => <NetworkStage step={step} />}</ConceptGuide>
     </section>}

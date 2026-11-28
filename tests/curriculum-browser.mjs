@@ -152,10 +152,17 @@ try {
   await page.getByRole('button', {name:'查看概念演示'}).click();
   await expect(page.locator('#course-task')).toBeFocused();
   await expect(page.getByText(/独立练习/)).toHaveCount(0);
+  // First verify tilted rod produces realistic oversized reading (1.500 / cos(12°) = 1.534 m)
+  await page.getByRole('button', { name: /切到小人 B · 开镜瞄准/ }).click();
+  await page.getByRole('button', { name: '自动对准标尺' }).click();
+  await page.getByRole('button', { name: /记录后视 \(A 点\) \(1\.534 m\)/ }).click();
+  await expect(page.locator('.survey-fieldbook')).toContainText('1.534');
+  // Reset, level vertically, and verify clean 1.500 / 101.500
+  await page.getByRole('button', { name: /重新实操/ }).click();
   await page.getByRole('button', { name: '一键扶垂直' }).click();
   await page.getByRole('button', { name: /切到小人 B · 开镜瞄准/ }).click();
   await page.getByRole('button', { name: '自动对准标尺' }).click();
-  await page.getByRole('button', { name: /记录后视 \(A 点\)/ }).click();
+  await page.getByRole('button', { name: /记录后视 \(A 点\) \(1\.500 m\)/ }).click();
   await expect(page.locator('.survey-fieldbook')).toContainText('1.500');
   await expect(page.locator('.survey-fieldbook')).toContainText('101.500');
   const surveyCardImg = page.locator('.visual-card-img').first();
@@ -297,6 +304,15 @@ try {
   await page.goto(`${base}/#/lab/building-area`);
   await expect(page.locator('.lab-desktop-hint')).toBeHidden();
   await expect(page.locator('.task-card h1')).toHaveText('按属性查询两栋建筑', { timeout: 120000 });
+  const headerBox = await page.locator('.task-header.is-draggable').boundingBox();
+  const cardBefore = await page.locator('.task-card').boundingBox();
+  await page.mouse.move(headerBox.x + 40, headerBox.y + 12);
+  await page.mouse.down();
+  await page.mouse.move(headerBox.x + 120, headerBox.y - 50, { steps: 6 });
+  await page.mouse.up();
+  const cardAfter = await page.locator('.task-card').boundingBox();
+  expect(cardAfter.x).toBeGreaterThan(cardBefore.x + 40);
+  expect(cardAfter.y).toBeLessThan(cardBefore.y - 25);
   await page.goto(`${base}/#/courses`);
   await expect(page.locator('.lesson-heading h1')).toHaveText('自定义课程');
   console.log('legacy lesson, lab and custom course routes preserved');

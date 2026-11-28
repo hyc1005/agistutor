@@ -65,20 +65,19 @@ function MapIllustration() {
 export default function ExamplesPage() {
   return <main className="layout examples-page">
     <header className="examples-head">
-      <span className="eyebrow">课程范例 · 外部 GIS 应用</span>
       <h1>把 GIS 用起来的项目</h1>
-      <p>这里收录外部 GIS 应用，作为课程之外的参考：看看别人怎样把数据、地图和一段叙事组织在一起。它们不由 AGISTutor 制作，也不能直接导入为课程。</p>
+      <p>收录外部 GIS 应用作为延伸参考。</p>
     </header>
 
     <ul className="example-list">
       {EXAMPLES.map((project) => <li key={project.id} className="example-card">
         <MapIllustration />
         <div className="example-body">
-          <div className="example-meta"><span className="status-chip">GIS 应用范例</span>{project.tags.map((tag) => <span key={tag} className="example-tag">{tag}</span>)}</div>
+          <div className="example-meta">{project.tags.map((tag) => <span key={tag} className="example-tag">{tag}</span>)}</div>
           <h2>{project.title}</h2>
           <p className="example-subtitle">{project.subtitle}</p>
           <p>{project.description}</p>
-          <p className="example-observation"><strong>打开后观察</strong> · 先从《山海经》中的一个地点入手，看看它怎样与地图上的标记对应。再比较从文本与地图出发，分别能找到什么。</p><p className="example-disclaimer">外部项目：不由 AGISTutor 制作，也不作为 AGISTutor 课程使用。</p>
+          <p className="example-disclaimer">外部参考项目 · 不由 AGISTutor 制作</p>
           <a className="button" href={project.href} target="_blank" rel="noopener noreferrer">查看 GitHub 仓库 ↗</a>
         </div>
       </li>)}

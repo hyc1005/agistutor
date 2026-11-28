@@ -13,11 +13,39 @@ type SurveyPhase =
   | 'done';
 
 type FieldReadings = {
-  bs1: number | null; // 1.500
-  fs1: number | null; // 1.000
-  bs2: number | null; // 1.200
-  fs2: number | null; // 1.700
+  bs1: number | null; // ideal 1.500
+  fs1: number | null; // ideal 1.000
+  bs2: number | null; // ideal 1.200
+  fs2: number | null; // ideal 1.700
 };
+
+type FieldTilts = {
+  bs1: number;
+  fs1: number;
+  bs2: number;
+  fs2: number;
+};
+
+type FieldBlurs = {
+  bs1: number;
+  fs1: number;
+  bs2: number;
+  fs2: number;
+};
+
+/** Focus blur linear error percentage n%: sharp (<=0.4) => 0%, max blur (4.0) => +2.5%. */
+function blurErrorPct(focusBlur: number): number {
+  if (focusBlur <= 0.4) return 0;
+  return ((focusBlur - 0.4) / 3.6) * 2.5;
+}
+
+/** Real geometric staff-tilt & focus-blur reading: s = (r0 / cos θ) * (1 + n%). */
+function measuredStaffReading(trueMetres: number, tiltDeg: number, focusBlur: number): number {
+  const rad = (tiltDeg * Math.PI) / 180;
+  const geom = trueMetres / Math.cos(rad);
+  const factor = 1 + blurErrorPct(focusBlur) / 100;
+  return Number((geom * factor).toFixed(3));
+}
 
 // Exact ground coordinates aligned to public/data/survey-backdrop.jpg in 640x360 space
 // 1.000 m elevation = 92 px vertically (A=100.0m -> y=264, TP=100.5m -> y=218, B=100.0m -> y=264)
@@ -194,12 +222,14 @@ function HandwrittenCell({
   );
 }
 
-export function SurveyStage({ step }: { step: number }) {
+export function SurveyStage({ step, onStepChange }: { step: number; onStepChange?: (next: number) => void }) {
   const [phase, setPhase] = useState<SurveyPhase>('s1-place-a');
   const [rodTilt, setRodTilt] = useState<number>(12);
   const [scopeYaw, setScopeYaw] = useState<number>(-14);
   const [focusBlur, setFocusBlur] = useState<number>(3.0);
   const [readings, setReadings] = useState<FieldReadings>({ bs1: null, fs1: null, bs2: null, fs2: null });
+  const [tilts, setTilts] = useState<FieldTilts>({ bs1: 0, fs1: 0, bs2: 0, fs2: 0 });
+  const [blurs, setBlurs] = useState<FieldBlurs>({ bs1: 0, fs1: 0, bs2: 0, fs2: 0 });
   const [moveProgress, setMoveProgress] = useState<number>(0);
   const [backdropReady, setBackdropReady] = useState<boolean>(false);
 
@@ -208,6 +238,15 @@ export function SurveyStage({ step }: { step: number }) {
   const backdropRef = useRef<HTMLImageElement | null>(null);
   const dragging = useRef(false);
   const lastX = useRef(0);
+  const skipExternalStepSync = useRef(false);
+  const prevStepRef = useRef(step);
+
+  const syncGuideStep = (nextStep: number) => {
+    if (!onStepChange || nextStep === prevStepRef.current) return;
+    skipExternalStepSync.current = true;
+    prevStepRef.current = nextStep;
+    onStepChange(nextStep);
+  };
 
   // Preload hand-painted watercolor backdrop
   useEffect(() => {
@@ -219,31 +258,41 @@ export function SurveyStage({ step }: { step: number }) {
     };
   }, []);
 
-  // Sync smoothly if user jumps steps from the left ConceptGuide
+  // Sync smoothly if user clicks step timeline or Prev/Next in ConceptGuide
   useEffect(() => {
+    const prev = prevStepRef.current;
+    prevStepRef.current = step;
+    if (skipExternalStepSync.current) {
+      skipExternalStepSync.current = false;
+      return;
+    }
     if (step === 0) {
       setPhase('s1-place-a');
       setRodTilt(12);
       setReadings({ bs1: null, fs1: null, bs2: null, fs2: null });
+      setTilts({ bs1: 0, fs1: 0, bs2: 0, fs2: 0 });
+      setBlurs({ bs1: 0, fs1: 0, bs2: 0, fs2: 0 });
       setMoveProgress(0);
     } else if (step === 1) {
       setPhase('s1-scope-a');
-      setRodTilt(0);
+      if (prev !== 0) setRodTilt(0);
       setScopeYaw(-14);
       setFocusBlur(3.0);
       setReadings({ bs1: null, fs1: null, bs2: null, fs2: null });
+      setTilts({ bs1: 0, fs1: 0, bs2: 0, fs2: 0 });
+      setBlurs({ bs1: 0, fs1: 0, bs2: 0, fs2: 0 });
       setMoveProgress(0);
     } else if (step === 2) {
       setPhase('s1-scope-tp');
       setRodTilt(0);
       setScopeYaw(14);
       setFocusBlur(2.8);
-      setReadings({ bs1: 1.5, fs1: null, bs2: null, fs2: null });
+      setReadings(r => ({ bs1: r.bs1 ?? 1.5, fs1: null, bs2: null, fs2: null }));
       setMoveProgress(0);
     } else if (step === 3) {
       setPhase('moving');
       setRodTilt(0);
-      setReadings({ bs1: 1.5, fs1: 1.0, bs2: null, fs2: null });
+      setReadings(r => ({ bs1: r.bs1 ?? 1.5, fs1: r.fs1 ?? 1.0, bs2: null, fs2: null }));
       setMoveProgress(0);
     }
   }, [step]);
@@ -369,27 +418,37 @@ export function SurveyStage({ step }: { step: number }) {
         ctx.arc(cx, cy, scopeR, 0, Math.PI * 2);
         ctx.stroke();
 
-        // Right-side lock-on telemetry box
-        const aimed = Math.abs(diffYaw) < 2.2;
+        // Right-side lock-on telemetry box: recordable whenever rod is inside the circular lens (|diffYaw| <= 9.5 deg)
+        const inView = Math.abs(diffYaw) <= 9.5;
         const sharp = focusBlur <= 0.4;
+        const isTilted = Math.abs(rodTilt) > 1;
+        const nPct = blurErrorPct(focusBlur);
+        const liveReading = measuredStaffReading(scopeConfig.reading, rodTilt, focusBlur);
+        const hasBias = isTilted || !sharp;
         ctx.save();
-        ctx.fillStyle = aimed && sharp ? '#eaf5ee' : 'rgba(255,255,255,0.12)';
-        ctx.strokeStyle = aimed && sharp ? '#8fc0a2' : 'rgba(255,255,255,0.28)';
+        ctx.fillStyle = inView ? (hasBias ? '#fff5eb' : '#eaf5ee') : 'rgba(255,255,255,0.12)';
+        ctx.strokeStyle = inView ? (hasBias ? '#df9d66' : '#8fc0a2') : 'rgba(255,255,255,0.28)';
         ctx.lineWidth = 1.3;
         ctx.beginPath();
-        ctx.roundRect(w - 172, 16, 156, 66, 11);
+        ctx.roundRect(w - 196, 16, 180, 68, 11);
         ctx.fill();
         ctx.stroke();
-        ctx.font = '700 12px -apple-system, BlinkMacSystemFont, sans-serif';
-        ctx.fillStyle = aimed && sharp ? '#1f5c45' : '#d6e3da';
+        ctx.font = '700 11.5px -apple-system, BlinkMacSystemFont, sans-serif';
+        ctx.fillStyle = inView ? (hasBias ? '#9a4a12' : '#1f5c45') : '#d6e3da';
         ctx.textAlign = 'center';
-        ctx.fillText(
-          aimed ? (sharp ? '✓ 中丝套中标尺' : '已套中 · 请调焦清晰') : (diffYaw > 0 ? '← 向左拖动找尺' : '向右拖动找尺 →'),
-          w - 94, 40,
-        );
+        const statusMsg = !inView
+          ? (diffYaw > 0 ? '← 向左拖动将尺移入视野' : '向右拖动将尺移入视野 →')
+          : !sharp && isTilted
+            ? `尺歪+模糊 (+${nPct.toFixed(1)}%) 可记录`
+            : !sharp
+              ? `视野内 · 模糊 (+${nPct.toFixed(1)}%)`
+              : isTilted
+                ? `视野内 · 尺歪 ${rodTilt > 0 ? '+' : ''}${rodTilt}°`
+                : '✓ 清晰套中标尺';
+        ctx.fillText(statusMsg, w - 106, 39);
         ctx.font = '800 17px ui-monospace, Consolas, monospace';
-        ctx.fillStyle = aimed && sharp ? '#1f5c45' : '#9bb0a3';
-        ctx.fillText(aimed && sharp ? `${scopeConfig.reading.toFixed(3)} m` : '--- m', w - 94, 66);
+        ctx.fillStyle = inView ? (hasBias ? '#b3412e' : '#1f5c45') : '#9bb0a3';
+        ctx.fillText(inView ? `${liveReading.toFixed(3)} m` : '--- m', w - 106, 66);
         ctx.restore();
         return;
       }
@@ -420,8 +479,10 @@ export function SurveyStage({ step }: { step: number }) {
         ctx.restore();
       };
 
-      const tpElev = readings.bs1 !== null && readings.fs1 !== null ? '100.500 m ✓' : '待测';
-      const bElev = readings.bs2 !== null && readings.fs2 !== null ? '100.000 m ✓' : '待测';
+      const tpVal = readings.bs1 !== null && readings.fs1 !== null ? (100 + readings.bs1 - readings.fs1) : null;
+      const bVal = tpVal !== null && readings.bs2 !== null && readings.fs2 !== null ? (tpVal + readings.bs2 - readings.fs2) : null;
+      const tpElev = tpVal !== null ? `${tpVal.toFixed(3)} m` : '待测';
+      const bElev = bVal !== null ? `${bVal.toFixed(3)} m` : '待测';
       const rodAtA = phase === 's1-place-a';
       const rodAtTP = phase === 's1-place-tp' || phase === 'moving';
       const rodAtB = phase === 's2-place-b' || phase === 'done';
@@ -437,8 +498,8 @@ export function SurveyStage({ step }: { step: number }) {
         const x1 = isStation2 ? PT.TP.x - 10 : PT.A.x - 10;
         const x2 = isStation2 ? PT.B.x + 10 : PT.TP.x + 10;
         const hiLabel = isStation2
-          ? (readings.bs2 !== null ? '第二站水平视线 = 101.700 m' : '第二站水平视线')
-          : (readings.bs1 !== null ? '第一站水平视线 = 101.500 m' : '第一站水平视线');
+          ? (readings.bs2 !== null && tpVal !== null ? `第二站水平视线 = ${(tpVal + readings.bs2).toFixed(3)} m` : '第二站水平视线')
+          : (readings.bs1 !== null ? `第一站水平视线 = ${(100 + readings.bs1).toFixed(3)} m` : '第一站水平视线');
         ctx.save();
         ctx.strokeStyle = '#b3412e';
         ctx.lineWidth = 1.6;
@@ -514,22 +575,37 @@ export function SurveyStage({ step }: { step: number }) {
   }, [phase, rodTilt, scopeYaw, focusBlur, readings, moveProgress, isScope, scopeConfig, backdropReady]);
 
   const handleRecord = () => {
+    if (!scopeConfig) return;
+    const measured = measuredStaffReading(scopeConfig.reading, rodTilt, focusBlur);
+    const nPct = Number(blurErrorPct(focusBlur).toFixed(1));
     if (phase === 's1-scope-a') {
-      setReadings(r => ({ ...r, bs1: 1.5 }));
+      setReadings(r => ({ ...r, bs1: measured }));
+      setTilts(t => ({ ...t, bs1: rodTilt }));
+      setBlurs(b => ({ ...b, bs1: nPct }));
       setPhase('s1-place-tp');
       setRodTilt(-12);
+      syncGuideStep(2);
     } else if (phase === 's1-scope-tp') {
-      setReadings(r => ({ ...r, fs1: 1.0 }));
+      setReadings(r => ({ ...r, fs1: measured }));
+      setTilts(t => ({ ...t, fs1: rodTilt }));
+      setBlurs(b => ({ ...b, fs1: nPct }));
       setPhase('moving');
       setMoveProgress(0);
+      syncGuideStep(3);
     } else if (phase === 's2-scope-tp') {
-      setReadings(r => ({ ...r, bs2: 1.2 }));
+      setReadings(r => ({ ...r, bs2: measured }));
+      setTilts(t => ({ ...t, bs2: rodTilt }));
+      setBlurs(b => ({ ...b, bs2: nPct }));
       setPhase('s2-place-b');
       setRodTilt(10);
+      syncGuideStep(3);
     } else if (phase === 's2-scope-b') {
-      setReadings(r => ({ ...r, fs2: 1.7 }));
+      setReadings(r => ({ ...r, fs2: measured }));
+      setTilts(t => ({ ...t, fs2: rodTilt }));
+      setBlurs(b => ({ ...b, fs2: nPct }));
       setPhase('done');
       setRodTilt(0);
+      syncGuideStep(3);
     }
   };
 
@@ -539,21 +615,54 @@ export function SurveyStage({ step }: { step: number }) {
     setScopeYaw(-14);
     setFocusBlur(3.0);
     setReadings({ bs1: null, fs1: null, bs2: null, fs2: null });
+    setTilts({ bs1: 0, fs1: 0, bs2: 0, fs2: 0 });
+    setBlurs({ bs1: 0, fs1: 0, bs2: 0, fs2: 0 });
     setMoveProgress(0);
+    syncGuideStep(0);
   };
 
-  const hi1 = readings.bs1 !== null ? (100 + readings.bs1).toFixed(3) : null;
-  const dh1 = readings.bs1 !== null && readings.fs1 !== null ? `+${(readings.bs1 - readings.fs1).toFixed(3)}` : null;
-  const elevTP = readings.bs1 !== null && readings.fs1 !== null ? (100 + readings.bs1 - readings.fs1).toFixed(3) : null;
-  const hi2 = elevTP !== null && readings.bs2 !== null ? (Number(elevTP) + readings.bs2).toFixed(3) : null;
-  const dh2 = readings.bs2 !== null && readings.fs2 !== null ? (readings.bs2 - readings.fs2).toFixed(3) : null;
-  const elevB = hi2 !== null && readings.fs2 !== null ? (Number(hi2) - readings.fs2).toFixed(3) : null;
+  const hi1Num = readings.bs1 !== null ? 100 + readings.bs1 : null;
+  const hi1 = hi1Num !== null ? hi1Num.toFixed(3) : null;
+  const dh1Num = readings.bs1 !== null && readings.fs1 !== null ? readings.bs1 - readings.fs1 : null;
+  const dh1 = dh1Num !== null ? `${dh1Num >= 0 ? '+' : ''}${dh1Num.toFixed(3)}` : null;
+  const elevTPNum = hi1Num !== null && readings.fs1 !== null ? hi1Num - readings.fs1 : null;
+  const elevTP = elevTPNum !== null ? elevTPNum.toFixed(3) : null;
+  const hi2Num = elevTPNum !== null && readings.bs2 !== null ? elevTPNum + readings.bs2 : null;
+  const hi2 = hi2Num !== null ? hi2Num.toFixed(3) : null;
+  const dh2Num = readings.bs2 !== null && readings.fs2 !== null ? readings.bs2 - readings.fs2 : null;
+  const dh2 = dh2Num !== null ? `${dh2Num >= 0 ? '+' : ''}${dh2Num.toFixed(3)}` : null;
+  const elevBNum = hi2Num !== null && readings.fs2 !== null ? hi2Num - readings.fs2 : null;
+  const elevB = elevBNum !== null ? elevBNum.toFixed(3) : null;
   const allDone = readings.bs1 !== null && readings.fs1 !== null && readings.bs2 !== null && readings.fs2 !== null;
   const sumBS = allDone ? (readings.bs1! + readings.bs2!).toFixed(3) : null;
   const sumFS = allDone ? (readings.fs1! + readings.fs2!).toFixed(3) : null;
-  const sumDH = allDone ? ((readings.bs1! + readings.bs2!) - (readings.fs1! + readings.fs2!)).toFixed(3) : null;
+  const sumDHNum = allDone ? (readings.bs1! + readings.bs2!) - (readings.fs1! + readings.fs2!) : null;
+  const sumDH = sumDHNum !== null ? `${sumDHNum >= 0 ? '+' : ''}${sumDHNum.toFixed(3)}` : null;
 
-  const canRecord = Boolean(isScope && scopeConfig && Math.abs(scopeYaw - scopeConfig.targetYaw) < 2.2 && focusBlur <= 0.4);
+  // Real closure / accuracy check against reference elevation B = 100.000 m (tolerance ±0.010 m = ±10 mm)
+  const errMetres = elevBNum !== null ? elevBNum - 100.0 : null;
+  const errMm = errMetres !== null ? Math.round(errMetres * 1000) : null;
+  const passed = errMetres !== null && Math.abs(errMetres) <= 0.010;
+  const diagNotes = allDone
+    ? ([
+      ['第 1 站后视 (A)', tilts.bs1, blurs.bs1, 1.5, readings.bs1!],
+      ['第 1 站前视 (TP)', tilts.fs1, blurs.fs1, 1.0, readings.fs1!],
+      ['第 2 站后视 (TP)', tilts.bs2, blurs.bs2, 1.2, readings.bs2!],
+      ['第 2 站前视 (B)', tilts.fs2, blurs.fs2, 1.7, readings.fs2!],
+    ] as const)
+      .filter(([, deg, bp]) => Math.abs(deg) > 1 || bp > 0)
+      .map(([name, deg, bp, r0, actual]) => {
+        const extraMm = Math.round((actual - r0) * 1000);
+        const reasons = [
+          ...(Math.abs(deg) > 1 ? [`标尺偏斜 ${deg > 0 ? '+' : ''}${deg}°`] : []),
+          ...(bp > 0 ? [`未调焦模糊 +${bp}%`] : []),
+        ].join('、');
+        return `${name}因${reasons}（读数偏大 +${extraMm} mm）`;
+      })
+    : [];
+
+  const liveMeasured = scopeConfig ? measuredStaffReading(scopeConfig.reading, rodTilt, focusBlur) : null;
+  const canRecord = Boolean(isScope && scopeConfig && Math.abs(scopeYaw - scopeConfig.targetYaw) <= 9.5);
   const straight = Math.abs(rodTilt) <= 1;
 
   return (
@@ -562,12 +671,12 @@ export function SurveyStage({ step }: { step: number }) {
         <div className="stage-header">
           <span className="stage-kicker">
             {phase === 'moving'
-              ? '搬站接力 · 小人 A 死守转点转尺，小人 B 扛仪搬至第二站'
+              ? '搬站接力 · 转点立尺不动，仪器移至第二站'
               : isScope && scopeConfig
-                ? `第一人称开镜 · 第${scopeConfig.station === 1 ? '一' : '二'}站观测${scopeConfig.label}`
+                ? `望远镜视角 · 第${scopeConfig.station === 1 ? '一' : '二'}站 ${scopeConfig.label}`
                 : phase === 'done'
-                  ? '两站水准观测完成 · 高程已从 A 经转点接力传至 B'
-                  : '外业 2.5D 现场 · 立尺扶正后切到观测员 B 开镜读数'}
+                  ? '两站水准观测完成'
+                  : '两站水准外业现场'}
           </span>
           <button type="button" className="button compact stage-corner-btn" onClick={resetAll}>↻ 重新实操</button>
         </div>
@@ -603,8 +712,12 @@ export function SurveyStage({ step }: { step: number }) {
             <span className="stage-hint">正在搬站：注意跑尺员 A 脚底钉在转点寸步不离，仅把尺面转向第二站…</span>
           ) : phase === 'done' ? (
             <>
-              <span className="stage-hint">全部 4 次读数已通过开镜手写记入下方观测手簿，B 点高程 = 100.000 m！</span>
-              <button type="button" className="button compact" onClick={resetAll}>再测一遍</button>
+              <span className="stage-hint">
+                {passed
+                  ? `观测完成：实测 B 点 = ${elevB} m，误差 ${errMm === 0 ? '0' : (errMm! > 0 ? `+${errMm}` : errMm)} mm，符合外业容差（±10 mm）！`
+                  : `观测完成：实测 B 点 = ${elevB} m（参考 100.000 m，偏差 ${errMm! > 0 ? `+${errMm}` : errMm} mm 超限），查看下方核验盖章。`}
+              </span>
+              <button type="button" className="button compact" onClick={resetAll}>扶正重测一遍</button>
             </>
           ) : isScope && scopeConfig ? (
             <>
@@ -620,7 +733,7 @@ export function SurveyStage({ step }: { step: number }) {
                   自动对准标尺
                 </button>
                 <button type="button" className="button compact primary" disabled={!canRecord} onClick={handleRecord}>
-                  记录{scopeConfig.label} ({scopeConfig.reading.toFixed(3)} m)
+                  记录{scopeConfig.label} ({(liveMeasured ?? scopeConfig.reading).toFixed(3)} m)
                 </button>
               </div>
             </>
@@ -631,15 +744,18 @@ export function SurveyStage({ step }: { step: number }) {
                 <input type="range" min="-18" max="18" step="1" value={rodTilt}
                   aria-label="扶正水准尺倾角"
                   onChange={e => setRodTilt(Number(e.target.value))} />
-                <strong>{straight ? '垂直 ✓' : '偏斜'}</strong>
+                <strong>{straight ? '垂直 ✓' : '偏斜（读数将偏大）'}</strong>
               </label>
               <div className="study-controls">
                 <button type="button" className="button compact" onClick={() => setRodTilt(0)}>一键扶垂直</button>
-                <button type="button" className="button compact primary" disabled={!straight} onClick={() => {
+                <button type="button" className="button compact primary" onClick={() => {
                   const next: SurveyPhase = phase === 's1-place-a' ? 's1-scope-a' : phase === 's1-place-tp' ? 's1-scope-tp' : 's2-scope-b';
                   setPhase(next);
                   setScopeYaw(next === 's1-scope-a' ? -14 : 14);
                   setFocusBlur(3.0);
+                  if (next === 's1-scope-a') syncGuideStep(1);
+                  else if (next === 's1-scope-tp') syncGuideStep(2);
+                  else syncGuideStep(3);
                 }}>
                   切到小人 B · 开镜瞄准 →
                 </button>
@@ -651,7 +767,7 @@ export function SurveyStage({ step }: { step: number }) {
 
       {/* Standard Leveling Field Book with Handwritten Fountain-Pen Reveal */}
       <table className="study-table survey-fieldbook">
-        <caption>水准测量观测手簿 · 每次开镜读数后自动手写落笔</caption>
+        <caption>水准观测手簿</caption>
         <thead>
           <tr>
             <th scope="col">测站</th>
@@ -667,50 +783,73 @@ export function SurveyStage({ step }: { step: number }) {
           <tr className={phase.startsWith('s1') ? 'study-active' : ''}>
             <th scope="row" rowSpan={2}>第一站</th>
             <td>已知点 A</td>
-            <td><HandwrittenCell value={readings.bs1 !== null ? readings.bs1.toFixed(3) : null} /></td>
+            <td><HandwrittenCell value={readings.bs1 !== null ? readings.bs1.toFixed(3) : null} formula={tilts.bs1 ? `倾角 ${tilts.bs1 > 0 ? '+' : ''}${tilts.bs1}°` : undefined} /></td>
             <td>—</td>
-            <td><HandwrittenCell value={hi1} formula="100.000 + 1.500" delayed /></td>
+            <td><HandwrittenCell value={hi1} formula={readings.bs1 !== null ? `100.000 + ${readings.bs1.toFixed(3)}` : undefined} delayed /></td>
             <td>—</td>
             <td><HandwrittenCell value="100.000" isKnown /></td>
           </tr>
           <tr className={phase === 's1-place-tp' || phase === 's1-scope-tp' || phase === 'moving' ? 'study-active' : ''}>
             <td>中间转点 TP</td>
             <td>—</td>
-            <td><HandwrittenCell value={readings.fs1 !== null ? readings.fs1.toFixed(3) : null} /></td>
+            <td><HandwrittenCell value={readings.fs1 !== null ? readings.fs1.toFixed(3) : null} formula={tilts.fs1 ? `倾角 ${tilts.fs1 > 0 ? '+' : ''}${tilts.fs1}°` : undefined} /></td>
             <td>—</td>
-            <td><HandwrittenCell value={dh1} formula="1.500 − 1.000" delayed /></td>
-            <td><HandwrittenCell value={elevTP} formula="101.500 − 1.000" delayed /></td>
+            <td><HandwrittenCell value={dh1} formula={readings.bs1 !== null && readings.fs1 !== null ? `${readings.bs1.toFixed(3)} − ${readings.fs1.toFixed(3)}` : undefined} delayed /></td>
+            <td><HandwrittenCell value={elevTP} formula={hi1 && readings.fs1 !== null ? `${hi1} − ${readings.fs1.toFixed(3)}` : undefined} delayed /></td>
           </tr>
           <tr className={phase === 's2-scope-tp' ? 'study-active' : ''}>
             <th scope="row" rowSpan={2}>第二站</th>
             <td>中间转点 TP</td>
-            <td><HandwrittenCell value={readings.bs2 !== null ? readings.bs2.toFixed(3) : null} /></td>
+            <td><HandwrittenCell value={readings.bs2 !== null ? readings.bs2.toFixed(3) : null} formula={tilts.bs2 ? `倾角 ${tilts.bs2 > 0 ? '+' : ''}${tilts.bs2}°` : undefined} /></td>
             <td>—</td>
-            <td><HandwrittenCell value={hi2} formula="100.500 + 1.200" delayed /></td>
+            <td><HandwrittenCell value={hi2} formula={elevTP && readings.bs2 !== null ? `${elevTP} + ${readings.bs2.toFixed(3)}` : undefined} delayed /></td>
             <td>—</td>
             <td><HandwrittenCell value={elevTP} isKnown /></td>
           </tr>
           <tr className={phase === 's2-place-b' || phase === 's2-scope-b' || phase === 'done' ? 'study-active' : ''}>
             <td>终点 B</td>
             <td>—</td>
-            <td><HandwrittenCell value={readings.fs2 !== null ? readings.fs2.toFixed(3) : null} /></td>
+            <td><HandwrittenCell value={readings.fs2 !== null ? readings.fs2.toFixed(3) : null} formula={tilts.fs2 ? `倾角 ${tilts.fs2 > 0 ? '+' : ''}${tilts.fs2}°` : undefined} /></td>
             <td>—</td>
-            <td><HandwrittenCell value={dh2} formula="1.200 − 1.700" delayed /></td>
-            <td><HandwrittenCell value={elevB} formula="101.700 − 1.700" delayed /></td>
+            <td><HandwrittenCell value={dh2} formula={readings.bs2 !== null && readings.fs2 !== null ? `${readings.bs2.toFixed(3)} − ${readings.fs2.toFixed(3)}` : undefined} delayed /></td>
+            <td><HandwrittenCell value={elevB} formula={hi2 && readings.fs2 !== null ? `${hi2} − ${readings.fs2.toFixed(3)}` : undefined} delayed /></td>
           </tr>
         </tbody>
         <tfoot>
           <tr className={allDone ? 'survey-check-row is-verified' : 'survey-check-row'}>
             <th scope="row">检核</th>
             <td>Σ 校核</td>
-            <td><HandwrittenCell value={sumBS} formula="1.500 + 1.200" delayed /></td>
-            <td><HandwrittenCell value={sumFS} formula="1.000 + 1.700" delayed /></td>
+            <td><HandwrittenCell value={sumBS} formula={allDone ? `${readings.bs1!.toFixed(3)} + ${readings.bs2!.toFixed(3)}` : undefined} delayed /></td>
+            <td><HandwrittenCell value={sumFS} formula={allDone ? `${readings.fs1!.toFixed(3)} + ${readings.fs2!.toFixed(3)}` : undefined} delayed /></td>
             <td>—</td>
             <td><HandwrittenCell value={sumDH} formula="Σ后视 − Σ前视" delayed /></td>
-            <td>{allDone ? <span className="survey-verified-tag">B − A = 0.000 ✓</span> : <span className="survey-blank">—</span>}</td>
+            <td>{allDone ? <span className={`survey-verified-tag${passed ? '' : ' is-fail'}`}>B − A = {sumDH}</span> : <span className="survey-blank">—</span>}</td>
           </tr>
         </tfoot>
       </table>
+
+      {/* Final Verdict Bar with Animated Rubber Stamp (Pass / Fail) */}
+      {allDone && (
+        <section className={`survey-verdict${passed ? ' is-pass' : ' is-fail'}`} role="status" aria-live="polite">
+          <div className="survey-verdict-main">
+            <h3>{passed ? '外业成果核验 · 精度达标' : '外业成果核验 · 误差超限，需复测'}</h3>
+            <div className="survey-verdict-metrics">
+              <span>实测 B 点高程：<strong>{elevB} m</strong></span>
+              <span>参考答案：<strong>100.000 m</strong></span>
+              <span>闭合偏差：<strong>{errMm === 0 ? '0 mm' : `${errMm! > 0 ? '+' : ''}${errMm} mm`}</strong>（容差 ±10 mm）</span>
+            </div>
+            {diagNotes.length > 0 ? (
+              <p className="survey-verdict-diag">偏差诊断：{diagNotes.join('；')}。立尺偏斜（1/cosθ）或未调焦模糊（1+n%）都会使读数偏大，请扶垂直并调清晰后再读数。</p>
+            ) : (
+              <p className="survey-verdict-diag">四次立尺均保持铅垂且调焦清晰，读数与闭合检核完全准确！</p>
+            )}
+          </div>
+          <div className={`survey-stamp${passed ? ' is-pass' : ' is-fail'}`} aria-label={passed ? '验收通过印章' : '复测不通过印章'}>
+            <span>{passed ? '验收通过' : '复测不通过'}</span>
+            <em>{passed ? 'PASS' : 'FAIL'}</em>
+          </div>
+        </section>
+      )}
     </div>
   );
 }

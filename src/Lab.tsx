@@ -227,6 +227,75 @@ export default function Lab({ campus, custom, step, onAdvance, onReview, active 
     return () => clearTimeout(hideTimer.current);
   }, [generation, active, full]);
 
+  // Draggable expanded task card with viewport clamping & iframe pointer-event shield
+  const labRef = useRef<HTMLElement>(null);
+  const overlayRef = useRef<HTMLDivElement>(null);
+  const [dragOffset, setDragOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const [draggingCard, setDraggingCard] = useState(false);
+  const dragStart = useRef<{ px: number; py: number; ox: number; oy: number; baseLeft: number; baseTop: number; cardW: number; cardH: number } | null>(null);
+
+  useEffect(() => {
+    const onResize = () => {
+      const lab = labRef.current;
+      const box = overlayRef.current;
+      if (!lab || !box) return;
+      const lr = lab.getBoundingClientRect();
+      const br = box.getBoundingClientRect();
+      setDragOffset(prev => {
+        const margin = 12;
+        const dxMin = margin - (br.left - prev.x);
+        const dxMax = lr.width - margin - (br.right - prev.x);
+        const dyMin = margin - (br.top - prev.y);
+        const dyMax = lr.height - margin - (br.bottom - prev.y);
+        return {
+          x: Math.max(dxMin, Math.min(dxMax, prev.x)),
+          y: Math.max(dyMin, Math.min(dyMax, prev.y)),
+        };
+      });
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  function startCardDrag(event: React.PointerEvent<HTMLDivElement>) {
+    if ((event.target as HTMLElement | null)?.closest('button')) return;
+    const lab = labRef.current;
+    const box = overlayRef.current;
+    if (!lab || !box) return;
+    const br = box.getBoundingClientRect();
+    const lr = lab.getBoundingClientRect();
+    dragStart.current = {
+      px: event.clientX,
+      py: event.clientY,
+      ox: dragOffset.x,
+      oy: dragOffset.y,
+      baseLeft: br.left - lr.left - dragOffset.x,
+      baseTop: br.top - lr.top - dragOffset.y,
+      cardW: br.width,
+      cardH: br.height,
+    };
+    setDraggingCard(true);
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  }
+
+  function moveCardDrag(event: React.PointerEvent<HTMLDivElement>) {
+    const start = dragStart.current;
+    const lab = labRef.current;
+    if (!start || !lab) return;
+    const lr = lab.getBoundingClientRect();
+    const margin = 12;
+    const rawX = start.ox + (event.clientX - start.px);
+    const rawY = start.oy + (event.clientY - start.py);
+    const clampedX = Math.max(margin - start.baseLeft, Math.min(lr.width - margin - start.cardW - start.baseLeft, rawX));
+    const clampedY = Math.max(margin - start.baseTop, Math.min(lr.height - margin - start.cardH - start.baseTop, rawY));
+    setDragOffset({ x: Math.round(clampedX), y: Math.round(clampedY) });
+  }
+
+  function endCardDrag() {
+    dragStart.current = null;
+    setDraggingCard(false);
+  }
+
   function openTool() {
     if (areaLesson) {
       send({ rustgis: 'run', id: 'lesson-tool', command: 'ui.gp.open', params: {
@@ -359,7 +428,7 @@ export default function Lab({ campus, custom, step, onAdvance, onReview, active 
     onAdvance(0);
   }
 
-  return <main className="lab" data-theme={dark ? 'dark' : 'light'} lang={language === 'zh' ? 'zh-CN' : 'en'} aria-label={copy.workspace}>
+  return <main ref={labRef} className={`lab${draggingCard ? ' is-dragging-card' : ''}`} data-theme={dark ? 'dark' : 'light'} lang={language === 'zh' ? 'zh-CN' : 'en'} aria-label={copy.workspace}>
     <iframe ref={frame} key={generation} src={`/rustgis/index.html?embed&lang=${initialLanguage.current}&webgl`} title={copy.iframe} />
     <div ref={actions} className={`lab-actions${shown ? ' is-shown' : ''}`}
       onMouseEnter={() => { hold.current.bar = true; showControls(true); }}
@@ -381,13 +450,45 @@ export default function Lab({ campus, custom, step, onAdvance, onReview, active 
       <strong>{loadError ? copy.loadError : copy.loading}</strong>
       {loadError && <button className="button" onClick={restartFrame}>{copy.retry}</button>}
     </div>}
-    <Collapsible.Root className={`task-overlay${custom?.taskDock === 'left' ? ' task-overlay-left' : ''}`} open={open} onOpenChange={toggleCard}>
-      {!open && <Collapsible.Trigger asChild><button ref={taskButton} className="button primary">{custom?.startCollapsed && task ? task.title : copy.task} · {Math.min(step + 1, stageCount)}/{stageCount}</button></Collapsible.Trigger>}
-      <Collapsible.Content className="task-card" onKeyDown={event => { if (event.key === 'Escape' && !full) toggleCard(false); }}>
-        <div className="task-header">
-          <span className="eyebrow">{task ? `${copy.practice} · ${step + 1}/${stageCount}` : recap ? copy.recap : copy.complete}</span>
-          <Collapsible.Trigger asChild><button ref={closeButton} className="icon-button" aria-label={copy.close}>×</button></Collapsible.Trigger>
+    <Collapsible.Root
+      ref={overlayRef}
+      className={`task-overlay${custom?.taskDock === 'left' ? ' task-overlay-left' : ''}${draggingCard ? ' is-dragging' : ''}${open ? ' is-open' : ' is-collapsed'}`}
+      style={dragOffset.x !== 0 || dragOffset.y !== 0 ? { translate: `${dragOffset.x}px ${dragOffset.y}px` } : undefined}
+      open={open}
+      onOpenChange={toggleCard}
+    >
+      <div className="task-card" onKeyDown={event => { if (event.key === 'Escape' && open && !full) toggleCard(false); }}>
+        <div
+          className="task-header is-draggable"
+          title={language === 'zh' ? '按住拖动可移动任务面板，双击复位' : 'Drag to move panel, double-click to reset'}
+          onPointerDown={startCardDrag}
+          onPointerMove={moveCardDrag}
+          onPointerUp={endCardDrag}
+          onPointerCancel={endCardDrag}
+          onDoubleClick={() => setDragOffset({ x: 0, y: 0 })}
+        >
+          <span className="task-header-label">
+            <svg className="task-grip" viewBox="0 0 12 16" aria-hidden="true">
+              <circle cx="3.5" cy="3.5" r="1.2" /><circle cx="8.5" cy="3.5" r="1.2" />
+              <circle cx="3.5" cy="8" r="1.2" /><circle cx="8.5" cy="8" r="1.2" />
+              <circle cx="3.5" cy="12.5" r="1.2" /><circle cx="8.5" cy="12.5" r="1.2" />
+            </svg>
+            <span className="eyebrow">
+              {task ? `${copy.practice} · ${Math.min(step + 1, stageCount)}/${stageCount}` : recap ? copy.recap : copy.complete}
+            </span>
+            {!open && <strong className="task-collapsed-title">{task?.title ?? (recap ? copy.recapTitle : custom?.title ?? copy.task)}</strong>}
+          </span>
+          <Collapsible.Trigger asChild>
+            <button
+              ref={open ? closeButton : taskButton}
+              className="icon-button task-toggle-btn"
+              aria-label={open ? copy.close : `${custom?.startCollapsed && task ? task.title : copy.task} · ${Math.min(step + 1, stageCount)}/${stageCount}`}
+            >
+              {open ? '−' : '+'}
+            </button>
+          </Collapsible.Trigger>
         </div>
+        <Collapsible.Content className="task-card-body">
         {controlsTip && <p className="small-note controls-tip">{copy.controlsTip}</p>}
         <h1>{task?.title ?? (recap ? copy.recapTitle : custom?.title ?? (areaLesson ? areaCopy.doneTitle : copy.doneTitle))}</h1>
         {task && <>
@@ -463,7 +564,8 @@ export default function Lab({ campus, custom, step, onAdvance, onReview, active 
         {!feedback && passedStep === step && <p className="small-note" role="status">{custom?.successFeedback?.[step - 1] ?? (language === 'zh' ? '上一步已通过检查。' : 'The previous check passed.')}</p>}
         {!custom && !areaLesson && step === 2 && feedback && !evidence.buffer && <button className="text-button" onClick={() => { setFeedback(''); setHint(false); onAdvance(1); }}>{copy.backBuffer}</button>}
         {saveError && <p className="feedback" role="status">{copy.saveError}</p>}
-      </Collapsible.Content>
+        </Collapsible.Content>
+      </div>
     </Collapsible.Root>
     {custom ? (custom.attribution && <span className="map-credit">{custom.attribution}</span>) : <a className="map-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">{ATTRIBUTION}</a>}
   </main>;

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ConceptGuide, useObservationChoice } from './concept-guide';
 import { conceptLessons } from './concept-lessons';
 import { ClipReview, CourseTask } from './course-task';
-import { STAGE_META, courseAction, courseById, practiceRoutes } from './curriculum';
+import { courseAction, courseById, practiceRoutes } from './curriculum';
 import { ProjectionComparison, useWorldMap } from './projection-map';
 import { VisualCards } from './visual-cards';
 
@@ -70,12 +70,21 @@ const relatedPractice: Record<string, [string, string]> = {
 
 function BuildingComparison({ step }: { step: number }) {
   const [active, setActive] = useObservationChoice(step, step === 2 ? 1 : 0);
+  const [unit, setUnit] = useObservationChoice<'m2' | 'km2'>(step, step === 3 ? 'km2' : 'm2');
   const buildings = [
-    { name: 'Walker Hall', area: '2,251', x: '15.7%', y: '60.7%', style: 'walker' },
-    { name: 'Olson Hall', area: '1,935', x: '89%', y: '37.7%', style: 'olson' },
+    { id: 'BLD-01', name: 'Walker Hall', geom: '面 (Polygon)', areaM2: '2,251', areaKm2: '0.002251', x: '15.7%', y: '60.7%', style: 'walker' },
+    { id: 'BLD-02', name: 'Olson Hall', geom: '面 (Polygon)', areaM2: '1,935', areaKm2: '0.001935', x: '89%', y: '37.7%', style: 'olson' },
   ];
-  return <section className="study-state">
-    <div className="visual-explainer">
+  const current = buildings[active];
+  return <div className="visual-stage">
+    <div className="stage-header">
+      <span className="stage-kicker">建筑轮廓与属性表</span>
+      <div className="study-controls stage-pills" role="group" aria-label="切换面积单位">
+        <button type="button" className="button compact" aria-pressed={unit === 'm2'} onClick={() => setUnit('m2')}>平方米 (m²)</button>
+        <button type="button" className="button compact" aria-pressed={unit === 'km2'} onClick={() => setUnit('km2')}>平方千米 (area_km2)</button>
+      </div>
+    </div>
+    <div className="visual-explainer" style={{ padding: '16px' }}>
       <figure className="case-map">
         <div className="campus-symbol-map">
           <img className="case-thumbnail" src="/data/building-area-preview.svg" width="360" height="146" alt="校园建筑轮廓，橙色为 Walker Hall，紫色为 Olson Hall" />
@@ -88,17 +97,31 @@ function BuildingComparison({ step }: { step: number }) {
         <figcaption>校园地物 © OpenStreetMap 贡献者</figcaption>
       </figure>
       <table className="study-table building-records">
-        <caption>对应的建筑属性与轮廓面积</caption>
-        <thead><tr><th scope="col">名称（name）</th><th scope="col">面积约（m²）</th></tr></thead>
+        <caption>建筑属性表</caption>
+        <thead>
+          <tr>
+            <th scope="col">ID</th>
+            <th scope="col">名称（name）</th>
+            <th scope="col">几何</th>
+            <th scope="col">{unit === 'm2' ? '面积（m²）' : 'area_km2（km²）'}</th>
+          </tr>
+        </thead>
         <tbody>{buildings.map((building, index) => <tr key={building.name} className={step > 0 && step < 3 && index === active ? 'study-active' : ''}>
+          <td><code>{building.id}</code></td>
           <th scope="row"><button className="text-button" aria-pressed={index === active} onClick={() => setActive(index)}>
-            <span className={`building-swatch ${building.style}`} />{building.name}</button></th><td className={step === 3 ? 'study-active' : undefined}>{building.area}</td>
+            <span className={`building-swatch ${building.style}`} />{building.name}</button></th>
+          <td>{building.geom}</td>
+          <td className={step === 3 ? 'study-active' : undefined}><strong>{unit === 'm2' ? building.areaM2 : building.areaKm2}</strong></td>
         </tr>)}</tbody>
       </table>
     </div>
-    <p aria-live="polite">地图当前选中 {buildings[active].name}，轮廓占地约 {buildings[active].area} m²。</p>
-    <p>RustGIS 的 <code>area_km2</code> 以平方千米记录面积，乘以 1,000,000 可换算为平方米。</p>
-  </section>;
+    <div className="stage-dock">
+      <span className="stage-hint" aria-live="polite">
+        当前选中 <strong>{current.name}</strong>（<code>{current.id}</code>）：占地约 <strong>{current.areaM2} m²</strong> = <strong>{current.areaKm2} km²</strong>
+      </span>
+      <span className="stage-hint">换算：1 km² = 1,000,000 m²</span>
+    </div>
+  </div>;
 }
 
 function SymbolComparison({ step }: { step: number }) {
@@ -151,11 +174,11 @@ export default function CurriculumDetail({ id }: { id: string }) {
     <header className="detail-head">
       <div className="detail-head-main">
         <div className="detail-meta">
-          <span>{course.stage} · {STAGE_META[course.stage].en}</span>
+          <span>{course.stage}</span>
+          <span className="detail-meta-sep" aria-hidden="true">·</span>
           <span className={`status-chip status-${course.status}`}>{action.status}</span>
         </div>
         <h1>{course.name}</h1>
-        <p className="detail-en">{course.en}</p>
         <p className="detail-summary">{course.summary}</p>
       </div>
       <div className="detail-head-actions">
@@ -164,18 +187,17 @@ export default function CurriculumDetail({ id }: { id: string }) {
           {practice ? <a className="button primary" href={practice}>进入 RustGIS 实操（电脑）</a> :
             action.status === '可自练' && <button className="button" onClick={() => document.getElementById('course-task')?.focus()}>查看概念演示</button>}
         </div>
-        <p className="detail-device-note">{action.device}</p>
       </div>
     </header>
 
     <div className={conceptLessons[id] ? 'lesson-reading guided-reading' : 'lesson-reading'}>
       <section className="detail-main">
         {id === 'earth' && <section>
-          <ConceptGuide key="earth" question={conceptLessons.earth.question} steps={conceptLessons.earth.steps} practice={practice}>{step => <EarthStage step={step} />}</ConceptGuide>
+          <ConceptGuide key="earth" question={conceptLessons.earth.question} steps={conceptLessons.earth.steps} practice={practice} goals={course.goals.slice(0, 3)}>{step => <EarthStage step={step} />}</ConceptGuide>
         </section>}
-        {action.status === "可自练" && <section id="course-task" tabIndex={-1}><CourseTask key={id} id={id} practice={practice} /></section>}
+        {action.status === "可自练" && <section id="course-task" tabIndex={-1}><CourseTask key={id} id={id} practice={practice} goals={course.goals.slice(0, 3)} /></section>}
         {['gis', 'analysis', 'cartography'].includes(id) && <section>
-          <ConceptGuide key={id} question={conceptLessons[id].question} steps={conceptLessons[id].steps} practice={practice}>{step =>
+          <ConceptGuide key={id} question={conceptLessons[id].question} steps={conceptLessons[id].steps} practice={practice} goals={course.goals.slice(0, 3)}>{step =>
             id === 'gis' ? <BuildingComparison step={step} /> :
             id === 'analysis' ? <ClipReview step={step} /> : <SymbolComparison step={step} />
           }</ConceptGuide>
@@ -199,8 +221,10 @@ export default function CurriculumDetail({ id }: { id: string }) {
           <p>请同学独立指出 AED，再根据图例辨认一段步道。记下对方停顿的位置，改图后请对方再找一次。</p>
         </section>}
         {id === 'cartography' && <p><a href="#/cartography/lab/aed">用本机 AED 分析成果制图</a> · <a href="#/curriculum/software">进入工程复核</a></p>}
-        <h2 id={action.status === "课程介绍" ? "course-task" : undefined} tabIndex={-1}>学习目标</h2>
-        <ul className="goal-list">{course.goals.slice(0, 3).map((goal) => <li key={goal}>{goal}</li>)}</ul>
+        {!conceptLessons[id] && <>
+          <h2 id={action.status === "课程介绍" ? "course-task" : undefined} tabIndex={-1}>学习目标</h2>
+          <ul className="goal-list">{course.goals.slice(0, 3).map((goal) => <li key={goal}>{goal}</li>)}</ul>
+        </>}
 
         {relatedPractice[id] && <p>这门课提供课程介绍。<a href={`#/curriculum/${relatedPractice[id][0]}`}>{relatedPractice[id][1]} →</a></p>}
         <h2>建议先修</h2>

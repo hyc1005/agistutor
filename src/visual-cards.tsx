@@ -167,30 +167,30 @@ const cardsByCourse: Record<string, VisualCard[]> = {
     },
     {
       title: '把球面摊平的三种思路',
-      body: '像拿纸包橘子：卷成圆筒（圆柱）、折成甜筒（圆锥）或贴成平板（方位），切口不同，变形位置也不同。',
-      svg: <>
-        <ellipse cx="42" cy="30" rx="18" ry="6" fill="none" stroke="#1f5c45" strokeWidth="1.8" />
-        <path d="M24 30V72A18 6 0 0 0 60 72V30" fill="#e7f0e9" stroke="#1f5c45" strokeWidth="1.8" />
-        <text x="42" y="92" textAnchor="middle" fontSize="11" fontWeight="700" fill="#1f5c45">圆柱投影</text>
-        <text x="42" y="106" textAnchor="middle" fontSize="9.5" fill="#516158">保赤道附近</text>
-        <path d="M110 20L88 74A22 6 0 0 0 132 74Z" fill="#f5e6d3" stroke="#ba682e" strokeWidth="1.8" />
-        <text x="110" y="92" textAnchor="middle" fontSize="11" fontWeight="700" fill="#9a5220">圆锥投影</text>
-        <text x="110" y="106" textAnchor="middle" fontSize="9.5" fill="#516158">保中纬度带</text>
-        <circle cx="178" cy="52" r="19" fill="#ebe7f5" stroke="#71599c" strokeWidth="1.8" />
-        <line x1="152" y1="31" x2="204" y2="31" stroke="#71599c" strokeWidth="2.4" />
-        <text x="178" y="92" textAnchor="middle" fontSize="11" fontWeight="700" fill="#5a4584">方位投影</text>
-        <text x="178" y="106" textAnchor="middle" fontSize="9.5" fill="#516158">保极区中心</text>
+      body: '像拿纸包地球仪：卷成圆筒（圆柱）、折成甜筒（圆锥）或贴成平板（方位），切口不同，变形位置也不同。',
+      image: '/data/illus-proj-surfaces.jpg',
+      alt: '淡彩手绘示意：三个地球仪分别被半透明圆柱、圆锥和极区平面包裹，展示三种地图投影面',
+      overlay: <>
+        <text x="128" y="304" textAnchor="middle" fontSize="18" fontWeight="700" fill="#1f5c45">圆柱投影</text>
+        <text x="128" y="328" textAnchor="middle" fontSize="14" fill="#516158">保赤道附近</text>
+        <text x="320" y="304" textAnchor="middle" fontSize="18" fontWeight="700" fill="#9a5220">圆锥投影</text>
+        <text x="320" y="328" textAnchor="middle" fontSize="14" fill="#516158">保中纬度带</text>
+        <text x="510" y="304" textAnchor="middle" fontSize="18" fontWeight="700" fill="#236b8e">方位投影</text>
+        <text x="510" y="328" textAnchor="middle" fontSize="14" fill="#516158">保极区中心</text>
       </>,
     },
     {
       title: '为什么手机导航偏爱墨卡托？',
       body: '墨卡托把十字路口永远画成直角、正北永远朝上，开车转弯不迷糊；只是别拿它去比南北大洲的面积。',
-      svg: <>
-        <path d="M34 22V92M74 22V92M114 22V92M22 36H126M22 62H126M22 86H126" stroke="#cfe0d3" strokeWidth="1.2" />
-        <path d="M74 86V62H114" fill="none" stroke="#1f5c45" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
-        <rect x="74" y="62" width="9" height="9" fill="none" stroke="#ba682e" strokeWidth="1.6" />
-        <text x="144" y="54" fontSize="12" fontWeight="700" fill="#1f5c45">90° 保真</text>
-        <text x="144" y="72" fontSize="11" fill="#516158">路口不歪</text>
+      image: '/data/illus-mercator-angles.jpg',
+      alt: '淡彩手绘城市直角街区俯视图：墨绿色导航路线在十字路口呈精准 90 度右转',
+      overlay: <>
+        {/* Crisp 90-degree right-angle symbol at the green turn corner */}
+        <path d="M168 202 H190 V180" fill="none" stroke="#b3412e" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
+        <rect x="424" y="114" width="188" height="126" rx="14" fill="rgba(255,255,255,0.92)" stroke="#c8d8cc" strokeWidth="1.6" />
+        <text x="518" y="148" textAnchor="middle" fontSize="20" fontWeight="800" fill="#1f5c45">90° 等角保真</text>
+        <text x="518" y="180" textAnchor="middle" fontSize="14.5" fill="#3a4d42">十字路口永远垂直</text>
+        <text x="518" y="206" textAnchor="middle" fontSize="14.5" fill="#516158">正北朝上 · 导航不迷糊</text>
       </>,
     },
   ],
@@ -305,20 +305,65 @@ const cardsByCourse: Record<string, VisualCard[]> = {
   ],
   gis: [
     {
-      title: '图层叠放的黄金顺序',
-      body: '大面积的面放最底，线条放中间，点要素放最上面——不然底图一大片直接把小点盖没了。',
-      svg: <>
-        <polygon points="18,84 78,68 138,84 78,100" fill="#dcebe0" stroke="#4b7560" strokeWidth="1.5" />
-        <polygon points="18,58 78,42 138,58 78,74" fill="#fff" fillOpacity="0.86" stroke="#2676a6" strokeWidth="1.5" />
-        <path d="M46 58L110 58" stroke="#2676a6" strokeWidth="2.6" strokeLinecap="round" />
-        <polygon points="18,32 78,16 138,32 78,48" fill="#fff" fillOpacity="0.86" stroke="#b3412e" strokeWidth="1.5" />
-        <circle cx="78" cy="32" r="4.5" fill="#b3412e" />
-        <line x1="138" y1="32" x2="152" y2="32" stroke="#b3412e" strokeWidth="1.2" />
-        <text x="156" y="36" fontSize="10.5" fontWeight="700" fill="#8f3020">点（最上）</text>
-        <line x1="138" y1="58" x2="152" y2="58" stroke="#2676a6" strokeWidth="1.2" />
-        <text x="156" y="62" fontSize="10.5" fontWeight="700" fill="#185b84">线（居中）</text>
-        <line x1="138" y1="84" x2="152" y2="84" stroke="#4b7560" strokeWidth="1.2" />
-        <text x="156" y="88" fontSize="10.5" fontWeight="700" fill="#1f5c45">面（最底）</text>
+      title: 'GIS 三层结构与数据层内部顺序',
+      body: '左：一幅完整的 GIS 专题图自下而上由「基础底图（无专题要素）→ 业务数据层 → 完整专题视图」叠成；右：把中间的数据层展开，内部要素严格按「点最上、线居中、面最底」叠放，防止大面盖住小点。',
+      image: '/data/illus-gis-dual-stack.jpg',
+      alt: '淡彩手绘双三层透视叠放示意：左侧自下而上为基础底图、专题数据层、完整专题视图，中间数据层向右放大展开为右侧的面、线、点三层黄金顺序',
+      overlay: <>
+        {/* Column headers */}
+        <text x="164" y="24" textAnchor="middle" fontSize="14.5" fontWeight="700" fill="#193629">GIS 工程三层结构</text>
+        <text x="476" y="24" textAnchor="middle" fontSize="14.5" fontWeight="700" fill="#193629">展开数据层：点 / 线 / 面顺序</text>
+
+        {/* Left stack edge pills */}
+        <rect x="8" y="42" width="102" height="24" rx="12" fill="rgba(255,255,255,0.94)" stroke="#9ac3aa" strokeWidth="1.3" />
+        <text x="59" y="58.5" textAnchor="middle" fontSize="12.5" fontWeight="700" fill="#1f5c45">视图层 · 专题图</text>
+
+        <rect x="8" y="166" width="102" height="24" rx="12" fill="rgba(255,255,255,0.95)" stroke="#df9d66" strokeWidth="1.4" />
+        <text x="59" y="182.5" textAnchor="middle" fontSize="12.5" fontWeight="700" fill="#9a4a12">数据层 · 要素</text>
+
+        <rect x="8" y="294" width="102" height="24" rx="12" fill="rgba(255,255,255,0.94)" stroke="#c5d0c7" strokeWidth="1.3" />
+        <text x="59" y="310.5" textAnchor="middle" fontSize="12.5" fontWeight="700" fill="#516158">底图 · 素背景</text>
+
+        {/* Zoom-out dashed projection lines from left middle Data Layer -> right 3 layers */}
+        <polygon points="280,178 358,104 358,254" fill="#c46624" fillOpacity="0.07" />
+        <line x1="280" y1="178" x2="358" y2="104" stroke="#c46624" strokeWidth="1.6" strokeDasharray="5 4" />
+        <line x1="280" y1="178" x2="358" y2="254" stroke="#c46624" strokeWidth="1.6" strokeDasharray="5 4" />
+        <rect x="278" y="166" width="84" height="24" rx="12" fill="rgba(255,255,255,0.95)" stroke="#df9d66" strokeWidth="1.4" />
+        <text x="320" y="182.5" textAnchor="middle" fontSize="12" fontWeight="700" fill="#9a4a12">展开内部 ▸</text>
+
+        {/* Right stack edge pills */}
+        <rect x="536" y="42" width="96" height="24" rx="12" fill="rgba(255,255,255,0.94)" stroke="#dca396" strokeWidth="1.3" />
+        <text x="584" y="58.5" textAnchor="middle" fontSize="12.5" fontWeight="700" fill="#9e3422">① 点 · 最上</text>
+
+        <rect x="536" y="166" width="96" height="24" rx="12" fill="rgba(255,255,255,0.94)" stroke="#a7cadb" strokeWidth="1.3" />
+        <text x="584" y="182.5" textAnchor="middle" fontSize="12.5" fontWeight="700" fill="#185275">② 线 · 居中</text>
+
+        <rect x="536" y="294" width="96" height="24" rx="12" fill="rgba(255,255,255,0.94)" stroke="#9ac3aa" strokeWidth="1.3" />
+        <text x="584" y="310.5" textAnchor="middle" fontSize="12.5" fontWeight="700" fill="#1f5c45">③ 面 · 最底</text>
+      </>,
+    },
+    {
+      title: '同一栋楼的两面：图形 + 属性行',
+      body: 'GIS 里的一栋建筑不是死图片：左侧的多边形记它“长在哪儿”，右侧的一行属性表记它“叫什么、有多大”，两边永远一一绑定。',
+      image: '/data/illus-gis-attr.jpg',
+      alt: '淡彩手绘示意：左侧地图上的橙色建筑轮廓通过箭头与右侧属性记录卡片一一绑定',
+      overlay: <>
+        {/* Connector arrow from orange building to index card */}
+        <line x1="220" y1="158" x2="342" y2="158" stroke="#ba682e" strokeWidth="2.6" strokeDasharray="6 4" />
+        <polygon points="348,158 337,152 337,164" fill="#ba682e" />
+        <rect x="242" y="126" width="84" height="24" rx="12" fill="rgba(255,255,255,0.94)" stroke="#df9d66" strokeWidth="1.4" />
+        <text x="284" y="142.5" textAnchor="middle" fontSize="13" fontWeight="700" fill="#9a4a12">一一绑定</text>
+
+        {/* Crisp attribute record printed on the archival card */}
+        <text x="372" y="127" fontSize="13.5" fontWeight="700" fill="#1f5c45">属性记录 · Feature Record</text>
+        <g fontFamily="ui-monospace, Consolas, monospace" fontSize="13" fill="#23372d">
+          <text x="372" y="156"><tspan fill="#6a7a71">ID   </tspan><tspan fontWeight="700">BLD-01</tspan></text>
+          <text x="372" y="182"><tspan fill="#6a7a71">name </tspan><tspan fontWeight="700" fill="#9a4a12">Walker Hall</tspan></text>
+          <text x="372" y="208"><tspan fill="#6a7a71">geom </tspan><tspan fontWeight="700">Polygon (面)</tspan></text>
+          <text x="372" y="234"><tspan fill="#6a7a71">area </tspan><tspan fontWeight="700" fill="#1f5c45">2,251 m²</tspan></text>
+        </g>
+        <text x="176" y="324" textAnchor="middle" fontSize="14.5" fontWeight="700" fill="#46594f">空间几何（位置与形状）</text>
+        <text x="464" y="324" textAnchor="middle" fontSize="14.5" fontWeight="700" fill="#46594f">属性表中的一行记录</text>
       </>,
     },
   ],

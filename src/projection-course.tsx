@@ -42,9 +42,8 @@ export default function ProjectionCourse() {
         <details open><summary><span>01</span> 球面摊平，总得有一头让步</summary><div className="chapter-content">
           <figure className="editorial-illus">
             <img src="/data/illus-orange-peel.jpg" width="1280" height="720" loading="lazy" alt="手绘科普示意：把球面橘子皮剥开压平到方格网上，边缘自然裂开拉伸" />
-            <figcaption>把球面剥开硬压成矩形方格网，边缘要么裂开，要么被硬生生拉胖——地图投影就是在决定把变形藏在哪儿。</figcaption>
+            <figcaption>球面展平为平面必然产生裂隙或拉伸，地图投影本质上是在分配变形的位置与类型。</figcaption>
           </figure>
-          <p>点下面任意一句，拖动同一枚红圆从赤道滑向北极，亲眼看投影怎么变形：</p>
           <div className="study-controls">
             <button className="button compact sentence-trigger" type="button" aria-expanded={illustration === 'comparison'}
               aria-pressed={illustration === 'comparison'}

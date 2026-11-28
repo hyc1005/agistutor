@@ -9,11 +9,12 @@ import {
 export type Fact = [label: string, value: string];
 export type Observation = [title: string, explanation: string, facts?: Fact[]];
 
-export function ConceptGuide({ question, steps, practice, children }: {
+export function ConceptGuide({ question, steps, practice, goals, children }: {
   question?: string;
   steps: Observation[];
   practice?: string;
-  children: (step: number) => ReactNode;
+  goals?: string[];
+  children: (step: number, setStep: (next: number) => void) => ReactNode;
 }) {
   const [step, setStep] = useState(0);
   const clock = useMemo(() => createMotionClock(), []);
@@ -32,8 +33,8 @@ export function ConceptGuide({ question, steps, practice, children }: {
     slideAnimation.current?.cancel();
     if (!prefersReducedMotion()) {
       slideAnimation.current = instructions.current?.animate?.(
-        [{ opacity: 0.35, transform: `translateX(${direction * 12}px)` }, { opacity: 1, transform: 'none' }],
-        { duration: 280, easing: EASE_OUT_CSS },
+        [{ opacity: 0.35, transform: `translateX(${direction * 10}px)` }, { opacity: 1, transform: 'none' }],
+        { duration: 240, easing: EASE_OUT_CSS },
       ) ?? null;
     }
     const title = headingElement.current;
@@ -55,47 +56,76 @@ export function ConceptGuide({ question, steps, practice, children }: {
   };
 
   const [stepTitle, stepBody, facts] = steps[step];
+  const unlockedGoals = goals && goals.length > 0
+    ? (last ? goals.length : Math.min(goals.length, Math.floor(((step + 1) / steps.length) * goals.length)))
+    : 0;
 
   return <MotionClockProvider clock={clock}>
     <section className="concept-guide" aria-labelledby={heading} onKeyDown={handleKeyDown}>
       {question && <h2 className="concept-question">{question}</h2>}
-      <div className="concept-visual">{children(step)}</div>
-      <div className="concept-rail">
-        <div className="concept-step-meta">
-          <span className="concept-step-count" aria-live="polite">{step + 1} / {steps.length}</span>
-          <i className="concept-progress" aria-hidden="true"><b style={{ transform: `scaleX(${(step + 1) / steps.length})` }} /></i>
-        </div>
-        <h3 id={heading} ref={headingElement} className="concept-step-title" aria-live="polite">{stepTitle}</h3>
-        <div className="concept-instructions" ref={instructions}>
-          <p className="concept-body" aria-live="polite">{stepBody}</p>
-          {facts && facts.length > 0 && <dl className="concept-facts">
-            {facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
-          </dl>}
-        </div>
-        <div className="concept-footer">
-          <div className="study-controls concept-nav-buttons">
-            <button className="button compact" type="button" disabled={step === 0} onClick={() => setStep(step - 1)}>上一步</button>
-            {last && practice
-              ? <a className="button compact primary" href={practice}>进入 RustGIS 实操（电脑）</a>
-              : <button className="button compact primary" type="button" aria-disabled={last}
-                  onClick={() => { if (!last) setStep(step + 1); }}>下一步</button>}
+      <div className="concept-stage-column">
+        <div className="concept-visual">{children(step, setStep)}</div>
+        <nav className="concept-stepper" aria-label="观察步骤">
+          <div className="concept-stepper-head">
+            <span className="concept-stepper-label">本课步骤</span>
+            <span className="concept-stepper-count" aria-live="polite">第 {step + 1} 步，共 {steps.length} 步</span>
           </div>
-          <nav className="concept-dots-nav" aria-label="观察步骤">
-            <ol className="concept-dots">
-              {steps.map(([title], index) => <li key={title}>
+          <ol className="concept-timeline">
+            {steps.map(([title], index) => {
+              const isCurrent = step === index;
+              const isVisited = index < step;
+              return <li key={title} className={isCurrent ? 'is-current' : isVisited ? 'is-visited' : undefined}>
                 <button
                   type="button"
                   aria-label={`${index + 1}. ${title}`}
                   title={`${index + 1}. ${title}`}
-                  aria-current={step === index ? 'step' : undefined}
+                  aria-current={isCurrent ? 'step' : undefined}
                   onClick={() => setStep(index)}
-                />
-              </li>)}
-            </ol>
-            <span className="concept-key-hint" aria-hidden="true">← → 切步</span>
-          </nav>
-        </div>
+                >
+                  <span className="concept-step-num" aria-hidden="true">{isVisited ? '✓' : index + 1}</span>
+                  <span className="concept-step-name">{title}</span>
+                </button>
+              </li>;
+            })}
+          </ol>
+        </nav>
       </div>
+      <aside className="concept-rail">
+        <div className="concept-rail-card">
+          <div className="concept-step-meta">
+            <span className="concept-step-count" aria-live="polite">第 {step + 1} / {steps.length} 步</span>
+            <i className="concept-progress" aria-hidden="true"><b style={{ transform: `scaleX(${(step + 1) / steps.length})` }} /></i>
+          </div>
+          <h3 id={heading} ref={headingElement} className="concept-step-title" aria-live="polite">{stepTitle}</h3>
+          <div className="concept-instructions" ref={instructions}>
+            <p className="concept-body" aria-live="polite">{stepBody}</p>
+            {facts && facts.length > 0 && <dl className="concept-facts">
+              {facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+            </dl>}
+          </div>
+          <div className="concept-footer">
+            <div className="study-controls concept-nav-buttons">
+              <button className="button compact" type="button" disabled={step === 0} onClick={() => setStep(step - 1)}>← 上一步</button>
+              {last && practice
+                ? <a className="button compact primary" href={practice}>进入 RustGIS 实操（电脑）</a>
+                : <button className="button compact primary" type="button" aria-disabled={last}
+                    onClick={() => { if (!last) setStep(step + 1); }}>下一步 →</button>}
+            </div>
+          </div>
+        </div>
+        {goals && goals.length > 0 && <div className="concept-goals-card">
+          <div className="concept-goals-head">
+            <h4>你将学到</h4>
+            <span>{unlockedGoals} / {goals.length}</span>
+          </div>
+          <ul className="goal-list">
+            {goals.map((goal, idx) => <li key={goal} className={idx < unlockedGoals ? 'is-checked' : undefined}>
+              <span className="goal-check" aria-hidden="true">{idx < unlockedGoals ? '✓' : ''}</span>
+              <span>{goal}</span>
+            </li>)}
+          </ul>
+        </div>}
+      </aside>
     </section>
   </MotionClockProvider>;
 }
