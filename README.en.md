@@ -116,3 +116,8 @@ npm run test:browser   # Run full Playwright suite (requires dev server on :5183
 - **Repository license**: Code in this repository does not yet include an open-source license file; please contact the maintainer via GitHub Issues before reusing or redistributing.
 
 </details>
+
+
+---
+
+> 💬 **Feedback Welcome**: Have ideas for the curriculum roadmap, interactive visuals, or lab exercises? Please open a [GitHub Issue](https://github.com/hyc1005/agistutor/issues) — your feedback directly helps improve the course design!
