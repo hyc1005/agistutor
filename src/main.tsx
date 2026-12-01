@@ -8,7 +8,10 @@ import type { CaseProgress } from './curriculum';
 import CurriculumHome from './curriculum-home';
 import CurriculumDetail from './curriculum-detail';
 import { assetUrl } from './base-url';
+import { Toaster } from 'sonner';
+import { UiTooltip, UiTooltipProvider } from './ui/Tooltip';
 import './style.css';
+import './styles/ui-primitives.css';
 
 const CustomCourses = lazy(() => import('./CustomCourses'));
 const CustomCoursePage = lazy(() => import('./custom-course-page'));
@@ -218,6 +221,7 @@ function Header({ active, gateOnHero = false }: { active: 'home' | 'courses'; ga
       <a href="#/" aria-current={active === 'home' ? 'page' : undefined}>学习首页</a>
       <a href="#/courses" aria-current={active === 'courses' ? 'page' : undefined}>自定义课程</a>
     </nav>
+    <UiTooltip label={dark ? '切换至日间模式' : '切换至夜间模式'}>
     <button
       type="button"
       className="button compact theme-toggle"
@@ -235,6 +239,7 @@ function Header({ active, gateOnHero = false }: { active: 'home' | 'courses'; ga
         </svg>
       )}
     </button>
+    </UiTooltip>
     </div>
   </header>;
 }
@@ -368,4 +373,23 @@ function App() {
   return <Desktop route={route} />;
 }
 
-createRoot(document.getElementById('root')!).render(<App />);
+function ThemedToaster() {
+  const [theme, setTheme] = useState<'light' | 'dark'>(() =>
+    document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'
+  );
+  useEffect(() => {
+    const observer = new MutationObserver(() => {
+      setTheme(document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
+    });
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    return () => observer.disconnect();
+  }, []);
+  return <Toaster theme={theme} position="bottom-right" duration={2800} />;
+}
+
+createRoot(document.getElementById('root')!).render(
+  <UiTooltipProvider>
+    <App />
+    <ThemedToaster />
+  </UiTooltipProvider>
+);

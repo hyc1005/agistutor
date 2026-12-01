@@ -1,4 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react';
+import { toast } from 'sonner';
 import { requestLabFullscreen } from './Lab';
 import { MAX_PACKAGE, courseConfigToJson, importCourse, readCourses, saveCourses, validateCourseConfig, type CourseConfig, type CustomCourse } from './custom-course';
 import CourseEditor from './course-editor';
@@ -54,11 +55,16 @@ export default function CustomCourses({ header }: { header: ReactNode }) {
         saveCourses(next);
         setCourses(next);
         setNotice(`已导入「${course.title}」。`);
+        toast.success(`已导入课程「${course.title}」`);
       } else {
         setEditing({ key: token, initial: { config: validateCourseConfig(raw), uploads: new Map() } });
       }
     } catch (problem) {
-      if (token === generation.current) setError(problem instanceof SyntaxError ? '配置文件不是有效的 JSON。' : problem instanceof Error ? problem.message : '读取配置失败。');
+      if (token === generation.current) {
+        const message = problem instanceof SyntaxError ? '配置文件不是有效的 JSON。' : problem instanceof Error ? problem.message : '读取配置失败。';
+        setError(message);
+        toast.error(message);
+      }
     } finally {
       if (token === generation.current) setReading(false);
     }
@@ -67,12 +73,17 @@ export default function CustomCourses({ header }: { header: ReactNode }) {
   function exportPackage(course: CustomCourse) {
     setError('');
     const blob = new Blob([JSON.stringify(courseConfigToJson(course))], { type: 'application/json' });
-    if (blob.size > MAX_PACKAGE) { setError('课程包超过 2 MiB，无法导出。'); return; }
+    if (blob.size > MAX_PACKAGE) {
+      setError('课程包超过 2 MiB，无法导出。');
+      toast.error('课程包超过 2 MiB，无法导出。');
+      return;
+    }
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
     link.download = 'agistutor-' + course.id + '.json';
     link.click();
+    toast.success(`已导出课程包「${course.title}」`);
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
