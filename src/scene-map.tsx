@@ -8,6 +8,7 @@ import type {
 import { bboxOfLayers, cameraKey, displayName, labelAnchor, refKey, resolveRef, tableModel } from './scene-data';
 import { HATCH_IMAGE, buildStyle, createHatchImage, featureCollectionOf, featureOf } from './scene-style';
 import { SceneFallback } from './scene-fallback';
+import { UiTooltip } from './ui/Tooltip';
 import { SceneTable, tableRowKey } from './scene-table';
 
 setWorkerUrl(workerUrl);
@@ -337,9 +338,15 @@ export default function SceneMap(props: Props) {
       lineOpacity={lineOpacity} attribution={attribution} />}
     {!thumbnail && <div className="map-location">{variant === 'campus' ? '美国加州 · 戴维斯' : '课程地图'}</div>}
     {!thumbnail && ready && !failed && <div className="map-tools" aria-label="地图缩放">
-      <button aria-label="放大地图" disabled={zoom >= (variant === 'campus' ? MAX_ZOOM - 0.01 : CUSTOM_MAX_ZOOM - 0.01)} onClick={() => mapRef.current?.zoomIn()}>+</button>
-      <button aria-label="缩小地图" disabled={zoom <= (variant === 'campus' ? MIN_ZOOM + 0.01 : CUSTOM_MIN_ZOOM + 0.01)} onClick={() => mapRef.current?.zoomOut()}>−</button>
-      <button aria-label="回到本步骤视野" onClick={() => setReset((value) => value + 1)}>⌖</button>
+      <UiTooltip label="放大地图" side="left">
+        <button aria-label="放大地图" disabled={zoom >= (variant === 'campus' ? MAX_ZOOM - 0.01 : CUSTOM_MAX_ZOOM - 0.01)} onClick={() => mapRef.current?.zoomIn()}>+</button>
+      </UiTooltip>
+      <UiTooltip label="缩小地图" side="left">
+        <button aria-label="缩小地图" disabled={zoom <= (variant === 'campus' ? MIN_ZOOM + 0.01 : CUSTOM_MIN_ZOOM + 0.01)} onClick={() => mapRef.current?.zoomOut()}>−</button>
+      </UiTooltip>
+      <UiTooltip label="回到本步骤视野" side="left">
+        <button aria-label="回到本步骤视野" onClick={() => setReset((value) => value + 1)}>⌖</button>
+      </UiTooltip>
     </div>}
     {!thumbnail && (legend.length > 0 || (toggles && toggles.length > 0)) && <div className="map-guide">
       {toggles && toggles.length > 0 && <fieldset className="layer-controls"><legend>图层显示</legend>

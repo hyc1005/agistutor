@@ -15,7 +15,7 @@ export const ease = {
   back: (t: number) => 1 + 2.2 * (t - 1) ** 3 + 1.2 * (t - 1) ** 2,
   linear: (t: number) => t,
 };
-export const EASE_OUT_CSS = 'cubic-bezier(0.16, 1, 0.3, 1)';
+export const EASE_OUT_CSS = 'cubic-bezier(0.23, 1, 0.32, 1)';
 
 const MAX_FRAME_DELTA_MS = 100;
 

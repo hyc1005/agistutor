@@ -33,3 +33,12 @@
 - 主文字 `#EDF2F7` / 次文字 `#94A3B8` / 强调色青绿 `#14B8A6` + 激活描边 `#2DD4BF`。
 - 顶栏右侧一键切换并持久化至 `localStorage`，首屏 3D 点阵地球仪与进入后的 RustGIS 工作台均自动同步当前主题模式。
 - **后续课程铁律**：所有新建或精修的课程舞台、SVG 图解与组件严禁写死 `#fff` 背景或深色文字，必须使用主题 CSS 变量并同时验收日间与夜间对比度。
+
+---
+
+## 6. Motion, Headless Primitives & Design Engineering Craft（微工艺与无障碍护栏）
+> 吸收 `emilkowalski/skills`（`emil-design-eng`、`animation-performance`）与 `vercel-labs/agent-skills`（`web-design-guidelines`）核心规范：
+- **GPU 合成优先**：严禁在高频交互组件上对 `width` / `height` / `padding` 做 CSS 过渡；统一使用 `transform`、`opacity` 与 `var(--ease-emil)`（`cubic-bezier(0.23, 1, 0.32, 1)`）。
+- **触感与触屏隔离**：所有 `:hover` 视觉变化限制在 `@media (hover: hover) and (pointer: fine)` 内；按键 `:active` 保持 `translateY(1.5px) scale(0.985)` 的 100ms 干脆按压反馈。
+- **Headless 原语优先**：Tooltip（`UiTooltip`）、折叠面板（`UiDisclosure`）、带共享指示条的选项卡（`TactileTabs`）统一基于 `@base-ui/react` + `motion` 封装，保证键盘焦点与 WAI-ARIA 语义；非阻塞瞬态反馈（导入/导出/保存）使用 `sonner` Toast，不滥用于直接操纵动作。
+- **减弱动态效果兜底**：所有新增 CSS 过渡与循环动效必须响应 `@media (prefers-reduced-motion: reduce)`，教学 SVG 动画统一走 `src/motion.ts` 的 `MotionClock`。

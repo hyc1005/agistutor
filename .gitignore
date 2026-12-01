@@ -2,6 +2,7 @@ node_modules/
 dist/
 .verification/
 .pnpm-store/
+.codegraph/
 
 # agent-local notes: stay in the working copy, never pushed
 /CHANGELOG.md
