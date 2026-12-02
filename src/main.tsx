@@ -6,12 +6,12 @@ import { buildLesson } from './lesson-scenes';
 import Lab, { requestLabFullscreen } from './Lab';
 import type { CaseProgress } from './curriculum';
 import CurriculumHome from './curriculum-home';
-import CurriculumDetail from './curriculum-detail';
 import { assetUrl } from './base-url';
 import { Toaster } from 'sonner';
 import { UiTooltip, UiTooltipProvider } from './ui/Tooltip';
 import './style.css';
-import './styles/ui-primitives.css';
+
+const CurriculumDetail = lazy(() => import('./curriculum-detail'));
 
 const CustomCourses = lazy(() => import('./CustomCourses'));
 const CustomCoursePage = lazy(() => import('./custom-course-page'));
@@ -363,7 +363,7 @@ function App() {
   if (route.kind === 'inspection-lab') return <Suspense fallback={<main className="scene-placeholder">正在准备练习…</main>}><InspectionLab /></Suspense>;
   if (route.kind === 'projection-lab') return <Suspense fallback={<main className="scene-placeholder">正在准备练习…</main>}><ProjectionLab /></Suspense>;
   if (route.kind === 'cartography-lab') return <Suspense fallback={<main className="scene-placeholder">正在准备练习…</main>}><CartographyLab key={String(route.fromAed)} fromAed={route.fromAed} /></Suspense>;
-  if (route.kind === 'curriculum') return <><Header active="home" /><CurriculumDetail id={route.id} /></>;
+  if (route.kind === 'curriculum') return <><Header active="home" /><Suspense fallback={<main className="scene-placeholder">正在加载课程…</main>}><CurriculumDetail id={route.id} /></Suspense></>;
   if (route.kind === 'courses') return <Suspense fallback={<main className="scene-placeholder">正在加载课程目录…</main>}>
     <CustomCourses header={<Header active="courses" />} />
   </Suspense>;

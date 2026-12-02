@@ -1,15 +1,18 @@
 import { ConceptGuide, useObservationChoice } from './concept-guide';
 import { conceptLessons, networkSteps } from './concept-lessons';
-import D8Stage from './stage-d8';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { LAYERS, lessonEvidence, parseProject } from './campus';
 import { ease, prefersReducedMotion, useMotionScript } from './motion';
-import { NetworkStage } from './stage-network';
-import { ClipStage } from './stage-clip';
-import { SurveyStage } from './stage-survey';
 import { assetUrl } from './base-url';
 
-export { ClipStage as ClipReview };
+const D8Stage = lazy(() => import('./stage-d8'));
+const NetworkStage = lazy(() => import('./stage-network').then(m => ({ default: m.NetworkStage })));
+const ClipStage = lazy(() => import('./stage-clip').then(m => ({ default: m.ClipStage })));
+const SurveyStage = lazy(() => import('./stage-survey').then(m => ({ default: m.SurveyStage })));
+
+export function ClipReview({ step }: { step: number }) {
+  return <Suspense fallback={<div className="stage-loading">正在准备交互舞台…</div>}><ClipStage step={step} /></Suspense>;
+}
 
 const bandLabel = { true: '真彩色 3/2/1', false: '假彩色 4/3/2' };
 
@@ -514,9 +517,17 @@ export function CourseTask({ id, practice, goals }: { id: string; practice?: str
   const lesson = conceptLessons[id];
   if (!lesson) return null;
   return <article>
-    <ConceptGuide question={lesson.question} steps={lesson.steps} practice={practice} goals={goals}>{(step, setStep) => <TaskVisual id={id} step={step} onStepChange={setStep} />}</ConceptGuide>
+    <ConceptGuide question={lesson.question} steps={lesson.steps} practice={practice} goals={goals}>{(step, setStep) => (
+      <Suspense fallback={<div className="stage-loading">正在准备交互舞台…</div>}>
+        <TaskVisual id={id} step={step} onStepChange={setStep} />
+      </Suspense>
+    )}</ConceptGuide>
     {id === 'web3d' && <section className="network-lesson">
-      <ConceptGuide question="从 Walker Hall 急跑到 AED，走哪条校园路最快？" steps={networkSteps}>{step => <NetworkStage step={step} />}</ConceptGuide>
+      <ConceptGuide question="从 Walker Hall 急跑到 AED，走哪条校园路最快？" steps={networkSteps}>{step => (
+        <Suspense fallback={<div className="stage-loading">正在准备交互舞台…</div>}>
+          <NetworkStage step={step} />
+        </Suspense>
+      )}</ConceptGuide>
     </section>}
   </article>;
 }

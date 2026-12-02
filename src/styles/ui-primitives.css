@@ -163,6 +163,67 @@ html[data-theme="dark"] [data-sonner-toaster] [data-sonner-toast] {
   box-shadow: 0 2px 0 #090d12, var(--shadow-card);
 }
 
+/* StageShell unified controls & lazy stage loading placeholder */
+.stage-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.stage-clock-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.stage-clock-btn {
+  min-width: 32px;
+  min-height: 30px;
+  padding: 2px 7px;
+  font-size: 13px;
+}
+
+.stage-loading {
+  display: grid;
+  place-items: center;
+  min-height: 280px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 13.5px;
+}
+
+/* Bidirectional route graph highlighting: downstream unlocked courses */
+.route-edge-next .route-edge {
+  stroke: #d97706;
+  stroke-width: 1.9;
+  stroke-dasharray: 5 3;
+}
+
+.route-edge-next .route-edge-dot {
+  fill: #d97706;
+}
+
+.route-node[data-relation="next"] {
+  border-color: #d97706;
+  background: var(--warn-bg);
+}
+
+html[data-theme="dark"] .route-edge-next .route-edge {
+  stroke: #fbbf24;
+}
+
+html[data-theme="dark"] .route-edge-next .route-edge-dot {
+  fill: #fbbf24;
+}
+
+html[data-theme="dark"] .route-node[data-relation="next"] {
+  border-color: #fbbf24;
+  background: var(--warn-bg);
+}
+
 /* Global reduced-motion safeguard (emilkowalski/skills animation-performance) */
 @media (prefers-reduced-motion: reduce) {
   .ui-tooltip-popup,

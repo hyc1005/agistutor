@@ -4,6 +4,7 @@ import { HeroGlobe } from './hero-globe';
 import { assetUrl } from './base-url';
 import { ProjectionComparison, useWorldMap } from './projection-map';
 import { prefersReducedMotion } from './motion';
+import { TactileTabs } from './ui/TactileTabs';
 import {
   practiceRoutes, CASES, COURSES, STAGES, caseActionLabel, caseHref, casePhase, casePhaseLabel,
   casesForCourse, courseById, coursesInStage, readCaseProgress,
@@ -22,9 +23,9 @@ const GRAPH_HEIGHT = GRAPH_TOP + MAX_ROWS * ROW + 16;
 type TrackId = 'all' | 'analysis' | 'remote3d' | 'survey';
 const TRACKS: { id: TrackId; label: string; courseIds: readonly string[] }[] = [
   { id: 'all', label: '全部 14 门', courseIds: [] },
-  { id: 'analysis', label: '空间分析路径', courseIds: ['earth', 'programming', 'structures', 'gis', 'database', 'analysis', 'software'] },
-  { id: 'remote3d', label: '遥感与三维路径', courseIds: ['earth', 'programming', 'structures', 'database', 'remote', 'development', 'web3d'] },
-  { id: 'survey', label: '测绘与制图路径', courseIds: ['earth', 'survey', 'gnss', 'cartography', '3s'] },
+  { id: 'analysis', label: '空间分析与开发路径', courseIds: ['earth', 'survey', 'programming', 'structures', 'gis', 'cartography', 'database', 'analysis', 'development', 'software'] },
+  { id: 'remote3d', label: '遥感与三维地形路径', courseIds: ['earth', 'survey', 'gnss', 'gis', 'remote', 'web3d', '3s'] },
+  { id: 'survey', label: '测绘与制图路径', courseIds: ['earth', 'survey', 'gnss', 'cartography', 'gis', 'analysis', 'software', '3s'] },
 ];
 
 function nodePosition(stage: CourseStage, row: number) {
@@ -46,6 +47,7 @@ function CurriculumGraph() {
   const active = hover ?? focus;
   const activeCourse = active ? courseById(active) : null;
   const activePrerequisiteIds = activeCourse?.prerequisites ?? [];
+  const activeDependentIds = active ? COURSES.filter(c => c.prerequisites.includes(active)).map(c => c.id) : [];
   const activeTrackIds = TRACKS.find(t => t.id === track)?.courseIds ?? [];
   const positions = new Map<string, { left: number; top: number }>();
   const names = new Map(COURSES.map((course) => [course.id, course.name]));
@@ -73,10 +75,12 @@ function CurriculumGraph() {
             const path = from.left === to.left
               ? `M ${from.left} ${y1} C ${from.left - 12} ${y1}, ${to.left - 12} ${y2}, ${to.left} ${y2}`
               : `M ${x1} ${y1} C ${x1 + 38} ${y1}, ${x2 - 38} ${y2}, ${x2} ${y2}`;
-            const isActiveEdge = active === course.id;
+            const isPrereqEdge = active === course.id;
+            const isNextEdge = active === prerequisite;
             const isTrackEdge = !active && track !== 'all' && activeTrackIds.includes(course.id) && activeTrackIds.includes(prerequisite);
-            const isMuted = (active && !isActiveEdge) || (!active && track !== 'all' && !isTrackEdge);
-            return [<g key={`${prerequisite}-${course.id}`} className={isActiveEdge || isTrackEdge ? 'route-edge-active' : isMuted ? 'route-edge-muted' : undefined}>
+            const isMuted = (active && !isPrereqEdge && !isNextEdge) || (!active && track !== 'all' && !isTrackEdge);
+            const edgeClass = isNextEdge ? 'route-edge-next' : (isPrereqEdge || isTrackEdge) ? 'route-edge-active' : isMuted ? 'route-edge-muted' : undefined;
+            return [<g key={`${prerequisite}-${course.id}`} className={edgeClass}>
               <path className="route-edge" d={path} />
               <circle className="route-edge-dot" cx={x2} cy={y2} r="2.8" />
             </g>];
@@ -94,12 +98,15 @@ function CurriculumGraph() {
           const prerequisites = course.prerequisites.length
             ? `先修：${course.prerequisites.map((id) => names.get(id) ?? id).join('、')}`
             : '无先修';
-          const isRelated = Boolean(active && (active === course.id || activePrerequisiteIds.includes(course.id)));
+          const isPrereq = Boolean(active && activePrerequisiteIds.includes(course.id));
+          const isNext = Boolean(active && activeDependentIds.includes(course.id));
+          const isRelated = Boolean(active && (active === course.id || isPrereq || isNext));
           const isTrackMember = !active && track !== 'all' && activeTrackIds.includes(course.id);
           const isDimmed = (active && !isRelated) || (!active && track !== 'all' && !isTrackMember);
           return <a key={course.id} className={`route-node is-${course.status}${isDimmed ? ' is-dimmed' : ''}`}
             href={`#/curriculum/${course.id}`}
             data-related={isRelated ? 'true' : undefined}
+            data-relation={active === course.id ? 'self' : isPrereq ? 'prereq' : isNext ? 'next' : undefined}
             data-track={isTrackMember ? 'true' : undefined}
             onPointerEnter={() => setHover(course.id)} onPointerLeave={() => setHover(null)}
             onFocus={() => setFocus(course.id)} onBlur={() => setFocus(null)}
@@ -342,10 +349,17 @@ export default function CurriculumHome() {
     <section id="course-route" tabIndex={-1} className="curriculum-route" aria-label="课程路线">
       <div className="route-toolbar">
         <h2>课程路线</h2>
-        <div className="view-toggle" role="group" aria-label="课程路线视图">
-          <button type="button" className="button compact" aria-pressed={view === 'graph'} onClick={() => setView('graph')}>关系图</button>
-          <button type="button" className="button compact" aria-pressed={view === 'list'} onClick={() => setView('list')}>列表</button>
-        </div>
+        <TactileTabs
+          value={view}
+          onValueChange={setView}
+          layoutId="route-view-tabs"
+          ariaLabel="课程路线视图"
+          className="view-toggle"
+          items={[
+            { value: 'graph', label: '关系图' },
+            { value: 'list', label: '列表' },
+          ]}
+        />
       </div>
       {view === 'graph' ? <CurriculumGraph /> : <>
         <label className="study-controls">按学习形式筛选

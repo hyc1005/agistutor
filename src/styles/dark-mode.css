@@ -1,0 +1,268 @@
+﻿/* Theme toggle button in header */
+.theme-toggle { margin-left: auto; min-height: 34px; width: 38px; padding: 0; }
+
+/* Precision Obsidian Dark Mode (inspired by aiforui.dev / Linear cartographic craft) */
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0c1116;
+  --panel: #131a22;
+  --panel-translucent: rgba(19, 26, 34, 0.94);
+  --surface: #0f151c;
+  --surface-hover: #1a2430;
+  --table-head: #16202a;
+  --table-row-selected: #2c2414;
+  --ink: #edf2f7;
+  --muted: #94a3b8;
+  --subtle: #64748b;
+  --accent: #14b8a6;
+  --accent-hover: #0d9488;
+  --mint: #122d2c;
+  --ink-border: #2dd4bf;
+  --line: #212c38;
+  --line-strong: #324152;
+  --tint: #102627;
+  --feedback-bg: #102a27;
+  --feedback-ink: #a7f3d0;
+  --danger-bg: #2b1616;
+  --danger-border: #7f1d1d;
+  --danger-ink: #fca5a5;
+  --warn-bg: #292112;
+  --warn-border: #78350f;
+  --warn-ink: #fcd34d;
+  --shadow-card: 0 8px 24px rgba(0, 0, 0, 0.42);
+  --shadow-popover: 0 14px 32px -6px rgba(0, 0, 0, 0.56), 0 0 0 1px var(--line-strong);
+  color: var(--ink);
+  background: var(--bg);
+}
+html[data-theme="dark"] .site-header,
+html[data-theme="dark"] .layout {
+  --ink: #edf2f7;
+  --muted: #94a3b8;
+  --accent: #14b8a6;
+  --line: #212c38;
+  --tint: #102627;
+  color: var(--ink);
+}
+html[data-theme="dark"] nav a:hover { background: #1a2430; color: var(--ink); }
+html[data-theme="dark"] nav a[aria-current] {
+  color: #e6fffa;
+  background: var(--mint);
+  border-color: var(--ink-border);
+  box-shadow: 0 2px 0 #092b28;
+}
+html[data-theme="dark"] .button {
+  background: #18212b;
+  color: var(--ink);
+  border-color: #324152;
+  box-shadow: 0 2px 0 #090d12;
+}
+html[data-theme="dark"] .button:hover:not(:disabled) {
+  background: #1f2b38;
+  border-color: #475a6e;
+  box-shadow: 0 2px 0 #090d12;
+}
+html[data-theme="dark"] .button:active:not(:disabled) {
+  box-shadow: 0 0.5px 0 #090d12;
+}
+html[data-theme="dark"] .button.primary {
+  background: #0f766e;
+  color: #ffffff;
+  border-color: #2dd4bf;
+  box-shadow: 0 2px 0 #072926;
+}
+html[data-theme="dark"] .button.primary:hover:not(:disabled) {
+  background: #115e59;
+  border-color: #5eead4;
+  box-shadow: 0 2px 0 #072926;
+}
+html[data-theme="dark"] .study-controls [aria-pressed="true"],
+html[data-theme="dark"] .band-switch [aria-pressed="true"],
+html[data-theme="dark"] .view-toggle .button[aria-pressed="true"],
+html[data-theme="dark"] .route-track-bar .button[aria-pressed="true"] {
+  background: var(--mint);
+  border-color: var(--ink-border);
+  color: #e6fffa;
+  box-shadow: 0 2px 0 #092b28;
+}
+html[data-theme="dark"] .hero-header {
+  background: radial-gradient(ellipse at center, rgba(12, 17, 22, .86) 38%, rgba(12, 17, 22, 0) 78%);
+}
+html[data-theme="dark"] .hero-act2-panel {
+  background: rgba(19, 26, 34, .88);
+  border-color: var(--line);
+  box-shadow: 0 20px 50px -24px rgba(0, 0, 0, .55);
+}
+html[data-theme="dark"] .hero-act2-tags li {
+  background: #0f151c;
+  border-color: #212c38;
+  color: var(--ink);
+}
+html[data-theme="dark"] .hero-header .hero-lead { color: #cbd5e1; }
+html[data-theme="dark"] .hero-map .atlas-surface,
+html[data-theme="dark"] .visual-stage {
+  background-color: var(--surface);
+  background-image: radial-gradient(#233140 1px, transparent 1px);
+}
+html[data-theme="dark"] .stage-header,
+html[data-theme="dark"] .stage-dock {
+  background: rgba(19, 26, 34, .94);
+  border-color: var(--line);
+}
+html[data-theme="dark"] .stage-band {
+  background: #0f151c;
+  border-color: #1e2936;
+}
+html[data-theme="dark"] .route-edge { stroke: #314050; }
+html[data-theme="dark"] .route-edge-dot { fill: #4a5d73; }
+html[data-theme="dark"] .route-edge-active .route-edge { stroke: #2dd4bf; }
+html[data-theme="dark"] .route-edge-active .route-edge-dot { fill: #2dd4bf; }
+html[data-theme="dark"] .route-node,
+html[data-theme="dark"] .route-node.is-open,
+html[data-theme="dark"] .route-node.is-intro {
+  background: #161f29;
+  border-color: #293645;
+  box-shadow: 0 1px 0 #090d12;
+}
+html[data-theme="dark"] .route-node[data-track="true"] {
+  background: #112b2a;
+  border-color: #14b8a6;
+  box-shadow: 0 2px 0 #082422;
+}
+html[data-theme="dark"] .route-node:hover,
+html[data-theme="dark"] .route-node[data-related="true"] {
+  background: #143332;
+  border-color: #2dd4bf;
+  box-shadow: 0 2px 0 #082422;
+}
+html[data-theme="dark"] .starter-card:hover,
+html[data-theme="dark"] .route-stage .route-item:hover {
+  border-color: #2dd4bf;
+  box-shadow: 0 2px 0 #082422;
+}
+html[data-theme="dark"] .case-card-foot,
+html[data-theme="dark"] .route-item-foot,
+html[data-theme="dark"] .concept-footer { border-color: #1e2936; }
+html[data-theme="dark"] .concept-progress { background: #1e2936; }
+html[data-theme="dark"] .concept-timeline li.is-visited .concept-step-num {
+  background: #112b2a;
+  border-color: #14b8a6;
+  color: #5eead4;
+}
+html[data-theme="dark"] .concept-timeline li.is-current .concept-step-num {
+  background: #143332;
+  border-color: #2dd4bf;
+  color: #e6fffa;
+  box-shadow: 0 2px 0 #082422;
+}
+html[data-theme="dark"] .study-table .study-active { background: #122d2c; }
+html[data-theme="dark"] .survey-check-row th,
+html[data-theme="dark"] .survey-check-row td { background: #151e27; border-top-color: #324152; }
+html[data-theme="dark"] .survey-check-row.is-verified th,
+html[data-theme="dark"] .survey-check-row.is-verified td { background: #112b2a; }
+html[data-theme="dark"] .survey-ink-text { color: #7dd3fc; border-bottom-color: rgba(125, 211, 252, .35); }
+html[data-theme="dark"] .survey-verdict { background: #102625; border-color: #14b8a6; }
+html[data-theme="dark"] .survey-verdict.is-fail { background: #2b1616; border-color: #f87171; }
+html[data-theme="dark"] .survey-verdict-main h3,
+html[data-theme="dark"] .survey-verdict-metrics strong { color: #edf2f7; }
+html[data-theme="dark"] .survey-verdict-metrics,
+html[data-theme="dark"] .survey-verdict-diag { color: #cbd5e1; }
+html[data-theme="dark"] .survey-stamp { background: rgba(19, 26, 34, .85); border-color: #2dd4bf; color: #2dd4bf; }
+html[data-theme="dark"] .survey-stamp.is-fail { border-color: #f87171; color: #f87171; }
+html[data-theme="dark"] .visual-card-img,
+html[data-theme="dark"] .case-thumbnail { filter: brightness(.92) contrast(1.03); }
+html[data-theme="dark"] .atlas-label { fill: #edf2f7; stroke: #0f151c; }
+html[data-theme="dark"] .stage-dist,
+html[data-theme="dark"] .stage-node-label { fill: #edf2f7; stroke: #0f151c; }
+html[data-theme="dark"] .stage-muted-label { fill: #94a3b8; }
+html[data-theme="dark"] .stage-slider,
+html[data-theme="dark"] .stage-check,
+html[data-theme="dark"] .survey-printed { color: var(--ink); }
+html[data-theme="dark"] .stage-slider strong { color: #2dd4bf; }
+html[data-theme="dark"] .field input,
+html[data-theme="dark"] .field select,
+html[data-theme="dark"] .field textarea,
+html[data-theme="dark"] .course-import textarea,
+html[data-theme="dark"] .study-controls select {
+  background: #0f151c;
+  color: var(--ink);
+  border-color: var(--line-strong);
+}
+
+/* Complete Dark Mode coverage: Examples, Route icons, Remote SVGs, Projection & Remote Lab */
+html[data-theme="dark"] .route-node-icon { color: #cbd5e1; }
+html[data-theme="dark"] .route-node:hover .route-node-icon,
+html[data-theme="dark"] .route-node[data-related="true"] .route-node-icon,
+html[data-theme="dark"] .route-node[data-track="true"] .route-node-icon { color: #5eead4; }
+html[data-theme="dark"] .example-card,
+html[data-theme="dark"] .projection-chapters details,
+html[data-theme="dark"] .cartography-paper,
+html[data-theme="dark"] .map-examples li,
+html[data-theme="dark"] .course-preview,
+html[data-theme="dark"] .editor-preview {
+  background: var(--panel);
+  border-color: var(--line);
+  color: var(--ink);
+}
+html[data-theme="dark"] .projection-illustration,
+html[data-theme="dark"] .projection-demo {
+  background: var(--surface);
+  border-color: var(--line);
+}
+html[data-theme="dark"] .example-art-bg { fill: #0f1720; }
+html[data-theme="dark"] .example-art-grid { stroke: #1e2d3d; }
+html[data-theme="dark"] .example-art-primary { stroke: #2dd4bf; }
+html[data-theme="dark"] .example-art-secondary { stroke: #5eead4; opacity: .55; }
+html[data-theme="dark"] .example-art-ridge { stroke: #14b8a6; }
+html[data-theme="dark"] .example-art-dots { fill: #2dd4bf; }
+html[data-theme="dark"] .example-art-dots-alt { fill: #5eead4; }
+html[data-theme="dark"] .example-art-label { fill: #e2e8f0; }
+html[data-theme="dark"] .example-art-north,
+html[data-theme="dark"] .example-art-north-text { fill: #2dd4bf; }
+html[data-theme="dark"] .remote-svg-grid { stroke: #263445; }
+html[data-theme="dark"] .remote-svg-axis { stroke: #94a3b8; }
+html[data-theme="dark"] .remote-svg-ink { fill: #edf2f7; }
+html[data-theme="dark"] .remote-svg-muted { fill: #94a3b8; }
+html[data-theme="dark"] .remote-svg-pill { fill: #131a22; }
+.remote-workspace[data-theme="dark"] .remote-guide {
+  background: #131a22;
+  border-color: #293645;
+  color: #edf2f7;
+}
+.remote-workspace[data-theme="dark"] .remote-guide a { color: #2dd4bf; }
+
+/* Clickable deep-dive glossary items inside 鏇村姒傚康閫熸煡 */
+.concept-glossary-more {
+  margin-top: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  padding: 10px 14px;
+}
+.concept-glossary-more > summary {
+  cursor: pointer;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--accent);
+}
+.concept-glossary-body {
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.concept-glossary-body p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.7;
+  color: var(--muted);
+}
+.concept-glossary-table {
+  margin-top: 4px;
+  font-size: 13px;
+}
+.concept-glossary-table th,
+.concept-glossary-table td {
+  padding: 8px 10px;
+}
+html[data-theme="dark"] .hero-header .hero-sub { color: #94a3b8; }

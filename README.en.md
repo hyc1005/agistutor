@@ -48,11 +48,11 @@
 
 ## Key Features
 
-- **14-Course Structured Route**: Organized across **Foundations (5) → Core (4) → Extension (3) → Practice (2)** with graph/list views and track highlights (Spatial Analysis, Remote Sensing & 3D, Surveying & Cartography).
-- **Interactive Concept Stages**: Visualizes core spatial concepts using a `cobe` v2 3D globe, `d3-geo` map projections, `MapLibre GL` vector scenes, and `Three.js` terrain/hydrology simulations.
+- **14-Course Structured Route**: Organized across **Foundations (3) → Core (5) → Extension (4) → Practice (2)** with zero intra-column backtracking, graph/list views, bidirectional hover highlights (upstream prerequisites + downstream unlocks), and 3 goal-based tracks.
+- **Interactive Concept Stages**: Built on a shared `<StageShell>` foundation with route-level lazy loading, combining a `cobe` v2 3D globe, `d3-geo` map projections, `MapLibre GL` vector scenes, and `Three.js` terrain/hydrology simulations.
 - **Embedded RustGIS WASM Workbench**: Zero-install spatial analysis in a same-origin `iframe` (`postMessage` bridge) supporting buffers, clipping, Landsat band combinations, and identity-checked SQL attribute queries.
 - **4-Step Course Authoring Editor**: Instructors can upload WGS84 GeoJSON, author explanation scenes and query-checked practice stages, and export/import portable `.json` course packages.
-- **Pure Static & Dual Theme**: Courses, project snapshots, and progress persist in browser `localStorage`; Light Studio and Obsidian Dark themes sync seamlessly with RustGIS.
+- **Pure Static & Dual Theme**: Courses, project snapshots, and progress persist in browser `localStorage`; Light Studio and Precision Obsidian Dark themes sync seamlessly with RustGIS.
 
 ---
 
@@ -69,9 +69,9 @@
 
 ## Tech Stack & Structure
 
-- **Frontend**: `React 19` · `TypeScript` · `Vite 8` · `cobe` v2 · `d3-geo` · `MapLibre GL` · `Three.js`
+- **Frontend**: `React 19` · `TypeScript` · `Vite 8` · `Base UI` · `Motion` · `Sonner` · `cobe` v2 · `d3-geo` · `MapLibre GL` · `Three.js`
 - **GIS Workbench Engine**: Powered by open-source [RustGIS](https://github.com/opengeos/RustGIS) (Rust → WebAssembly, Apache-2.0)
-- **Testing & CI**: `node:test` (84 unit tests) · `Playwright` E2E suite · GitHub Actions deployment to GitHub Pages
+- **Testing & CI**: `node:test` (84 unit tests) · `Playwright` E2E & dual-theme smoke suite · GitHub Actions deployment to GitHub Pages
 
 > **Workbench Attribution (RustGIS)**: AGISTutor does not build its own GIS engine — it **embeds and builds upon the open-source [RustGIS](https://github.com/opengeos/RustGIS) project (Apache-2.0)** as the in-browser GIS workbench (pinned WASM bundle in `public/rustgis/`, integrated via same-origin `iframe` + `postMessage`; you can also try its standalone hosted build at [web.rustgis.app](https://web.rustgis.app)). See [provenance.json](public/rustgis/provenance.json) and [LICENSE.txt](public/rustgis/LICENSE.txt).
 
@@ -101,6 +101,7 @@ Open `http://127.0.0.1:5183/`.
 ```bash
 npm run build          # TypeScript check + Vite production build
 npm test               # Run 84 unit tests
+npm run test:theme     # Run light/dark dual-theme Playwright smoke check
 npm run test:browser   # Run full Playwright suite (requires dev server on :5183)
 ```
 

@@ -12,7 +12,7 @@ test('14 门课程、四个阶段、ID 与阶段顺序符合路线', () => {
   assert.deepEqual(COURSES.map((course) => course.id), IDS);
   assert.equal(COURSES.length, 14);
   assert.equal(new Set(COURSES.map((course) => course.id)).size, 14);
-  assert.deepEqual(STAGES.map((stage) => coursesInStage(stage).length), [5, 4, 3, 2]);
+  assert.deepEqual(STAGES.map((stage) => coursesInStage(stage).length), [3, 5, 4, 2]);
 });
 
 test('每门课程具备名称、简介、目标与英文名', () => {

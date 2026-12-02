@@ -1,11 +1,15 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { ConceptGuide, useObservationChoice } from './concept-guide';
 import { conceptLessons } from './concept-lessons';
 import { ClipReview, CourseTask } from './course-task';
 import { courseAction, courseById, practiceRoutes } from './curriculum';
 import { ProjectionComparison, useWorldMap } from './projection-map';
-import { VisualCards } from './visual-cards';
 import { assetUrl } from './base-url';
+import { StageShell } from './ui/StageShell';
+import { TactileTabs } from './ui/TactileTabs';
+import { UiDisclosure } from './ui/Disclosure';
+
+const VisualCards = lazy(() => import('./visual-cards').then(m => ({ default: m.VisualCards })));
 
 type ExplanationItem = {
   title: string;
@@ -116,14 +120,27 @@ function BuildingComparison({ step }: { step: number }) {
     { id: 'BLD-02', name: 'Olson Hall', geom: '面 (Polygon)', areaM2: '1,935', areaKm2: '0.001935', x: '89%', y: '37.7%', style: 'olson' },
   ];
   const current = buildings[active];
-  return <div className="visual-stage">
-    <div className="stage-header">
-      <span className="stage-kicker">建筑轮廓与属性表</span>
-      <div className="study-controls stage-pills" role="group" aria-label="切换面积单位">
-        <button type="button" className="button compact" aria-pressed={unit === 'm2'} onClick={() => setUnit('m2')}>平方米 (m²)</button>
-        <button type="button" className="button compact" aria-pressed={unit === 'km2'} onClick={() => setUnit('km2')}>平方千米 (area_km2)</button>
-      </div>
-    </div>
+  return <StageShell
+    kicker="建筑轮廓与属性表"
+    controls={
+      <TactileTabs
+        value={unit}
+        onValueChange={setUnit}
+        layoutId="building-unit-tabs"
+        ariaLabel="切换面积单位"
+        items={[
+          { value: 'm2', label: '平方米 (m²)' },
+          { value: 'km2', label: '平方千米 (area_km2)' },
+        ]}
+      />
+    }
+    dock={<>
+      <span className="stage-hint" aria-live="polite">
+        当前选中 <strong>{current.name}</strong>（<code>{current.id}</code>）：占地约 <strong>{current.areaM2} m²</strong> = <strong>{current.areaKm2} km²</strong>
+      </span>
+      <span className="stage-hint">换算：1 km² = 1,000,000 m²</span>
+    </>}
+  >
     <div className="visual-explainer" style={{ padding: '16px' }}>
       <figure className="case-map">
         <div className="campus-symbol-map">
@@ -155,13 +172,7 @@ function BuildingComparison({ step }: { step: number }) {
         </tr>)}</tbody>
       </table>
     </div>
-    <div className="stage-dock">
-      <span className="stage-hint" aria-live="polite">
-        当前选中 <strong>{current.name}</strong>（<code>{current.id}</code>）：占地约 <strong>{current.areaM2} m²</strong> = <strong>{current.areaKm2} km²</strong>
-      </span>
-      <span className="stage-hint">换算：1 km² = 1,000,000 m²</span>
-    </div>
-  </div>;
+  </StageShell>;
 }
 
 function SymbolComparison({ step }: { step: number }) {
@@ -244,14 +255,13 @@ export default function CurriculumDetail({ id }: { id: string }) {
           {id === 'analysis' && <p><a href="#/cartography/lab/aed">用分析成果制作校园图 →</a></p>}
         </section>}
         <div className="course-reference">
-        <VisualCards id={id} />
+        <Suspense fallback={null}><VisualCards id={id} /></Suspense>
         {explanations[id] && <details className="course-topics course-unit-details">
           <summary>更多概念速查</summary>
           {explanations[id].map(section => <article key={section.title}>
             <h3>{section.title}</h3>
             <p>{section.body}</p>
-            {section.more && <details className="concept-glossary-more">
-              <summary>{section.more.summary}</summary>
+            {section.more && <UiDisclosure summary={section.more.summary} className="concept-glossary-more">
               <div className="concept-glossary-body">
                 {section.more.paragraphs.map(text => <p key={text}>{text}</p>)}
                 {section.more.table && <table className="study-table concept-glossary-table">
@@ -265,7 +275,7 @@ export default function CurriculumDetail({ id }: { id: string }) {
                   </tbody>
                 </table>}
               </div>
-            </details>}
+            </UiDisclosure>}
           </article>)}
         </details>}
         {id === 'cartography' && <section className="map-examples"><h2>地图实例</h2><p>观察地图的目的、符号和图例，再比较不同地图的表达方式。</p><ul>
