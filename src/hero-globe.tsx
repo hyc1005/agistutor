@@ -1,4 +1,4 @@
-import createGlobe, { type Globe, type Marker } from 'cobe';
+import createGlobe, { type Globe } from 'cobe';
 import { useEffect, useRef, useState } from 'react';
 import { prefersReducedMotion } from './motion';
 
@@ -175,12 +175,65 @@ function drawSignalOverlay(
   hexPalette: string[],
   isDark: boolean,
   reduced: boolean,
+  timeSec: number,
 ) {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, size, size);
 
   const half = size * 0.5;
   const radius = 0.4 * size * COBE_SCALE;
+
+  // Compute which cities currently have an active departing/arriving pulse
+  const activeCityColor = new Map<number, { hex: string; boost: number }>();
+  if (!reduced) {
+    for (const p of pulses) {
+      const hex = hexPalette[p.colorIdx % hexPalette.length];
+      if (p.elapsed < 0.7) {
+        const boost = 1 - p.elapsed / 0.7;
+        activeCityColor.set(p.fromIdx, { hex, boost });
+      }
+      const arriveStart = TRAVEL_DUR * 0.85;
+      if (p.elapsed >= arriveStart && p.elapsed < TRAVEL_DUR + ARRIVE_DUR) {
+        const k = (p.elapsed - arriveStart) / (TRAVEL_DUR + ARRIVE_DUR - arriveStart);
+        const boost = Math.sin(Math.min(1, k) * Math.PI);
+        activeCityColor.set(p.toIdx, { hex, boost });
+      }
+    }
+  }
+
+  // Draw living, surface-locked city nodes with smooth limb fade & staggered breathing
+  const baseHex = hexPalette[0];
+  for (let i = 0; i < CITIES.length; i++) {
+    const v = latLngToVec3(CITIES[i].location);
+    const [vx, vy, vz] = rotateToView(v, phi, theta);
+    if (vz <= 0.04) continue;
+
+    // Smooth limb attenuation so nodes never pop abruptly at the horizon
+    const limb = Math.min(1, Math.max(0, (vz - 0.04) / 0.36));
+    const limbSmooth = limb * limb * (3 - 2 * limb);
+    const x = half + vx * radius;
+    const y = half - vy * radius;
+    const active = activeCityColor.get(i);
+    const hex = active ? active.hex : baseHex;
+    const breathe = reduced ? 0.5 : 0.5 + 0.5 * Math.sin(timeSec * 2.1 + i * 1.15);
+    const boost = active ? active.boost : 0;
+
+    // Soft ambient halo
+    const haloRadius = (3.2 + 2.2 * breathe + 3.4 * boost) * (0.72 + 0.28 * limbSmooth);
+    const haloAlpha = ((isDark ? 0.16 : 0.11) + 0.12 * breathe + 0.28 * boost) * limbSmooth;
+    ctx.beginPath();
+    ctx.arc(x, y, haloRadius, 0, Math.PI * 2);
+    ctx.fillStyle = hexToRgba(hex, haloAlpha);
+    ctx.fill();
+
+    // Crisp core dot locked to the exact sphere surface
+    const coreRadius = (1.55 + 0.55 * breathe + 1.0 * boost) * (0.78 + 0.22 * limbSmooth);
+    const coreAlpha = ((isDark ? 0.62 : 0.52) + 0.24 * breathe + 0.32 * boost) * limbSmooth;
+    ctx.beginPath();
+    ctx.arc(x, y, coreRadius, 0, Math.PI * 2);
+    ctx.fillStyle = hexToRgba(hex, Math.min(1, coreAlpha));
+    ctx.fill();
+  }
 
   if (reduced) {
     const staticPairs: [number, number, number][] = [
@@ -342,7 +395,7 @@ export function HeroGlobe() {
     return () => obs.disconnect();
   }, []);
 
-  // Scroll-linked scale transition: ~80% viewport command at top -> standard 1.0 as user scrolls
+  // Scroll-linked scale transition with damped spring-like follow (smooth deceleration on wheel & trackpad)
   useEffect(() => {
     const layer = scaleLayerRef.current;
     if (!layer) return;
@@ -351,28 +404,67 @@ export function HeroGlobe() {
       return;
     }
 
-    let raf = 0;
-    const applyScrollScale = () => {
-      raf = 0;
+    const computeTarget = () => {
       const track = layer.closest('.hero-scrolly-track') as HTMLElement | null;
       if (window.innerWidth <= 860 || !track) {
-        layer.style.transform = 'translate3d(0, 0, 0) scale(1)';
-        return;
+        return { x: 0, y: 0, scale: 1 };
       }
       const scrollable = Math.max(1, track.offsetHeight - window.innerHeight);
       const p = Math.max(0, Math.min(1, -track.getBoundingClientRect().top / scrollable));
-      const dock = easeInOutCubic(Math.min(1, p / 0.72));
-      const currentScale = HERO_INITIAL_SCALE - (HERO_INITIAL_SCALE - 0.64) * dock;
-      const dockX = Math.min(250, window.innerWidth * 0.21) * dock;
-      const dockY = 8 * dock;
-      layer.style.transform = `translate3d(${dockX.toFixed(2)}px, ${dockY.toFixed(2)}px, 0) scale(${currentScale.toFixed(4)})`;
+      // Smooth ease-out quintic curve so scaling decelerates gently as the globe docks
+      const u = Math.min(1, p / 0.78);
+      const dock = 1 - Math.pow(1 - u, 3.6);
+      return {
+        x: Math.min(250, window.innerWidth * 0.21) * dock,
+        y: 8 * dock,
+        scale: HERO_INITIAL_SCALE - (HERO_INITIAL_SCALE - 0.64) * dock,
+      };
+    };
+
+    const renderTransform = (x: number, y: number, scale: number) => {
+      layer.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0) scale(${scale.toFixed(4)})`;
+    };
+
+    let target = computeTarget();
+    let current = { ...target };
+    renderTransform(current.x, current.y, current.scale);
+
+    let raf = 0;
+    let lastTime = performance.now();
+
+    const step = (now: number) => {
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+      lastTime = now;
+      // Frame-rate-independent exponential damping (Emil/Apple-style fluid follow)
+      const alpha = 1 - Math.exp(-8.5 * dt);
+      current.x += (target.x - current.x) * alpha;
+      current.y += (target.y - current.y) * alpha;
+      current.scale += (target.scale - current.scale) * alpha;
+
+      const done =
+        Math.abs(target.x - current.x) < 0.08 &&
+        Math.abs(target.y - current.y) < 0.05 &&
+        Math.abs(target.scale - current.scale) < 0.0005;
+
+      if (done) {
+        current = { ...target };
+        renderTransform(current.x, current.y, current.scale);
+        raf = 0;
+        return;
+      }
+
+      renderTransform(current.x, current.y, current.scale);
+      raf = requestAnimationFrame(step);
     };
 
     const onScrollOrResize = () => {
-      if (!raf) raf = requestAnimationFrame(applyScrollScale);
+      target = computeTarget();
+      if (!raf) {
+        lastTime = performance.now();
+        raf = requestAnimationFrame(step);
+      }
     };
 
-    applyScrollScale();
     window.addEventListener('scroll', onScrollOrResize, { passive: true });
     window.addEventListener('resize', onScrollOrResize, { passive: true });
     return () => {
@@ -402,18 +494,11 @@ export function HeroGlobe() {
     };
     syncSignalCanvasSize(size);
 
-    const anchorMarkers: Marker[] = [
-      { location: CITIES[0].location, size: 0.018, color: palette[0] },
-      { location: CITIES[1].location, size: 0.014, color: palette[0] },
-      { location: CITIES[7].location, size: 0.014, color: palette[2] },
-      { location: CITIES[10].location, size: 0.014, color: palette[1] },
-    ];
-
     try {
       globe = createGlobe(canvas, {
         devicePixelRatio: dpr,
-        width: size * dpr,
-        height: size * dpr,
+        width: size,
+        height: size,
         phi: phiRef.current,
         theta: thetaRef.current,
         dark: isDark ? 1 : 0,
@@ -425,8 +510,8 @@ export function HeroGlobe() {
         markerColor: palette[0],
         glowColor: isDark ? [0.14, 0.28, 0.35] : [0.93, 0.96, 0.98],
         scale: COBE_SCALE,
-        markerElevation: 0.024,
-        markers: anchorMarkers,
+        markerElevation: 0,
+        markers: [],
         arcs: [],
       });
     } catch {
@@ -439,7 +524,7 @@ export function HeroGlobe() {
       const nextSize = measureSize();
       if (Math.abs(nextSize - size) < 8) return;
       size = nextSize;
-      globe.update({ width: size * dpr, height: size * dpr });
+      globe.update({ width: size, height: size });
       syncSignalCanvasSize(size);
     };
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(onResize) : null;
@@ -484,7 +569,7 @@ export function HeroGlobe() {
 
       globe?.update({ phi: phiRef.current, theta: thetaRef.current });
       if (sigCtx) {
-        drawSignalOverlay(sigCtx, size, dpr, phiRef.current, thetaRef.current, pulses, hexPalette, isDark, reduced);
+        drawSignalOverlay(sigCtx, size, dpr, phiRef.current, thetaRef.current, pulses, hexPalette, isDark, reduced, now / 1000);
       }
 
       raf = requestAnimationFrame(animate);
