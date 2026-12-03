@@ -5,17 +5,21 @@ import { buildingAreaCopy, customQueryCopy, labCopy, type LabLanguage } from './
 import { stageMappingKey, type AttributeQuery, type StageMapping } from './custom-course';
 import { checkQuerySelection, type QueryCheck } from './query-check';
 import { assetUrl } from './base-url';
+import { getLocale } from './i18n';
 
 
 const PREFERENCES_KEY = 'agistutor:lab-preferences';
 const SITE_THEME_KEY = 'agistutor:theme';
 
 function savedPreferences(): { language: LabLanguage; dark: boolean } {
-  let language: LabLanguage = 'zh';
+  let language: LabLanguage = getLocale();
   let labDark: boolean | null = null;
   try {
     const value = JSON.parse(localStorage.getItem(PREFERENCES_KEY) ?? 'null');
-    if (value?.language === 'en') language = 'en';
+    if (value?.language === 'en' || value?.language === 'zh') {
+      // Site-wide locale takes priority when explicitly toggled
+      language = getLocale() === 'en' ? 'en' : value.language;
+    }
     if (typeof value?.dark === 'boolean') labDark = value.dark;
   } catch { /* fallback below */ }
   try {

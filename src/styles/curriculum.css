@@ -208,7 +208,7 @@
 .illustration-pair figcaption { margin-bottom: 6px; font-size: 13px; font-weight: 700; }
 .illustration-arrow { color: var(--accent); font-size: 25px; }
 .projection-demo-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
-.projection-demo-heading select { margin-left: 8px; max-width: 100%; padding: 7px; background: white; border: 1px solid var(--line); }
+.projection-demo-heading select { margin-left: 8px; max-width: 100%; }
 .projection-map-enter { animation: projection-enter .4s ease-out; }
 @keyframes projection-enter { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
 @media (prefers-reduced-motion: reduce) { .illustration-pair, .illustration-pair figure:first-child, .illustration-pair figure:last-child, .projection-map-enter { animation: none; } }

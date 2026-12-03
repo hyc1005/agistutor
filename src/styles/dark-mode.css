@@ -1,5 +1,7 @@
-﻿/* Theme toggle button in header */
-.theme-toggle { margin-left: auto; min-height: 34px; width: 38px; padding: 0; }
+﻿/* Header tools (locale + theme toggle) */
+.header-tools { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; }
+.locale-toggle { min-height: 34px; min-width: 44px; padding: 0 10px; font-family: var(--font-mono); font-size: 13px; font-weight: 600; }
+.theme-toggle { min-height: 34px; width: 38px; padding: 0; }
 
 /* Precision Obsidian Dark Mode (inspired by aiforui.dev / Linear cartographic craft) */
 html[data-theme="dark"] {

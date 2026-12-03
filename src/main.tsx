@@ -7,8 +7,13 @@ import Lab, { requestLabFullscreen } from './Lab';
 import type { CaseProgress } from './curriculum';
 import CurriculumHome from './curriculum-home';
 import { assetUrl } from './base-url';
-import { Toaster } from 'sonner';
+import { MotionConfig } from 'motion/react';
+import { toast, Toaster } from 'sonner';
+import { BrandMark } from './ui/BrandMark';
 import { UiTooltip, UiTooltipProvider } from './ui/Tooltip';
+import { getLocale, pickText, toggleLocale, useLocale } from './i18n';
+import { localizedAchievement } from './i18n-curriculum';
+import { notifyCaseProgressChanged, setAchievementUnlockHandler } from './progress-store';
 import './style.css';
 
 const CurriculumDetail = lazy(() => import('./curriculum-detail'));
@@ -86,13 +91,16 @@ function readProgress(lesson: BuiltinLesson): Progress | null {
 
 function persistProgress(lesson: BuiltinLesson, progress: Progress | null) {
   if (!progress) return;
-  try { localStorage.setItem(PROGRESS_KEYS[lesson], JSON.stringify(progress)); }
+  try {
+    localStorage.setItem(PROGRESS_KEYS[lesson], JSON.stringify(progress));
+    notifyCaseProgressChanged();
+  }
   catch { /* Learning can continue in the current tab. */ }
 }
 
 function Brand() {
   return <a href="#/" className="brand" aria-label="AGISTutor 学习首页">
-    <img src={assetUrl('/brand.svg')} width="31" height="31" alt="" />
+    <BrandMark size={29} />
     <span>AGIS<span>Tutor</span></span>
   </a>;
 }
@@ -118,6 +126,7 @@ function useTheme() {
 
 function Header({ active, gateOnHero = false }: { active: 'home' | 'courses'; gateOnHero?: boolean }) {
   const [dark, toggleTheme] = useTheme();
+  const [locale] = useLocale();
   const [visible, setVisible] = useState(false);
   const hoveredRef = useRef(false);
   const focusedRef = useRef(false);
@@ -217,34 +226,47 @@ function Header({ active, gateOnHero = false }: { active: 'home' | 'courses'; ga
       }
     }}
   >
-    <div className="header-inner"><Brand /><nav aria-label="主要导航">
-      <a href="#/" aria-current={active === 'home' ? 'page' : undefined}>学习首页</a>
-      <a href="#/courses" aria-current={active === 'courses' ? 'page' : undefined}>自定义课程</a>
+    <div className="header-inner"><Brand /><nav aria-label={pickText(locale, '主要导航', 'Primary navigation')}>
+      <a href="#/" aria-current={active === 'home' ? 'page' : undefined}>{pickText(locale, '学习首页', 'Home')}</a>
+      <a href="#/courses" aria-current={active === 'courses' ? 'page' : undefined}>{pickText(locale, '自定义课程', 'Custom Courses')}</a>
     </nav>
-    <UiTooltip label={dark ? '切换至日间模式' : '切换至夜间模式'}>
-    <button
-      type="button"
-      className="button compact theme-toggle"
-      aria-label={dark ? '切换至日间模式' : '切换至夜间模式'}
-      aria-pressed={dark}
-      onClick={toggleTheme}
-    >
-      {dark ? (
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
-        </svg>
-      ) : (
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
-        </svg>
-      )}
-    </button>
-    </UiTooltip>
+    <div className="header-tools">
+      <UiTooltip label={pickText(locale, 'Switch to English', '切换至中文')}>
+        <button
+          type="button"
+          className="button compact locale-toggle"
+          aria-label={pickText(locale, 'Switch to English', '切换至中文')}
+          onClick={() => toggleLocale()}
+        >
+          {locale === 'zh' ? 'EN' : '中文'}
+        </button>
+      </UiTooltip>
+      <UiTooltip label={dark ? pickText(locale, '切换至日间模式', 'Switch to light mode') : pickText(locale, '切换至夜间模式', 'Switch to dark mode')}>
+      <button
+        type="button"
+        className="button compact theme-toggle"
+        aria-label={dark ? pickText(locale, '切换至日间模式', 'Switch to light mode') : pickText(locale, '切换至夜间模式', 'Switch to dark mode')}
+        aria-pressed={dark}
+        onClick={toggleTheme}
+      >
+        {dark ? (
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+          </svg>
+        ) : (
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+          </svg>
+        )}
+      </button>
+      </UiTooltip>
+    </div>
     </div>
   </header>;
 }
 
 function Desktop({ route }: { route: Extract<Route, { kind: 'home' } | { kind: 'learn' } | { kind: 'lab' }> }) {
+  const [locale] = useLocale();
   const [hintDismissed, setHintDismissed] = useState(() => {
     try { return localStorage.getItem(DESKTOP_HINT_KEY) === 'true'; }
     catch { return false; }
@@ -258,8 +280,8 @@ function Desktop({ route }: { route: Extract<Route, { kind: 'home' } | { kind: '
   const [lastLab, setLastLab] = useState<BuiltinLesson | null>(() => (route.kind === 'lab' ? lesson : null));
   const definitions = useMemo(() => {
     if (!campus) return null;
-    return { aed: buildLesson('aed', campus), 'building-area': buildLesson('building-area', campus) };
-  }, [campus]);
+    return { aed: buildLesson('aed', campus, locale), 'building-area': buildLesson('building-area', campus, locale) };
+  }, [campus, locale]);
   const course = definitions?.[lesson] ?? null;
   const meta = META[lesson];
   const saved = progress[lesson];
@@ -303,15 +325,15 @@ function Desktop({ route }: { route: Extract<Route, { kind: 'home' } | { kind: '
     {page !== 'lab' && <Header active="home" gateOnHero={page === 'home'} />}
     {page === 'home' && <CurriculumHome />}
     {page === 'learn' && !hintDismissed && <div className="desktop-hint page-desktop-hint" role="note">
-      <span>RustGIS 实验面向桌面端；手机可阅读讲解，建议在电脑上操作。</span>
+      <span>{pickText(locale, 'RustGIS 实验面向桌面端；手机可阅读讲解，建议在电脑上操作。', 'RustGIS labs are designed for desktop browsers; you can read lessons on mobile and run labs on desktop.')}</span>
       <button type="button" className="text-button" onClick={() => {
         setHintDismissed(true);
         try { localStorage.setItem(DESKTOP_HINT_KEY, 'true'); } catch { /* Dismiss for this visit. */ }
-      }}>我知道了</button>
+      }}>{pickText(locale, '我知道了', 'Got it')}</button>
     </div>}
-    {page === 'learn' && course && <Suspense fallback={<main className="scene-placeholder">正在加载课程…</main>}><LessonView
+    {page === 'learn' && course && <Suspense fallback={<main className="scene-placeholder">{pickText(locale, '正在加载课程…', 'Loading lesson…')}</main>}><LessonView
       header={undefined}
-      heading={<><a className="back" href="#/">← 学习首页</a><h1>{course.title}</h1></>}
+      heading={<><a className="back" href="#/">{pickText(locale, '← 学习首页', '← Home')}</a><h1>{course.title}</h1></>}
       scenes={course.scenes}
       index={scene}
       onSelect={showScene}
@@ -325,8 +347,8 @@ function Desktop({ route }: { route: Extract<Route, { kind: 'home' } | { kind: '
       attributionHref="https://www.openstreetmap.org/copyright"
       variant="campus"
       dataVersion={lesson}
-      caption="UC Davis 中央教学区"
-      entry={{ label: mountedLab === lesson || step > 0 ? '继续 RustGIS 实操（电脑）' : '进入 RustGIS 实操（电脑）', disabled: !course, onClick: () => go('lab', lesson, true) }}
+      caption={pickText(locale, 'UC Davis 中央教学区', 'UC Davis Central Campus')}
+      entry={{ label: mountedLab === lesson || step > 0 ? pickText(locale, '继续 RustGIS 实操（电脑）', 'Continue RustGIS Lab (Desktop)') : pickText(locale, '进入 RustGIS 实操（电脑）', 'Open RustGIS Lab (Desktop)'), disabled: !course, onClick: () => go('lab', lesson, true) }}
     /></Suspense>}
     {page === 'learn' && !course && <main className="scene-placeholder">
       <p>{dataError || '正在加载校园地图…'}</p>
@@ -384,12 +406,24 @@ function ThemedToaster() {
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     return () => observer.disconnect();
   }, []);
+  useEffect(() => {
+    setAchievementUnlockHandler((badge) => {
+      const loc = getLocale();
+      const copy = localizedAchievement(badge, loc);
+      toast(loc === 'en' ? `Stamp Unlocked · ${copy.title}` : `印章解锁 · ${copy.title}`, {
+        description: copy.description,
+      });
+    });
+    return () => setAchievementUnlockHandler(null);
+  }, []);
   return <Toaster theme={theme} position="bottom-right" duration={2800} />;
 }
 
 createRoot(document.getElementById('root')!).render(
-  <UiTooltipProvider>
-    <App />
-    <ThemedToaster />
-  </UiTooltipProvider>
+  <MotionConfig reducedMotion="user">
+    <UiTooltipProvider>
+      <App />
+      <ThemedToaster />
+    </UiTooltipProvider>
+  </MotionConfig>
 );

@@ -1,9 +1,11 @@
 import { ConceptGuide, useObservationChoice } from './concept-guide';
-import { conceptLessons, networkSteps } from './concept-lessons';
+import { getConceptLesson, getNetworkSteps } from './concept-lessons-en';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { LAYERS, lessonEvidence, parseProject } from './campus';
+import { pickText, useLocale } from './i18n';
 import { ease, prefersReducedMotion, useMotionScript } from './motion';
 import { assetUrl } from './base-url';
+import { recordCourseInteraction } from './progress-store';
 
 const D8Stage = lazy(() => import('./stage-d8'));
 const NetworkStage = lazy(() => import('./stage-network').then(m => ({ default: m.NetworkStage })));
@@ -14,16 +16,20 @@ export function ClipReview({ step }: { step: number }) {
   return <Suspense fallback={<div className="stage-loading">正在准备交互舞台…</div>}><ClipStage step={step} /></Suspense>;
 }
 
-const bandLabel = { true: '真彩色 3/2/1', false: '假彩色 4/3/2' };
-
 function BandSwitch({ mode, change }: { mode: ColourMode; change: (value: ColourMode) => void }) {
-  return <div className="band-switch" role="group" aria-label="影像波段组合">{(['true', 'false'] as const).map(value =>
-    <button className="button compact" key={value} aria-pressed={mode === value} onClick={() => change(value)}>{bandLabel[value]}</button>)}</div>;
+  const [locale] = useLocale();
+  const labels = {
+    true: pickText(locale, '真彩色 3/2/1', 'True Color 3/2/1'),
+    false: pickText(locale, '假彩色 4/3/2', 'False Color 4/3/2'),
+  };
+  return <div className="band-switch" role="group" aria-label={pickText(locale, '影像波段组合', 'Band combination')}>{(['true', 'false'] as const).map(value =>
+    <button className="button compact" key={value} aria-pressed={mode === value} onClick={() => change(value)}>{labels[value]}</button>)}</div>;
 }
 
 type ColourMode = 'true' | 'false';
 
 function RemoteTask({ step }: { step: number }) {
+  const [locale] = useLocale();
   const [mode, setMode] = useObservationChoice<ColourMode>(step, step === 0 ? 'true' : 'false');
   const [zoom, setZoom] = useObservationChoice(step, Math.max(0, step - 1));
   const defaultSplit = step === 0 ? 100 : step === 2 ? 49 : 0;
@@ -55,6 +61,7 @@ function RemoteTask({ step }: { step: number }) {
     const pct = Math.max(0, Math.min(100, Math.round(((clientX - rect.left) / rect.width) * 100)));
     setSplit(pct);
     setMode(pct > 50 ? 'true' : 'false');
+    recordCourseInteraction('remote', 'remote:nir-curtain');
   };
 
   // Left side is always 3/2/1 True Colour; right side is always 4/3/2 False Colour.
@@ -65,7 +72,11 @@ function RemoteTask({ step }: { step: number }) {
   return <div className="visual-stage remote-stage">
     <div className="stage-header">
       <BandSwitch mode={mode} change={selectMode} />
-      <Choices labels={['全景', '放大田界', '放大缺失条带']} value={zoom} onChange={setZoom} />
+      <Choices
+        labels={locale === 'en' ? ['Full Scene', 'Zoom Field Edge', 'Zoom Scan Gaps'] : ['全景', '放大田界', '放大缺失条带']}
+        value={zoom}
+        onChange={setZoom}
+      />
     </div>
     <div className="remote-stage-body">
       <figure
@@ -90,29 +101,38 @@ function RemoteTask({ step }: { step: number }) {
           <b className="remote-handle">↔</b>
         </div>
         <div className="remote-curtain-tags" aria-hidden="true">
-          <em style={{ opacity: split > 14 ? 1 : 0 }}>← 3/2/1 真彩</em>
-          <em style={{ opacity: split < 86 ? 1 : 0 }}>4/3/2 假彩 →</em>
+          <em style={{ opacity: split > 14 ? 1 : 0 }}>{pickText(locale, '← 3/2/1 真彩', '← 3/2/1 True')}</em>
+          <em style={{ opacity: split < 86 ? 1 : 0 }}>{pickText(locale, '4/3/2 假彩 →', '4/3/2 False →')}</em>
         </div>
       </figure>
       <div className="visual-note" aria-live="polite">
-        <p className="band-key"><strong>{mode === 'true' ? '红光（波段 3） → 红通道' : '近红外（波段 4） → 红通道'}</strong></p>
-        <p>{mode === 'true' ? '真彩色把红、绿、蓝光放入对应通道，白框田块呈绿色。' : '植被对近红外反射较强。假彩色把近红外送入红通道，同一块田因此呈红色。'}</p>
-        <p>右侧细暗纹穿过多个地块，是扫描缺失。判读时将这些像元标记为缺失。</p>
+        <p className="band-key"><strong>
+          {mode === 'true'
+            ? pickText(locale, '红光（波段 3） → 红通道', 'Red (Band 3) → Red channel')
+            : pickText(locale, '近红外（波段 4） → 红通道', 'Near-Infrared (Band 4) → Red channel')}
+        </strong></p>
+        <p>
+          {mode === 'true'
+            ? pickText(locale, '真彩色把红、绿、蓝光放入对应通道，白框田块呈绿色。', 'True color assigns red, green, and blue bands naturally, so the framed field appears green.')
+            : pickText(locale, '植被对近红外反射较强。假彩色把近红外送入红通道，同一块田因此呈红色。', 'Healthy vegetation reflects near-infrared strongly. Routing NIR into the red channel makes the exact same field glow red.')}
+        </p>
+        <p>{pickText(locale, '右侧细暗纹穿过多个地块，是扫描缺失。判读时将这些像元标记为缺失。', 'The diagonal dark stripes crossing multiple parcels are SLC-off scan gaps—mask them as NoData when interpreting.')}</p>
       </div>
     </div>
     <div className="stage-dock">
       <label className="stage-slider">
-        <span>拖动分割帘对比</span>
+        <span>{pickText(locale, '拖动分割帘对比', 'Drag comparison curtain')}</span>
         <input type="range" min="0" max="100" step="1" value={split}
-          aria-label="拖动分割帘对比真彩色与假彩色"
+          aria-label={pickText(locale, '拖动分割帘对比真彩色与假彩色', 'Drag curtain to compare true and false color')}
           onChange={event => {
             const pct = Number(event.target.value);
             setSplit(pct);
             setMode(pct > 50 ? 'true' : 'false');
+            recordCourseInteraction('remote', 'remote:nir-curtain');
           }} />
-        <strong>{split === 100 ? '全真彩' : split === 0 ? '全假彩' : `${split}%`}</strong>
+        <strong>{split === 100 ? pickText(locale, '全真彩', 'True') : split === 0 ? pickText(locale, '全假彩', 'False') : `${split}%`}</strong>
       </label>
-      <span className="stage-hint">USGS Landsat 7 · 30 m · <a href={assetUrl('/data/landsat/source.json')}>数据说明</a></span>
+      <span className="stage-hint">USGS Landsat 7 · 30 m · <a href={assetUrl('/data/landsat/source.json')}>{pickText(locale, '数据说明', 'Data notes')}</a></span>
     </div>
   </div>;
 }
@@ -268,6 +288,7 @@ function GnssMapStage({ mode }: { mode: number }) {
 }
 
 function TaskVisual({ id, step, onStepChange }: { id: string; step: number; onStepChange?: (next: number) => void }) {
+  const [locale] = useLocale();
   const [mode, setMode] = useObservationChoice(step, id === 'gnss' ? step : Number(step === 3));
   const [lighting, setLighting] = useObservationChoice(step, step >= 1);
   const [priority, setPriority] = useObservationChoice(step, step >= 2);
@@ -317,9 +338,9 @@ function TaskVisual({ id, step, onStepChange }: { id: string; step: number; onSt
   if (id === 'survey') return <SurveyStage step={step} onStepChange={onStepChange} />;
   if (id === 'gnss') return <div className="visual-stage">
     <div className="stage-header">
-      <span className="stage-kicker">卫星测距交会</span>
-      <div className="study-controls stage-pills" role="group" aria-label="切换观察条件">
-        {['1 颗星 · 卫星 A', '2 颗星 · A + B', '3 颗星 · 加入 C'].map((label, i) =>
+      <span className="stage-kicker">{pickText(locale, '卫星测距交会', 'Satellite Range Trilateration')}</span>
+      <div className="study-controls stage-pills" role="group" aria-label={pickText(locale, '切换观察条件', 'Switch satellite count')}>
+        {(locale === 'en' ? ['1 Sat · A', '2 Sats · A + B', '3 Sats · Add C'] : ['1 颗星 · 卫星 A', '2 颗星 · A + B', '3 颗星 · 加入 C']).map((label, i) =>
           <button key={label} type="button" className="button compact" aria-pressed={mode === i} onClick={() => { setMode(i); onStepChange?.(i); }}>{label}</button>)}
       </div>
     </div>
@@ -327,21 +348,22 @@ function TaskVisual({ id, step, onStepChange }: { id: string; step: number; onSt
   </div>;
   if (id === 'database') {
     const rows = [['A', '照明', 3], ['B', '照明', 1], ['C', '座椅', 3]] as const;
+    const kindEn: Record<string, string> = { 照明: 'Lighting', 座椅: 'Bench' };
     const filtering = lighting || priority;
     const matches = rows.map(([, kind, level]) => {
       const conditions = [...(lighting ? [kind === '照明'] : []), ...(priority ? [level === 3] : [])];
       return conditions.length > 0 && (mode ? conditions.some(Boolean) : conditions.every(Boolean));
     });
     return <>
-      {step === 1 && <Choices labels={['只看类别', '只看优先级']} value={Number(!lighting && priority)}
+      {step === 1 && <Choices labels={locale === 'en' ? ['Category only', 'Priority only'] : ['只看类别', '只看优先级']} value={Number(!lighting && priority)}
         onChange={value => { setLighting(value === 0); setPriority(value === 1); }} />}
-      <fieldset className="study-controls"><legend>启用筛选条件</legend>
-        <label><input type="checkbox" checked={lighting} onChange={event => setLighting(event.target.checked)} /> 类别为照明</label>
-        <label><input type="checkbox" checked={priority} onChange={event => setPriority(event.target.checked)} /> 优先级为 3</label>
+      <fieldset className="study-controls"><legend>{pickText(locale, '启用筛选条件', 'Active Filter Conditions')}</legend>
+        <label><input type="checkbox" checked={lighting} onChange={event => setLighting(event.target.checked)} /> {pickText(locale, '类别为照明', 'Category = Lighting')}</label>
+        <label><input type="checkbox" checked={priority} onChange={event => setPriority(event.target.checked)} /> {pickText(locale, '优先级为 3', 'Priority = 3')}</label>
       </fieldset>
-      <Choices labels={['AND 同时满足', 'OR 满足其一']} value={mode} onChange={setMode} />
+      <Choices labels={locale === 'en' ? ['AND (Match all)', 'OR (Match any)'] : ['AND 同时满足', 'OR 满足其一']} value={mode} onChange={setMode} />
       <div className="visual-explainer">
-      <Sketch title={filtering ? `设施位置示意，已选 ${rows.filter((_, i) => matches[i]).map(([id]) => id).join('、') || '无'}` : '设施位置示意，尚未筛选'}>
+      <Sketch title={filtering ? `${pickText(locale, '设施位置示意，已选 ', 'Facility map, selected: ')}${rows.filter((_, i) => matches[i]).map(([id]) => id).join(locale === 'en' ? ', ' : '、') || pickText(locale, '无', 'None')}` : pickText(locale, '设施位置示意，尚未筛选', 'Facility map (no filter)')}>
         <path d="M26 167 Q96 65 181 124 T340 84" fill="none" stroke="#b6c5b5" strokeWidth="10" />
         <circle ref={dbScanRing} className="motion-ring" cx="70" cy="121" r="0" style={{ opacity: 0 }} />
         {rows.map(([id], index) => <g key={id}>
@@ -350,12 +372,12 @@ function TaskVisual({ id, step, onStepChange }: { id: string; step: number; onSt
           <text x={64 + index * 100} y="167">{id}</text>
         </g>)}
       </Sketch>
-      <table className="study-table"><thead><tr><th>ID</th><th>类别</th><th>优先级</th><th>筛选结果</th></tr></thead><tbody>{rows.map(([key, kind, level], i) =>
-        <tr key={key} ref={el => { dbRows.current[i] = el; }} className={matches[i] ? 'study-active' : ''}><th>{key}</th><td>{kind}</td><td>{level}</td><td>{!filtering ? '待筛选' : matches[i] ? '命中' : '排除'}{lighting && priority
-          ? ` · ${kind === '照明' && level === 3 ? '两项满足' : kind === '照明' ? '仅类别满足' : '仅优先级满足'}` : ''}</td></tr>
+      <table className="study-table"><thead><tr><th>ID</th><th>{pickText(locale, '类别', 'Category')}</th><th>{pickText(locale, '优先级', 'Priority')}</th><th>{pickText(locale, '筛选结果', 'Result')}</th></tr></thead><tbody>{rows.map(([key, kind, level], i) =>
+        <tr key={key} ref={el => { dbRows.current[i] = el; }} className={matches[i] ? 'study-active' : ''}><th>{key}</th><td>{pickText(locale, kind, kindEn[kind] ?? kind)}</td><td>{level}</td><td>{!filtering ? pickText(locale, '待筛选', 'Unfiltered') : matches[i] ? pickText(locale, '命中', 'Matched') : pickText(locale, '排除', 'Excluded')}{lighting && priority
+          ? ` · ${kind === '照明' && level === 3 ? pickText(locale, '两项满足', 'Both met') : kind === '照明' ? pickText(locale, '仅类别满足', 'Category only') : pickText(locale, '仅优先级满足', 'Priority only')}` : ''}</td></tr>
       )}</tbody></table>
       </div>
-      <p role="status">{filtering ? '结果 ID：' + (rows.filter((_, i) => matches[i]).map(([key]) => key).join('、') || '无') : '尚未启用筛选条件'}</p>
+      <p role="status">{filtering ? pickText(locale, '结果 ID：', 'Matched IDs: ') + (rows.filter((_, i) => matches[i]).map(([key]) => key).join(locale === 'en' ? ', ' : '、') || pickText(locale, '无', 'None')) : pickText(locale, '尚未启用筛选条件', 'No filter enabled')}</p>
     </>;
   }
   if (id === 'development') return <QueryDesign step={step} />;
@@ -365,35 +387,43 @@ function TaskVisual({ id, step, onStepChange }: { id: string; step: number; onSt
 }
 
 function QueryDesign({ step }: { step: number }) {
+  const [locale] = useLocale();
   const initialFilter = step === 1 ? '饮水点' : '照明';
   const [filter, setFilter] = useObservationChoice(step, initialFilter);
   const [result, setResult] = useObservationChoice<string | null>(step, initialFilter);
   const [failed, setFailed] = useObservationChoice(step, step === 2);
   const [focused, setFocused] = useObservationChoice(step, '');
 
+  const kindEn: Record<string, string> = { 照明: 'Lighting', 座椅: 'Bench', 饮水点: 'Fountain' };
   const rows = [{ id: 'A', name: '照明', x: 95, y: 105 }, { id: 'B', name: '照明', x: 170, y: 146 }, { id: 'C', name: '座椅', x: 265, y: 90 }];
   const matches = rows.filter(row => row.name === result);
   function run() { setFailed(false); setFocused(''); setResult(filter); }
   return <section className="study-state">
     <div className="study-controls">
-      <label>设施类别 <select value={filter} onChange={event => setFilter(event.target.value)}><option>照明</option><option>座椅</option><option>饮水点</option></select></label>
-      <button className="button compact" disabled={failed} onClick={run}>查询设施</button>
-      <button className="button compact" onClick={() => { setFailed(true); setFocused(''); setResult(null); }}>模拟加载失败</button>
+      <label>{pickText(locale, '设施类别', 'Category')} <select value={filter} onChange={event => setFilter(event.target.value)}>
+        <option value="照明">{pickText(locale, '照明', 'Lighting')}</option>
+        <option value="座椅">{pickText(locale, '座椅', 'Bench')}</option>
+        <option value="饮水点">{pickText(locale, '饮水点', 'Fountain')}</option>
+      </select></label>
+      <button className="button compact" disabled={failed} onClick={run}>{pickText(locale, '查询设施', 'Query')}</button>
+      <button className="button compact" onClick={() => { setFailed(true); setFocused(''); setResult(null); }}>{pickText(locale, '模拟加载失败', 'Simulate Error')}</button>
     </div>
-    {failed ? <p role="alert">设施数据暂时无法载入。 <button className="button compact" onClick={run}>重试</button></p>
-      : result === null ? <p>选择类别并运行查询。</p> : matches.length === 0 ? <p role="status">没有匹配记录，请修改类别后再查询。</p> : <>
-        <p role="status">匹配 {matches.length} 个设施。选择一条记录，在示意图上定位。</p>
-        <div className="study-controls">{matches.map(row => <button key={row.id} className="button compact" aria-pressed={focused === row.id} onClick={() => setFocused(row.id)}>{row.id} · {row.name}</button>)}</div>
+    {failed ? <p role="alert">{pickText(locale, '设施数据暂时无法载入。', 'Facility data could not be loaded.')} <button className="button compact" onClick={run}>{pickText(locale, '重试', 'Retry')}</button></p>
+      : result === null ? <p>{pickText(locale, '选择类别并运行查询。', 'Choose a category and run a query.')}</p>
+      : matches.length === 0 ? <p role="status">{pickText(locale, '没有匹配记录，请修改类别后再查询。', 'No matching features. Try another category.')}</p> : <>
+        <p role="status">{locale === 'en' ? `Matched ${matches.length} feature(s). Select a record to locate it on the map.` : `匹配 ${matches.length} 个设施。选择一条记录，在示意图上定位。`}</p>
+        <div className="study-controls">{matches.map(row => <button key={row.id} className="button compact" aria-pressed={focused === row.id} onClick={() => setFocused(row.id)}>{row.id} · {pickText(locale, row.name, kindEn[row.name] ?? row.name)}</button>)}</div>
       </>}
     <Sketch title={focused ? '设施位置示意，已突出 ' + focused : '教学设施位置示意'}>
       <path d="M35 183L95 105L170 146L265 90L328 123" fill="none" stroke="#a2ada0" strokeWidth="3" />
       {!failed && matches.map(row => <g key={row.id} data-facility-id={row.id} data-focused={focused === row.id}><circle cx={row.x} cy={row.y} r={focused === row.id ? 10 : 6} fill={focused === row.id ? '#ba682e' : '#245a46'} /><text x={row.x + 13} y={row.y}>{row.id}</text></g>)}
     </Sketch>
-    <p className="visual-note">命中时，地图和列表对应同一设施 ID。零结果时可以换条件，加载失败后可以重试。</p>
+    <p className="visual-note">{pickText(locale, '命中时，地图和列表对应同一设施 ID。零结果时可以换条件，加载失败后可以重试。', 'On matches, map and list stay bound by feature ID; empty results invite a new filter, and failures offer retry.')}</p>
   </section>;
 }
 
 function ProjectReview({ step }: { step: number }) {
+  const [locale] = useLocale();
   const [review, setReview] = useState(() => lessonEvidence(null));
   const [source, setSource] = useState('');
   const [error, setError] = useState('');
@@ -482,13 +512,26 @@ function ProjectReview({ step }: { step: number }) {
   }, [loading, error, review.clip, source]);
   return <>
     <div className="study-controls">
-      {[{ file: 'aed-review-exercise.rgis', label: '待复核工程' }, { file: 'aed-review-complete.rgis', label: '完整对照工程' }].map(({ file, label }) =>
-        <button key={file} className="button compact" aria-pressed={source === label} onClick={() => void inspect(file, label)}>{label}</button>)}
+      {[
+        { file: 'aed-review-exercise.rgis', label: '待复核工程', enLabel: 'Project to Audit' },
+        { file: 'aed-review-complete.rgis', label: '完整对照工程', enLabel: 'Complete Reference' },
+      ].map(({ file, label, enLabel }) =>
+        <button key={file} className="button compact" aria-pressed={source === label} onClick={() => void inspect(file, label)}>
+          {pickText(locale, label, enLabel)}
+        </button>)}
     </div>
-    <p role="status">{loading ? '正在读取工程…' : error ? '请选择另一份工程' : `复核来源 · ${source}`}</p>
-    {!loading && !error && <Sketch title={review.clip ? '教学 AED 生成缓冲区，缓冲区与步道生成裁剪步道' : '教学 AED 生成缓冲区，裁剪步道待生成'}>
+    <p role="status">
+      {loading
+        ? pickText(locale, '正在读取工程…', 'Loading project…')
+        : error
+          ? pickText(locale, '请选择另一份工程', 'Please choose another project')
+          : `${pickText(locale, '复核来源 · ', 'Source · ')}${source === '完整对照工程' ? pickText(locale, '完整对照工程', 'Complete Reference') : pickText(locale, '待复核工程', 'Project to Audit')}`}
+    </p>
+    {!loading && !error && <Sketch title={review.clip
+      ? pickText(locale, '教学 AED 生成缓冲区，缓冲区与步道生成裁剪步道', 'Training AED creates buffer; buffer and paths produce clipped paths')
+      : pickText(locale, '教学 AED 生成缓冲区，裁剪步道待生成', 'Training AED creates buffer; clipped paths missing')}>
       <path d="M65 115H162M189 115H286M175 75V93" stroke="#7b9781" strokeWidth="3" />
-      <text x="133" y="67">校园步道</text>
+      <text x="133" y="67">{pickText(locale, '校园步道', 'Campus Paths')}</text>
       <circle cx="55" cy="115" r="10" fill="#a34930" /><circle cx="175" cy="115" r="22" fill="#d1e5d3" stroke="#457359" />
       <path ref={clipTrail} d="M278 128L302 102L325 120" fill="none" stroke={review.clip ? '#245a46' : '#aeb9b0'} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
       <circle ref={flowRing} className="motion-ring" cx="175" cy="115" r="0" style={{ opacity: 0 }} />
@@ -497,34 +540,35 @@ function ProjectReview({ step }: { step: number }) {
         <circle r="9" fill="#fdf2ef" stroke="#a34930" strokeWidth="1.8" />
         <path d="M-4 -4L4 4M4 -4L-4 4" stroke="#a34930" strokeWidth="2.2" strokeLinecap="round" />
       </g>}
-      <text x="28" y="158">教学 AED</text><text x="127" y="158">300 米缓冲区</text>
-      <text x="267" y="158">{review.clip ? '裁剪步道' : '待生成步道'}</text>
+      <text x="28" y="158">{pickText(locale, '教学 AED', 'Training AED')}</text><text x="127" y="158">{pickText(locale, '300 米缓冲区', '300 m Buffer')}</text>
+      <text x="267" y="158">{review.clip ? pickText(locale, '裁剪步道', 'Clipped Paths') : pickText(locale, '待生成步道', 'Missing Output')}</text>
     </Sketch>}
     {error && <p role="alert">{error}</p>}
     {!loading && !error && <table className="study-table">
-      <caption>操作记录与输出图层</caption>
-      <thead><tr><th scope="col">核查项</th><th scope="col">工程证据</th></tr></thead>
+      <caption>{pickText(locale, '操作记录与输出图层', 'Processing History & Output Layers')}</caption>
+      <thead><tr><th scope="col">{pickText(locale, '核查项', 'Check')}</th><th scope="col">{pickText(locale, '工程证据', 'Project Evidence')}</th></tr></thead>
       <tbody>
-        <tr><th scope="row">Buffer · {LAYERS.aed}</th><td>{review.buffer ? `300 米 → ${review.buffer}` : '缺少符合要求的 300 米缓冲输出'}</td></tr>
-        <tr><th scope="row">Clip · {LAYERS.paths}</th><td>{review.clipOutput ? `边界 ${review.buffer} → ${review.clipOutput}` : '缺少使用该缓冲边界生成的裁剪步道'}</td></tr>
+        <tr><th scope="row">Buffer · {LAYERS.aed}</th><td>{review.buffer ? `300 m → ${review.buffer}` : pickText(locale, '缺少符合要求的 300 米缓冲输出', 'Missing required 300 m buffer output')}</td></tr>
+        <tr><th scope="row">Clip · {LAYERS.paths}</th><td>{review.clipOutput ? `${pickText(locale, '边界 ', 'Boundary ')}${review.buffer} → ${review.clipOutput}` : pickText(locale, '缺少使用该缓冲边界生成的裁剪步道', 'Missing clipped paths output using this buffer')}</td></tr>
       </tbody>
     </table>}
-    <p className="visual-note">复核交付时，查看数据来源、300 米缓冲参数和裁剪输出。沿步道的可达范围还要结合路网连接与通行条件。</p>
+    <p className="visual-note">{pickText(locale, '复核交付时，查看数据来源、300 米缓冲参数和裁剪输出。沿步道的可达范围还要结合路网连接与通行条件。', 'When auditing a deliverable, verify input sources, the 300 m buffer parameter, and the clipped output layer.')}</p>
   </>;
 }
 
 export function CourseTask({ id, practice, goals }: { id: string; practice?: string; goals?: string[] }) {
-  const lesson = conceptLessons[id];
+  const [locale] = useLocale();
+  const lesson = getConceptLesson(id, locale);
   if (!lesson) return null;
   return <article>
-    <ConceptGuide question={lesson.question} steps={lesson.steps} practice={practice} goals={goals}>{(step, setStep) => (
-      <Suspense fallback={<div className="stage-loading">正在准备交互舞台…</div>}>
+    <ConceptGuide courseId={id} question={lesson.question} steps={lesson.steps} practice={practice} goals={goals}>{(step, setStep) => (
+      <Suspense fallback={<div className="stage-loading">{pickText(locale, '正在准备交互舞台…', 'Preparing interactive stage…')}</div>}>
         <TaskVisual id={id} step={step} onStepChange={setStep} />
       </Suspense>
     )}</ConceptGuide>
     {id === 'web3d' && <section className="network-lesson">
-      <ConceptGuide question="从 Walker Hall 急跑到 AED，走哪条校园路最快？" steps={networkSteps}>{step => (
-        <Suspense fallback={<div className="stage-loading">正在准备交互舞台…</div>}>
+      <ConceptGuide question={pickText(locale, '从 Walker Hall 急跑到 AED，走哪条校园路最快？', 'Running from Walker Hall to the AED, which campus walkway is fastest?')} steps={getNetworkSteps(locale)}>{step => (
+        <Suspense fallback={<div className="stage-loading">{pickText(locale, '正在准备交互舞台…', 'Preparing interactive stage…')}</div>}>
           <NetworkStage step={step} />
         </Suspense>
       )}</ConceptGuide>

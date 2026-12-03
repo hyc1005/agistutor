@@ -4,6 +4,7 @@ import { CENTER, loadCampus } from './campus';
 import { pathsInBuffer } from './lesson-scenes';
 import { ease, prefersReducedMotion, tweenViewBox, useMotionScript, type ViewBox } from './motion';
 import { clipPolylineToCircle, type Point2D } from './stage-math';
+import { pickText, useLocale } from './i18n';
 
 const FULL_W = 560;
 const FULL_H = 340;
@@ -19,6 +20,7 @@ const FULL_BOX: ViewBox = [0, 0, FULL_W, FULL_H];
  * - Step 4: Live radius slider (100–450 m) with 60fps real-time geometric clipping.
  */
 export function ClipStage({ step }: { step: number }) {
+  const [locale] = useLocale();
   const [sample, setSample] = useState<ReturnType<typeof pathsInBuffer>['features'][number] | null>(null);
   const [failed, setFailed] = useState(false);
   const [showResult, setShowResult] = useObservationChoice(step, step >= 2);
@@ -119,21 +121,25 @@ export function ClipStage({ step }: { step: number }) {
     }
   }, [Boolean(sample), showResult, zoom]);
 
-  if (!sample) return <p>{failed ? '无法载入跨边界步道，请刷新重试。' : '正在加载核查步道…'}</p>;
+  if (!sample) return <p>{failed ? pickText(locale, '无法载入跨边界步道，请刷新重试。', 'Failed to load sample path. Please refresh.') : pickText(locale, '正在加载核查步道…', 'Loading sample path…')}</p>;
 
   const label = zoom
-    ? '裁剪切点的局部放大图'
-    : showResult ? '绿色部分保留，灰线延伸出边界' : '原始步道线段与缓冲边界';
+    ? pickText(locale, '裁剪切点的局部放大图', 'Close-up of the clip boundary intersection')
+    : showResult ? pickText(locale, '绿色部分保留，灰线延伸出边界', 'Green segments kept inside the buffer; gray extends outside') : pickText(locale, '原始步道线段与缓冲边界', 'Original path and buffer boundary');
   const scaleBarPx = 100 * pxPerMetre;
 
   return <section className="study-state">
     <div className="visual-stage">
       <div className="stage-header">
-        <span className="stage-kicker">{sample.properties.name || '校园步道'} · 缓冲区半径 {radius} m{showResult ? ` · 保留约 ${Math.round(liveClip.clippedLength)} m` : ''}</span>
-        <div className="study-controls stage-pills" role="group" aria-label="裁剪与视角切换">
-          <button type="button" className="button compact" aria-pressed={!showResult} onClick={() => { setShowResult(false); setShowBuffer(true); }}>裁剪前</button>
-          <button type="button" className="button compact" aria-pressed={showResult} onClick={() => { setShowResult(true); setShowBuffer(true); }}>裁剪后</button>
-          <button type="button" className="button compact" aria-pressed={zoom} onClick={() => { setZoom(!zoom); setShowBuffer(true); }}>放大步道与边界交接处</button>
+        <span className="stage-kicker">
+          {locale === 'en'
+            ? `${sample.properties.name || 'Campus Path'} · Buffer ${radius} m${showResult ? ` · Kept ≈ ${Math.round(liveClip.clippedLength)} m` : ''}`
+            : `${sample.properties.name || '校园步道'} · 缓冲区半径 ${radius} m${showResult ? ` · 保留约 ${Math.round(liveClip.clippedLength)} m` : ''}`}
+        </span>
+        <div className="study-controls stage-pills" role="group" aria-label={pickText(locale, '裁剪与视角切换', 'Clip and camera toggles')}>
+          <button type="button" className="button compact" aria-pressed={!showResult} onClick={() => { setShowResult(false); setShowBuffer(true); }}>{pickText(locale, '裁剪前', 'Before Clip')}</button>
+          <button type="button" className="button compact" aria-pressed={showResult} onClick={() => { setShowResult(true); setShowBuffer(true); }}>{pickText(locale, '裁剪后', 'After Clip')}</button>
+          <button type="button" className="button compact" aria-pressed={zoom} onClick={() => { setZoom(!zoom); setShowBuffer(true); }}>{pickText(locale, '放大步道与边界交接处', 'Zoom to Cut Point')}</button>
         </div>
       </div>
 
@@ -199,17 +205,17 @@ export function ClipStage({ step }: { step: number }) {
       {/* Direct manipulation dock: live buffer radius slider */}
       <div className="stage-dock">
         <label className="stage-slider">
-          <span>拖动半径实时裁剪</span>
+          <span>{pickText(locale, '拖动半径实时裁剪', 'Drag radius to clip live')}</span>
           <input type="range" min="100" max="450" step="10" value={radius}
             onChange={event => { setRadius(Number(event.target.value)); setShowBuffer(true); setShowResult(true); }} />
           <strong>{radius} m</strong>
         </label>
-        {radius !== 300 && <button type="button" className="button compact" onClick={() => setRadius(300)}>重置 300 m</button>}
+        {radius !== 300 && <button type="button" className="button compact" onClick={() => setRadius(300)}>{pickText(locale, '重置 300 m', 'Reset 300 m')}</button>}
       </div>
     </div>
 
     <p className="visual-note" aria-live="polite">{showResult
-      ? '绿色线段位于直线缓冲范围内。沿路步行的距离还要看步道如何连接、从哪里进入，以及各段是否开放通行。'
-      : showBuffer ? '灰线跨过缓冲边界。切换到裁剪后，看看这条步道在哪儿被切断。' : '先沿灰线观察原始步道的位置。'}</p>
+      ? pickText(locale, '绿色线段位于直线缓冲范围内。沿路步行的距离还要看步道如何连接、从哪里进入，以及各段是否开放通行。', 'Green segments lie within straight-line distance. Actual walking access still depends on path connectivity and barriers.')
+      : showBuffer ? pickText(locale, '灰线跨过缓冲边界。切换到裁剪后，看看这条步道在哪儿被切断。', 'The gray line crosses the buffer circle. Switch to After Clip to see the exact cut points.') : pickText(locale, '先沿灰线观察原始步道的位置。', 'Inspect the original path along the gray line first.')}</p>
   </section>;
 }

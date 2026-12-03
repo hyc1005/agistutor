@@ -7,7 +7,7 @@
     "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 127.0.0.1",
-    "test": "node --test tests/config.test.mjs tests/feature-id.test.mjs tests/view-math.test.mjs tests/exercise-data.test.mjs tests/building-query.test.mjs tests/query-stage.test.mjs tests/curriculum.test.mjs tests/cartography-check.test.mjs tests/course-plan.test.mjs tests/landsat-source.test.mjs tests/motion.test.mjs tests/d8.test.mjs",
+    "test": "node --test tests/config.test.mjs tests/feature-id.test.mjs tests/view-math.test.mjs tests/exercise-data.test.mjs tests/building-query.test.mjs tests/query-stage.test.mjs tests/curriculum.test.mjs tests/cartography-check.test.mjs tests/course-plan.test.mjs tests/landsat-source.test.mjs tests/motion.test.mjs tests/d8.test.mjs tests/progress-achievements.test.mjs tests/i18n.test.mjs",
     "test:e2e": "node tests/scene-browser.mjs",
     "test:editor": "node tests/editor-browser.mjs",
     "test:study": "node tests/course-study-browser.mjs",

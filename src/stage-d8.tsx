@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
 import { computeD8, D8_PRESETS, RIVER_THRESHOLD, type D8Cell } from './d8-math';
+import { pickText, useLocale } from './i18n';
 import { ease, prefersReducedMotion, useMotionScript } from './motion';
 
 const D8Diorama = lazy(() => import('./terrain-scene'));
@@ -83,6 +84,7 @@ function D8Grid2D({ d8, step, editable, presetLabel, onCellClick }: {
  * seamlessly falls back to 2D SVG D8 grid if WebGL2 is unavailable.
  */
 export default function D8Stage({ step }: { step: number }) {
+  const [locale] = useLocale();
   const [presetIndex, setPresetIndex] = useState(0);
   const [grid, setGrid] = useState<number[][]>(() => D8_PRESETS[0].grid.map(row => [...row]));
   const [editMode, setEditMode] = useState<'raise' | 'lower'>('raise');
@@ -108,35 +110,47 @@ export default function D8Stage({ step }: { step: number }) {
 
   const handleFallback = useCallback(() => setWebglFailed(true), []);
 
+  const presetEn: Record<string, string> = { valley: 'Valley', confluence: 'Confluence', flat: 'Flat' };
+
   return <section className="study-state">
     <div className="visual-stage">
       <div className="stage-header">
         <span className="stage-kicker">
           {showAccumulation
-            ? `D8 汇流 · 最大累积 ${d8.maxAcc} 格 · 河道像元 ${riverCount} 个${d8.sinks.length ? ` · 洼地 ${d8.sinks.length} 处` : ''}`
-            : showArrows ? 'D8 流向 · 每格指向 8 邻域最陡下坡' : `${d8.rows}×${d8.cols} DEM 立体地形沙盘（单位：米）`}
+            ? (locale === 'en'
+                ? `D8 Flow · Max Acc ${d8.maxAcc} cells · Stream ${riverCount} cells${d8.sinks.length ? ` · Sinks ${d8.sinks.length}` : ''}`
+                : `D8 汇流 · 最大累积 ${d8.maxAcc} 格 · 河道像元 ${riverCount} 个${d8.sinks.length ? ` · 洼地 ${d8.sinks.length} 处` : ''}`)
+            : showArrows
+              ? pickText(locale, 'D8 流向 · 每格指向 8 邻域最陡下坡', 'D8 Direction · Each cell flows to steepest of 8 neighbors')
+              : (locale === 'en' ? `${d8.rows}×${d8.cols} 3D DEM Terrain Sandbox (m)` : `${d8.rows}×${d8.cols} DEM 立体地形沙盘（单位：米）`)}
         </span>
-        <div className="study-controls stage-pills" role="group" aria-label="地形样本切换">
+        <div className="study-controls stage-pills" role="group" aria-label={pickText(locale, '地形样本切换', 'Terrain presets')}>
           {D8_PRESETS.map((preset, idx) => (
             <button key={preset.id} type="button" className="button compact"
-              aria-pressed={presetIndex === idx} onClick={() => applyPreset(idx)}>{preset.label}</button>
+              aria-pressed={presetIndex === idx} onClick={() => applyPreset(idx)}>
+              {pickText(locale, preset.label, presetEn[preset.id] ?? preset.label)}
+            </button>
           ))}
         </div>
       </div>
 
       {webglFailed ? <>
-        <p role="status" className="d8-fallback-note">三维视图暂不可用，已自动切换为平面 D8 网格。</p>
+        <p role="status" className="d8-fallback-note">{pickText(locale, '三维视图暂不可用，已自动切换为平面 D8 网格。', '3D WebGL view unavailable; switched to 2D D8 grid.')}</p>
         <D8Grid2D d8={d8} step={step} editable={editable} presetLabel={D8_PRESETS[presetIndex].label} onCellClick={editCell} />
-      </> : <Suspense fallback={<div className="d8-canvas-loading" role="status">正在生成三维水文沙盘…</div>}>
+      </> : <Suspense fallback={<div className="d8-canvas-loading" role="status">{pickText(locale, '正在生成三维水文沙盘…', 'Building 3D hydrological diorama…')}</div>}>
         <D8Diorama d8={d8} step={step} editable={editable} onCellClick={editCell} onFallback={handleFallback} />
       </Suspense>}
 
       <div className="stage-dock">
-        {editable ? <div className="study-controls stage-pills" role="group" aria-label="地形编辑模式">
-          <button type="button" className="button compact" aria-pressed={editMode === 'raise'} onClick={() => setEditMode('raise')}>点击方块 +2 m（筑坝）</button>
-          <button type="button" className="button compact" aria-pressed={editMode === 'lower'} onClick={() => setEditMode('lower')}>点击方块 −2 m（挖沟）</button>
-          <button type="button" className="button compact" onClick={() => applyPreset(presetIndex)}>重置地形</button>
-        </div> : <span className="stage-hint">顶面左上 = 海拔（m）{showAccumulation ? ` · 右下粗字 = 汇流累积格数 · 蓝块 = 河道（≥${RIVER_THRESHOLD}）` : ''}</span>}
+        {editable ? <div className="study-controls stage-pills" role="group" aria-label={pickText(locale, '地形编辑模式', 'Terrain edit mode')}>
+          <button type="button" className="button compact" aria-pressed={editMode === 'raise'} onClick={() => setEditMode('raise')}>{pickText(locale, '点击方块 +2 m（筑坝）', 'Click cell +2 m (Dam)')}</button>
+          <button type="button" className="button compact" aria-pressed={editMode === 'lower'} onClick={() => setEditMode('lower')}>{pickText(locale, '点击方块 −2 m（挖沟）', 'Click cell −2 m (Carve)')}</button>
+          <button type="button" className="button compact" onClick={() => applyPreset(presetIndex)}>{pickText(locale, '重置地形', 'Reset Terrain')}</button>
+        </div> : <span className="stage-hint">
+          {locale === 'en'
+            ? `Top-left = Elevation (m)${showAccumulation ? ` · Bottom-right = Accumulation · Blue = Stream (≥${RIVER_THRESHOLD})` : ''}`
+            : `顶面左上 = 海拔（m）${showAccumulation ? ` · 右下粗字 = 汇流累积格数 · 蓝块 = 河道（≥${RIVER_THRESHOLD}）` : ''}`}
+        </span>}
       </div>
     </div>
   </section>;

@@ -43,3 +43,12 @@
 - **Headless 原语优先**：Tooltip（`UiTooltip`）、折叠面板（`UiDisclosure`）、带共享指示条的选项卡（`TactileTabs`）统一基于 `@base-ui/react` + `motion` 封装，保证键盘焦点与 WAI-ARIA 语义；非阻塞瞬态反馈（导入/导出/保存）使用 `sonner` Toast，不滥用于直接操纵动作。
 - **减弱动态效果兜底**：所有新增 CSS 过渡与循环动效必须响应 `@media (prefers-reduced-motion: reduce)`，教学 SVG 动画统一走 `src/motion.ts` 的 `MotionClock`。
 - **新课标准接入范式**：所有新建交互课程统一使用 `<StageShell>`（[StageShell.tsx](file:///c:/testfileplace/ai_repo/agistutor/agistutor/src/ui/StageShell.tsx)）包裹舞台、通过 `React.lazy()` 按路由懒加载，专属样式独立存放于 `src/styles/stage-<id>.css` 并由对应舞台组件自行引入，上线前运行 `npm run test:theme` 通过日/夜间双主题巡检。
+
+---
+
+## 7. Bilingual Localization Workflow（双语开发铁律：先中文、后英文）
+> [!IMPORTANT]
+> **后续所有新任务（包括新课程设计、旗舰交互舞台、功能模块与文案改版）必须严格遵守以下顺序：**
+> 1. **只先准备中文版**：开发阶段仅实现完整、准确的中文文案与交互体验，**不要**提前自行编写未经用户审阅的英文版。
+> 2. **经用户确认后再补英文版**：待用户亲自验收中文版、确认逻辑与教学文案无误并明确批准后，再统一补齐对应英文版并接入 `src/i18n.ts`。
+> 3. **双语一致性底线**：英文版必须使用标准 GIS 学术与工程术语（如 *Semivariogram / Nugget / Sill / Range*、*Spatial Autocorrelation*、*Coordinate Reference System*），并同步通过日/夜间双主题及中/英文布局巡检（防英文长词撑破按钮或节点）。

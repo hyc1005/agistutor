@@ -1,8 +1,11 @@
 import { lazy, Suspense, useState } from 'react';
 import { ConceptGuide, useObservationChoice } from './concept-guide';
 import { conceptLessons } from './concept-lessons';
+import { getConceptLesson } from './concept-lessons-en';
 import { ClipReview, CourseTask } from './course-task';
 import { courseAction, courseById, practiceRoutes } from './curriculum';
+import { pickText, useLocale } from './i18n';
+import { localizedCourse, localizedCourseStatus, localizedStage } from './i18n-curriculum';
 import { ProjectionComparison, useWorldMap } from './projection-map';
 import { assetUrl } from './base-url';
 import { StageShell } from './ui/StageShell';
@@ -113,54 +116,60 @@ const relatedPractice: Record<string, [string, string]> = {
 };
 
 function BuildingComparison({ step }: { step: number }) {
+  const [locale] = useLocale();
   const [active, setActive] = useObservationChoice(step, step === 2 ? 1 : 0);
   const [unit, setUnit] = useObservationChoice<'m2' | 'km2'>(step, step === 3 ? 'km2' : 'm2');
   const buildings = [
-    { id: 'BLD-01', name: 'Walker Hall', geom: '面 (Polygon)', areaM2: '2,251', areaKm2: '0.002251', x: '15.7%', y: '60.7%', style: 'walker' },
-    { id: 'BLD-02', name: 'Olson Hall', geom: '面 (Polygon)', areaM2: '1,935', areaKm2: '0.001935', x: '89%', y: '37.7%', style: 'olson' },
+    { id: 'BLD-01', name: 'Walker Hall', geom: pickText(locale, '面 (Polygon)', 'Polygon'), areaM2: '2,251', areaKm2: '0.002251', x: '15.7%', y: '60.7%', style: 'walker' },
+    { id: 'BLD-02', name: 'Olson Hall', geom: pickText(locale, '面 (Polygon)', 'Polygon'), areaM2: '1,935', areaKm2: '0.001935', x: '89%', y: '37.7%', style: 'olson' },
   ];
   const current = buildings[active];
   return <StageShell
-    kicker="建筑轮廓与属性表"
+    kicker={pickText(locale, '建筑轮廓与属性表', 'Building Footprints & Attribute Table')}
     controls={
       <TactileTabs
         value={unit}
         onValueChange={setUnit}
         layoutId="building-unit-tabs"
-        ariaLabel="切换面积单位"
+        ariaLabel={pickText(locale, '切换面积单位', 'Switch area unit')}
         items={[
-          { value: 'm2', label: '平方米 (m²)' },
-          { value: 'km2', label: '平方千米 (area_km2)' },
+          { value: 'm2', label: pickText(locale, '平方米 (m²)', 'Square metres (m²)') },
+          { value: 'km2', label: pickText(locale, '平方千米 (area_km2)', 'Square km (area_km2)') },
         ]}
       />
     }
     dock={<>
       <span className="stage-hint" aria-live="polite">
-        当前选中 <strong>{current.name}</strong>（<code>{current.id}</code>）：占地约 <strong>{current.areaM2} m²</strong> = <strong>{current.areaKm2} km²</strong>
+        {locale === 'en' ? (
+          <>Selected <strong>{current.name}</strong> (<code>{current.id}</code>): footprint ≈ <strong>{current.areaM2} m²</strong> = <strong>{current.areaKm2} km²</strong></>
+        ) : (
+          <>当前选中 <strong>{current.name}</strong>（<code>{current.id}</code>）：占地约 <strong>{current.areaM2} m²</strong> = <strong>{current.areaKm2} km²</strong></>
+        )}
       </span>
-      <span className="stage-hint">换算：1 km² = 1,000,000 m²</span>
+      <span className="stage-hint">{pickText(locale, '换算：1 km² = 1,000,000 m²', 'Conversion: 1 km² = 1,000,000 m²')}</span>
     </>}
   >
     <div className="visual-explainer" style={{ padding: '16px' }}>
       <figure className="case-map">
         <div className="campus-symbol-map">
-          <img className="case-thumbnail" src={assetUrl('/data/building-area-preview.svg')} width="360" height="146" alt="校园建筑轮廓，橙色为 Walker Hall，紫色为 Olson Hall" />
+          <img className="case-thumbnail" src={assetUrl('/data/building-area-preview.svg')} width="360" height="146"
+            alt={pickText(locale, '校园建筑轮廓，橙色为 Walker Hall，紫色为 Olson Hall', 'Campus building footprints: Walker Hall in orange and Olson Hall in purple')} />
           {buildings.map((building, index) => <button key={building.name} type="button" className="map-feature"
-            aria-label={`在地图选中 ${building.name}`} aria-pressed={index === active}
+            aria-label={pickText(locale, `在地图选中 ${building.name}`, `Select ${building.name} on map`)} aria-pressed={index === active}
             style={{ left: building.x, top: building.y }} onClick={() => setActive(index)}>
             {index === active && <i key={`${building.name}-${step}`} className={`feature-pulse ${building.style}`} aria-hidden="true" />}
           </button>)}
         </div>
-        <figcaption>校园地物 © OpenStreetMap 贡献者</figcaption>
+        <figcaption>{pickText(locale, '校园地物 © OpenStreetMap 贡献者', 'Campus features © OpenStreetMap contributors')}</figcaption>
       </figure>
       <table className="study-table building-records">
-        <caption>建筑属性表</caption>
+        <caption>{pickText(locale, '建筑属性表', 'Building Attribute Table')}</caption>
         <thead>
           <tr>
             <th scope="col">ID</th>
-            <th scope="col">名称（name）</th>
-            <th scope="col">几何</th>
-            <th scope="col">{unit === 'm2' ? '面积（m²）' : 'area_km2（km²）'}</th>
+            <th scope="col">{pickText(locale, '名称（name）', 'Name (name)')}</th>
+            <th scope="col">{pickText(locale, '几何', 'Geometry')}</th>
+            <th scope="col">{unit === 'm2' ? pickText(locale, '面积（m²）', 'Area (m²)') : pickText(locale, 'area_km2（km²）', 'area_km2 (km²)')}</th>
           </tr>
         </thead>
         <tbody>{buildings.map((building, index) => <tr key={building.name} className={step > 0 && step < 3 && index === active ? 'study-active' : ''}>
@@ -176,27 +185,33 @@ function BuildingComparison({ step }: { step: number }) {
 }
 
 function SymbolComparison({ step }: { step: number }) {
+  const [locale] = useLocale();
   const [emphasis, setEmphasis] = useObservationChoice(step, step > 0);
   const [focusKey, setFocusKey] = useState<'aed' | 'trail' | null>(null);
   return <figure className="case-map symbol-comparison">
-    <div className="study-controls" role="group" aria-label="校园地图符号对照">
-      <button className="button compact" aria-pressed={!emphasis} onClick={() => setEmphasis(false)}>统一灰度</button>
-      <button className="button compact" aria-pressed={emphasis} onClick={() => setEmphasis(true)}>突出 AED 与步道</button>
+    <div className="study-controls" role="group" aria-label={pickText(locale, '校园地图符号对照', 'Campus map symbol comparison')}>
+      <button className="button compact" aria-pressed={!emphasis} onClick={() => setEmphasis(false)}>{pickText(locale, '统一灰度', 'Uniform Grayscale')}</button>
+      <button className="button compact" aria-pressed={emphasis} onClick={() => setEmphasis(true)}>{pickText(locale, '突出 AED 与步道', 'Highlight AED & Paths')}</button>
     </div>
     <div className={step === 3 ? 'cartography-paper cartography-paper-enter' : undefined}>
-      {step === 3 && <div className="cartography-paper-title"><strong>校园 AED 与步道</strong><span aria-label="指北针">↑ 北</span></div>}
-      <img className={`case-thumbnail${emphasis ? '' : ' grayscale-map'}`} src={assetUrl('/data/aed-preview.svg')} width="360" height="146" alt="同一幅校园步道和教学 AED 地图" />
-      {step >= 2 && <div className="cartography-key" aria-label="图例">
+      {step === 3 && <div className="cartography-paper-title"><strong>{pickText(locale, '校园 AED 与步道', 'Campus AED & Paths')}</strong><span aria-label={pickText(locale, '指北针', 'North arrow')}>{pickText(locale, '↑ 北', '↑ N')}</span></div>}
+      <img className={`case-thumbnail${emphasis ? '' : ' grayscale-map'}`} src={assetUrl('/data/aed-preview.svg')} width="360" height="146" alt={pickText(locale, '同一幅校园步道和教学 AED 地图', 'Campus paths and training AED map')} />
+      {step >= 2 && <div className="cartography-key" aria-label={pickText(locale, '图例', 'Legend')}>
         <span className={focusKey === 'aed' ? 'is-highlighted' : undefined} tabIndex={0}
           onMouseEnter={() => setFocusKey('aed')} onMouseLeave={() => setFocusKey(null)}
-          onFocus={() => setFocusKey('aed')} onBlur={() => setFocusKey(null)}><i className="aed-key" />教学 AED</span>
+          onFocus={() => setFocusKey('aed')} onBlur={() => setFocusKey(null)}><i className="aed-key" />{pickText(locale, '教学 AED', 'Training AED')}</span>
         <span className={focusKey === 'trail' ? 'is-highlighted' : undefined} tabIndex={0}
           onMouseEnter={() => setFocusKey('trail')} onMouseLeave={() => setFocusKey(null)}
-          onFocus={() => setFocusKey('trail')} onBlur={() => setFocusKey(null)}><i className="trail-key" />缓冲范围内步道</span>
+          onFocus={() => setFocusKey('trail')} onBlur={() => setFocusKey(null)}><i className="trail-key" />{pickText(locale, '缓冲范围内步道', 'Clipped paths in buffer')}</span>
       </div>}
-      {step === 3 && <small>布局示意 · 比例尺在 RustGIS 中随地图范围设置</small>}
+      {step === 3 && <small>{pickText(locale, '布局示意 · 比例尺在 RustGIS 中随地图范围设置', 'Layout preview · Scale bar updates with map extent in RustGIS')}</small>}
     </div>
-    <figcaption aria-live="polite">{emphasis ? '红点是教学 AED，绿色线段是缓冲范围内的校园步道。' : '灰度地图中，AED 点较难与道路交点区分。'} 校园地物 © OpenStreetMap 贡献者</figcaption>
+    <figcaption aria-live="polite">
+      {emphasis
+        ? pickText(locale, '红点是教学 AED，绿色线段是缓冲范围内的校园步道。', 'Red marks the training AED; green highlights campus paths inside the 300 m buffer.')
+        : pickText(locale, '灰度地图中，AED 点较难与道路交点区分。', 'In uniform grayscale, the AED blends into path intersections.')}{' '}
+      {pickText(locale, '校园地物 © OpenStreetMap 贡献者', 'Campus features © OpenStreetMap contributors')}
+    </figcaption>
   </figure>;
 }
 
@@ -206,58 +221,66 @@ function EarthStage({ step }: { step: number }) {
 }
 
 export default function CurriculumDetail({ id }: { id: string }) {
+  const [locale] = useLocale();
   const course = courseById(id);
   if (!course) {
     return <main className="layout course-detail">
-      <a className="back" href="#/">← 课程路线</a>
+      <a className="back" href="#/">{pickText(locale, '← 课程路线', '← Curriculum')}</a>
       <div className="detail-missing">
-        <h1>没有找到这门课程</h1>
-        <p>课程可能已调整链接。回到课程路线重新选择。</p>
-        <a className="button" href="#/">返回课程路线</a>
+        <h1>{pickText(locale, '没有找到这门课程', 'Course Not Found')}</h1>
+        <p>{pickText(locale, '课程可能已调整链接。回到课程路线重新选择。', 'This course link may have changed. Return to the curriculum roadmap to choose a course.')}</p>
+        <a className="button" href="#/">{pickText(locale, '返回课程路线', 'Back to Curriculum')}</a>
       </div>
     </main>;
   }
+  const copy = localizedCourse(course, locale);
   const prerequisites = course.prerequisites.map((item) => courseById(item)).filter((item): item is NonNullable<typeof item> => !!item);
   const action = courseAction(course);
   const practice = practiceRoutes[id];
+  const lessonCopy = conceptLessons[id] ? getConceptLesson(id, locale) : null;
+  const relatedEn: Record<string, string> = {
+    programming: 'Explore query workflows in WebGIS Development',
+    structures: 'Compare shortest routes in 3D GIS & Terrain',
+    '3s': 'Inspect multispectral imagery in Remote Sensing',
+  };
   return <main className="layout course-detail">
-    <a className="back" href="#/">← 课程路线</a>
+    <a className="back" href="#/">{pickText(locale, '← 课程路线', '← Curriculum')}</a>
     <header className="detail-head">
       <div className="detail-head-main">
         <div className="detail-meta">
-          <span>{course.stage}</span>
+          <span>{localizedStage(course.stage, locale)}</span>
           <span className="detail-meta-sep" aria-hidden="true">·</span>
-          <span className={`status-chip status-${course.status}`}>{action.status}</span>
+          <span className={`status-chip status-${course.status}`}>{localizedCourseStatus(course, locale)}</span>
         </div>
-        <h1>{course.name}</h1>
-        <p className="detail-summary">{course.summary}</p>
+        <h1>{copy.name}</h1>
+        <p className="detail-summary">{copy.summary}</p>
       </div>
       <div className="detail-head-actions">
         <div className="study-controls">
-          {id === 'earth' && <a className="button" href="#/projection">打开投影对照</a>}
-          {practice ? <a className="button primary" href={practice}>进入 RustGIS 实操（电脑）</a> :
-            action.status === '可自练' && <button className="button" onClick={() => document.getElementById('course-task')?.focus()}>查看概念演示</button>}
+          {id === 'earth' && <a className="button" href="#/projection">{pickText(locale, '打开投影对照', 'Open Projection Guide')}</a>}
+          {practice ? <a className="button primary" href={practice}>{pickText(locale, '进入 RustGIS 实操（电脑）', 'Open RustGIS Lab (Desktop)')}</a> :
+            action.status === '可自练' && <button className="button" onClick={() => document.getElementById('course-task')?.focus()}>{pickText(locale, '查看概念演示', 'View Interactive Demo')}</button>}
         </div>
       </div>
     </header>
 
     <div className={conceptLessons[id] ? 'lesson-reading guided-reading' : 'lesson-reading'}>
       <section className="detail-main">
-        {id === 'earth' && <section>
-          <ConceptGuide key="earth" question={conceptLessons.earth.question} steps={conceptLessons.earth.steps} practice={practice} goals={course.goals.slice(0, 3)}>{step => <EarthStage step={step} />}</ConceptGuide>
+        {id === 'earth' && lessonCopy && <section>
+          <ConceptGuide key="earth" courseId="earth" question={lessonCopy.question} steps={lessonCopy.steps} practice={practice} goals={[...copy.goals].slice(0, 3)}>{step => <EarthStage step={step} />}</ConceptGuide>
         </section>}
-        {action.status === "可自练" && <section id="course-task" tabIndex={-1}><CourseTask key={id} id={id} practice={practice} goals={course.goals.slice(0, 3)} /></section>}
-        {['gis', 'analysis', 'cartography'].includes(id) && <section>
-          <ConceptGuide key={id} question={conceptLessons[id].question} steps={conceptLessons[id].steps} practice={practice} goals={course.goals.slice(0, 3)}>{step =>
+        {action.status === "可自练" && <section id="course-task" tabIndex={-1}><CourseTask key={id} id={id} practice={practice} goals={[...copy.goals].slice(0, 3)} /></section>}
+        {['gis', 'analysis', 'cartography'].includes(id) && lessonCopy && <section>
+          <ConceptGuide key={id} courseId={id} question={lessonCopy.question} steps={lessonCopy.steps} practice={practice} goals={[...copy.goals].slice(0, 3)}>{step =>
             id === 'gis' ? <BuildingComparison step={step} /> :
             id === 'analysis' ? <ClipReview step={step} /> : <SymbolComparison step={step} />
           }</ConceptGuide>
-          {id === 'analysis' && <p><a href="#/cartography/lab/aed">用分析成果制作校园图 →</a></p>}
+          {id === 'analysis' && <p><a href="#/cartography/lab/aed">{pickText(locale, '用分析成果制作校园图 →', 'Make a campus map from these results →')}</a></p>}
         </section>}
         <div className="course-reference">
         <Suspense fallback={null}><VisualCards id={id} /></Suspense>
         {explanations[id] && <details className="course-topics course-unit-details">
-          <summary>更多概念速查</summary>
+          <summary>{pickText(locale, '更多概念速查', 'Quick Concept Reference (ZH)')}</summary>
           {explanations[id].map(section => <article key={section.title}>
             <h3>{section.title}</h3>
             <p>{section.body}</p>
@@ -291,18 +314,23 @@ export default function CurriculumDetail({ id }: { id: string }) {
         </section>}
         {id === 'cartography' && <p><a href="#/cartography/lab/aed">用本机 AED 分析成果制图</a> · <a href="#/curriculum/software">进入工程复核</a></p>}
         {!conceptLessons[id] && <>
-          <h2 id={action.status === "课程介绍" ? "course-task" : undefined} tabIndex={-1}>学习目标</h2>
-          <ul className="goal-list">{course.goals.slice(0, 3).map((goal) => <li key={goal}>{goal}</li>)}</ul>
+          <h2 id={action.status === "课程介绍" ? "course-task" : undefined} tabIndex={-1}>{pickText(locale, '学习目标', 'Learning Objectives')}</h2>
+          <ul className="goal-list">{copy.goals.slice(0, 3).map((goal) => <li key={goal}>{goal}</li>)}</ul>
         </>}
 
-        {relatedPractice[id] && <p>这门课提供课程介绍。<a href={`#/curriculum/${relatedPractice[id][0]}`}>{relatedPractice[id][1]} →</a></p>}
-        <h2>建议先修</h2>
+        {relatedPractice[id] && <p>
+          {pickText(locale, '这门课提供课程介绍。', 'This course provides an overview. ')}
+          <a href={`#/curriculum/${relatedPractice[id][0]}`}>
+            {pickText(locale, relatedPractice[id][1], relatedEn[id] ?? relatedPractice[id][1])} →
+          </a>
+        </p>}
+        <h2>{pickText(locale, '建议先修', 'Recommended Prerequisites')}</h2>
         {prerequisites.length
           ? <ul className="prereq-list">{prerequisites.map((item) => <li key={item.id}>
-            <a href={`#/curriculum/${item.id}`}>{item.name}</a>
-            <span>{courseAction(item).status}</span>
+            <a href={`#/curriculum/${item.id}`}>{localizedCourse(item, locale).name}</a>
+            <span>{localizedCourseStatus(item, locale)}</span>
           </li>)}</ul>
-          : <p className="detail-plain">无</p>}
+          : <p className="detail-plain">{pickText(locale, '无', 'None')}</p>}
         </div>
       </section>
 

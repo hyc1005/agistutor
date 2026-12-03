@@ -1,0 +1,317 @@
+import { CASES, COURSES, casePhase, readCaseProgress } from './curriculum.ts';
+import {
+  achievementById,
+  evaluateAchievements,
+  type AchievementDef,
+  type AchievementId,
+  type CaseStatusMap,
+  type CourseMastery,
+  type CurriculumProgressSnapshot,
+} from './achievements.ts';
+
+export const CURRICULUM_PROGRESS_KEY = 'agistutor:curriculum-progress-v1';
+
+const VALID_COURSE_IDS = new Set([...COURSES.map((c) => c.id), 'custom']);
+
+export function createEmptyProgress(): CurriculumProgressSnapshot {
+  return {
+    version: 1,
+    courses: {},
+    notifiedAchievements: [],
+    updatedAt: 0,
+  };
+}
+
+export function normalizeProgress(raw: unknown): CurriculumProgressSnapshot {
+  if (!raw || typeof raw !== 'object') return createEmptyProgress();
+  const obj = raw as Record<string, unknown>;
+  const courses: Record<string, CourseMastery> = {};
+  if (obj.courses && typeof obj.courses === 'object') {
+    for (const [id, value] of Object.entries(obj.courses as Record<string, unknown>)) {
+      if (!VALID_COURSE_IDS.has(id) || !value || typeof value !== 'object') continue;
+      const item = value as Record<string, unknown>;
+      const totalSteps = Number.isInteger(item.totalSteps) && (item.totalSteps as number) >= 0
+        ? (item.totalSteps as number)
+        : 0;
+      const visitedRaw = Array.isArray(item.visitedSteps) ? item.visitedSteps : [];
+      const visitedSteps = Array.from(
+        new Set(
+          visitedRaw.filter(
+            (n): n is number =>
+              Number.isInteger(n) && n >= 0 && (totalSteps === 0 || n < totalSteps),
+          ),
+        ),
+      ).sort((a, b) => a - b);
+      const completedAt =
+        typeof item.completedAt === 'number' && Number.isFinite(item.completedAt) && item.completedAt > 0
+          ? item.completedAt
+          : undefined;
+      const interactionsRaw = Array.isArray(item.interactions) ? item.interactions : [];
+      const interactions = Array.from(
+        new Set(interactionsRaw.filter((s): s is string => typeof s === 'string' && s.length > 0 && s.length <= 64)),
+      );
+      courses[id] = {
+        visitedSteps,
+        totalSteps,
+        ...(completedAt !== undefined ? { completedAt } : {}),
+        ...(interactions.length > 0 ? { interactions } : {}),
+      };
+    }
+  }
+  const notifiedRaw = Array.isArray(obj.notifiedAchievements) ? obj.notifiedAchievements : [];
+  const notifiedAchievements = Array.from(
+    new Set(notifiedRaw.filter((s): s is string => typeof s === 'string' && s.length > 0)),
+  );
+  const updatedAt =
+    typeof obj.updatedAt === 'number' && Number.isFinite(obj.updatedAt) && obj.updatedAt >= 0
+      ? obj.updatedAt
+      : 0;
+
+  return {
+    version: 1,
+    courses,
+    notifiedAchievements,
+    updatedAt,
+  };
+}
+
+export function serializeProgressBackup(snapshot: CurriculumProgressSnapshot): string {
+  return JSON.stringify(
+    {
+      schema: 'agistutor-progress',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      courses: snapshot.courses,
+      notifiedAchievements: snapshot.notifiedAchievements,
+      updatedAt: snapshot.updatedAt,
+    },
+    null,
+    2,
+  );
+}
+
+export function parseProgressBackup(
+  jsonText: string,
+): { ok: true; data: CurriculumProgressSnapshot } | { ok: false; error: string } {
+  try {
+    const parsed = JSON.parse(jsonText);
+    if (!parsed || typeof parsed !== 'object') {
+      return { ok: false, error: '文件内容不是有效的 JSON 对象。' };
+    }
+    const obj = parsed as Record<string, unknown>;
+    if (obj.version !== 1 || !obj.courses || typeof obj.courses !== 'object') {
+      return { ok: false, error: '不是有效的 AGISTutor 学习进度备份文件。' };
+    }
+    return { ok: true, data: normalizeProgress(obj) };
+  } catch {
+    return { ok: false, error: 'JSON 解析失败，请检查文件是否损坏。' };
+  }
+}
+
+export function readCaseStatusMap(): CaseStatusMap {
+  if (typeof localStorage === 'undefined') return {};
+  const map: CaseStatusMap = {};
+  for (const item of CASES) {
+    map[item.id] = casePhase(readCaseProgress(item), item);
+  }
+  return map;
+}
+
+type StorageLike = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+
+function getSafeStorage(): StorageLike | null {
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage : null;
+  } catch {
+    return null;
+  }
+}
+
+export function readCurriculumProgress(storage: StorageLike | null = getSafeStorage()): CurriculumProgressSnapshot {
+  if (!storage) return createEmptyProgress();
+  try {
+    const raw = storage.getItem(CURRICULUM_PROGRESS_KEY);
+    if (!raw) return createEmptyProgress();
+    return normalizeProgress(JSON.parse(raw));
+  } catch {
+    return createEmptyProgress();
+  }
+}
+
+let cachedSnapshot: CurriculumProgressSnapshot | null = null;
+const listeners = new Set<() => void>();
+let unlockHandler: ((badge: AchievementDef) => void) | null = null;
+
+export function setAchievementUnlockHandler(handler: ((badge: AchievementDef) => void) | null) {
+  unlockHandler = handler;
+}
+
+function emitChange(next: CurriculumProgressSnapshot) {
+  cachedSnapshot = next;
+  for (const listener of listeners) listener();
+}
+
+export function getCurriculumProgressSnapshot(): CurriculumProgressSnapshot {
+  if (!cachedSnapshot) {
+    cachedSnapshot = readCurriculumProgress();
+  }
+  return cachedSnapshot;
+}
+
+export function subscribeCurriculumProgress(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+function persistAndNotify(
+  next: CurriculumProgressSnapshot,
+  storage: StorageLike | null = getSafeStorage(),
+  caseStatus: CaseStatusMap = readCaseStatusMap(),
+  fireToasts = true,
+): { unlocked: AchievementId[]; snapshot: CurriculumProgressSnapshot } {
+  const currentlyUnlocked = evaluateAchievements(next, caseStatus);
+  const notifiedSet = new Set(next.notifiedAchievements);
+  const newlyUnlocked = currentlyUnlocked.filter((id) => !notifiedSet.has(id));
+
+  const finalSnapshot: CurriculumProgressSnapshot =
+    newlyUnlocked.length > 0
+      ? {
+          ...next,
+          notifiedAchievements: [...next.notifiedAchievements, ...newlyUnlocked],
+        }
+      : next;
+
+  try {
+    storage?.setItem(CURRICULUM_PROGRESS_KEY, JSON.stringify(finalSnapshot));
+  } catch {
+    /* Ignore storage quota or private mode errors */
+  }
+  emitChange(finalSnapshot);
+
+  if (fireToasts && unlockHandler) {
+    for (const id of newlyUnlocked) {
+      const def = achievementById(id);
+      if (def) unlockHandler(def);
+    }
+  }
+
+  return { unlocked: newlyUnlocked, snapshot: finalSnapshot };
+}
+
+export function recordCourseStep(
+  courseId: string,
+  stepIndex: number,
+  totalSteps: number,
+  storage: StorageLike | null = getSafeStorage(),
+  caseStatus: CaseStatusMap = readCaseStatusMap(),
+): { unlocked: AchievementId[]; snapshot: CurriculumProgressSnapshot } {
+  if (!VALID_COURSE_IDS.has(courseId) || totalSteps <= 0 || stepIndex < 0 || stepIndex >= totalSteps) {
+    return { unlocked: [], snapshot: getCurriculumProgressSnapshot() };
+  }
+  const current = readCurriculumProgress(storage);
+  const prev = current.courses[courseId];
+  const visitedSet = new Set(prev?.visitedSteps ?? []);
+  const alreadyVisited = visitedSet.has(stepIndex);
+  visitedSet.add(stepIndex);
+
+  const isLastStep = stepIndex === totalSteps - 1;
+  const reachedAll = visitedSet.size >= totalSteps;
+  const completedAt = prev?.completedAt ?? (isLastStep || reachedAll ? Date.now() : undefined);
+
+  // Skip redundant writes if nothing meaningfully changed
+  if (alreadyVisited && prev?.totalSteps === totalSteps && prev?.completedAt === completedAt) {
+    return { unlocked: [], snapshot: current };
+  }
+
+  const next: CurriculumProgressSnapshot = {
+    ...current,
+    courses: {
+      ...current.courses,
+      [courseId]: {
+        visitedSteps: Array.from(visitedSet).sort((a, b) => a - b),
+        totalSteps,
+        ...(completedAt !== undefined ? { completedAt } : {}),
+        ...(prev?.interactions && prev.interactions.length > 0 ? { interactions: prev.interactions } : {}),
+      },
+    },
+    updatedAt: Date.now(),
+  };
+
+  return persistAndNotify(next, storage, caseStatus, true);
+}
+
+export function recordCourseInteraction(
+  courseId: string,
+  interactionTag: string,
+  storage: StorageLike | null = getSafeStorage(),
+  caseStatus: CaseStatusMap = readCaseStatusMap(),
+): { unlocked: AchievementId[]; snapshot: CurriculumProgressSnapshot } {
+  if (!VALID_COURSE_IDS.has(courseId) || !interactionTag) {
+    return { unlocked: [], snapshot: getCurriculumProgressSnapshot() };
+  }
+  const current = readCurriculumProgress(storage);
+  const prev = current.courses[courseId];
+  const prevInteractions = prev?.interactions ?? [];
+  if (prevInteractions.includes(interactionTag)) {
+    return { unlocked: [], snapshot: current };
+  }
+
+  const next: CurriculumProgressSnapshot = {
+    ...current,
+    courses: {
+      ...current.courses,
+      [courseId]: {
+        visitedSteps: prev?.visitedSteps ?? [],
+        totalSteps: prev?.totalSteps ?? 0,
+        ...(prev?.completedAt !== undefined ? { completedAt: prev.completedAt } : {}),
+        interactions: [...prevInteractions, interactionTag],
+      },
+    },
+    updatedAt: Date.now(),
+  };
+
+  return persistAndNotify(next, storage, caseStatus, true);
+}
+
+export function notifyCaseProgressChanged(
+  storage: StorageLike | null = getSafeStorage(),
+  caseStatus: CaseStatusMap = readCaseStatusMap(),
+) {
+  const current = readCurriculumProgress(storage);
+  return persistAndNotify({ ...current, updatedAt: Date.now() }, storage, caseStatus, true);
+}
+
+export function importCurriculumProgress(
+  jsonText: string,
+  storage: StorageLike | null = getSafeStorage(),
+): { ok: true; snapshot: CurriculumProgressSnapshot } | { ok: false; error: string } {
+  const parsed = parseProgressBackup(jsonText);
+  if (!parsed.ok) return parsed;
+  const imported: CurriculumProgressSnapshot = {
+    ...parsed.data,
+    updatedAt: Date.now(),
+  };
+  // Do not spam unlock toasts for previously unlocked imported progress; sync notifiedAchievements silently.
+  const evaluated = evaluateAchievements(imported, readCaseStatusMap());
+  const synced: CurriculumProgressSnapshot = {
+    ...imported,
+    notifiedAchievements: Array.from(new Set([...imported.notifiedAchievements, ...evaluated])),
+  };
+  const { snapshot } = persistAndNotify(synced, storage, readCaseStatusMap(), false);
+  return { ok: true, snapshot };
+}
+
+export function resetCurriculumProgress(
+  storage: StorageLike | null = getSafeStorage(),
+): CurriculumProgressSnapshot {
+  try {
+    storage?.removeItem(CURRICULUM_PROGRESS_KEY);
+  } catch {
+    /* Ignore storage errors */
+  }
+  const empty = createEmptyProgress();
+  emitChange(empty);
+  return empty;
+}

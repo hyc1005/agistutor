@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { pickText, useLocale } from '../i18n';
 import { useMotionClock, useMotionClockState } from '../motion';
 import { UiTooltip } from './Tooltip';
 
@@ -25,6 +26,7 @@ export function StageShell({
 }) {
   const clock = useMotionClock();
   const { paused } = useMotionClockState(clock);
+  const [locale] = useLocale();
 
   return (
     <div className={`visual-stage ${className}`.trim()}>
@@ -34,23 +36,23 @@ export function StageShell({
           <div className="stage-header-actions">
             {controls}
             {showClockControls && (
-              <div className="stage-clock-controls" role="group" aria-label="动画播放控制">
-                <UiTooltip label={paused ? '继续播放动画' : '暂停动画'}>
+              <div className="stage-clock-controls" role="group" aria-label={pickText(locale, '动画播放控制', 'Animation playback controls')}>
+                <UiTooltip label={paused ? pickText(locale, '继续播放动画', 'Resume animation') : pickText(locale, '暂停动画', 'Pause animation')}>
                   <button
                     type="button"
                     className="button compact stage-clock-btn"
-                    aria-label={paused ? '继续播放动画' : '暂停动画'}
+                    aria-label={paused ? pickText(locale, '继续播放动画', 'Resume animation') : pickText(locale, '暂停动画', 'Pause animation')}
                     aria-pressed={paused}
                     onClick={() => (paused ? clock.resume() : clock.pause())}
                   >
                     {paused ? '▶' : '⏸'}
                   </button>
                 </UiTooltip>
-                <UiTooltip label="重播本步动画">
+                <UiTooltip label={pickText(locale, '重播本步动画', 'Replay this step')}>
                   <button
                     type="button"
                     className="button compact stage-clock-btn"
-                    aria-label="重播本步动画"
+                    aria-label={pickText(locale, '重播本步动画', 'Replay this step')}
                     onClick={() => clock.replay()}
                   >
                     ↻

@@ -4,6 +4,8 @@ import { requestLabFullscreen } from './Lab';
 import { MAX_PACKAGE, courseConfigToJson, importCourse, readCourses, saveCourses, validateCourseConfig, type CourseConfig, type CustomCourse } from './custom-course';
 import CourseEditor from './course-editor';
 import { emptyConfig, type Draft } from './editor-types';
+import { pickText, useLocale } from './i18n';
+import { recordCourseInteraction } from './progress-store';
 
 /** Build an independent editor draft from a saved course; nothing is shared or mutated. */
 export function draftFromCourse(course: CustomCourse): CourseConfig {
@@ -26,6 +28,7 @@ export function draftFromCourse(course: CustomCourse): CourseConfig {
 }
 
 export default function CustomCourses({ header }: { header: ReactNode }) {
+  const [locale] = useLocale();
   const [courses, setCourses] = useState(readCourses);
   const [editing, setEditing] = useState<{ key: number; initial: Draft } | null>(null);
   const [error, setError] = useState('');
@@ -56,6 +59,7 @@ export default function CustomCourses({ header }: { header: ReactNode }) {
         setCourses(next);
         setNotice(`已导入「${course.title}」。`);
         toast.success(`已导入课程「${course.title}」`);
+        recordCourseInteraction('custom', 'custom:package-io');
       } else {
         setEditing({ key: token, initial: { config: validateCourseConfig(raw), uploads: new Map() } });
       }
@@ -84,6 +88,7 @@ export default function CustomCourses({ header }: { header: ReactNode }) {
     link.download = 'agistutor-' + course.id + '.json';
     link.click();
     toast.success(`已导出课程包「${course.title}」`);
+    recordCourseInteraction('custom', 'custom:package-io');
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
@@ -96,19 +101,22 @@ export default function CustomCourses({ header }: { header: ReactNode }) {
   </>;
 
   return <>{header}<main className="layout lesson course-library">
-    <div className="lesson-heading"><h1>自定义课程</h1><p>编排本地 GeoJSON 课程，保存在当前浏览器。</p></div>
+    <div className="lesson-heading">
+      <h1>{pickText(locale, '自定义课程', 'Custom Courses')}</h1>
+      <p>{pickText(locale, '编排本地 GeoJSON 课程，保存在当前浏览器。', 'Author local GeoJSON lessons stored privately in this browser.')}</p>
+    </div>
 
     <div className="library-actions">
-      <button type="button" className="button primary" onClick={() => startEditor()}>创建课程</button>
+      <button type="button" className="button primary" onClick={() => startEditor()}>{pickText(locale, '创建课程', 'Create Course')}</button>
       <label className="button">
-        {reading ? '正在读取…' : '读取课程配置'}
+        {reading ? pickText(locale, '正在读取…', 'Reading…') : pickText(locale, '读取课程配置', 'Load Config JSON')}
         <input type="file" accept=".json,application/json" hidden onChange={(event) => {
           const file = event.currentTarget.files?.[0];
           if (file) void readConfig(file);
           event.currentTarget.value = '';
         }} />
       </label>
-      <label className="button">导入课程包<input type="file" aria-label="导入课程包" accept=".json,application/json" disabled={reading} onChange={event => {
+      <label className="button">{pickText(locale, '导入课程包', 'Import Package')}<input type="file" aria-label={pickText(locale, '导入课程包', 'Import Package')} accept=".json,application/json" disabled={reading} onChange={event => {
         const file = event.currentTarget.files?.[0];
         if (file) void readConfig(file, true);
         event.currentTarget.value = '';
@@ -117,19 +125,25 @@ export default function CustomCourses({ header }: { header: ReactNode }) {
     {notice && <p role="status">{notice}</p>}
     {error && <p className="feedback" role="alert">{error}</p>}
 
-    <section aria-label="已保存的课程" className="library-list">
-      <h2 className="panel-title">已保存的课程（{courses.length}）</h2>
-      {!courses.length && <p className="detail-plain">暂无已保存课程。</p>}
+    <section aria-label={pickText(locale, '已保存的课程', 'Saved courses')} className="library-list">
+      <h2 className="panel-title">
+        {locale === 'en' ? `Saved Courses (${courses.length})` : `已保存的课程（${courses.length}）`}
+      </h2>
+      {!courses.length && <p className="detail-plain">{pickText(locale, '暂无已保存课程。', 'No saved courses yet.')}</p>}
       {courses.map((course) => <div key={course.id} className="course-row">
         <a className="course-row-link" href={`#/course/${course.id}`}
           onClick={() => { if (!course.scenes.length) requestLabFullscreen(); }}>
           <strong>{course.title}</strong>
-          <span className="status-chip">{course.scenes.length} 个讲解 · {course.stages.length} 关</span>
+          <span className="status-chip">
+            {locale === 'en'
+              ? `${course.scenes.length} scenes · ${course.stages.length} stages`
+              : `${course.scenes.length} 个讲解 · ${course.stages.length} 关`}
+          </span>
           <span aria-hidden="true">→</span>
         </a>
         <div className="course-row-actions">
-          <button type="button" className="button compact" onClick={() => startEditor(draftFromCourse(course))}>复制并编辑</button>
-          <button type="button" className="button compact" onClick={() => exportPackage(course)}>导出课程包</button>
+          <button type="button" className="button compact" onClick={() => startEditor(draftFromCourse(course))}>{pickText(locale, '复制并编辑', 'Duplicate & Edit')}</button>
+          <button type="button" className="button compact" onClick={() => exportPackage(course)}>{pickText(locale, '导出课程包', 'Export Package')}</button>
         </div>
       </div>)}
     </section>

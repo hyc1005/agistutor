@@ -5,6 +5,7 @@ import { feature } from 'topojson-client';
 import type { Feature, FeatureCollection, Geometry, Polygon } from 'geojson';
 import type { GeometryCollection, Topology } from 'topojson-specification';
 import { ease, prefersReducedMotion, useMotionScript } from './motion';
+import { pickText, useLocale } from './i18n';
 import { assetUrl } from './base-url';
 
 const africa = new Set('12 24 72 108 120 132 140 148 174 178 180 204 226 231 232 262 266 270 288 324 384 404 426 430 434 450 454 466 478 480 504 508 516 562 566 624 638 646 654 678 686 690 694 706 710 716 728 729 732 748 768 788 800 818 834 854 894'.split(' ').map(Number));
@@ -60,6 +61,7 @@ export function WorldMap({ world, projection, highlight = false, centerY = 240, 
   showTissot?: boolean;
   probeLat?: number;
 }) {
+  const [locale] = useLocale();
   const configured = centerY === 0
     ? projection.clipExtent([[2, 2], [718, 478]])
     : projection.translate([360, centerY]).clipExtent([[2, 2], [718, 478]]);
@@ -142,11 +144,14 @@ export function WorldMap({ world, projection, highlight = false, centerY = 240, 
         <path d={ghostPathD} fill="rgba(113, 89, 156, 0.56)" stroke="#3e2666" strokeWidth="1.8" strokeDasharray="4 3" />
       </g>
       <g ref={badgeRef} className="stage-callout is-neutral" transform={`translate(${aEnd[0].toFixed(1)} ${(aEnd[1] - 32).toFixed(1)})`} style={{ opacity: 0 }}>
-        <rect x="-64" y="-13" width="128" height="24" rx="12" />
-        <text y="3" textAnchor="middle">真实面积约 1 / 14</text>
+        <rect x="-68" y="-13" width="136" height="24" rx="12" />
+        <text y="3" textAnchor="middle">{pickText(locale, '真实面积约 1 / 14', 'True area ≈ 1 / 14')}</text>
       </g>
     </>}
-    {highlight && ([['格陵兰', -42, 73], ['非洲', 20, 4]] as const).map(([name, lon, lat]) => {
+    {highlight && ([
+      [pickText(locale, '格陵兰', 'Greenland'), -42, 73],
+      [pickText(locale, '非洲', 'Africa'), 20, 4],
+    ] as const).map(([name, lon, lat]) => {
       const point = configured([lon, lat]);
       return point && <text key={name} x={point[0]} y={point[1]} className="atlas-label">{name}</text>;
     })}
@@ -175,6 +180,7 @@ export function ProjectionComparison({ compact = false, data, children, step = 0
   children?: ReactNode;
   step?: number;
 }) {
+  const [locale] = useLocale();
   const [example, setExample] = useObservationChoice<'mercator' | 'equal'>(step, step < 2 ? 'mercator' : 'equal');
   const [overlay, setOverlay] = useObservationChoice(step, step === 3);
   const target = example === 'equal' ? 1 : 0;
@@ -213,30 +219,39 @@ export function ProjectionComparison({ compact = false, data, children, step = 0
   const visualRatio = (1.6 + morph * 12.4).toFixed(morph >= 0.99 ? 0 : 1);
   const greenlandBarPct = Math.round(62 - morph * 55);
 
-  return <section className={compact ? "atlas-study" : "projection-practice atlas-study"} aria-label="非洲与格陵兰的投影比较">
+  return <section className={compact ? "atlas-study" : "projection-practice atlas-study"} aria-label={pickText(locale, '非洲与格陵兰的投影比较', 'Africa vs. Greenland projection comparison')}>
     <div className="atlas-surface">
       {!compact && world && <div className="area-meter" aria-hidden="true">
-        <div className="area-meter-title">{morph >= 0.99 ? '真实面积比 14 : 1' : `图上视觉比 ≈ ${visualRatio} : 1`}</div>
-        <div className="area-bar-row"><span>非洲</span><i><b style={{ width: '100%', background: '#ba682e' }} /></i></div>
-        <div className="area-bar-row"><span>格陵兰</span><i><b style={{ width: `${greenlandBarPct}%`, background: '#71599c' }} /></i></div>
+        <div className="area-meter-title">
+          {morph >= 0.99
+            ? pickText(locale, '真实面积比 14 : 1', 'True area ratio 14 : 1')
+            : (locale === 'en' ? `Visual ratio ≈ ${visualRatio} : 1` : `图上视觉比 ≈ ${visualRatio} : 1`)}
+        </div>
+        <div className="area-bar-row"><span>{pickText(locale, '非洲', 'Africa')}</span><i><b style={{ width: '100%', background: '#ba682e' }} /></i></div>
+        <div className="area-bar-row"><span>{pickText(locale, '格陵兰', 'Greenland')}</span><i><b style={{ width: `${greenlandBarPct}%`, background: '#71599c' }} /></i></div>
       </div>}
-      {error ? <p role="alert">世界边界加载失败，请刷新页面重试。</p> : !world ? <p role="status">正在加载世界边界…</p> :
+      {error ? <p role="alert">{pickText(locale, '世界边界加载失败，请刷新页面重试。', 'Failed to load world boundaries. Please refresh.')}</p>
+        : !world ? <p role="status">{pickText(locale, '正在加载世界边界…', 'Loading world map…')}</p> :
         <WorldMap world={world} projection={projection} overlayGreenland={!compact && overlay && morph > 0.75}
-          highlight centerY={centerY} label={mercator ? '墨卡托投影，非洲为橙色，格陵兰为紫色' : '等面积投影，非洲为橙色，格陵兰为紫色'} />}
+          highlight centerY={centerY} label={mercator
+            ? pickText(locale, '墨卡托投影，非洲为橙色，格陵兰为紫色', 'Mercator projection showing Africa in orange and Greenland in purple')
+            : pickText(locale, '等面积投影，非洲为橙色，格陵兰为紫色', 'Equal-area projection showing Africa in orange and Greenland in purple')} />}
     </div>
     <div className="atlas-guide">
-      {!compact && <h2>换一种投影看看</h2>}
-      <div className="projection-switch" role="group" aria-label="选择地图投影">
-        <button type="button" className="button compact" aria-pressed={example === 'mercator'} onClick={() => { setExample('mercator'); setOverlay(false); }}>墨卡托投影</button>
-        <button type="button" className="button compact" aria-pressed={example === 'equal'} onClick={() => setExample('equal')}>{compact ? '等面积投影' : 'Equal Earth 等面积投影'}</button>
+      {!compact && <h2>{pickText(locale, '换一种投影看看', 'Switch map projection')}</h2>}
+      <div className="projection-switch" role="group" aria-label={pickText(locale, '选择地图投影', 'Choose map projection')}>
+        <button type="button" className="button compact" aria-pressed={example === 'mercator'} onClick={() => { setExample('mercator'); setOverlay(false); }}>{pickText(locale, '墨卡托投影', 'Mercator')}</button>
+        <button type="button" className="button compact" aria-pressed={example === 'equal'} onClick={() => setExample('equal')}>
+          {compact ? pickText(locale, '等面积投影', 'Equal-Area') : pickText(locale, 'Equal Earth 等面积投影', 'Equal Earth (Equal-Area)')}
+        </button>
         {!compact && <button type="button" className="button compact" aria-pressed={overlay && morph > 0.75} onClick={() => {
           if (example !== 'equal') setExample('equal');
           setOverlay(!overlay);
-        }}>将格陵兰叠放到非洲上</button>}
+        }}>{pickText(locale, '将格陵兰叠放到非洲上', 'Overlay Greenland on Africa')}</button>}
       </div>
       {!compact && <div className="stage-dock projection-dock">
         <label className="stage-slider">
-          <span>手动拖动变形</span>
+          <span>{pickText(locale, '手动拖动变形', 'Scrub morph')}</span>
           <input type="range" min="0" max="100" step="1" value={Math.round(morph * 100)}
             onChange={event => {
               const v = Number(event.target.value) / 100;
@@ -250,8 +265,8 @@ export function ProjectionComparison({ compact = false, data, children, step = 0
         </label>
       </div>}
       <p aria-live="polite">{mercator
-        ? '墨卡托保住了局部角度，代价是越往两极拉得越胖——格陵兰看着快赶上非洲了。'
-        : '切到等面积投影后，面积比例回归真实：非洲大约是格陵兰的 14 倍。'}</p>
+        ? pickText(locale, '墨卡托保住了局部角度，代价是越往两极拉得越胖——格陵兰看着快赶上非洲了。', 'Mercator preserves local angles, at the cost of severe polar inflation—making Greenland look nearly as large as Africa.')
+        : pickText(locale, '切到等面积投影后，面积比例回归真实：非洲大约是格陵兰的 14 倍。', 'In an equal-area projection, true proportions return: Africa is roughly 14 times larger than Greenland.')}</p>
       {children}
     </div>
   </section>;

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { SceneTableModel, SceneTableRow } from './scene-types';
+import { pickText, useLocale } from './i18n';
 
 type Props = {
   model: SceneTableModel;
@@ -9,6 +10,7 @@ type Props = {
 
 /** Teaching attribute table. Read-only; clicking a row highlights the map feature. */
 export function SceneTable({ model, selectedKey, onSelect }: Props) {
+  const [locale] = useLocale();
   const body = useRef<HTMLTableSectionElement>(null);
   const rowKeys = model.rows.map((row) => `${row.ref.layerId}:${typeof row.ref.featureId}:${String(row.ref.featureId)}`);
 
@@ -20,8 +22,11 @@ export function SceneTable({ model, selectedKey, onSelect }: Props) {
     row?.scrollIntoView({ block: 'nearest' });
   }, [selectedKey, rowKeys.join('|')]);
 
-  return <div className="scene-table" role="region" aria-label="教学属性示意">
-    <div className="scene-table-head"><b>教学属性示意</b><span>点击一行，地图上对应的对象会被框出</span></div>
+  return <div className="scene-table" role="region" aria-label={pickText(locale, '教学属性示意', 'Attribute table preview')}>
+    <div className="scene-table-head">
+      <b>{pickText(locale, '教学属性示意', 'Attribute Table')}</b>
+      <span>{pickText(locale, '点击一行，地图上对应的对象会被框出', 'Click a row to highlight the matching feature on the map')}</span>
+    </div>
     <div className="scene-table-scroll">
       <table>
         <thead><tr>{model.columns.map((column) => <th key={column.key} scope="col" className={column.pending ? 'is-pending' : undefined}>{column.label}</th>)}</tr></thead>

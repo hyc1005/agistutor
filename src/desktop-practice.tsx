@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { pickText, useLocale } from './i18n';
 
 export function isHandheldPractice() {
   const navigatorWithHints = navigator as Navigator & { userAgentData?: { mobile: boolean } };
@@ -8,19 +9,20 @@ export function isHandheldPractice() {
 }
 
 export function DesktopPracticeNotice({ review }: { review: string }) {
+  const [locale] = useLocale();
   const [state, setState] = useState<'idle' | 'copied' | 'manual'>('idle');
   const link = location.href;
   return <main className="layout practice-notice">
-    <h1>本节实操需要使用电脑</h1>
-    <p>请在电脑浏览器中打开本页。</p>
+    <h1>{pickText(locale, '本节实操需要使用电脑', 'Desktop Browser Required for This Lab')}</h1>
+    <p>{pickText(locale, '请在电脑浏览器中打开本页。', 'Please open this lab in a desktop browser to run RustGIS hands-on tools.')}</p>
     <div className="study-controls">
-      <a className="button" href={review}>返回概念讲解</a>
+      <a className="button" href={review}>{pickText(locale, '返回概念讲解', 'Back to Concept Lesson')}</a>
       <button type="button" className="button primary" onClick={async () => {
         try { await navigator.clipboard.writeText(link); setState('copied'); }
         catch { setState('manual'); }
-      }}>复制实操链接</button>
+      }}>{pickText(locale, '复制实操链接', 'Copy Lab Link')}</button>
     </div>
-    {state === 'copied' && <p role="status">实操链接已复制。</p>}
-    {state === 'manual' && <label>请手动复制实操链接 <input readOnly value={link} onFocus={event => event.currentTarget.select()} /></label>}
+    {state === 'copied' && <p role="status">{pickText(locale, '实操链接已复制。', 'Lab link copied.')}</p>}
+    {state === 'manual' && <label>{pickText(locale, '请手动复制实操链接', 'Copy the lab link manually')} <input readOnly value={link} onFocus={event => event.currentTarget.select()} /></label>}
   </main>;
 }

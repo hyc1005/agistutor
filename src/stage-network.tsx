@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useObservationChoice } from './concept-guide';
 import { CENTER, loadCampus, type Campus } from './campus';
 import { prefersReducedMotion, useMotionScript } from './motion';
+import { pickText, useLocale } from './i18n';
 import {
   CAMPUS_BARRIER_METRES,
   CAMPUS_DEST,
@@ -39,6 +40,7 @@ function colorFor(status: RunnerState['status']) {
  * Origin: Walker Hall -> Destination: Teaching AED (real OpenStreetMap walkways).
  */
 export function NetworkStage({ step }: { step: number }) {
+  const [locale] = useLocale();
   const [campus, setCampus] = useState<Campus | null>(null);
   const [closed, setClosed] = useObservationChoice(step, step >= 1);
   const [runId, setRunId] = useState(0);
@@ -114,11 +116,19 @@ export function NetworkStage({ step }: { step: number }) {
   return <section className="study-state">
     <div className="visual-stage">
       <div className="stage-header">
-        <span className="stage-kicker">真实校园路网 · Walker Hall → 教学 AED（直线 {CAMPUS_STRAIGHT_METRES} m）</span>
-        <button type="button" className="button compact stage-corner-btn" onClick={() => setRunId(n => n + 1)}>↻ 重跑竞速</button>
+        <span className="stage-kicker">
+          {locale === 'en'
+            ? `Campus Network · Walker Hall → Training AED (Straight ${CAMPUS_STRAIGHT_METRES} m)`
+            : `真实校园路网 · Walker Hall → 教学 AED（直线 ${CAMPUS_STRAIGHT_METRES} m）`}
+        </span>
+        <button type="button" className="button compact stage-corner-btn" onClick={() => setRunId(n => n + 1)}>
+          {pickText(locale, '↻ 重跑竞速', '↻ Replay Race')}
+        </button>
       </div>
       <svg className="stage-svg" viewBox="0 0 560 320" role="img"
-        aria-label={closed ? '北侧校园步道施工封闭，南侧 Hutchison 绕行路线 350 米胜出' : '两条真实校园步道从 Walker Hall 同时出发，北侧步道 287 米率先到达 AED，南侧绕行慢 63 米淘汰'}>
+        aria-label={closed
+          ? pickText(locale, '北侧校园步道施工封闭，南侧 Hutchison 绕行路线 350 米胜出', 'North walkway closed; 350 m south Hutchison detour wins')
+          : pickText(locale, '两条真实校园步道从 Walker Hall 同时出发，北侧步道 287 米率先到达 AED，南侧绕行慢 63 米淘汰', 'Two campus routes depart Walker Hall; 287 m north walkway reaches the AED first')}>
         <defs>
           <pattern id="net-grid" width="28" height="28" patternUnits="userSpaceOnUse">
             <path d="M28 0H0V28" fill="none" stroke="#e5ece3" strokeWidth="1" />
@@ -143,7 +153,7 @@ export function NetworkStage({ step }: { step: number }) {
         <line x1={origX} y1={origY} x2={destX} y2={destY} stroke="#8f9e95" strokeWidth="1.5" strokeDasharray="4 6" />
         <text x={(origX + destX) / 2 + 12} y={(origY + destY) / 2 - 4} textAnchor="middle" className="stage-muted-label"
           transform={`rotate(-22 ${(origX + destX) / 2 + 12} ${(origY + destY) / 2 - 4})`}>
-          直线 {CAMPUS_STRAIGHT_METRES} m（穿楼不可走）
+          {locale === 'en' ? `Straight ${CAMPUS_STRAIGHT_METRES} m (blocked)` : `直线 ${CAMPUS_STRAIGHT_METRES} m（穿楼不可走）`}
         </text>
 
         {/* Base candidate routes */}
@@ -170,10 +180,14 @@ export function NetworkStage({ step }: { step: number }) {
 
         {/* Route labels */}
         <text x="206" y="32" textAnchor="middle" className="stage-dist" style={{ fill: closed ? '#b3412e' : undefined }}>
-          北侧步道 {CAMPUS_ROUTE_FAST_METRES} m{closed ? '（封路）' : '（点此封路）'}
+          {locale === 'en'
+            ? `North Path ${CAMPUS_ROUTE_FAST_METRES} m${closed ? ' (Closed)' : ' (Click to close)'}`
+            : `北侧步道 ${CAMPUS_ROUTE_FAST_METRES} m${closed ? '（封路）' : '（点此封路）'}`}
         </text>
         <text x="330" y="302" textAnchor="middle" className="stage-dist">
-          南侧 Hutchison 绕行 {CAMPUS_ROUTE_DETOUR_METRES} m
+          {locale === 'en'
+            ? `South Hutchison Detour ${CAMPUS_ROUTE_DETOUR_METRES} m`
+            : `南侧 Hutchison 绕行 ${CAMPUS_ROUTE_DETOUR_METRES} m`}
         </text>
 
         {/* Arrival pulse at AED */}
@@ -183,7 +197,7 @@ export function NetworkStage({ step }: { step: number }) {
         <circle cx={origX} cy={origY} r="6.5" fill="#ba682e" stroke="#fff" strokeWidth="2" />
         <text x={origX - 6} y={origY - 14} textAnchor="middle" className="stage-node-label" style={{ fill: '#8c491c', fontSize: '12.5px' }}>Walker Hall</text>
         <circle cx={destX} cy={destY} r="6.5" fill="#b3412e" stroke="#fff" strokeWidth="2" />
-        <text x={destX + 12} y={destY - 12} textAnchor="middle" className="stage-node-label" style={{ fill: '#8f3020', fontSize: '12.5px' }}>教学 AED</text>
+        <text x={destX + 12} y={destY - 12} textAnchor="middle" className="stage-node-label" style={{ fill: '#8f3020', fontSize: '12.5px' }}>{pickText(locale, '教学 AED', 'Training AED')}</text>
 
         {/* Runner 1 (Fast north path) */}
         <g transform={`translate(${fastX.toFixed(1)} ${fastY.toFixed(1)})`}>
@@ -208,25 +222,25 @@ export function NetworkStage({ step }: { step: number }) {
         {/* In-canvas causal callouts */}
         {fastWins && <g className="stage-callout is-win" transform={`translate(${(destX - 18).toFixed(1)} ${(destY + 34).toFixed(1)})`}>
           <rect x="-68" y="-13" width="136" height="24" rx="12" />
-          <text y="3" textAnchor="middle">最快到达 · {CAMPUS_ROUTE_FAST_METRES} m</text>
+          <text y="3" textAnchor="middle">{locale === 'en' ? `Fastest · ${CAMPUS_ROUTE_FAST_METRES} m` : `最快到达 · ${CAMPUS_ROUTE_FAST_METRES} m`}</text>
         </g>}
         {detourSlow && <g className="stage-callout is-fail" transform={`translate(${Math.min(460, detourX - 24).toFixed(1)} ${(detourY + 28).toFixed(1)})`}>
           <rect x="-66" y="-13" width="132" height="24" rx="12" />
-          <text y="3" textAnchor="middle">慢 {CAMPUS_ROUTE_DETOUR_METRES - CAMPUS_ROUTE_FAST_METRES} m · 淘汰</text>
+          <text y="3" textAnchor="middle">{locale === 'en' ? `+${CAMPUS_ROUTE_DETOUR_METRES - CAMPUS_ROUTE_FAST_METRES} m slower` : `慢 ${CAMPUS_ROUTE_DETOUR_METRES - CAMPUS_ROUTE_FAST_METRES} m · 淘汰`}</text>
         </g>}
         {fastBlocked && <g className="stage-callout is-fail" transform={`translate(${(barX + 76).toFixed(1)} ${(barY - 4).toFixed(1)})`}>
           <rect x="-66" y="-13" width="132" height="24" rx="12" />
-          <text y="3" textAnchor="middle">施工封路 · 淘汰</text>
+          <text y="3" textAnchor="middle">{pickText(locale, '施工封路 · 淘汰', 'Blocked · Stopped')}</text>
         </g>}
         {detourWins && <g className="stage-callout is-win" transform={`translate(${(destX - 70).toFixed(1)} ${(destY - 26).toFixed(1)})`}>
           <rect x="-72" y="-13" width="144" height="24" rx="12" />
-          <text y="3" textAnchor="middle">绕行胜出 · {CAMPUS_ROUTE_DETOUR_METRES} m</text>
+          <text y="3" textAnchor="middle">{locale === 'en' ? `Detour wins · ${CAMPUS_ROUTE_DETOUR_METRES} m` : `绕行胜出 · ${CAMPUS_ROUTE_DETOUR_METRES} m`}</text>
         </g>}
       </svg>
 
       <div className="stage-dock">
-        <label className="stage-check"><input type="checkbox" checked={closed} onChange={event => setClosed(event.target.checked)} /> 施工封闭北侧步道</label>
-        <span className="stage-hint">底图 © OpenStreetMap</span>
+        <label className="stage-check"><input type="checkbox" checked={closed} onChange={event => setClosed(event.target.checked)} /> {pickText(locale, '施工封闭北侧步道', 'Close north walkway (construction)')}</label>
+        <span className="stage-hint">{pickText(locale, '底图 © OpenStreetMap', 'Basemap © OpenStreetMap')}</span>
       </div>
     </div>
   </section>;
