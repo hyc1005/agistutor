@@ -1,5 +1,5 @@
 import type { Observation } from './concept-guide';
-import { conceptLessons, networkSteps } from './concept-lessons';
+import { conceptLessons, networkSteps, webgisLayerSteps } from './concept-lessons';
 import type { Locale } from './i18n';
 
 export const conceptLessonsEn: Record<string, { question: string; steps: Observation[] }> = {
@@ -117,4 +117,8 @@ export function getConceptLesson(id: string, locale: Locale) {
 
 export function getNetworkSteps(locale: Locale): Observation[] {
   return locale === 'en' ? networkStepsEn : networkSteps;
+}
+
+export function getWebgisLayerSteps(_locale: Locale): Observation[] {
+  return webgisLayerSteps;
 }

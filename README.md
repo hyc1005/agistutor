@@ -49,7 +49,7 @@
 ## 核心特性
 
 - **14 门系统化课程路线**：按 **基础（3）→ 核心（5）→ 拓展（4）→ 实战（2）** 零折返编排，支持关系图/列表切换、悬停双向高亮（上游先修 + 下游解锁）以及 3 条学习目标路径。
-- **直观交互式概念舞台**：基于统一 `<StageShell>` 底座与按路由懒加载，结合 `cobe` v2 3D 地球仪、`d3-geo` 投影变形对照、`MapLibre GL` 矢量图层与 `Three.js` 地形水文模拟，把抽象空间概念可视化。
+- **直观交互式概念舞台**：基于统一 `<StageShell>` 底座与按路由懒加载，结合 `cobe` 2.1 可展平 3D/2D 地球仪（支持滚动联动展平、首屏空白处点击切换与离屏自动暂停）、`d3-geo` 投影变形对照、`MapLibre GL` 矢量图层与 `Three.js` 地形水文模拟，把抽象空间概念可视化。
 - **内嵌 RustGIS WASM 原生工作台**：无需安装 QGIS/ArcGIS，通过同源 `iframe` + `postMessage` 在浏览器直接完成缓冲区分析、裁剪、遥感波段组合与 SQL 属性查询，并按对象身份自动核对结果。
 - **4 步自定义建课编辑器**：教师无需写代码即可上传 WGS84 GeoJSON、配置讲解场景与属性查询检查关卡，并导出/导入 `.json` 课程包。
 - **纯前端零后端 & 双主题**：课程、工程快照与学习进度保存在浏览器 `localStorage`，支持 Light Studio 与 Precision Obsidian Dark Mode 一键切换并同步至 RustGIS。
@@ -60,10 +60,14 @@
 
 | 案例 / 实验 | 所属课程 | 形式 | 核心学习内容 |
 | --- | --- | --- | --- |
-| 地图为什么会变形？ | 地球科学概论 | 交互对比 + RustGIS | 对比墨卡托与等面积投影下的格陵兰 vs 非洲面积失真 |
+| 地图为什么会变形？ | 地球科学概论 | 交互对比 + RustGIS | 格陵兰 vs 非洲形变、球面探测圆、6 投影 Tissot 变形圆对比与坐标系切换 |
+| 两站水准外业接力 | 测量学 | 2.5D 外业仿真 + 手簿 | 高程/高差/楼高、斜距与水平距、望远镜调焦读数、手写手簿与闭合差排查 |
+| 卫星测距与误差排查 | 卫星导航定位原理与应用 | 交互舞台 + SVG 实验 | 1/2/3 星测距交会、手机钟差 Δt 滑块、卫星分布 DOP 对比与多路径/遮挡排查 |
+| 暴雨积水监测预警 | GIS 程序设计基础 | 可拖拽代码块 + 地图联动 | 积木式 Python（变量顺序排错、`for + if` 逐行高亮筛选积水/高程监测点） |
 | 校园建筑占地面积 | 地理信息系统原理 | 3 节讲解 + 3 关实操 | 属性查询选出建筑、计算几何面积并对比 |
 | 校园 AED 覆盖分析 | GIS 空间分析 | 4 节讲解 + 4 关实操 | 300 米缓冲区与步道裁剪，区分直线覆盖与步行可达 |
 | 遥感波段与假彩色 | 遥感原理与图像处理 | 卷帘对比 + RustGIS | Landsat 7 真彩（3-2-1）vs 标准假彩（4-3-2）及缺失条带判读 |
+| 网页地图分层与瓦片加载 | WebGIS 设计与开发 | CSS 3D 阶梯拆解 + 双视口缩放 | 真实 OSM 校园数据三层（底图/数据/视图）自由旋转拆解、切块缓存、BBOX 筛选与 GeoJSON 下载 |
 
 ---
 
@@ -71,7 +75,7 @@
 
 - **前端**：`React 19` · `TypeScript` · `Vite 8` · `Base UI` · `Motion` · `Sonner` · `cobe` v2 · `d3-geo` · `MapLibre GL` · `Three.js`
 - **GIS 工作台引擎**：借用开源项目 [RustGIS](https://github.com/opengeos/RustGIS)（Rust → WebAssembly，Apache-2.0）
-- **测试与部署**：`node:test`（84 项单测）· `Playwright` 端到端与双主题巡检 · GitHub Actions 自动部署至 GitHub Pages
+- **测试与部署**：`node:test`（93 项单测）· `Playwright` 端到端与双主题巡检 · GitHub Actions 自动部署至 GitHub Pages
 
 > **关于工作台（RustGIS）**：AGISTutor 不自研底层 GIS 引擎，而是直接**借用并内嵌开源项目 [RustGIS](https://github.com/opengeos/RustGIS)（Apache-2.0）** 作为浏览器端原生 GIS 工作台（`public/rustgis/` 固定发行版，通过同源 `iframe` + `postMessage` 联动，离线可用；也可前往 [web.rustgis.app](https://web.rustgis.app) 体验其独立在线版）。详情见 [provenance.json](public/rustgis/provenance.json) 与 [LICENSE.txt](public/rustgis/LICENSE.txt)。
 
@@ -100,7 +104,7 @@ npm run dev -- --port 5183 --strictPort
 
 ```bash
 npm run build          # TypeScript 类型检查 + Vite 生产构建
-npm test               # 运行 84 项单元测试
+npm test               # 运行 93 项单元测试
 npm run test:theme     # 运行日/夜间双主题 Playwright 巡检（需先启动 dev server）
 npm run test:browser   # 运行完整 Playwright 浏览器回归（需先启动 :5183）
 ```

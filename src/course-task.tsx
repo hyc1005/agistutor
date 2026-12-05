@@ -1,5 +1,5 @@
 import { ConceptGuide, useObservationChoice } from './concept-guide';
-import { getConceptLesson, getNetworkSteps } from './concept-lessons-en';
+import { getConceptLesson, getNetworkSteps, getWebgisLayerSteps } from './concept-lessons-en';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { LAYERS, lessonEvidence, parseProject } from './campus';
 import { pickText, useLocale } from './i18n';
@@ -11,6 +11,8 @@ const D8Stage = lazy(() => import('./stage-d8'));
 const NetworkStage = lazy(() => import('./stage-network').then(m => ({ default: m.NetworkStage })));
 const ClipStage = lazy(() => import('./stage-clip').then(m => ({ default: m.ClipStage })));
 const SurveyStage = lazy(() => import('./stage-survey').then(m => ({ default: m.SurveyStage })));
+const WebgisLayersStage = lazy(() => import('./stage-webgis-layers'));
+const WebgisRequestsStage = lazy(() => import('./stage-webgis-requests'));
 
 export function ClipReview({ step }: { step: number }) {
   return <Suspense fallback={<div className="stage-loading">正在准备交互舞台…</div>}><ClipStage step={step} /></Suspense>;
@@ -560,6 +562,28 @@ export function CourseTask({ id, practice, goals }: { id: string; practice?: str
   const [locale] = useLocale();
   const lesson = getConceptLesson(id, locale);
   if (!lesson) return null;
+  if (id === 'development') {
+    return <article>
+      <div className="webgis-prereq-bridge">
+        <p className="webgis-prereq-title">前置认知：从桌面 GIS 到网页地图（WebGIS）</p>
+        <p className="webgis-prereq-body">
+          在桌面软件（如 RustGIS、QGIS）里，地图数据就在你电脑硬盘上，打开就能一口气全画出来；但网页地图的数据存在远程服务器里，浏览器必须一边滑一边通过网络拉取。下面两个互动分别回答网页地图最核心的两个问题：<strong>地图怎么分层组装</strong>，以及<strong>怎么切块加载才不卡</strong>（均使用真实 OpenStreetMap 校园数据，可直接下载）。
+        </p>
+      </div>
+      <ConceptGuide courseId={id} question="一张网页地图，背后叠了多少层数据？" steps={getWebgisLayerSteps(locale)} practice={practice} goals={goals}>{(step, setStep) => (
+        <Suspense fallback={<div className="stage-loading">正在准备交互舞台…</div>}>
+          <WebgisLayersStage step={step} onStepChange={setStep} />
+        </Suspense>
+      )}</ConceptGuide>
+      <section className="network-lesson">
+        <ConceptGuide question={lesson.question} steps={lesson.steps}>{(step, setStep) => (
+          <Suspense fallback={<div className="stage-loading">正在准备交互舞台…</div>}>
+            <WebgisRequestsStage step={step} onStepChange={setStep} />
+          </Suspense>
+        )}</ConceptGuide>
+      </section>
+    </article>;
+  }
   return <article>
     <ConceptGuide courseId={id} question={lesson.question} steps={lesson.steps} practice={practice} goals={goals}>{(step, setStep) => (
       <Suspense fallback={<div className="stage-loading">{pickText(locale, '正在准备交互舞台…', 'Preparing interactive stage…')}</div>}>

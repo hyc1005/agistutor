@@ -115,8 +115,11 @@ export function WorldMap({ world, projection, highlight = false, centerY = 240, 
   }, [overlayGreenland]);
 
   const tissotCircles = useMemo(() => showTissot ? [
-    geoCircle().center([20, 4]).radius(9)(),
-    geoCircle().center([-42, 72]).radius(9)(),
+    geoCircle().center([-60, 0]).radius(7)(),
+    geoCircle().center([20, 4]).radius(7)(),
+    geoCircle().center([-100, 40]).radius(7)(),
+    geoCircle().center([105, 35]).radius(7)(),
+    geoCircle().center([-42, 72]).radius(7)(),
   ] : [], [showTissot]);
 
   const probeCircle = useMemo(() => (

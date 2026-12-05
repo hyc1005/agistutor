@@ -27,12 +27,12 @@ import {
   type CurriculumCase, type CourseStage,
 } from './curriculum';
 
-const COLUMN = 226;
-const NODE_WIDTH = 180;
+const COLUMN = 204;
+const NODE_WIDTH = 168;
 const NODE_HEIGHT = 68;
 const ROW = 82;
 const GRAPH_TOP = 64;
-const GRAPH_WIDTH = COLUMN * STAGES.length + 24;
+const GRAPH_WIDTH = COLUMN * STAGES.length + 20;
 const MAX_ROWS = Math.max(...STAGES.map((stage) => coursesInStage(stage).length));
 const GRAPH_HEIGHT = GRAPH_TOP + MAX_ROWS * ROW + 16;
 
@@ -47,7 +47,7 @@ const TRACKS: { id: TrackId; label: string; enLabel: string; courseIds: readonly
 function nodePosition(stage: CourseStage, row: number) {
   const column = STAGES.indexOf(stage);
   return {
-    left: column * COLUMN + (COLUMN - NODE_WIDTH) / 2 + 12,
+    left: column * COLUMN + (COLUMN - NODE_WIDTH) / 2 + 10,
     top: GRAPH_TOP + row * ROW,
   };
 }
@@ -117,7 +117,7 @@ function CurriculumGraph() {
           }))}
         </svg>
         {STAGES.map((stage) => <div key={stage} className="stage-band"
-          style={{ left: stageIndex(stage) * COLUMN + 18, width: COLUMN - 12, top: 8, height: GRAPH_HEIGHT - 16 }}>
+          style={{ left: stageIndex(stage) * COLUMN + 12, width: COLUMN - 8, top: 8, height: GRAPH_HEIGHT - 16 }}>
           <span className="stage-band-name">{localizedStage(stage, locale)}</span>
           <span className="stage-band-count">
             {locale === 'en' ? `${coursesInStage(stage).length}` : `${coursesInStage(stage).length} 门`}
@@ -389,7 +389,7 @@ export default function CurriculumHome() {
           <span className="hero-panel-meta">{pickText(locale, '格陵兰 vs 非洲', 'Greenland vs. Africa')}</span>
         </div>
         <ProjectionComparison compact data={map}>
-          <a href="#/projection">{pickText(locale, '看完整讲解 →', 'Read full guide →')}</a>
+          <a href="#/curriculum/earth">{pickText(locale, '看完整讲解 →', 'Read full guide →')}</a>
         </ProjectionComparison>
       </div>
     </section>
@@ -448,6 +448,25 @@ export default function CurriculumHome() {
       </div>
       {view === 'graph' ? <CurriculumGraph /> : <CurriculumListSection filter={filter} onFilterChange={setFilter} />}
     </section>
+
+    <footer className="home-footer">
+      <div className="home-footer-brand">
+        <strong>AGISTutor</strong>
+        <span>{pickText(locale, '交互式 GIS 导学工作台', 'Interactive GIS Learning Workbench')}</span>
+      </div>
+      <div className="home-footer-meta">
+        <span>{pickText(locale, '14 门课程路线 · 浏览器内实时实操', '14-Course Roadmap · Browser-Native GIS Labs')}</span>
+        <a
+          href="#top"
+          onClick={event => {
+            event.preventDefault();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+        >
+          {pickText(locale, '回到顶部 ↑', 'Back to top ↑')}
+        </a>
+      </div>
+    </footer>
   </main>;
 }
 

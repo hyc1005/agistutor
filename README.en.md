@@ -49,7 +49,7 @@
 ## Key Features
 
 - **14-Course Structured Route**: Organized across **Foundations (3) → Core (5) → Extension (4) → Practice (2)** with zero intra-column backtracking, graph/list views, bidirectional hover highlights (upstream prerequisites + downstream unlocks), and 3 goal-based tracks.
-- **Interactive Concept Stages**: Built on a shared `<StageShell>` foundation with route-level lazy loading, combining a `cobe` v2 3D globe, `d3-geo` map projections, `MapLibre GL` vector scenes, and `Three.js` terrain/hydrology simulations.
+- **Interactive Concept Stages**: Built on a shared `<StageShell>` foundation with route-level lazy loading, combining a `cobe` 2.1 unrolling 3D/2D globe (scroll-linked flatten, click-outside toggle, and offscreen idle pause), `d3-geo` map projections, `MapLibre GL` vector scenes, and `Three.js` terrain/hydrology simulations.
 - **Embedded RustGIS WASM Workbench**: Zero-install spatial analysis in a same-origin `iframe` (`postMessage` bridge) supporting buffers, clipping, Landsat band combinations, and identity-checked SQL attribute queries.
 - **4-Step Course Authoring Editor**: Instructors can upload WGS84 GeoJSON, author explanation scenes and query-checked practice stages, and export/import portable `.json` course packages.
 - **Pure Static & Dual Theme**: Courses, project snapshots, and progress persist in browser `localStorage`; Light Studio and Precision Obsidian Dark themes sync seamlessly with RustGIS.
@@ -64,6 +64,7 @@
 | Campus building footprints | GIS Fundamentals | 3 scenes + 3 lab stages | Select buildings by attribute, compute geometry areas, and compare |
 | Campus AED coverage | Spatial Analysis | 4 scenes + 4 lab stages | Run a 300 m buffer & path clip; contrast coverage vs. walkable distance |
 | Remote sensing bands | Remote Sensing | Curtain + RustGIS | Interpret Landsat 7 true-colour (3-2-1), false-colour (4-3-2), and SLC-off gaps |
+| Web map layers & tile loading | WebGIS Development | CSS 3D cascade + dual viewport | Inspect real OSM 3-tier layers (basemap/data/view), tile caching, BBOX filtering, and GeoJSON export |
 
 ---
 
@@ -71,7 +72,7 @@
 
 - **Frontend**: `React 19` · `TypeScript` · `Vite 8` · `Base UI` · `Motion` · `Sonner` · `cobe` v2 · `d3-geo` · `MapLibre GL` · `Three.js`
 - **GIS Workbench Engine**: Powered by open-source [RustGIS](https://github.com/opengeos/RustGIS) (Rust → WebAssembly, Apache-2.0)
-- **Testing & CI**: `node:test` (84 unit tests) · `Playwright` E2E & dual-theme smoke suite · GitHub Actions deployment to GitHub Pages
+- **Testing & CI**: `node:test` (93 unit tests) · `Playwright` E2E & dual-theme smoke suite · GitHub Actions deployment to GitHub Pages
 
 > **Workbench Attribution (RustGIS)**: AGISTutor does not build its own GIS engine — it **embeds and builds upon the open-source [RustGIS](https://github.com/opengeos/RustGIS) project (Apache-2.0)** as the in-browser GIS workbench (pinned WASM bundle in `public/rustgis/`, integrated via same-origin `iframe` + `postMessage`; you can also try its standalone hosted build at [web.rustgis.app](https://web.rustgis.app)). See [provenance.json](public/rustgis/provenance.json) and [LICENSE.txt](public/rustgis/LICENSE.txt).
 
@@ -100,7 +101,7 @@ Open `http://127.0.0.1:5183/`.
 
 ```bash
 npm run build          # TypeScript check + Vite production build
-npm test               # Run 84 unit tests
+npm test               # Run 93 unit tests
 npm run test:theme     # Run light/dark dual-theme Playwright smoke check
 npm run test:browser   # Run full Playwright suite (requires dev server on :5183)
 ```

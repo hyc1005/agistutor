@@ -7,6 +7,10 @@ import { courseAction, courseById, practiceRoutes } from './curriculum';
 import { pickText, useLocale } from './i18n';
 import { localizedCourse, localizedCourseStatus, localizedStage } from './i18n-curriculum';
 import { ProjectionComparison, useWorldMap } from './projection-map';
+import { EarthProjectionModules } from './earth-projection-lab';
+import { SurveyClosureQuiz, SurveyWarmupPanel } from './survey-modules';
+import { GnssErrorQuiz, GnssLabPanel } from './gnss-modules';
+import { ProgrammingQuiz, ProgrammingWorkbench } from './programming-modules';
 import { assetUrl } from './base-url';
 import { StageShell } from './ui/StageShell';
 import { TactileTabs } from './ui/TactileTabs';
@@ -25,17 +29,90 @@ type ExplanationItem = {
 };
 
 const explanations: Record<string, ExplanationItem[]> = {
+  earth: [
+    {
+      title: '球面到平面：三种常见投影面',
+      body: '可以把地球仪想象成发光球体，用纸卷成圆筒（圆柱投影）、折成甜筒（圆锥投影）或贴成平板（方位投影）去承接影像，纸面与球面贴合的地方变形最小。',
+    },
+    {
+      title: '面积、角度、距离、方向无法同时保真',
+      body: '高斯绝妙定理决定了球面无法无撕裂地展成平面。任何地图投影都只能在“保面积”和“保局部角度”之间做取舍，不存在全球零失真的万能平面地图。',
+    },
+    {
+      title: '等面积 vs 等角投影速查',
+      body: '比面积、密度或分布范围时选等面积投影；看局部转角、航向与导航底图时选等角投影。',
+      more: {
+        summary: '展开常见投影选型对照表',
+        paragraphs: [
+          '等面积投影让图上任意两块区域的面积比例与真实地球严格一致，但高纬或边缘形状会出现挤压或斜拉；等角投影保证任意小区域的夹角与局部形状准确，但高纬度面积会按 1 / cos²φ 急剧放大。',
+        ],
+        table: {
+          headers: ['投影类型', '保真特征', '典型代价', '适用场景'],
+          rows: [
+            ['Equal Earth 等面积', '全球面积比例一致', '高纬边缘轻微斜拉', '全球专题统计、面积对比'],
+            ['Albers 等面积圆锥', '中纬度面积保真', '远离标准纬线变形增大', '中国/美国等中纬东西向区域'],
+            ['Web 墨卡托（等角）', '90° 路口与正北方向', '高纬度面积急剧膨胀', '在线瓦片地图、城市导航'],
+            ['极地立体 / 方位投影', '极点周边形状与方位', '远离极区尺度放大', '南北极科考与极地航线'],
+          ],
+        },
+      },
+    },
+    {
+      title: '读图防误导三问',
+      body: '看到一张世界地图前先问三件事：这张图在比较面积还是方向？用的是哪类投影？高纬度或图幅边缘是否存在明显拉伸？',
+    },
+  ],
+  programming: [
+    { title: '变量与 GIS 字段类型', body: '属性表里每一列都有类型：建筑名是文本（str），FID 或 EPSG 是整数（int），面积和高程是小数（float）。变量就是给这些值贴上名字。' },
+    { title: 'if 条件与属性筛选', body: '在 GIS 里写属性查询（如 AREA_M2 > 2000）和 Python 的 if 判断是一回事：满足条件的要素保留，不满足的跳过。' },
+    { title: 'for 循环与批量处理', body: '图层里动辄几千条要素，手工改不完。for 循环会把同一套换算或筛选规则自动套到每一条要素上。' },
+  ],
   survey: [
     { title: '坐标不是孤立的数字', body: '同一栋楼换套坐标系，经纬度或平面坐标就会变样。拿到一组数，先问清楚坐标系和单位。' },
     { title: '高程、高差和楼高', body: '高程是相对海平面（高程基准）有多高，高差是两点谁比谁高，楼高只是建筑自己从地基到屋顶的高度。' },
-    { title: '水准测量怎么接力', body: '已知点加后视算出仪器视线有多高，再减前视就得到下一点的高程。搬站时靠中间同一个转点接上。' },
+    {
+      title: '水准测量怎么接力',
+      body: '已知点加后视算出仪器视线有多高，再减前视就得到下一点的高程。搬站时靠中间同一个转点接上。',
+      more: {
+        summary: '展开水准测量核心公式与检核速查表',
+        paragraphs: [
+          '水准测量中“后视”指已知点（或转点起点）上的读数 a，“前视”指待测点上的读数 b。两站接力时，转点 TP 先作为第一站前视点算出高程，搬站后不动位置，作为第二站后视点继续往下传。',
+        ],
+        table: {
+          headers: ['计算项', '核心公式', '说明'],
+          rows: [
+            ['视线高（仪高法）', 'H_i = H_A + a', '已知点高程加后视读数，得到水平视线海拔'],
+            ['待测点高程', 'H_B = H_i − b', '水平视线高减去前视读数，推出前视点高程'],
+            ['单站高差', 'Δh = a − b', '后视减前视；正值表示上坡，负值表示下坡'],
+            ['计算校核', 'Σa − Σb = H_终 − H_起', '所有后视之和减前视之和，必须等于终起高程差'],
+          ],
+        },
+      },
+    },
     { title: '测回来对不对得上', body: '绕一圈测回已知点，算出的高程和原值差了多少就是闭合差。差太多就得查读数和记录，别硬着头皮用。' },
   ],
   gnss: [
-    { title: '一个距离画一个圈', body: '卫星广播发出信号的时间，手机用「光速 × 传播时间」算出自己离卫星有多远。平面上只知道离一颗星多远，只能画出一个等距圆；多加几颗星，交点越缩越少，位置才定得下来。' },
-    { title: '手机表快 1 微秒，距离就多算 300 米', body: '卫星装的是极准的原子钟，手机只有廉价石英钟。光 1 微秒能跑 300 米：只要手机表快了 1 微秒，手机就会误以为每颗星的信号都多飞了 1 微秒，算出的距离同时多出 300 米（表慢了则同时少算 300 米）。' },
-    { title: '为什么 3 颗星不够，必须第 4 颗星？', body: '如果只有 3 颗星，即使手机表不准、3 个测距球同时变大，它们在三维空间里依然能严丝合缝交出一个「假位置」，手机根本察觉不到。加入第 4 颗星后，第 4 个球不经过那个假点，立刻拆穿表不准；手机统一扣回钟差 Δt，4 球交于一点，一举解出 (X, Y, Z, Δt) 四个未知数。' },
-    { title: '星多不一定准', body: '卫星挤在天空同一块，几何交会角度差，误差会被放大；高楼遮挡和信号反射也会把定位拉偏。' },
+    { title: '距离交会（伪距）', body: '卫星广播发信时间，手机按「光速 × 传播时间」算出到每颗星的距离，多颗星的球面交会出一个位置。' },
+    { title: '为什么必须至少 4 颗星', body: '三维坐标有 (X, Y, Z) 三个未知数，再加上手机自身的时钟偏差 Δt，一共 4 个未知数，所以至少要 4 颗星联立求解。' },
+    {
+      title: '星多不一定准：几何与环境误差',
+      body: '卫星挤在天空同一块时交角太尖（DOP 大），误差会被放大；高楼反射和遮挡也会把定位拉偏。',
+      more: {
+        summary: '展开常见定位误差对照表',
+        paragraphs: [
+          '实际外业定位精度同时受时钟、卫星几何分布和周围环境影响。遇到定位漂移时，可以按下面四类快速排查：',
+        ],
+        table: {
+          headers: ['误差来源', '典型现象', '应对方式'],
+          rows: [
+            ['接收机钟差 Δt', '所有星距离同步偏大或偏小（1 μs ≈ 300 m）', '用第 4 颗及以上卫星联立解算消去'],
+            ['观测几何差（DOP 大）', '窄巷/高架下定位点明显晃动', '移到开阔处，接收天空四面分散的卫星'],
+            ['多路径效应', '玻璃幕墙/水面旁定位跳到马路对面', '远离大面积光滑反射面，改用抗多路径天线'],
+            ['信号遮挡', '隧道、地库、密林内收不到星或中断', '依赖惯导/路网推算，出遮挡区后重新锁定'],
+          ],
+        },
+      },
+    },
   ],
   remote: [
     { title: '栅格就是像素拼成的地图', body: '遥感影像由一个个像元组成，30 米分辨率意味着每个格子覆盖地面 30×30 米，里面往往混着多种地物。' },
@@ -110,7 +187,7 @@ const explanations: Record<string, ExplanationItem[]> = {
 };
 
 const relatedPractice: Record<string, [string, string]> = {
-  programming: ['development', '到 GIS 设计与开发体验查询流程'],
+  programming: ['development', '到 WebGIS 设计与开发体验查询流程'],
   structures: ['web3d', '到三维／网络 GIS 比较路线'],
   '3s': ['remote', '到遥感原理与图像处理体验影像判读'],
 };
@@ -215,9 +292,21 @@ function SymbolComparison({ step }: { step: number }) {
   </figure>;
 }
 
-function EarthStage({ step }: { step: number }) {
+function EarthCourseFlow({ question, steps, practice, goals }: {
+  question: string;
+  steps: ReturnType<typeof getConceptLesson>['steps'];
+  practice?: string;
+  goals: string[];
+}) {
   const data = useWorldMap();
-  return <ProjectionComparison data={data} step={step} />;
+  return <>
+    <section>
+      <ConceptGuide key="earth" courseId="earth" question={question} steps={steps} practice={practice} goals={goals}>
+        {step => <ProjectionComparison data={data} step={step} />}
+      </ConceptGuide>
+    </section>
+    <EarthProjectionModules data={data} />
+  </>;
 }
 
 export default function CurriculumDetail({ id }: { id: string }) {
@@ -257,7 +346,6 @@ export default function CurriculumDetail({ id }: { id: string }) {
       </div>
       <div className="detail-head-actions">
         <div className="study-controls">
-          {id === 'earth' && <a className="button" href="#/projection">{pickText(locale, '打开投影对照', 'Open Projection Guide')}</a>}
           {practice ? <a className="button primary" href={practice}>{pickText(locale, '进入 RustGIS 实操（电脑）', 'Open RustGIS Lab (Desktop)')}</a> :
             action.status === '可自练' && <button className="button" onClick={() => document.getElementById('course-task')?.focus()}>{pickText(locale, '查看概念演示', 'View Interactive Demo')}</button>}
         </div>
@@ -266,10 +354,12 @@ export default function CurriculumDetail({ id }: { id: string }) {
 
     <div className={conceptLessons[id] ? 'lesson-reading guided-reading' : 'lesson-reading'}>
       <section className="detail-main">
-        {id === 'earth' && lessonCopy && <section>
-          <ConceptGuide key="earth" courseId="earth" question={lessonCopy.question} steps={lessonCopy.steps} practice={practice} goals={[...copy.goals].slice(0, 3)}>{step => <EarthStage step={step} />}</ConceptGuide>
-        </section>}
+        {id === 'earth' && lessonCopy && <EarthCourseFlow question={lessonCopy.question} steps={lessonCopy.steps} practice={practice} goals={[...copy.goals].slice(0, 3)} />}
+        {id === 'survey' && <SurveyWarmupPanel />}
         {action.status === "可自练" && <section id="course-task" tabIndex={-1}><CourseTask key={id} id={id} practice={practice} goals={[...copy.goals].slice(0, 3)} /></section>}
+        {id === 'survey' && <SurveyClosureQuiz />}
+        {id === 'gnss' && <><GnssLabPanel /><GnssErrorQuiz /></>}
+        {id === 'programming' && <><ProgrammingWorkbench /><ProgrammingQuiz /></>}
         {['gis', 'analysis', 'cartography'].includes(id) && lessonCopy && <section>
           <ConceptGuide key={id} courseId={id} question={lessonCopy.question} steps={lessonCopy.steps} practice={practice} goals={[...copy.goals].slice(0, 3)}>{step =>
             id === 'gis' ? <BuildingComparison step={step} /> :

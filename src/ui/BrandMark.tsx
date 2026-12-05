@@ -10,6 +10,22 @@ export const BRAND_MARK_PATHS: readonly string[] = [
   'M 916.143 769.667 C 833.764 907.995 686.36 994.581 525.427 999.176 C 562.05 964.066 593.434 923.87 618.615 879.825 C 726.011 871.062 828.934 832.955 916.143 769.667 Z',
 ];
 
+/**
+ * Spherical illumination opacity steps (NW lit -> NE/SW mid -> SE shadow)
+ * without altering a single coordinate of the 9 emblem paths.
+ */
+const GLOBE_SHADE_OPACITY: readonly number[] = [
+  1,    // 0: central 4-point compass star (accent)
+  0.34, // 1: NW upper (brightest)
+  0.48, // 2: NW lower
+  0.62, // 3: SW upper (mid)
+  0.66, // 4: SW lower
+  0.58, // 5: NE upper (mid)
+  0.68, // 6: NE lower
+  0.84, // 7: SE upper (shadow)
+  0.90, // 8: SE lower (deepest shadow)
+];
+
 export function BrandMark({
   size = 28,
   className = '',
@@ -22,14 +38,19 @@ export function BrandMark({
       width={size}
       height={size}
       viewBox="0 0 1024 1024"
-      fill="currentColor"
-      className={className}
+      className={`brand-mark ${className}`.trim()}
       aria-hidden="true"
-      style={{ color: 'var(--accent)', flexShrink: 0, display: 'block' }}
+      style={{ flexShrink: 0, display: 'block' }}
     >
       <g transform="translate(0 12.412)" fillRule="evenodd">
         {BRAND_MARK_PATHS.map((d, idx) => (
-          <path key={idx} d={d} />
+          <path
+            key={idx}
+            d={d}
+            className={idx === 0 ? 'brand-mark-star' : undefined}
+            fill={idx === 0 ? 'var(--accent)' : 'var(--ink)'}
+            opacity={GLOBE_SHADE_OPACITY[idx]}
+          />
         ))}
       </g>
     </svg>

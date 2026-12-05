@@ -87,12 +87,14 @@ html[data-theme="dark"] .route-track-bar .button[aria-pressed="true"] {
   box-shadow: 0 2px 0 #092b28;
 }
 html[data-theme="dark"] .hero-header {
-  background: radial-gradient(ellipse at center, rgba(12, 17, 22, .86) 38%, rgba(12, 17, 22, 0) 78%);
+  background: radial-gradient(ellipse at center, rgba(12, 17, 22, .94) 38%, rgba(12, 17, 22, .68) 66%, rgba(12, 17, 22, 0) 88%);
 }
 html[data-theme="dark"] .hero-act2-panel {
-  background: rgba(19, 26, 34, .88);
+  background: rgba(19, 26, 34, .94);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
   border-color: var(--line);
-  box-shadow: 0 20px 50px -24px rgba(0, 0, 0, .55);
+  box-shadow: 0 22px 54px -24px rgba(0, 0, 0, .62);
 }
 html[data-theme="dark"] .hero-act2-tags li {
   background: #0f151c;
@@ -197,6 +199,7 @@ html[data-theme="dark"] .route-node[data-related="true"] .route-node-icon,
 html[data-theme="dark"] .route-node[data-track="true"] .route-node-icon { color: #5eead4; }
 html[data-theme="dark"] .example-card,
 html[data-theme="dark"] .projection-chapters details,
+html[data-theme="dark"] .earth-module-card,
 html[data-theme="dark"] .cartography-paper,
 html[data-theme="dark"] .map-examples li,
 html[data-theme="dark"] .course-preview,
@@ -206,9 +209,57 @@ html[data-theme="dark"] .editor-preview {
   color: var(--ink);
 }
 html[data-theme="dark"] .projection-illustration,
-html[data-theme="dark"] .projection-demo {
+html[data-theme="dark"] .projection-demo,
+html[data-theme="dark"] .earth-quiz-item,
+html[data-theme="dark"] .survey-warmup-pane,
+html[data-theme="dark"] .survey-slope-svg,
+html[data-theme="dark"] .gnss-lab-svg,
+html[data-theme="dark"] .prog-canvas-card,
+html[data-theme="dark"] .prog-code-card,
+html[data-theme="dark"] .prog-state-card,
+html[data-theme="dark"] .survey-phase-strip {
   background: var(--surface);
   border-color: var(--line);
+}
+html[data-theme="dark"] .prog-card-head,
+html[data-theme="dark"] .prog-transport,
+html[data-theme="dark"] .prog-block,
+html[data-theme="dark"] .prog-chip,
+html[data-theme="dark"] .prog-out-line,
+html[data-theme="dark"] .prog-token-select {
+  background: var(--panel);
+  border-color: var(--line);
+  color: var(--ink);
+}
+html[data-theme="dark"] .prog-block.is-active {
+  background: rgba(232, 99, 67, 0.16);
+  border-left-color: #e86343;
+}
+html[data-theme="dark"] .prog-chip.is-focus {
+  background: rgba(232, 99, 67, 0.22);
+  color: #ffb39e;
+}
+html[data-theme="dark"] .prog-chip.is-hit {
+  background: rgba(31, 122, 76, 0.28);
+  color: #5eead4;
+}
+html[data-theme="dark"] .prog-chip.is-alert {
+  background: rgba(200, 62, 43, 0.26);
+  border-color: rgba(232, 99, 67, 0.45);
+  color: #ffb39e;
+}
+html[data-theme="dark"] .survey-phase-strip li {
+  background: var(--panel);
+  border-color: var(--line);
+}
+html[data-theme="dark"] .survey-phase-strip li.is-done {
+  background: rgba(31, 122, 76, 0.22);
+  border-color: rgba(45, 212, 191, 0.35);
+  color: #5eead4;
+}
+html[data-theme="dark"] .earth-quiz-summary {
+  background: rgba(31, 122, 76, 0.22);
+  border-color: rgba(45, 212, 191, 0.35);
 }
 html[data-theme="dark"] .example-art-bg { fill: #0f1720; }
 html[data-theme="dark"] .example-art-grid { stroke: #1e2d3d; }

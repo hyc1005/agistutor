@@ -1,14 +1,18 @@
 import { useState, type ReactNode } from 'react';
 import { assetUrl } from './base-url';
+import { pickText, useLocale } from './i18n';
 
 type VisualCard = {
   title: string;
+  enTitle?: string;
   body: string;
+  enBody?: string;
   svg?: ReactNode;
   viewBox?: string;
   image?: string;
   overlay?: ReactNode;
   alt?: string;
+  enAlt?: string;
   custom?: ReactNode;
 };
 
@@ -123,54 +127,15 @@ function D8BinaryVisual() {
 }
 
 const cardsByCourse: Record<string, VisualCard[]> = {
-  survey: [
-    {
-      title: '高程、高差和楼高有什么区别？',
-      body: '高程是从海平面（高程基准 0 m）往上量的绝对高度；高差是地面两点之间的落差 Δh；楼高只是建筑自己从地基到屋顶的高度，三者千万别混用。',
-      image: assetUrl('/data/illus-elevation-compare.jpg'),
-      alt: '淡彩手绘剖面示意：左侧海平面为高程基准，中部山坡石桩标示 A 点高程，右侧教学楼标示高差 Δh 与建筑自身楼高',
-      overlay: <>
-        {/* Sea-level datum dashed reference line */}
-        <line x1="24" y1="272" x2="614" y2="272" stroke="#236b8e" strokeWidth="2" strokeDasharray="8 5" />
-        <rect x="34" y="232" width="136" height="28" rx="14" fill="rgba(255,255,255,0.92)" stroke="#a7cadb" strokeWidth="1.4" />
-        <text x="102" y="250.5" textAnchor="middle" fontSize="13.5" fontWeight="700" fill="#185275">海平面基准 (0 m)</text>
-
-        {/* Elevation of Point A: from y=272 to y=194 */}
-        <line x1="336" y1="196" x2="336" y2="270" stroke="#1f5c45" strokeWidth="2.6" />
-        <polygon points="336,193 331,203 341,203" fill="#1f5c45" />
-        <polygon points="336,272 331,262 341,262" fill="#1f5c45" />
-        <rect x="218" y="216" width="108" height="28" rx="14" fill="rgba(255,255,255,0.94)" stroke="#9ac3aa" strokeWidth="1.4" />
-        <text x="272" y="234.5" textAnchor="middle" fontSize="14" fontWeight="700" fill="#1f5c45">A 点高程</text>
-
-        {/* Height difference Δh between A (y=194) and B ground (y=160) */}
-        <line x1="336" y1="194" x2="482" y2="194" stroke="#c46624" strokeWidth="1.6" strokeDasharray="5 4" />
-        <line x1="468" y1="162" x2="468" y2="192" stroke="#c46624" strokeWidth="2.6" />
-        <polygon points="468,159 463,168 473,168" fill="#c46624" />
-        <polygon points="468,194 463,185 473,185" fill="#c46624" />
-        <rect x="364" y="138" width="96" height="28" rx="14" fill="rgba(255,255,255,0.94)" stroke="#df9d66" strokeWidth="1.4" />
-        <text x="412" y="156.5" textAnchor="middle" fontSize="14" fontWeight="700" fill="#9a4a12">高差 Δh</text>
-
-        {/* Building own height: from y=160 to y=100 */}
-        <line x1="600" y1="102" x2="600" y2="158" stroke="#b3412e" strokeWidth="2.6" />
-        <polygon points="600,99 595,109 605,109" fill="#b3412e" />
-        <polygon points="600,160 595,150 605,150" fill="#b3412e" />
-        <rect x="492" y="56" width="124" height="28" rx="14" fill="rgba(255,255,255,0.94)" stroke="#dca396" strokeWidth="1.4" />
-        <text x="554" y="74.5" textAnchor="middle" fontSize="14" fontWeight="700" fill="#9e3422">楼高（自身高）</text>
-      </>,
-    },
-  ],
   earth: [
     {
-      title: '橘子皮摊平：为什么投影一定会变形？',
-      body: '把球面剥开硬压到平面方格上，边缘要么撕裂，要么被拉胖——任何地图投影都是在决定把变形藏在哪儿。',
-      image: assetUrl('/data/illus-orange-peel.jpg'),
-      alt: '淡彩手绘示意：剥开橘子皮压平到平面网格时自然撕裂与拉伸',
-    },
-    {
       title: '把球面摊平的三种思路',
+      enTitle: 'Three Ways to Unwrap a Sphere',
       body: '像拿纸包地球仪：卷成圆筒（圆柱）、折成甜筒（圆锥）或贴成平板（方位），切口不同，变形位置也不同。',
+      enBody: 'Wrap a globe with a cylinder, a cone, or a flat plane—where the paper touches the globe has the least distortion.',
       image: assetUrl('/data/illus-proj-surfaces.jpg'),
       alt: '淡彩手绘示意：三个地球仪分别被半透明圆柱、圆锥和极区平面包裹，展示三种地图投影面',
+      enAlt: 'Illustration of three globes wrapped in cylindrical, conic, and azimuthal projection surfaces',
       overlay: <>
         <text x="128" y="304" textAnchor="middle" fontSize="18" fontWeight="700" fill="#1f5c45">圆柱投影</text>
         <text x="128" y="328" textAnchor="middle" fontSize="14" fill="#516158">保赤道附近</text>
@@ -182,9 +147,12 @@ const cardsByCourse: Record<string, VisualCard[]> = {
     },
     {
       title: '为什么手机导航偏爱墨卡托？',
+      enTitle: 'Why Mobile Navigation Uses Mercator',
       body: '墨卡托把十字路口永远画成直角、正北永远朝上，开车转弯不迷糊；只是别拿它去比南北大洲的面积。',
+      enBody: 'Mercator keeps street intersections at crisp 90° angles and north straight up for turn-by-turn navigation—just never use it to compare continental areas.',
       image: assetUrl('/data/illus-mercator-angles.jpg'),
       alt: '淡彩手绘城市直角街区俯视图：墨绿色导航路线在十字路口呈精准 90 度右转',
+      enAlt: 'Top-down city block diagram showing a crisp 90-degree navigation turn',
       overlay: <>
         {/* Crisp 90-degree right-angle symbol at the green turn corner */}
         <path d="M168 202 H190 V180" fill="none" stroke="#b3412e" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
@@ -597,10 +565,11 @@ const cardsByCourse: Record<string, VisualCard[]> = {
 };
 
 export function VisualCards({ id }: { id: string }) {
+  const [locale] = useLocale();
   const cards = cardsByCourse[id];
   if (!cards?.length) return null;
-  return <section className="visual-cards-section" aria-label="延伸图解">
-    <h2>延伸图解</h2>
+  return <section className="visual-cards-section" aria-label={pickText(locale, '延伸图解', 'Visual Guides')}>
+    <h2>{pickText(locale, '延伸图解', 'Visual Guides')}</h2>
     <div className="visual-cards-grid">
       {cards.map(card => (
         <article key={card.title} className="visual-card">
@@ -608,7 +577,8 @@ export function VisualCards({ id }: { id: string }) {
             card.custom
           ) : card.image ? (
             <div className="visual-card-media">
-              <img className="visual-card-img" src={card.image} width="640" height="360" loading="lazy" alt={card.alt ?? card.title} />
+              <img className="visual-card-img" src={card.image} width="640" height="360" loading="lazy"
+                alt={pickText(locale, card.alt ?? card.title, card.enAlt ?? card.enTitle ?? card.alt ?? card.title)} />
               {card.overlay && (
                 <svg className="visual-card-overlay" viewBox="0 0 640 360" aria-hidden="true">
                   {card.overlay}
@@ -619,8 +589,8 @@ export function VisualCards({ id }: { id: string }) {
             <svg className="visual-card-svg" viewBox={card.viewBox ?? '0 0 220 116'} aria-hidden="true">{card.svg}</svg>
           )}
           <div className="visual-card-body">
-            <h3>{card.title}</h3>
-            <p>{card.body}</p>
+            <h3>{pickText(locale, card.title, card.enTitle ?? card.title)}</h3>
+            <p>{pickText(locale, card.body, card.enBody ?? card.body)}</p>
           </div>
         </article>
       ))}

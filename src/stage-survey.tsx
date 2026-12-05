@@ -665,6 +665,12 @@ export function SurveyStage({ step, onStepChange }: { step: number; onStepChange
   const liveMeasured = scopeConfig ? measuredStaffReading(scopeConfig.reading, rodTilt, focusBlur) : null;
   const canRecord = Boolean(isScope && scopeConfig && Math.abs(scopeYaw - scopeConfig.targetYaw) <= 9.5);
   const straight = Math.abs(rodTilt) <= 1;
+  const fieldNodeIndex =
+    phase === 's1-place-a' || phase === 's1-scope-a' ? 0 :
+    phase === 's1-place-tp' || phase === 's1-scope-tp' ? 1 :
+    phase === 'moving' ? 2 :
+    phase === 's2-scope-tp' ? 3 : 4;
+  const fieldNodes = ['① 第1站·A后视', '② 第1站·TP前视', '③ 搬站转尺', '④ 第2站·TP后视', '⑤ B前视与检核'] as const;
 
   return (
     <div className="survey-stage-wrap">
@@ -681,6 +687,18 @@ export function SurveyStage({ step, onStepChange }: { step: number; onStepChange
           </span>
           <button type="button" className="button compact stage-corner-btn" onClick={resetAll}>↻ 重新实操</button>
         </div>
+
+        <ol className="survey-phase-strip" aria-label="外业接力进度">
+          {fieldNodes.map((label, idx) => {
+            const isDone = phase === 'done' || idx < fieldNodeIndex;
+            const isCurrent = phase !== 'done' && idx === fieldNodeIndex;
+            return (
+              <li key={label} className={isCurrent ? 'is-current' : isDone ? 'is-done' : undefined}>
+                {label}
+              </li>
+            );
+          })}
+        </ol>
 
         <div
           ref={wrapRef}

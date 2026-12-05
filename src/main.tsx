@@ -25,7 +25,6 @@ const SoftwareLab = lazy(() => import('./software-lab'));
 const InspectionLab = lazy(() => import('./inspection-lab'));
 const ProjectionLab = lazy(() => import('./projection-lab'));
 const CartographyLab = lazy(() => import('./cartography-lab'));
-const ProjectionCourse = lazy(() => import('./projection-course'));
 const LessonView = lazy(() => import('./lesson-view').then(module => ({ default: module.LessonView })));
 
 const PROGRESS_KEYS: Record<BuiltinLesson, string> = {
@@ -372,7 +371,7 @@ function App() {
     return () => removeEventListener('hashchange', update);
   }, []);
   const practiceReview = {
-    'inspection-lab': '#/curriculum/database', 'projection-lab': '#/projection',
+    'inspection-lab': '#/curriculum/database', 'projection-lab': '#/curriculum/earth',
     'cartography-lab': '#/curriculum/cartography', 'remote-lab': '#/curriculum/remote',
     'software-lab': '#/curriculum/software',
   } as const;
@@ -381,7 +380,7 @@ function App() {
   if (returnLink && isHandheldPractice()) return <><Header active="home" /><DesktopPracticeNotice key={location.hash} review={returnLink} /></>;
   if (route.kind === 'remote-lab') return <Suspense fallback={<main className="scene-placeholder">正在准备影像实操…</main>}><RemoteLab /></Suspense>;
   if (route.kind === 'software-lab') return <Suspense fallback={<main className="scene-placeholder">正在准备工程复核…</main>}><SoftwareLab /></Suspense>;
-  if (route.kind === 'projection') return <><Header active="home" /><Suspense fallback={<main className="scene-placeholder">正在加载课程…</main>}><ProjectionCourse /></Suspense></>;
+  if (route.kind === 'projection') return <><Header active="home" /><Suspense fallback={<main className="scene-placeholder">正在加载课程…</main>}><CurriculumDetail id="earth" /></Suspense></>;
   if (route.kind === 'inspection-lab') return <Suspense fallback={<main className="scene-placeholder">正在准备练习…</main>}><InspectionLab /></Suspense>;
   if (route.kind === 'projection-lab') return <Suspense fallback={<main className="scene-placeholder">正在准备练习…</main>}><ProjectionLab /></Suspense>;
   if (route.kind === 'cartography-lab') return <Suspense fallback={<main className="scene-placeholder">正在准备练习…</main>}><CartographyLab key={String(route.fromAed)} fromAed={route.fromAed} /></Suspense>;

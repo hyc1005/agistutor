@@ -337,7 +337,7 @@ export function courseAction(course: CurriculumCourse) {
     const progress = readCaseProgress(item);
     return {label:caseActionLabel(progress,item), href:caseHref(progress,item), device:'概念讲解 · 电脑实操', status:statusLabel(course.status)};
   }
-  if (course.id === 'earth') return {label:'开始学习',href:'#/projection',device:'概念讲解 · 电脑实操',status:'案例已开放'};
+  if (course.id === 'earth') return {label:'开始学习',href:'#/curriculum/earth',device:'概念讲解 · 电脑实操',status:'案例已开放'};
   if (course.id === 'cartography') return {label:'进入试用练习',href:'#/cartography/lab',device:'校园符号与布局 · 电脑实操',status:'可试用'};
   return {label:tasks[course.id] || '阅读课程目标',href:'',device:practiceRoutes[course.id] ? '概念讲解 · 电脑实操' : '概念讲解',status:tasks[course.id] ? '可自练' : '课程介绍'};
 }

@@ -1,0 +1,193 @@
+/* WebGIS Tile & Viewport Download Stage — Real OSM Data, Zero Nested Boxes */
+
+.webgis-req-stage {
+  --wr-map-bg: #f8fafc;
+  --wr-map-path: rgba(71, 85, 105, 0.42);
+  --wr-map-bldg: #cbd5e1;
+  --wr-map-bldg-stroke: #64748b;
+  --wr-tile-idle: rgba(148, 163, 184, 0.08);
+  --wr-tile-border: #cbd5e1;
+  --wr-tile-hit: rgba(15, 118, 110, 0.10);
+  --wr-tile-fresh: rgba(15, 118, 110, 0.22);
+  --wr-poi-fill: #0f766e;
+  --wr-poi-stroke: #ffffff;
+  --wr-poi-label-bg: rgba(255, 255, 255, 0.96);
+  --wr-poi-label-ink: #111827;
+}
+
+html[data-theme="dark"] .webgis-req-stage {
+  --wr-map-bg: #0f151c;
+  --wr-map-path: rgba(148, 163, 184, 0.38);
+  --wr-map-bldg: #334155;
+  --wr-map-bldg-stroke: #94a3b8;
+  --wr-tile-idle: rgba(148, 163, 184, 0.05);
+  --wr-tile-border: #212c38;
+  --wr-tile-hit: rgba(20, 184, 166, 0.14);
+  --wr-tile-fresh: rgba(20, 184, 166, 0.26);
+  --wr-poi-fill: #14b8a6;
+  --wr-poi-stroke: #0c1116;
+  --wr-poi-label-bg: rgba(19, 26, 34, 0.96);
+  --wr-poi-label-ink: #edf2f7;
+}
+
+.webgis-req-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.webgis-req-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  padding: 20px;
+  align-items: start;
+}
+
+.webgis-req-col {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.webgis-req-col-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.webgis-req-col-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.webgis-req-col-meta {
+  font-family: var(--mono);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.webgis-req-svg {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  border-radius: 8px;
+  background: var(--wr-map-bg);
+  border: 1px solid var(--line);
+}
+
+.webgis-req-tile {
+  transition: fill 180ms ease;
+}
+
+.webgis-req-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.webgis-req-pan {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.webgis-req-dock {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+}
+
+.webgis-req-dock-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.webgis-req-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.webgis-req-check input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.webgis-req-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 16px;
+  font-size: 14px;
+}
+
+.webgis-req-summary-main {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.webgis-req-summary-meta {
+  font-family: var(--mono);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+
+.webgis-req-terms {
+  font-size: 13.5px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+/* Prerequisite intro strip above modules (plain typography, zero box) */
+.webgis-prereq-bridge {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 24px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.webgis-prereq-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.webgis-prereq-body {
+  font-size: 14.5px;
+  color: var(--muted);
+  line-height: 1.65;
+}
+
+@media (max-width: 720px) {
+  .webgis-req-grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+    padding: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .webgis-req-tile {
+    transition: none !important;
+  }
+}

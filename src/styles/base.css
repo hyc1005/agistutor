@@ -64,6 +64,13 @@ p { line-height: 1.68; }
 .layout .button.primary:active:not(:disabled) { transform: translateY(1.5px) scale(0.985); box-shadow: 0 0.5px 0 #0b4f4a; }
 .header-inner { display: flex; align-items: center; min-height: 64px; width: min(980px, calc(100% - 144px)); padding: 0; margin: auto; gap: 36px; }
 .brand { color: var(--ink); display: inline-flex; align-items: center; gap: 8px; font-size: 20px; font-weight: 700; letter-spacing: -.03em; white-space: nowrap; }
+.brand-mark-star { transform-origin: 512px 500px; transition: transform 240ms var(--ease-emil); }
+@media (hover: hover) and (pointer: fine) {
+  .brand:hover .brand-mark-star { transform: rotate(15deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .brand-mark-star { transition: none; transform: none !important; }
+}
 .brand > span { color: var(--ink); }
 .brand span span { color: var(--accent); }
 nav { display: flex; align-items: center; gap: 8px; }

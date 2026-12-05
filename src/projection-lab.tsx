@@ -34,6 +34,16 @@ function createProject(world: FeatureCollection<Geometry>): RustProject {
   return { format: 1, name: '地图投影练习', active_map: 0, gp_history: [], maps: [map] };
 }
 
+function checkProjectionStep(_step: number, project: RustProject | null): string | null {
+  const map = project?.maps?.[0] as { projection?: unknown } | undefined;
+  const proj = typeof map?.projection === 'string' ? map.projection : '';
+  if (!proj || /mercator/i.test(proj)) {
+    return '当前地图仍为 Web 墨卡托投影。请点击底部坐标系名称，选择“Equal Earth 等积投影”并点击“应用”，再点击检查。';
+  }
+  if (/equal/i.test(proj)) return null;
+  return `当前投影为 ${proj}，请切换为“Equal Earth 等积投影”并点击“应用”后再检查。`;
+}
+
 export default function ProjectionLab() {
   const [project, setProject] = useState<RustProject | null>(null);
   const [error, setError] = useState('');
@@ -51,14 +61,14 @@ export default function ProjectionLab() {
     return () => { active = false; };
   }, []);
   const reset = () => { try { localStorage.removeItem(KEY); localStorage.removeItem(PROGRESS); } catch { /* The current tab still resets. */ } setStep(0); setRun((value) => value + 1); };
-  if (!project) return <main className="scene-placeholder"><p>{error || '正在准备世界地图练习…'}</p><a href="#/projection">返回讲解</a></main>;
+  if (!project) return <main className="scene-placeholder"><p>{error || '正在准备世界地图练习…'}</p><a href="#/curriculum/earth">返回地球科学概论</a></main>;
   return <Lab key={run} step={step} onAdvance={(next) => { setStep(next); try { localStorage.setItem(PROGRESS, String(next)); } catch { /* Continue in this tab. */ } }}
-    onReview={() => { location.hash = '#/projection'; }} custom={{
-      projectKey: KEY, initialProject: project, title: '地图投影练习', attribution: 'Natural Earth', startCollapsed: true, reviewLabel: ['返回投影讲解', 'Back to projections'], stageCount: 1, reset,
-      task: { title: '找到坐标系并更换投影', body: '从 Web 墨卡托切换到 Equal Earth 等积投影，观察非洲和格陵兰的相对大小。完成后自行确认。', steps: [
+    onReview={() => { location.hash = '#/curriculum/earth'; }} custom={{
+      projectKey: KEY, initialProject: project, title: '地图投影练习', attribution: 'Natural Earth', startCollapsed: true, reviewLabel: ['返回地球科学概论', 'Back to Earth Science'], stageCount: 1, checkStep: checkProjectionStep, reset,
+      task: { title: '找到坐标系并更换投影', body: '从 Web 墨卡托切换到 Equal Earth 等积投影，观察非洲和格陵兰的相对大小，然后点击“检查这一步”自动验证。', steps: [
         '在工作台底部找到当前坐标系，点击名称打开坐标系列表。',
         '选择“Equal Earth 等积投影”，点击“应用”。',
-        '观察地图，再次打开列表切换回“Web 墨卡托”，比较非洲与格陵兰。',
+        '观察非洲与格陵兰比例恢复真实后，点击“检查这一步”完成验收。',
       ] },
     }} />;
 }
