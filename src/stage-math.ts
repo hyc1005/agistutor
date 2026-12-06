@@ -23,6 +23,8 @@ export function clipPolylineToCircle(points: Point2D[], radius: number): ClipRes
     current = [];
   };
 
+  const hasPositiveRadius = Number.isFinite(radius) && radius > 0;
+
   for (let i = 0; i < points.length - 1; i++) {
     const [x0, y0] = points[i];
     const [x1, y1] = points[i + 1];
@@ -30,7 +32,10 @@ export function clipPolylineToCircle(points: Point2D[], radius: number): ClipRes
     const dy = y1 - y0;
     const segLen = Math.hypot(dx, dy);
     totalLength += segLen;
-    if (segLen < 1e-9) continue;
+    if (!hasPositiveRadius || segLen < 1e-9) {
+      flush();
+      continue;
+    }
 
     const a = dx * dx + dy * dy;
     const b = 2 * (x0 * dx + y0 * dy);
@@ -111,6 +116,7 @@ export const CAMPUS_ROUTE_DETOUR_METRES = 350;
 
 /** Sample a real-metre polyline at `metres` walked. */
 export function samplePolylineAtMetres(points: Point2D[], totalMetres: number, walkedMetres: number): { x: number; y: number; trail: Point2D[] } {
+  if (points.length === 0) return { x: 0, y: 0, trail: [] };
   const segs = points.slice(1).map((p, i) => Math.hypot(p[0] - points[i][0], p[1] - points[i][1]));
   const geomLen = segs.reduce((a, b) => a + b, 0);
   const frac = Math.max(0, Math.min(1, totalMetres > 0 ? walkedMetres / totalMetres : 0));

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import * as Collapsible from '@radix-ui/react-collapsible';
+import { Collapsible } from '@base-ui/react/collapsible';
 import { AED_PROJECT_KEY, ATTRIBUTION, BUILDINGS, LAYERS, buildingAreaEvidence, lessonEvidence, parseProject, seedProject, type BuiltinLesson, type Campus, type RustProject } from './campus';
 import { buildingAreaCopy, customQueryCopy, labCopy, type LabLanguage } from './lab-copy';
 import { stageMappingKey, type AttributeQuery, type StageMapping } from './custom-course';
@@ -497,17 +497,15 @@ export default function Lab({ campus, custom, step, onAdvance, onReview, active 
             </span>
             {!open && <strong className="task-collapsed-title">{task?.title ?? (recap ? copy.recapTitle : custom?.title ?? copy.task)}</strong>}
           </span>
-          <Collapsible.Trigger asChild>
-            <button
-              ref={open ? closeButton : taskButton}
-              className="icon-button task-toggle-btn"
-              aria-label={open ? copy.close : `${custom?.startCollapsed && task ? task.title : copy.task} · ${Math.min(step + 1, stageCount)}/${stageCount}`}
-            >
-              {open ? '−' : '+'}
-            </button>
+          <Collapsible.Trigger
+            ref={open ? closeButton : taskButton}
+            className="icon-button task-toggle-btn"
+            aria-label={open ? copy.close : `${custom?.startCollapsed && task ? task.title : copy.task} · ${Math.min(step + 1, stageCount)}/${stageCount}`}
+          >
+            {open ? '−' : '+'}
           </Collapsible.Trigger>
         </div>
-        <Collapsible.Content className="task-card-body">
+        <Collapsible.Panel className="task-card-body">
         {controlsTip && <p className="small-note controls-tip">{copy.controlsTip}</p>}
         <h1>{task?.title ?? (recap ? copy.recapTitle : custom?.title ?? (areaLesson ? areaCopy.doneTitle : copy.doneTitle))}</h1>
         {task && <>
@@ -583,7 +581,7 @@ export default function Lab({ campus, custom, step, onAdvance, onReview, active 
         {!feedback && passedStep === step && <p className="small-note" role="status">{custom?.successFeedback?.[step - 1] ?? (language === 'zh' ? '上一步已通过检查。' : 'The previous check passed.')}</p>}
         {!custom && !areaLesson && step === 2 && feedback && !evidence.buffer && <button className="text-button" onClick={() => { setFeedback(''); setHint(false); onAdvance(1); }}>{copy.backBuffer}</button>}
         {saveError && <p className="feedback" role="status">{copy.saveError}</p>}
-        </Collapsible.Content>
+        </Collapsible.Panel>
       </div>
     </Collapsible.Root>
     {custom ? (custom.attribution && <span className="map-credit">{custom.attribution}</span>) : <a className="map-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">{ATTRIBUTION}</a>}

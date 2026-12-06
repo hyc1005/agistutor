@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Feature, FeatureCollection, LineString, Polygon } from 'geojson';
 import { loadCampus, type Campus } from './campus';
+import { filterFeaturesByBbox } from './webgis-bbox';
 
 export type LabelDir = 'left' | 'right' | 'top';
 
@@ -50,13 +51,15 @@ const fromMercY = (my: number) => ((2 * Math.atan(Math.exp(my)) - Math.PI / 2) *
 function polygonCentroidLngLat(poly: Polygon): [number, number] {
   const ring = poly.coordinates[0] ?? [];
   if (!ring.length) return [-121.7484, 38.54025];
+  const last = ring[ring.length - 1];
+  const count = ring.length > 1 && ring[0][0] === last[0] && ring[0][1] === last[1] ? ring.length - 1 : ring.length;
   let sumLng = 0;
   let sumLat = 0;
-  for (const [lng, lat] of ring) {
-    sumLng += lng;
-    sumLat += lat;
+  for (let i = 0; i < count; i++) {
+    sumLng += ring[i][0];
+    sumLat += ring[i][1];
   }
-  return [sumLng / ring.length, sumLat / ring.length];
+  return [sumLng / count, sumLat / count];
 }
 
 function buildRealCampusWebgis(campus: Campus): RealCampusWebgis {
@@ -204,18 +207,12 @@ export function useRealCampusWebgis() {
   return { data, error };
 }
 
-/** Filter real GeoJSON features intersecting a WGS84 bounding box. */
+/** Filter real GeoJSON features intersecting a WGS84 bounding box (handles crossing edges & containing polygons). */
 export function filterCampusByBbox(
   campus: Campus,
   bbox: [number, number, number, number],
 ): FeatureCollection<Polygon | LineString, { kind: 'building' | 'path' | 'aed'; name: string }> {
-  const [minLng, minLat, maxLng, maxLat] = bbox;
-  const features = campus.features.filter((feature) => {
-    const geom = feature.geometry;
-    const coords = geom.type === 'Polygon' ? geom.coordinates[0] ?? [] : geom.coordinates;
-    return coords.some(([lng, lat]) => lng >= minLng && lng <= maxLng && lat >= minLat && lat <= maxLat);
-  });
-  return { type: 'FeatureCollection', features };
+  return filterFeaturesByBbox(campus, bbox);
 }
 
 /** Trigger a real .geojson file download in the browser. */

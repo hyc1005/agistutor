@@ -146,7 +146,7 @@ export function computeD8(grid: number[][]): D8Result {
     }
   }
 
-  let maxAcc = 1;
+  let maxAcc = rows > 0 && cols > 0 ? 1 : 0;
   const sinks: [number, number][] = [];
   const cells: D8Cell[][] = [];
   for (let r = 0; r < rows; r++) {

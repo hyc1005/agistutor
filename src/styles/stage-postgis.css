@@ -1,0 +1,270 @@
+.postgis-section {
+  margin-top: 32px;
+}
+
+.postgis-intro {
+  margin-bottom: 16px;
+}
+
+.postgis-intro h2 {
+  margin: 0 0 8px;
+  font-size: 1.25rem;
+}
+
+.postgis-intro p {
+  margin: 0;
+  color: var(--ink-muted);
+  max-width: 68ch;
+  line-height: 1.65;
+}
+
+.postgis-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.postgis-phase-switch {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.postgis-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  gap: 20px;
+  padding: 20px;
+  align-items: start;
+}
+
+.postgis-map-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.postgis-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--canvas-bg, var(--surface));
+}
+
+.postgis-query-shape {
+  fill: rgba(15, 118, 110, 0.12);
+  stroke: var(--accent);
+  stroke-width: 1.8;
+  stroke-dasharray: 5 3;
+}
+
+.postgis-query-mbr {
+  fill: none;
+  stroke: #d97706;
+  stroke-width: 1.2;
+  stroke-dasharray: 3 3;
+}
+
+.postgis-query-center {
+  fill: var(--accent);
+}
+
+.postgis-feat-mbr {
+  fill: none;
+  stroke-width: 1.1;
+  stroke-dasharray: 3 2;
+}
+
+.postgis-feat.is-hit .postgis-feat-mbr {
+  stroke: var(--accent);
+  opacity: 0.55;
+}
+
+.postgis-feat.is-false-pos .postgis-feat-mbr {
+  stroke: #d97706;
+  opacity: 0.95;
+}
+
+.postgis-feat.is-pruned .postgis-feat-mbr {
+  stroke: var(--ink-muted);
+  opacity: 0.2;
+}
+
+.postgis-feat-geom {
+  stroke-width: 1.6;
+}
+
+.postgis-feat-line {
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.postgis-feat.is-hit .postgis-feat-geom {
+  fill: rgba(15, 118, 110, 0.28);
+  stroke: var(--accent);
+}
+
+.postgis-feat.is-hit .postgis-feat-line {
+  stroke: var(--accent);
+}
+
+.postgis-feat.is-false-pos .postgis-feat-geom {
+  fill: rgba(217, 119, 6, 0.22);
+  stroke: #d97706;
+}
+
+.postgis-feat.is-false-pos .postgis-feat-line {
+  stroke: #d97706;
+}
+
+.postgis-feat.is-pruned .postgis-feat-geom {
+  fill: rgba(148, 163, 184, 0.16);
+  stroke: var(--ink-muted);
+  opacity: 0.45;
+}
+
+.postgis-feat.is-pruned .postgis-feat-line {
+  stroke: var(--ink-muted);
+  opacity: 0.4;
+}
+
+.postgis-feat-label {
+  font-size: 9.5px;
+  font-family: var(--sans);
+  fill: var(--ink);
+  pointer-events: none;
+}
+
+.postgis-feat.is-pruned .postgis-feat-label {
+  opacity: 0.45;
+}
+
+.postgis-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 0.8125rem;
+  color: var(--ink-muted);
+}
+
+.postgis-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pg-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  display: inline-block;
+}
+
+.pg-dot.is-hit {
+  background: var(--accent);
+}
+
+.pg-dot.is-fp {
+  background: #d97706;
+}
+
+.pg-dot.is-pruned {
+  background: var(--ink-muted);
+  opacity: 0.45;
+}
+
+.postgis-side-col {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.postgis-sql {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+  line-height: 1.55;
+  overflow-x: auto;
+  color: var(--ink);
+}
+
+.postgis-table {
+  margin: 0;
+  font-size: 0.84rem;
+}
+
+.pg-status-hit {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.pg-status-fp {
+  color: #b45309;
+  font-weight: 600;
+}
+
+[data-theme='dark'] .pg-status-fp {
+  color: #fbbf24;
+}
+
+.postgis-quiz {
+  margin-top: 24px;
+}
+
+.postgis-quiz h3 {
+  margin: 0 0 12px;
+  font-size: 1.05rem;
+}
+
+.postgis-quiz-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.postgis-quiz-item {
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.postgis-quiz-q {
+  margin: 0 0 8px;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.postgis-quiz-opts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.postgis-quiz-fb {
+  margin: 8px 0 0;
+  font-size: 0.875rem;
+  line-height: 1.55;
+}
+
+.postgis-quiz-fb.is-ok {
+  color: var(--accent);
+}
+
+.postgis-quiz-fb.is-err {
+  color: #b91c1c;
+}
+
+[data-theme='dark'] .postgis-quiz-fb.is-err {
+  color: #f87171;
+}
+
+@media (max-width: 820px) {
+  .postgis-grid {
+    grid-template-columns: 1fr;
+  }
+}

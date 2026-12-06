@@ -5,8 +5,13 @@ const ROUTES = [
   { name: 'home', hash: '#/' },
   { name: 'gis', hash: '#/curriculum/gis' },
   { name: 'survey', hash: '#/curriculum/survey' },
+  { name: 'structures', hash: '#/curriculum/structures' },
+  { name: 'cartography', hash: '#/curriculum/cartography' },
+  { name: 'database', hash: '#/curriculum/database' },
+  { name: 'analysis', hash: '#/curriculum/analysis' },
   { name: 'remote', hash: '#/curriculum/remote' },
   { name: 'web3d', hash: '#/curriculum/web3d' },
+  { name: '3s', hash: '#/curriculum/3s' },
   { name: 'courses', hash: '#/courses' },
 ];
 

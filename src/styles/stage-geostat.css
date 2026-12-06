@@ -1,0 +1,211 @@
+.geostat-section {
+  margin-top: 32px;
+}
+
+.geostat-intro {
+  margin-bottom: 16px;
+}
+
+.geostat-intro h2 {
+  margin: 0 0 8px;
+  font-size: 1.25rem;
+}
+
+.geostat-intro p {
+  margin: 0;
+  color: var(--ink-muted);
+  max-width: 68ch;
+  line-height: 1.65;
+}
+
+.geostat-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: 24px;
+  padding: 20px;
+  align-items: start;
+}
+
+.geostat-map-col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.geostat-svg {
+  width: 100%;
+  max-width: 380px;
+  aspect-ratio: 1;
+  display: block;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  cursor: crosshair;
+  user-select: none;
+}
+
+.geostat-sample-dot {
+  fill: var(--panel);
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+
+.geostat-sample-val {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  fill: var(--ink);
+  paint-order: stroke;
+  stroke: var(--panel);
+  stroke-width: 3px;
+}
+
+.geostat-probe {
+  color: #b91c1c;
+}
+
+[data-theme='dark'] .geostat-probe {
+  color: #f87171;
+}
+
+.geostat-legend {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 380px;
+  font-size: 0.8125rem;
+  font-family: var(--mono);
+  color: var(--ink-muted);
+}
+
+.geostat-ramp {
+  flex: 1;
+  height: 10px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgb(226, 232, 228), rgb(84, 190, 182), rgb(15, 118, 128));
+}
+
+.geostat-ramp.is-variance {
+  background: linear-gradient(90deg, rgb(18, 148, 136), rgb(230, 126, 38));
+}
+
+.geostat-side-col {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.geostat-control-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.geostat-slider-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 0.875rem;
+  color: var(--ink);
+}
+
+.geostat-slider-label strong {
+  font-family: var(--mono);
+  color: var(--accent);
+}
+
+.geostat-control-group input[type='range'],
+.geostat-newz input[type='range'] {
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+.geostat-note {
+  margin: 4px 0 0;
+  font-size: 0.84rem;
+  color: var(--ink-muted);
+  line-height: 1.55;
+}
+
+.geostat-variogram {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.geostat-variogram-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+  font-size: 0.84rem;
+  color: var(--ink-muted);
+}
+
+.geostat-variogram-head code {
+  font-family: var(--mono);
+  color: var(--accent);
+}
+
+.geostat-variogram-svg {
+  width: 100%;
+  max-width: 340px;
+  height: auto;
+  display: block;
+}
+
+.geostat-axis {
+  stroke: var(--line-strong, var(--line));
+  stroke-width: 1.2;
+}
+
+.geostat-range-line {
+  stroke: var(--ink-muted);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+  opacity: 0.6;
+}
+
+.geostat-cloud-dot {
+  fill: var(--ink-muted);
+  opacity: 0.38;
+}
+
+.geostat-curve {
+  stroke: var(--accent);
+  stroke-width: 2.2;
+}
+
+.geostat-axis-label {
+  font-size: 11px;
+  font-family: var(--mono);
+  fill: var(--ink-muted);
+}
+
+.geostat-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.geostat-newz {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  font-size: 0.84rem;
+  color: var(--ink-muted);
+}
+
+.geostat-newz strong {
+  font-family: var(--mono);
+  color: var(--ink);
+  min-width: 36px;
+}
+
+@media (max-width: 780px) {
+  .geostat-grid {
+    grid-template-columns: 1fr;
+  }
+}

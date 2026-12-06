@@ -7,16 +7,24 @@ import { courseAction, courseById, practiceRoutes } from './curriculum';
 import { pickText, useLocale } from './i18n';
 import { localizedCourse, localizedCourseStatus, localizedStage } from './i18n-curriculum';
 import { ProjectionComparison, useWorldMap } from './projection-map';
-import { EarthProjectionModules } from './earth-projection-lab';
-import { SurveyClosureQuiz, SurveyWarmupPanel } from './survey-modules';
-import { GnssErrorQuiz, GnssLabPanel } from './gnss-modules';
-import { ProgrammingQuiz, ProgrammingWorkbench } from './programming-modules';
 import { assetUrl } from './base-url';
 import { StageShell } from './ui/StageShell';
 import { TactileTabs } from './ui/TactileTabs';
 import { UiDisclosure } from './ui/Disclosure';
 
 const VisualCards = lazy(() => import('./visual-cards').then(m => ({ default: m.VisualCards })));
+const EarthProjectionModules = lazy(() => import('./earth-projection-lab').then(m => ({ default: m.EarthProjectionModules })));
+const SurveyWarmupPanel = lazy(() => import('./survey-modules').then(m => ({ default: m.SurveyWarmupPanel })));
+const SurveyClosureQuiz = lazy(() => import('./survey-modules').then(m => ({ default: m.SurveyClosureQuiz })));
+const GnssLabPanel = lazy(() => import('./gnss-modules').then(m => ({ default: m.GnssLabPanel })));
+const GnssErrorQuiz = lazy(() => import('./gnss-modules').then(m => ({ default: m.GnssErrorQuiz })));
+const ProgrammingWorkbench = lazy(() => import('./programming-modules').then(m => ({ default: m.ProgrammingWorkbench })));
+const ProgrammingQuiz = lazy(() => import('./programming-modules').then(m => ({ default: m.ProgrammingQuiz })));
+const StructuresWorkbench = lazy(() => import('./structures-modules').then(m => ({ default: m.StructuresWorkbench })));
+const GeostatStage = lazy(() => import('./stage-geostat').then(m => ({ default: m.GeostatStage })));
+const PostgisStage = lazy(() => import('./stage-postgis').then(m => ({ default: m.PostgisStage })));
+const CartographyClassificationLab = lazy(() => import('./cartography-modules').then(m => ({ default: m.CartographyClassificationLab })));
+const Integrated3SStage = lazy(() => import('./stage-3s').then(m => ({ default: m.Integrated3SStage })));
 
 type ExplanationItem = {
   title: string;
@@ -305,7 +313,9 @@ function EarthCourseFlow({ question, steps, practice, goals }: {
         {step => <ProjectionComparison data={data} step={step} />}
       </ConceptGuide>
     </section>
-    <EarthProjectionModules data={data} />
+    <Suspense fallback={<div className="stage-loading">正在准备交互舞台…</div>}>
+      <EarthProjectionModules data={data} />
+    </Suspense>
   </>;
 }
 
@@ -355,11 +365,14 @@ export default function CurriculumDetail({ id }: { id: string }) {
     <div className={conceptLessons[id] ? 'lesson-reading guided-reading' : 'lesson-reading'}>
       <section className="detail-main">
         {id === 'earth' && lessonCopy && <EarthCourseFlow question={lessonCopy.question} steps={lessonCopy.steps} practice={practice} goals={[...copy.goals].slice(0, 3)} />}
-        {id === 'survey' && <SurveyWarmupPanel />}
+        {id === 'survey' && <Suspense fallback={<div className="stage-loading">正在准备交互舞台…</div>}><SurveyWarmupPanel /></Suspense>}
         {action.status === "可自练" && <section id="course-task" tabIndex={-1}><CourseTask key={id} id={id} practice={practice} goals={[...copy.goals].slice(0, 3)} /></section>}
-        {id === 'survey' && <SurveyClosureQuiz />}
-        {id === 'gnss' && <><GnssLabPanel /><GnssErrorQuiz /></>}
-        {id === 'programming' && <><ProgrammingWorkbench /><ProgrammingQuiz /></>}
+        {id === 'survey' && <Suspense fallback={null}><SurveyClosureQuiz /></Suspense>}
+        {id === 'gnss' && <Suspense fallback={<div className="stage-loading">正在准备交互舞台…</div>}><GnssLabPanel /><GnssErrorQuiz /></Suspense>}
+        {id === 'programming' && <Suspense fallback={<div className="stage-loading">正在准备交互舞台…</div>}><ProgrammingWorkbench /><ProgrammingQuiz /></Suspense>}
+        {id === 'structures' && <Suspense fallback={<div className="stage-loading">正在准备交互舞台…</div>}><StructuresWorkbench /></Suspense>}
+        {id === 'database' && <Suspense fallback={<div className="stage-loading">正在准备交互舞台…</div>}><PostgisStage /></Suspense>}
+        {id === '3s' && <Suspense fallback={<div className="stage-loading">正在准备交互舞台…</div>}><Integrated3SStage /></Suspense>}
         {['gis', 'analysis', 'cartography'].includes(id) && lessonCopy && <section>
           <ConceptGuide key={id} courseId={id} question={lessonCopy.question} steps={lessonCopy.steps} practice={practice} goals={[...copy.goals].slice(0, 3)}>{step =>
             id === 'gis' ? <BuildingComparison step={step} /> :
@@ -367,6 +380,8 @@ export default function CurriculumDetail({ id }: { id: string }) {
           }</ConceptGuide>
           {id === 'analysis' && <p><a href="#/cartography/lab/aed">{pickText(locale, '用分析成果制作校园图 →', 'Make a campus map from these results →')}</a></p>}
         </section>}
+        {id === 'analysis' && <Suspense fallback={<div className="stage-loading">正在准备地统计舞台…</div>}><GeostatStage /></Suspense>}
+        {id === 'cartography' && <Suspense fallback={<div className="stage-loading">正在准备分级设色实验…</div>}><CartographyClassificationLab /></Suspense>}
         <div className="course-reference">
         <Suspense fallback={null}><VisualCards id={id} /></Suspense>
         {explanations[id] && <details className="course-topics course-unit-details">

@@ -1,0 +1,149 @@
+.s3-section {
+  margin-top: 8px;
+}
+
+.s3-body {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.s3-pipeline {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.s3-node {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 14px 16px;
+  text-align: left;
+  border-radius: 8px;
+  border: 1.5px solid var(--line);
+  background: var(--panel);
+  color: var(--ink);
+  cursor: pointer;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .s3-node:hover {
+    border-color: var(--accent);
+  }
+}
+
+.s3-node.is-active {
+  border-color: var(--accent);
+  background: var(--accent-soft, rgba(15, 118, 110, 0.08));
+}
+
+.s3-step-num {
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+}
+
+.s3-tech {
+  font-family: var(--mono);
+  font-size: 1.05rem;
+  color: var(--accent);
+}
+
+.s3-role {
+  font-size: 0.875rem;
+  color: var(--ink);
+  line-height: 1.4;
+}
+
+.s3-detail {
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.s3-io-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.s3-io-label {
+  font-size: 0.8125rem;
+  color: var(--ink-muted);
+}
+
+.s3-io-val {
+  margin: 4px 0 0;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.s3-detail-text {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--ink-muted);
+  line-height: 1.65;
+}
+
+.s3-quiz {
+  margin-top: 24px;
+}
+
+.s3-quiz h3 {
+  margin: 0 0 12px;
+  font-size: 1.05rem;
+}
+
+.s3-quiz-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.s3-quiz-item {
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.s3-quiz-q {
+  margin: 0 0 8px;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.s3-quiz-opts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.s3-quiz-fb {
+  margin: 8px 0 0;
+  font-size: 0.875rem;
+  line-height: 1.55;
+}
+
+.s3-quiz-fb.is-ok {
+  color: var(--accent);
+}
+
+.s3-quiz-fb.is-err {
+  color: #b91c1c;
+}
+
+[data-theme='dark'] .s3-quiz-fb.is-err {
+  color: #f87171;
+}
+
+@media (max-width: 720px) {
+  .s3-pipeline,
+  .s3-io-row {
+    grid-template-columns: 1fr;
+  }
+}

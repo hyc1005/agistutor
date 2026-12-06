@@ -99,7 +99,7 @@ export function parseProgressBackup(
       return { ok: false, error: '文件内容不是有效的 JSON 对象。' };
     }
     const obj = parsed as Record<string, unknown>;
-    if (obj.version !== 1 || !obj.courses || typeof obj.courses !== 'object') {
+    if (obj.version !== 1 || !obj.courses || typeof obj.courses !== 'object' || Array.isArray(obj.courses)) {
       return { ok: false, error: '不是有效的 AGISTutor 学习进度备份文件。' };
     }
     return { ok: true, data: normalizeProgress(obj) };
@@ -207,7 +207,14 @@ export function recordCourseStep(
   storage: StorageLike | null = getSafeStorage(),
   caseStatus: CaseStatusMap = readCaseStatusMap(),
 ): { unlocked: AchievementId[]; snapshot: CurriculumProgressSnapshot } {
-  if (!VALID_COURSE_IDS.has(courseId) || totalSteps <= 0 || stepIndex < 0 || stepIndex >= totalSteps) {
+  if (
+    !VALID_COURSE_IDS.has(courseId) ||
+    !Number.isInteger(totalSteps) ||
+    !Number.isInteger(stepIndex) ||
+    totalSteps <= 0 ||
+    stepIndex < 0 ||
+    stepIndex >= totalSteps
+  ) {
     return { unlocked: [], snapshot: getCurriculumProgressSnapshot() };
   }
   const current = readCurriculumProgress(storage);
