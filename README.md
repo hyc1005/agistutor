@@ -35,7 +35,7 @@
   <tr>
     <td width="50%" align="center">
       <img src="docs/screenshots/curriculum-graph.png" alt="14 门课程先修关系图" />
-      <br /><sub><b>14 门课程路线图（4 阶段 + 3 条学习路径）</b></sub>
+      <br /><sub><b>14 门课程路线图（4 阶段 + 4 能力维度路径）</b></sub>
     </td>
     <td width="50%" align="center">
       <img src="docs/screenshots/curriculum-detail.png" alt="交互式概念讲解与实验舞台" />
@@ -48,7 +48,8 @@
 
 ## 核心特性
 
-- **14 门系统化课程路线**：按 **基础（3）→ 核心（5）→ 拓展（4）→ 实战（2）** 零折返编排，支持关系图/列表切换、悬停双向高亮（上游先修 + 下游解锁）以及 3 条学习目标路径。
+- **14 门系统化课程路线**：按 **基础（3）→ 核心（5）→ 拓展（4）→ 实战（2）** 零折返编排，支持关系图/列表切换、悬停双向高亮（上游先修 + 下游解锁）以及按四大 GIS 能力维度（测绘与基准 / 遥感与制图 / 数据与分析 / 算法与工程）筛选高亮。
+- **学习档案与 24 套 EPSG 双皮肤图谱导出**：内置 16 枚测绘检定印章总库（含 4 枚加密隐藏彩蛋与自定义课程客座印章）、分层落章解锁动效、自选 8 枚代表印章策展，以及基于 24 套 EPSG 双皮肤典藏底图（白昼典藏 / 暗黑铜版 × 桌面 16:9 / 手机 9:16）的中英文高清 PNG 导出。
 - **直观交互式概念舞台**：基于统一 `<CourseChapterDeck>`（固定高度单屏工作台）与 `<StageShell>` 底座及按路由懒加载，结合 `cobe` 2.1 可展平 3D/2D 地球仪、`Three.js` 3D 剖切地球与重力土豆、`d3-geo` 投影变形与大圆航线、`MapLibre GL` 矢量图层与地形水文模拟，并配备 Exercism 风格单题专注自测（`<ExercismQuiz>`），把抽象空间概念可视化。
 - **内嵌 RustGIS WASM 原生工作台**：无需安装 QGIS/ArcGIS，通过同源 `iframe` + `postMessage` 在浏览器直接完成缓冲区分析、裁剪、遥感波段组合与 SQL 属性查询，并按对象身份自动核对结果。
 - **4 步自定义建课编辑器**：教师无需写代码即可上传 WGS84 GeoJSON、配置讲解场景与属性查询检查关卡，并导出/导入 `.json` 课程包。
@@ -75,7 +76,7 @@
 
 - **前端**：`React 19` · `TypeScript` · `Vite 8` · `Base UI` · `Motion` · `Sonner` · `cobe` v2 · `d3-geo` · `MapLibre GL` · `Three.js`
 - **GIS 工作台引擎**：借用开源项目 [RustGIS](https://github.com/opengeos/RustGIS)（Rust → WebAssembly，Apache-2.0）
-- **测试与部署**：`node:test`（109 项单测，含属性不变量、手册结构与 RustGIS 协议校验）· `Playwright` 端到端与 12 路由双主题巡检 · GitHub Actions 自动部署至 GitHub Pages
+- **测试与部署**：`node:test`（113 项单测，含属性不变量、手册结构、档案图谱与 RustGIS 协议校验）· `Playwright` 端到端与 12 路由双主题巡检 · GitHub Actions 自动部署至 GitHub Pages
 
 > **关于工作台（RustGIS）**：AGISTutor 不自研底层 GIS 引擎，而是直接**借用并内嵌开源项目 [RustGIS](https://github.com/opengeos/RustGIS)（Apache-2.0）** 作为浏览器端原生 GIS 工作台（`public/rustgis/` 固定发行版，通过同源 `iframe` + `postMessage` 联动，离线可用；也可前往 [web.rustgis.app](https://web.rustgis.app) 体验其独立在线版）。详情见 [provenance.json](public/rustgis/provenance.json) 与 [LICENSE.txt](public/rustgis/LICENSE.txt)。
 
@@ -83,7 +84,7 @@
 src/                  React 应用（首屏 3D 地球、课程路线、单屏交互工作台、RustGIS Lab、建课编辑器）
 docs/handbook/        14 门课程结构化手册（面向阅读、未来 RAG 检索与小模型微调）
 public/rustgis/       固定版本 RustGIS WASM 发行包、校验清单与许可证
-public/data/          校园矢量、Landsat 影像与巡检练习合成数据
+public/data/          校园矢量、Landsat 影像、巡检合成数据与 96 张 v4 EPSG 典藏底图（WebP）
 tests/                node:test 单元测试与 Playwright 浏览器回归脚本
 .github/workflows/    GitHub Pages 子路径 (/agistutor/) 自动构建与部署工作流
 ```
@@ -105,7 +106,7 @@ npm run dev -- --port 5183 --strictPort
 
 ```bash
 npm run build          # TypeScript 类型检查 + Vite 生产构建
-npm test               # 运行 109 项单元测试
+npm test               # 运行 113 项单元测试
 npm run test:theme     # 运行日/夜间双主题 Playwright 巡检（需先启动 dev server）
 npm run test:browser   # 运行完整 Playwright 浏览器回归（需先启动 :5183）
 ```
