@@ -16,7 +16,7 @@
   background: var(--panel-soft, #f8fafc);
   color: var(--ink);
   user-select: none;
-  touch-action: none;
+  touch-action: pan-y;
   cursor: ew-resize;
   overflow: hidden;
   transition:

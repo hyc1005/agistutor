@@ -50,70 +50,109 @@ const explanations: Record<string, ExplanationItem[]> = {
       enBody: 'Longitudinal P-waves and transverse S-waves travel downward from the surface; abrupt velocity jumps mark internal boundaries:',
       diagram: (locale) => (
         <svg
-          className="concept-glossary-diagram"
-          viewBox="0 0 380 236"
+          className="concept-glossary-diagram concept-glossary-diagram--wide"
+          viewBox="0 0 490 274"
           role="img"
-          aria-label={pickText(locale, '地震纵波与横波随深度变化的经典波速剖面图（0 至 6371 千米）', 'PREM seismic P- and S-wave velocity vs. depth profile from 0 to 6,371 km')}
+          aria-label={pickText(locale, 'PREM 地震纵波与横波随深度变化的线性波速剖面图（0 至 6371 千米）', 'Linear-depth PREM seismic P- and S-wave velocity profile from 0 to 6,371 km')}
         >
-          {/* Plot area: x = 62..302 (0..15 km/s, 16px per km/s), y = 34..216 (0..6371 km) */}
-          <rect x="62" y="34" width="240" height="7" fill="rgba(59, 140, 102, 0.16)" />
-          <rect x="62" y="41" width="240" height="76" fill="rgba(234, 88, 12, 0.08)" />
-          <rect x="62" y="117" width="240" height="64" fill="rgba(245, 158, 11, 0.11)" />
-          <rect x="62" y="181" width="240" height="35" fill="rgba(254, 240, 138, 0.22)" />
+          {/* Strictly linear depth plot: x = 72..327 (0..15 km/s, 17px/km/s), y = 44..248 (0..6371 km) */}
+          <rect x="72" y="44" width="255" height="3" fill="var(--earth-prem-crust-bg)" />
+          <rect x="72" y="47" width="255" height="89.6" fill="var(--earth-prem-mantle-bg)" />
+          <rect x="72" y="136.6" width="255" height="72.3" fill="var(--earth-prem-outer-bg)" />
+          <rect x="72" y="208.9" width="255" height="39.1" fill="var(--earth-prem-inner-bg)" />
 
           {[0, 3, 6, 9, 12, 15].map((v) => {
-            const x = 62 + v * 16;
+            const x = 72 + v * 17;
             return (
               <g key={v}>
-                <line x1={x} y1="34" x2={x} y2="216" stroke="var(--line)" strokeWidth="1" />
-                <text x={x} y="26" textAnchor="middle" fontSize="10" fontFamily="var(--mono)" fill="var(--muted)">{v}</text>
+                <line x1={x} y1="44" x2={x} y2="248" stroke="var(--line)" strokeWidth="1" />
+                <text x={x} y="36" textAnchor="middle" fontSize="13" fontFamily="var(--mono)" fill="var(--muted)">{v}</text>
               </g>
             );
           })}
-          <text x="182" y="12" textAnchor="middle" fontSize="11" fontWeight="600" fill="var(--ink)">
+          <text x="200" y="17" textAnchor="middle" fontSize="13.5" fontWeight="600" fill="var(--ink)">
             {pickText(locale, '波速 (km/s)', 'Velocity (km/s)')}
           </text>
-          <line x1="62" y1="34" x2="302" y2="34" stroke="var(--line-strong)" strokeWidth="1.4" />
-          <line x1="62" y1="34" x2="62" y2="216" stroke="var(--line-strong)" strokeWidth="1.4" />
+          <line x1="72" y1="44" x2="327" y2="44" stroke="var(--line-strong)" strokeWidth="1.4" />
+          <line x1="72" y1="44" x2="72" y2="248" stroke="var(--line-strong)" strokeWidth="1.4" />
 
-          <line x1="62" y1="41" x2="302" y2="41" stroke="#0f766e" strokeWidth="1.1" strokeDasharray="4 3" />
-          <line x1="62" y1="117" x2="302" y2="117" stroke="#0284c7" strokeWidth="1.3" strokeDasharray="4 3" />
-          <line x1="62" y1="181" x2="302" y2="181" stroke="var(--line-strong)" strokeWidth="1" strokeDasharray="3 3" />
+          {/* Discontinuity reference lines (strictly linear depth) */}
+          <line x1="72" y1="45.2" x2="327" y2="45.2" stroke="var(--earth-moho)" strokeWidth="1.2" strokeDasharray="4 3" />
+          <line x1="72" y1="136.6" x2="327" y2="136.6" stroke="var(--earth-gutenberg)" strokeWidth="1.4" strokeDasharray="4 3" />
+          <line x1="72" y1="208.9" x2="327" y2="208.9" stroke="var(--line-strong)" strokeWidth="1.1" strokeDasharray="3 3" />
 
-          <text x="56" y="38" textAnchor="end" fontSize="10" fontFamily="var(--mono)" fill="var(--muted)">0</text>
-          <text x="56" y="47" textAnchor="end" fontSize="9.5" fontFamily="var(--mono)" fill="#0f766e">33</text>
-          <text x="56" y="120" textAnchor="end" fontSize="10" fontFamily="var(--mono)" fill="#0284c7">2900</text>
-          <text x="56" y="184" textAnchor="end" fontSize="10" fontFamily="var(--mono)" fill="var(--muted)">5150</text>
-          <text x="56" y="218" textAnchor="end" fontSize="10" fontFamily="var(--mono)" fill="var(--muted)">6371</text>
-          <text x="16" y="128" textAnchor="middle" fontSize="10.5" fill="var(--muted)" transform="rotate(-90 16 128)">
+          {/* Left linear depth ticks (>=13px) */}
+          <text x="64" y="48" textAnchor="end" fontSize="13" fontFamily="var(--mono)" fill="var(--muted)">0</text>
+          <text x="64" y="141" textAnchor="end" fontSize="13" fontFamily="var(--mono)" fill="var(--earth-gutenberg)">2900</text>
+          <text x="64" y="213" textAnchor="end" fontSize="13" fontFamily="var(--mono)" fill="var(--muted)">5150</text>
+          <text x="64" y="252" textAnchor="end" fontSize="13" fontFamily="var(--mono)" fill="var(--muted)">6371</text>
+          <text x="16" y="146" textAnchor="middle" fontSize="13" fill="var(--muted)" transform="rotate(-90 16 146)">
             {pickText(locale, '深度 (km)', 'Depth (km)')}
           </text>
 
-          <text x="310" y="40" fontSize="10.5" fill="#0f766e" fontWeight="600">{pickText(locale, '地壳 / 莫霍面', 'Crust / Moho')}</text>
-          <text x="310" y="82" fontSize="11" fill="var(--ink)" fontWeight="600">{pickText(locale, '地幔', 'Mantle')}</text>
-          <text x="310" y="120" fontSize="10.5" fill="#0284c7" fontWeight="600">{pickText(locale, '古登堡面', 'Gutenberg')}</text>
-          <text x="310" y="152" fontSize="11" fill="var(--ink)" fontWeight="600">{pickText(locale, '外核（液态）', 'Outer Core')}</text>
-          <text x="310" y="201" fontSize="11" fill="var(--ink)" fontWeight="600">{pickText(locale, '内核（固态）', 'Inner Core')}</text>
+          {/* Right stratum & discontinuity labels (>=13px) */}
+          <text x="336" y="50" fontSize="13" fill="var(--earth-moho)" fontWeight="600">
+            {pickText(locale, '地壳 / 莫霍面 33', 'Crust / Moho 33')}
+          </text>
+          <text x="336" y="96" fontSize="13.5" fill="var(--ink)" fontWeight="600">
+            {pickText(locale, '地幔', 'Mantle')}
+          </text>
+          <text x="336" y="141" fontSize="13" fill="var(--earth-gutenberg)" fontWeight="600">
+            {pickText(locale, '古登堡面', 'Gutenberg')}
+          </text>
+          <text x="336" y="177" fontSize="13.5" fill="var(--ink)" fontWeight="600">
+            {pickText(locale, '外核（液态）', 'Outer Core')}
+          </text>
+          <text x="336" y="233" fontSize="13.5" fill="var(--ink)" fontWeight="600">
+            {pickText(locale, '内核（固态）', 'Inner Core')}
+          </text>
 
-          <polyline
-            points="118,34 121,41 134,42 146,56 164,84 179,117"
+          {/* PREM S-wave (0 -> 2891 km, terminates at liquid outer core) */}
+          <path
+            d="M 126.4,44 L 138.3,45.1 L 148.2,45.2 L 150.9,51 L 155.8,56.8 L 173.2,65.5 L 185.6,92 L 193.9,124.1 L 195.4,136.6"
             fill="none"
-            stroke="#d97706"
-            strokeWidth="2.4"
-            strokeLinejoin="round"
-          />
-          <circle cx="179" cy="117" r="3.2" fill="#dc2626" />
-          <text x="148" y="96" fontSize="11" fontWeight="700" fill="#d97706">{pickText(locale, 'S 波', 'S-wave')}</text>
-          <text x="142" y="131" fontSize="10" fontWeight="600" fill="#dc2626">{pickText(locale, 'S 波消失', 'S-wave stops')}</text>
-
-          <polyline
-            points="158,34 166,41 190,42 214,58 256,88 281,117 192,118 208,148 227,181 240,183 242,216"
-            fill="none"
-            stroke="var(--accent)"
+            stroke="var(--earth-amber)"
             strokeWidth="2.5"
             strokeLinejoin="round"
+            strokeLinecap="round"
           />
-          <text x="252" y="74" fontSize="11" fontWeight="700" fill="var(--accent)">{pickText(locale, 'P 波', 'P-wave')}</text>
+          <circle cx="195.4" cy="136.6" r="4" fill="var(--earth-danger)" />
+          <text x="148" y="102" fontSize="13.5" fontWeight="700" fill="var(--earth-amber)">
+            {pickText(locale, 'S 波', 'S-wave')}
+          </text>
+          <text x="112" y="158" fontSize="13" fontWeight="600" fill="var(--earth-danger)">
+            {pickText(locale, 'S 波消失', 'S-wave stops')}
+          </text>
+
+          {/* PREM P-wave: 3 separate segments with dashed discontinuity jumps (no backtrack) */}
+          <path
+            d="M 170.6,44 L 187.6,45.1 L 208,45.2 L 217.5,51 L 227.2,56.8 L 254.8,65.5 L 278.9,92 L 299.6,124.1 L 305.2,136.6"
+            fill="none"
+            stroke="var(--accent)"
+            strokeWidth="2.6"
+            strokeLinejoin="round"
+            strokeLinecap="round"
+          />
+          <line x1="305.2" y1="136.6" x2="209" y2="136.6" stroke="var(--accent)" strokeWidth="1.5" strokeDasharray="3 3" opacity="0.7" />
+          <path
+            d="M 209,136.6 L 224.2,156.1 L 241.3,188.1 L 248.1,208.9"
+            fill="none"
+            stroke="var(--accent)"
+            strokeWidth="2.6"
+            strokeLinejoin="round"
+            strokeLinecap="round"
+          />
+          <line x1="248.1" y1="208.9" x2="259.5" y2="208.9" stroke="var(--accent)" strokeWidth="1.5" strokeDasharray="3 3" opacity="0.7" />
+          <path
+            d="M 259.5,208.9 L 263.4,248"
+            fill="none"
+            stroke="var(--accent)"
+            strokeWidth="2.6"
+            strokeLinecap="round"
+          />
+          <text x="276" y="76" fontSize="13.5" fontWeight="700" fill="var(--accent)">
+            {pickText(locale, 'P 波', 'P-wave')}
+          </text>
         </svg>
       ),
       points: [
@@ -131,19 +170,23 @@ const explanations: Record<string, ExplanationItem[]> = {
       body: '两者在各地相差几米到近百米，决定海拔与 GPS 高度口径：',
       enBody: 'They differ by meters up to ~100 m globally, separating sea-level elevation from GPS ellipsoidal height:',
       diagram: (locale) => (
-        <svg
-          className="concept-glossary-diagram"
-          viewBox="0 0 340 96"
-          role="img"
-          aria-label={pickText(locale, '大地水准面起伏与光滑参考椭球体对照示意', 'Wavy geoid surface compared with smooth reference ellipsoid')}
-        >
-          <path d="M 18 58 Q 170 28 322 58" fill="none" stroke="var(--accent)" strokeWidth="2" strokeDasharray="5 4" />
-          <path d="M 18 54 C 70 36, 118 68, 170 42 C 222 18, 268 62, 322 48" fill="none" stroke="#2563eb" strokeWidth="2.2" />
-          <line x1="214" y1="36" x2="214" y2="44" stroke="#d97706" strokeWidth="2" />
-          <text x="220" y="42" fontSize="11" fontWeight="700" fill="#d97706">±100 m</text>
-          <text x="24" y="24" fontSize="11.5" fill="#2563eb">{pickText(locale, '蓝实线：大地水准面（海拔 0 m）', 'Solid blue: Geoid (0 m elevation)')}</text>
-          <text x="24" y="84" fontSize="11.5" fill="var(--accent)">{pickText(locale, '绿虚线：参考椭球体（WGS84 / CGCS2000）', 'Dashed teal: Reference ellipsoid (WGS84 / CGCS2000)')}</text>
-        </svg>
+        <>
+          <svg
+            className="concept-glossary-diagram"
+            viewBox="0 0 420 76"
+            role="img"
+            aria-label={pickText(locale, '大地水准面起伏与光滑参考椭球体对照示意', 'Wavy geoid surface compared with smooth reference ellipsoid')}
+          >
+            <path d="M 16 54 Q 210 18 404 54" fill="none" stroke="var(--accent)" strokeWidth="2.2" strokeDasharray="6 4" />
+            <path d="M 16 50 C 86 24, 146 66, 210 38 C 274 10, 332 62, 404 42" fill="none" stroke="var(--earth-geoid-line)" strokeWidth="2.5" />
+            <line x1="266" y1="24" x2="266" y2="38" stroke="var(--earth-amber)" strokeWidth="2.2" />
+            <text x="274" y="34" fontSize="13.5" fontFamily="var(--mono)" fontWeight="700" fill="var(--earth-amber)">±100 m</text>
+          </svg>
+          <div className="concept-glossary-legend">
+            <span><i className="concept-legend-swatch is-geoid" aria-hidden="true" />{pickText(locale, '大地水准面（海拔 0 m）', 'Geoid (0 m elevation)')}</span>
+            <span><i className="concept-legend-swatch is-ellipsoid" aria-hidden="true" />{pickText(locale, '参考椭球体（WGS84 / CGCS2000）', 'Reference ellipsoid (WGS84 / CGCS2000)')}</span>
+          </div>
+        </>
       ),
       points: [
         '海拔从重力等位面（大地水准面）起算。',
@@ -162,19 +205,25 @@ const explanations: Record<string, ExplanationItem[]> = {
       diagram: (locale) => (
         <svg
           className="concept-glossary-diagram"
-          viewBox="0 0 340 92"
+          viewBox="0 0 430 112"
           role="img"
           aria-label={pickText(locale, '经纬网随纬度收窄与平面米制格网对照', 'Converging geographic meridians projected to a uniform metric grid')}
         >
-          <path d="M 28 76 Q 40 44 54 16 M 62 76 Q 62 44 62 16 M 96 76 Q 84 44 70 16" fill="none" stroke="var(--line-strong)" strokeWidth="1.3" />
-          <path d="M 32 66 L 92 66 M 42 42 L 82 42 M 50 22 L 74 22" fill="none" stroke="var(--line-strong)" strokeWidth="1.3" />
-          <text x="62" y="88" textAnchor="middle" fontSize="11" fill="var(--muted)">{pickText(locale, '地理坐标（°）越北越窄', 'Geographic (°) narrows')}</text>
-          <path d="M 122 48 L 166 48" stroke="var(--accent)" strokeWidth="2" />
-          <polygon points="168,48 160,44 160,52" fill="var(--accent)" />
-          <text x="145" y="40" textAnchor="middle" fontSize="11" fontWeight="600" fill="var(--accent)">{pickText(locale, '投影', 'Project')}</text>
-          <rect x="192" y="16" width="96" height="58" fill="none" stroke="var(--accent)" strokeWidth="1.5" />
-          <path d="M 224 16 L 224 74 M 256 16 L 256 74 M 192 35 L 288 35 M 192 55 L 288 55" stroke="var(--accent)" strokeWidth="1" opacity="0.6" />
-          <text x="240" y="88" textAnchor="middle" fontSize="11" fill="var(--ink)">{pickText(locale, '投影坐标（m）等距量算', 'Projected (m) metric')}</text>
+          <path d="M 48 82 Q 62 46 78 16 M 92 82 Q 92 46 92 16 M 136 82 Q 122 46 106 16" fill="none" stroke="var(--line-strong)" strokeWidth="1.5" />
+          <path d="M 54 70 L 130 70 M 66 44 L 118 44 M 75 22 L 109 22" fill="none" stroke="var(--line-strong)" strokeWidth="1.5" />
+          <text x="92" y="104" textAnchor="middle" fontSize="13.5" fill="var(--muted)">
+            {pickText(locale, '地理坐标（°）越北越窄', 'Geographic (°) narrows')}
+          </text>
+          <path d="M 164 50 L 222 50" stroke="var(--accent)" strokeWidth="2.2" />
+          <polygon points="226,50 216,45 216,55" fill="var(--accent)" />
+          <text x="194" y="40" textAnchor="middle" fontSize="13.5" fontWeight="600" fill="var(--accent)">
+            {pickText(locale, '投影', 'Project')}
+          </text>
+          <rect x="252" y="16" width="120" height="66" fill="none" stroke="var(--accent)" strokeWidth="1.6" />
+          <path d="M 292 16 L 292 82 M 332 16 L 332 82 M 252 38 L 372 38 M 252 60 L 372 60" stroke="var(--accent)" strokeWidth="1.1" opacity="0.65" />
+          <text x="312" y="104" textAnchor="middle" fontSize="13.5" fill="var(--ink)">
+            {pickText(locale, '投影坐标（m）等距量算', 'Projected (m) metric')}
+          </text>
         </svg>
       ),
       points: [
@@ -577,13 +626,21 @@ export default function CurriculumDetail({ id }: { id: string }) {
             {pickText(locale, relatedPractice[id][1], relatedEn[id] ?? relatedPractice[id][1])} →
           </a>
         </p>}
-        <h2>{pickText(locale, '建议先修', 'Recommended Prerequisites')}</h2>
-        {prerequisites.length
-          ? <ul className="prereq-list">{prerequisites.map((item) => <li key={item.id}>
-            <a href={`#/curriculum/${item.id}`}>{localizedCourse(item, locale).name}</a>
-            <span>{localizedCourseStatus(item, locale)}</span>
-          </li>)}</ul>
-          : <p className="detail-plain">{pickText(locale, '零先修门槛 · 课程路线起点，可直接开始', 'No prerequisites · Starting point of the curriculum')}</p>}
+        <div className="prereq-inline-bar">
+          <strong className="prereq-inline-label">{pickText(locale, '建议先修', 'Prerequisites')}</strong>
+          {prerequisites.length ? (
+            <ul className="prereq-inline-list">
+              {prerequisites.map((item) => (
+                <li key={item.id}>
+                  <a href={`#/curriculum/${item.id}`}>{localizedCourse(item, locale).name}</a>
+                  <span>（{localizedCourseStatus(item, locale)}）</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <span className="prereq-inline-none">{pickText(locale, '零先修门槛 · 课程路线起点，可直接开始', 'None · Starting point of the curriculum')}</span>
+          )}
+        </div>
         </div>
       </section>
 

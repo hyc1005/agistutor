@@ -47,26 +47,27 @@ export function ExercismQuiz({
     return (
       <div className="ex-quiz">
         <div className="ex-quiz-rail">
-          <span className="ex-quiz-counter">{pickText(locale, '自测完成', 'Completed')}</span>
-          <div className="ex-quiz-dots" role="group" aria-label={pickText(locale, '点击题号回看', 'Review question')}>
+          <div className="ex-quiz-segments" role="group" aria-label={pickText(locale, '点击题号回看', 'Review question')}>
             {items.map((item, idx) => {
               const ok = answers[item.id] === item.answer;
               return (
                 <button
                   key={item.id}
                   type="button"
-                  className={`ex-quiz-dot ${ok ? 'is-correct' : 'is-wrong'}`}
-                  title={pickText(locale, `回看第 ${idx + 1} 题`, `Review question ${idx + 1}`)}
+                  className={`ex-quiz-seg ${ok ? 'is-correct' : 'is-wrong'}`}
+                  title={pickText(locale, `回看第 ${idx + 1} 题（${ok ? '正确' : '错误'}）`, `Review question ${idx + 1} (${ok ? 'correct' : 'wrong'})`)}
+                  aria-label={pickText(locale, `回看第 ${idx + 1} 题（${ok ? '正确' : '错误'}）`, `Review question ${idx + 1} (${ok ? 'correct' : 'wrong'})`)}
                   onClick={() => {
                     setIndex(idx);
                     setShowSummary(false);
                   }}
                 >
-                  {ok ? '✓' : '×'}
+                  <span className="ex-quiz-seg-mark" aria-hidden="true">{ok ? '✓' : '×'}</span>
                 </button>
               );
             })}
           </div>
+          <span className="ex-quiz-counter">{pickText(locale, '已完成', 'Done')}</span>
         </div>
 
         <div className="ex-quiz-summary" aria-live="polite">
@@ -105,27 +106,37 @@ export function ExercismQuiz({
   return (
     <div className="ex-quiz">
       <div className="ex-quiz-rail">
-        <span className="ex-quiz-counter" aria-live="polite">
-          {pickText(locale, `题目 ${index + 1} / ${items.length}`, `Question ${index + 1} / ${items.length}`)}
-        </span>
-        <div className="ex-quiz-dots" role="group" aria-label={pickText(locale, '切换题目', 'Switch question')}>
+        <div className="ex-quiz-segments" role="group" aria-label={pickText(locale, '切换题目', 'Switch question')}>
           {items.map((item, idx) => {
             const ans = answers[item.id];
             const state = ans === undefined ? '' : ans === item.answer ? 'is-correct' : 'is-wrong';
+            const statusText = ans === undefined
+              ? pickText(locale, '未作答', 'unanswered')
+              : ans === item.answer
+                ? pickText(locale, '正确', 'correct')
+                : pickText(locale, '错误', 'wrong');
             return (
               <button
                 key={item.id}
                 type="button"
-                className={`ex-quiz-dot ${state}${idx === index ? ' is-current' : ''}`}
+                className={`ex-quiz-seg ${state}${idx === index ? ' is-current' : ''}`}
                 aria-current={idx === index ? 'step' : undefined}
-                aria-label={pickText(locale, `第 ${idx + 1} 题`, `Question ${idx + 1}`)}
+                title={pickText(locale, `第 ${idx + 1} 题（${statusText}）`, `Question ${idx + 1} (${statusText})`)}
+                aria-label={pickText(locale, `第 ${idx + 1} 题（${statusText}）`, `Question ${idx + 1} (${statusText})`)}
                 onClick={() => setIndex(idx)}
               >
-                {ans === undefined ? idx + 1 : ans === item.answer ? '✓' : '×'}
+                {ans !== undefined && (
+                  <span className="ex-quiz-seg-mark" aria-hidden="true">
+                    {ans === item.answer ? '✓' : '×'}
+                  </span>
+                )}
               </button>
             );
           })}
         </div>
+        <span className="ex-quiz-counter" aria-live="polite">
+          {String(index + 1).padStart(2, '0')} / {String(items.length).padStart(2, '0')}
+        </span>
       </div>
 
       <p className="ex-quiz-prompt">{current.prompt}</p>

@@ -6,7 +6,15 @@ export type CourseChapter = {
   id: string;
   code: string;
   title: string;
-  render: () => ReactNode;
+  /** Three-zone contract: left visual canvas / direct manipulation pane. */
+  canvas?: () => ReactNode;
+  /** Three-zone contract: right readout & chapter-specific controls pane. */
+  readout?: () => ReactNode;
+  /** Optional split proportion preset when using canvas + readout. */
+  splitVariant?: 'default' | 'grid' | 'map';
+  /** Full-viewport render fallback for single-pane chapters (e.g. ExercismQuiz). */
+  render?: () => ReactNode;
+  /** @deprecated Legacy footer controls slot; new/audited courses must place controls in `readout`. */
   controls?: () => ReactNode;
 };
 
@@ -79,13 +87,26 @@ export function CourseChapterDeck({
       </nav>
 
       <div key={current.id} className="chapter-stage-viewport">
-        {current.render()}
+        {current.canvas && current.readout ? (
+          <div
+            className={`chapter-split${current.splitVariant && current.splitVariant !== 'default' ? ` chapter-split--${current.splitVariant}` : ''}`}
+          >
+            <div className="chapter-canvas">{current.canvas()}</div>
+            <div className="chapter-readout" aria-live="polite">
+              {current.readout()}
+            </div>
+          </div>
+        ) : (
+          current.render?.()
+        )}
       </div>
 
-      <footer className="chapter-footer">
-        <div className="chapter-controls">
-          {current.controls?.()}
-        </div>
+      <footer className={`chapter-footer${current.controls ? '' : ' chapter-footer--pager-only'}`}>
+        {current.controls && (
+          <div className="chapter-controls">
+            {current.controls()}
+          </div>
+        )}
         <div className="chapter-pager">
           <button
             type="button"

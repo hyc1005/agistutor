@@ -1,23 +1,51 @@
-/* Clean zero-nested-box styles for Earth Workbench (Plan A) */
+/* Clean zero-nested-box styles & semantic light/dark tokens for Earth Workbench */
 
-.earth-split {
-  display: grid;
-  grid-template-columns: minmax(280px, 1.1fr) minmax(260px, 1fr);
-  gap: 28px;
-  align-items: center;
+:root {
+  --earth-crust: #2f7d58;
+  --earth-crust-muted: #98b8a8;
+  --earth-mantle: #d94e0f;
+  --earth-mantle-muted: #c99d88;
+  --earth-outer-core: #d98206;
+  --earth-outer-core-muted: #cbb489;
+  --earth-inner-core: #eab308;
+  --earth-inner-core-muted: #cfc599;
+  --earth-moho: #0f766e;
+  --earth-gutenberg: #0369a1;
+  --earth-geoid-line: #1d4ed8;
+  --earth-amber: #b45309;
+  --earth-danger: #b91c1c;
+  --earth-band-ink-light: #ffffff;
+  --earth-band-ink-dark: #111827;
+  --earth-cell-fill: rgba(15, 118, 110, 0.22);
+  --earth-mini-cell-fill: rgba(15, 118, 110, 0.34);
+  --earth-prem-crust-bg: rgba(47, 125, 88, 0.14);
+  --earth-prem-mantle-bg: rgba(217, 78, 15, 0.08);
+  --earth-prem-outer-bg: rgba(217, 130, 6, 0.11);
+  --earth-prem-inner-bg: rgba(234, 179, 8, 0.18);
 }
 
-.earth-split--grid {
-  grid-template-columns: minmax(340px, 1.42fr) minmax(240px, 0.92fr);
-  gap: 24px;
-}
-
-@media (max-width: 780px) {
-  .earth-split,
-  .earth-split--grid {
-    grid-template-columns: 1fr;
-    gap: 18px;
-  }
+html[data-theme="dark"] {
+  --earth-crust: #34a876;
+  --earth-crust-muted: #324a42;
+  --earth-mantle: #ea580c;
+  --earth-mantle-muted: #5b3b2e;
+  --earth-outer-core: #f59e0b;
+  --earth-outer-core-muted: #5a4b2c;
+  --earth-inner-core: #facc15;
+  --earth-inner-core-muted: #585231;
+  --earth-moho: #2dd4bf;
+  --earth-gutenberg: #38bdf8;
+  --earth-geoid-line: #60a5fa;
+  --earth-amber: #fbbf24;
+  --earth-danger: #f87171;
+  --earth-band-ink-light: #f8fafc;
+  --earth-band-ink-dark: #0f172a;
+  --earth-cell-fill: rgba(45, 212, 191, 0.24);
+  --earth-mini-cell-fill: rgba(45, 212, 191, 0.32);
+  --earth-prem-crust-bg: rgba(52, 168, 118, 0.18);
+  --earth-prem-mantle-bg: rgba(234, 88, 12, 0.12);
+  --earth-prem-outer-bg: rgba(245, 158, 11, 0.14);
+  --earth-prem-inner-bg: rgba(250, 204, 21, 0.16);
 }
 
 .earth-canvas-pane {
@@ -39,19 +67,19 @@
 }
 
 .earth-mini-ocean {
-  fill: var(--panel-soft, rgba(148, 163, 184, 0.08));
+  fill: var(--surface);
 }
 
 .earth-mini-land {
   fill: var(--line-strong);
-  opacity: 0.38;
+  opacity: 0.42;
 }
 
 .earth-mini-graticule {
   fill: none;
   stroke: var(--line-strong);
   stroke-width: 0.65;
-  opacity: 0.48;
+  opacity: 0.5;
 }
 
 .earth-mini-equator {
@@ -59,7 +87,7 @@
   stroke: var(--muted);
   stroke-width: 1;
   stroke-dasharray: 3 3;
-  opacity: 0.72;
+  opacity: 0.75;
 }
 
 .earth-mini-eq-cell {
@@ -75,17 +103,13 @@
   stroke: var(--accent);
   stroke-width: 1.25;
   stroke-dasharray: 4 3;
-  opacity: 0.75;
+  opacity: 0.78;
 }
 
 .earth-mini-active-cell {
-  fill: rgba(15, 118, 110, 0.34);
+  fill: var(--earth-mini-cell-fill);
   stroke: var(--accent);
   stroke-width: 2;
-}
-
-[data-theme='dark'] .earth-mini-active-cell {
-  fill: rgba(45, 212, 191, 0.32);
 }
 
 .earth-mini-rim {
@@ -98,11 +122,55 @@
   stroke: var(--accent);
   stroke-width: 1;
   stroke-dasharray: 3 3;
-  opacity: 0.42;
+  opacity: 0.45;
 }
 
 .earth-grid-rays circle {
   fill: var(--accent);
+}
+
+.earth-grid-ref-box {
+  fill: none;
+  stroke: var(--line-strong);
+  stroke-width: 1.3;
+  stroke-dasharray: 4 4;
+}
+
+.earth-grid-active-box {
+  fill: var(--earth-cell-fill);
+  stroke: var(--accent);
+  stroke-width: 2.2;
+}
+
+.earth-3d-wrap {
+  position: relative;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.earth-3d-drag-badge {
+  position: absolute;
+  left: 6px;
+  bottom: 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--panel-translucent);
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 600;
+  pointer-events: none;
+  transition: opacity 220ms var(--ease-emil);
+}
+
+.earth-3d-drag-badge.is-dismissed {
+  opacity: 0;
 }
 
 .earth-3d-canvas {
@@ -125,29 +193,20 @@
   font-size: 13.5px;
 }
 
-/* Borderless editorial prose column */
-.earth-prose {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding-left: 24px;
-  border-left: 1px solid var(--line);
-}
-
-@media (max-width: 780px) {
-  .earth-prose {
-    padding-left: 0;
-    padding-top: 16px;
-    border-left: 0;
-    border-top: 1px solid var(--line);
-  }
-}
-
+/* Right readout typography inside .chapter-readout */
 .earth-prose-head {
   display: flex;
   align-items: baseline;
   gap: 10px;
   flex-wrap: wrap;
+}
+
+.earth-prose-head h3 {
+  font-size: 17.5px;
+  font-weight: 700;
+  color: var(--ink);
+  margin: 0;
+  line-height: 1.3;
 }
 
 .earth-question {
@@ -158,16 +217,60 @@
   line-height: 1.45;
 }
 
-.earth-stage-step-row {
+.earth-prose-tag {
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.earth-conclusion {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.58;
+  color: var(--muted);
+}
+
+.earth-conclusion--fixed {
+  min-height: 44px;
+}
+
+.earth-facts-inline {
   display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.earth-facts-inline--fixed {
+  min-height: 60px;
   align-items: center;
-  gap: 8px;
+}
+
+.earth-facts-inline div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.earth-facts-inline span {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.earth-facts-inline strong {
+  font-family: var(--mono);
+  font-size: 13.5px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
 }
 
 /* 01 Interactive radial depth cross-section strip */
 .earth-depth-profile {
   width: 100%;
-  max-width: 380px;
+  max-width: 400px;
   height: auto;
   display: block;
   margin-top: 2px;
@@ -175,19 +278,62 @@
 
 .earth-depth-hit {
   cursor: pointer;
-  transition: opacity 150ms ease;
+  outline: none;
 }
 
-.earth-depth-hit:hover {
-  opacity: 1 !important;
+.earth-depth-hit:focus-visible rect:first-of-type,
+.earth-depth-hit:focus-visible line {
+  stroke: var(--accent);
+  stroke-width: 2.5;
 }
 
+@media (hover: hover) and (pointer: fine) {
+  .earth-depth-hit:hover rect.earth-depth-band {
+    filter: brightness(1.06);
+  }
+}
+
+/* Concept glossary SVG diagrams & HTML legends */
 .concept-glossary-diagram {
   width: 100%;
-  max-width: 400px;
+  max-width: 440px;
   height: auto;
   display: block;
   margin: 6px 0 10px;
+}
+
+.concept-glossary-diagram--wide {
+  max-width: 500px;
+}
+
+.concept-glossary-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin: 0 0 8px;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+
+.concept-glossary-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.concept-legend-swatch {
+  width: 18px;
+  height: 3px;
+  border-radius: 2px;
+  display: inline-block;
+}
+
+.concept-legend-swatch.is-geoid {
+  background: var(--earth-geoid-line);
+}
+
+.concept-legend-swatch.is-ellipsoid {
+  background: repeating-linear-gradient(90deg, var(--accent) 0 5px, transparent 5px 8px);
 }
 
 .concept-glossary-points {
@@ -201,122 +347,115 @@
   color: var(--muted);
 }
 
-.earth-prose-head h3 {
-  font-size: 18px;
-  font-weight: 700;
-  color: var(--ink);
-  margin: 0;
-}
-
-.earth-prose-tag {
-  font-family: var(--mono);
-  font-size: 12.5px;
-  color: var(--accent);
-  font-weight: 600;
-}
-
-.earth-prose p {
-  margin: 0;
-  font-size: 14.5px;
-  line-height: 1.65;
-  color: var(--muted);
-}
-
-.earth-facts-inline {
+/* Map panel & right-rail controls */
+.earth-map-pane {
+  width: 100%;
   display: flex;
-  flex-wrap: wrap;
-  gap: 16px 24px;
-  padding: 10px 0;
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
+  align-items: center;
+  justify-content: center;
 }
 
-.earth-facts-inline div {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+.earth-map-pane .projection-map {
+  width: 100%;
+  max-width: 560px;
+  max-height: 344px;
+  height: auto;
+  display: block;
 }
 
-.earth-facts-inline span {
-  font-size: 12.5px;
-  color: var(--muted);
-}
-
-.earth-facts-inline strong {
-  font-family: var(--mono);
-  font-size: 14px;
-  color: var(--ink);
-  font-variant-numeric: tabular-nums;
-}
-
-.earth-callout-line {
-  margin: 0;
-  padding-left: 12px;
-  border-left: 3px solid var(--accent);
-  font-size: 14px;
-  line-height: 1.6;
-  color: var(--ink) !important;
-}
-
-/* Full-width map chapters (04 & 05) */
-.earth-map-chapter {
+.earth-side-controls {
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
 
-.earth-map-bar {
+.earth-side-controls .tactile-slider {
+  flex: none;
+  width: 100%;
+  max-width: none;
+}
+
+.earth-side-buttons {
   display: flex;
   flex-wrap: wrap;
+  gap: 7px;
   align-items: center;
-  justify-content: space-between;
-  gap: 6px 16px;
-  min-height: 24px;
 }
 
-.earth-map-metric {
-  font-family: var(--mono);
-  font-size: 13.5px;
-  font-weight: 700;
-  color: var(--ink);
-  font-variant-numeric: tabular-nums;
+.earth-side-buttons .button[aria-pressed="true"],
+.earth-proj-chips .button[aria-pressed="true"] {
+  background: var(--mint);
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+  box-shadow: 0 2px 0 var(--accent);
 }
 
-.earth-map-sub {
-  font-size: 13px;
-  color: var(--muted);
+html[data-theme="dark"] .earth-side-buttons .button[aria-pressed="true"],
+html[data-theme="dark"] .earth-proj-chips .button[aria-pressed="true"] {
+  background: var(--mint);
+  border-color: var(--ink-border);
+  color: #e6fffa;
+  box-shadow: 0 2px 0 #092b28;
 }
 
-.earth-map-stage {
-  position: relative;
-  width: 100%;
-  max-width: 720px;
-  margin: 0 auto;
+.earth-control-sep {
+  width: 1px;
+  height: 18px;
+  background: var(--line-strong);
+  margin: 0 1px;
+  align-self: center;
+}
+
+/* 05 Grouped projection segmented chips */
+.earth-proj-groups {
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  gap: 6px;
 }
 
-.earth-map-stage .projection-map {
-  width: auto;
-  max-width: 100%;
-  max-height: 312px;
-  height: auto;
-  display: block;
+.earth-proj-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
 }
 
-.earth-map-caption {
-  margin: 0;
-  font-size: 14px;
+.earth-proj-group-label {
+  min-width: 48px;
+  font-size: 13px;
+  font-weight: 600;
   color: var(--muted);
-  text-align: center;
+  white-space: nowrap;
+}
+
+.earth-proj-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  flex: 1;
+}
+
+.earth-proj-chip {
+  padding: 4px 9px !important;
+  min-height: 30px !important;
+  font-size: 13px !important;
+  white-space: nowrap;
 }
 
 .earth-route-inline {
   display: flex;
   flex-wrap: wrap;
-  gap: 14px;
+  gap: 12px;
+  min-height: 22px;
   font-size: 13px;
   color: var(--muted);
+  transition: opacity 140ms var(--ease-emil);
+}
+
+.earth-route-inline.is-hidden {
+  visibility: hidden;
+  opacity: 0;
 }
 
 .earth-route-inline span {
@@ -337,127 +476,12 @@
 }
 
 .earth-route-line.rhumb {
-  background: repeating-linear-gradient(90deg, #d97706 0 5px, transparent 5px 8px);
+  background: repeating-linear-gradient(90deg, var(--earth-amber) 0 5px, transparent 5px 8px);
 }
 
-/* Footer control helpers */
-.earth-swatch {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  display: inline-block;
-  flex-shrink: 0;
-}
-
-.earth-swatch-line {
-  width: 12px;
-  height: 3px;
-  border-radius: 2px;
-  display: inline-block;
-  flex-shrink: 0;
-}
-
-.earth-control-sep {
-  width: 1px;
-  height: 18px;
-  background: var(--line-strong);
-  margin: 0 2px;
-  align-self: center;
-}
-
-.earth-inline-check {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--ink);
-  cursor: pointer;
-  user-select: none;
-}
-
-.earth-inline-check input {
-  accent-color: var(--accent);
-  width: 14px;
-  height: 14px;
-  cursor: pointer;
-}
-
-.earth-select {
-  border: 1.5px solid var(--line-strong);
-  background: var(--panel);
-  color: var(--ink);
-  border-radius: 7px;
-  padding: 5px 10px;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-/* 06 Quiz: clean 2-column grid, zero heavy card nesting */
-.earth-quiz-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px 24px;
-}
-
-@media (max-width: 780px) {
-  .earth-quiz-grid {
-    grid-template-columns: 1fr;
+@media (prefers-reduced-motion: reduce) {
+  .earth-3d-drag-badge,
+  .earth-route-inline {
+    transition: none;
   }
-}
-
-.earth-quiz-block {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--line);
-}
-
-.earth-quiz-block:nth-last-child(-n+2) {
-  border-bottom: 0;
-  padding-bottom: 0;
-}
-
-@media (max-width: 780px) {
-  .earth-quiz-block:nth-last-child(2) {
-    border-bottom: 1px solid var(--line);
-    padding-bottom: 12px;
-  }
-}
-
-.earth-quiz-q {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--ink);
-  line-height: 1.5;
-}
-
-.earth-quiz-opts {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.earth-quiz-opts .button {
-  justify-content: flex-start;
-  text-align: left;
-  font-size: 13px;
-  padding: 6px 10px;
-}
-
-.earth-quiz-fb {
-  margin: 2px 0 0;
-  font-size: 13px;
-  line-height: 1.55;
-  color: var(--muted);
-}
-
-.earth-quiz-fb.is-correct strong {
-  color: var(--feedback-ink);
-}
-
-.earth-quiz-fb.is-wrong strong {
-  color: var(--danger-ink);
 }

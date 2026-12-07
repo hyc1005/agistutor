@@ -118,6 +118,7 @@ export function EarthCutaway3D({ activeLayer }: { activeLayer: EarthLayerId }) {
   const [locale] = useLocale();
   const hostRef = useRef<HTMLDivElement>(null);
   const [fallback, setFallback] = useState(false);
+  const [hasDragged, setHasDragged] = useState(false);
   const activeRef = useRef<EarthLayerId>(activeLayer);
   activeRef.current = activeLayer;
 
@@ -281,6 +282,7 @@ export function EarthCutaway3D({ activeLayer }: { activeLayer: EarthLayerId }) {
       dragging = true;
       userDragged = true;
       recenterRequested = false;
+      setHasDragged(true);
       lastX = e.clientX;
       lastY = e.clientY;
       dom.style.cursor = 'grabbing';
@@ -428,11 +430,22 @@ export function EarthCutaway3D({ activeLayer }: { activeLayer: EarthLayerId }) {
   }
 
   return (
-    <div
-      ref={hostRef}
-      className="earth-3d-canvas"
-      aria-label={pickText(locale, '可拖拽旋转的 3D 剖切地球，展示地壳、地幔、外核与内核', 'Interactive 3D Earth cutaway showing crust, mantle, outer core, and inner core')}
-    />
+    <div className="earth-3d-wrap">
+      <div
+        ref={hostRef}
+        className="earth-3d-canvas"
+        aria-label={pickText(locale, '可拖拽旋转的 3D 剖切地球，展示地壳、地幔、外核与内核', 'Interactive 3D Earth cutaway showing crust, mantle, outer core, and inner core')}
+      />
+      <span className={`earth-3d-drag-badge${hasDragged ? ' is-dismissed' : ''}`} aria-hidden="true">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+          <path d="M3 3v5h5" />
+          <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+          <path d="M16 16h5v5" />
+        </svg>
+        360°
+      </span>
+    </div>
   );
 }
 
@@ -444,6 +457,7 @@ export function GeoidPotato3D({ exaggeration, showEllipsoid }: { exaggeration: n
   const [locale] = useLocale();
   const hostRef = useRef<HTMLDivElement>(null);
   const [fallback, setFallback] = useState(false);
+  const [hasDragged, setHasDragged] = useState(false);
   const stateRef = useRef({ exaggeration, showEllipsoid });
   stateRef.current = { exaggeration, showEllipsoid };
 
@@ -568,6 +582,7 @@ export function GeoidPotato3D({ exaggeration, showEllipsoid }: { exaggeration: n
 
     const onDown = (e: PointerEvent) => {
       dragging = true;
+      setHasDragged(true);
       lastX = e.clientX;
       lastY = e.clientY;
       dom.style.cursor = 'grabbing';
@@ -652,10 +667,21 @@ export function GeoidPotato3D({ exaggeration, showEllipsoid }: { exaggeration: n
   }
 
   return (
-    <div
-      ref={hostRef}
-      className="earth-3d-canvas"
-      aria-label={pickText(locale, '可旋转的 3D 大地水准面重力土豆与参考椭球体线框', 'Interactive 3D geoid undulation model with reference ellipsoid wireframe')}
-    />
+    <div className="earth-3d-wrap">
+      <div
+        ref={hostRef}
+        className="earth-3d-canvas"
+        aria-label={pickText(locale, '可旋转的 3D 大地水准面重力土豆与参考椭球体线框', 'Interactive 3D geoid undulation model with reference ellipsoid wireframe')}
+      />
+      <span className={`earth-3d-drag-badge${hasDragged ? ' is-dismissed' : ''}`} aria-hidden="true">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+          <path d="M3 3v5h5" />
+          <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+          <path d="M16 16h5v5" />
+        </svg>
+        360°
+      </span>
+    </div>
   );
 }

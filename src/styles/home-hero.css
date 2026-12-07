@@ -401,10 +401,10 @@ html, body { overflow-x: clip; }
 .course-detail .detail-head {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
+  align-items: center;
   gap: 16px 32px;
-  padding: 16px 0 24px;
-  margin: 0 0 28px;
+  padding: 14px 0 20px;
+  margin: 0 0 24px;
   max-width: none;
   border: 0;
   border-bottom: 1px solid var(--line);
@@ -415,7 +415,7 @@ html, body { overflow-x: clip; }
 .detail-head-main { min-width: 0; }
 .detail-meta { display: flex; gap: 8px; align-items: center; font-size: 13px; font-weight: 500; color: var(--muted); }
 .detail-meta-sep { color: var(--subtle); }
-.detail-head-main h1 { font-size: clamp(26px, 2.8vw, 34px); font-weight: 700; letter-spacing: -.025em; line-height: 1.2; color: var(--ink); margin: 6px 0 8px; }
+.detail-head-main h1 { font-size: clamp(26px, 2.8vw, 34px); font-weight: 700; letter-spacing: -.025em; line-height: 1.2; color: var(--ink); margin: 0; }
 .detail-head-main .detail-summary { font-size: 14.5px; color: var(--muted); margin: 0; line-height: 1.65; max-width: 640px; }
 .detail-head-actions { display: grid; justify-items: end; gap: 8px; }
 .detail-head-actions .study-controls { margin: 0; justify-content: flex-end; }

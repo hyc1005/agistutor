@@ -82,6 +82,13 @@
 .prereq-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .prereq-list li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 10px; border: 1px solid var(--line); background: #fff; font-size: 13px; }
 .prereq-list li span { color: var(--muted); font-size: 11px; }
+.prereq-inline-bar { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 13.5px; color: var(--muted); }
+.prereq-inline-label { font-size: 13.5px; font-weight: 600; color: var(--ink); white-space: nowrap; }
+.prereq-inline-list { list-style: none; margin: 0; padding: 0; display: inline-flex; flex-wrap: wrap; gap: 4px 14px; }
+.prereq-inline-list li { display: inline-flex; align-items: baseline; gap: 2px; }
+.prereq-inline-list a { font-weight: 600; }
+.prereq-inline-list span { font-size: 13px; color: var(--muted); }
+.prereq-inline-none { font-size: 13.5px; color: var(--muted); }
 .detail-plain { font-size: 14px; color: var(--muted); }
 .detail-side { display: grid; gap: 16px; }
 .detail-panel { border: 1px solid var(--line); background: #fff; padding: 16px 18px; }

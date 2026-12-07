@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type KeyboardEvent } from 'react';
 import {
   geoAzimuthalEqualArea,
   geoAzimuthalEquidistant,
@@ -26,7 +26,7 @@ const EARTH_LAYERS: readonly {
   id: EarthLayerId;
   kind: 'layer' | 'boundary';
   name: BiText;
-  color: string;
+  summary: BiText;
   depth: BiText;
   state: BiText;
 }[] = [
@@ -34,7 +34,10 @@ const EARTH_LAYERS: readonly {
     id: 'crust',
     kind: 'layer',
     name: { zh: '地表与地壳', en: 'Surface & Crust' },
-    color: '#3b8c66',
+    summary: {
+      zh: '最薄的固态外壳，全部地形测绘与 GIS 空间观测都发生在这里。',
+      en: 'Thinnest solid shell—all surveying and GIS observations take place here.',
+    },
     depth: { zh: '厚约 5–70 km', en: '5–70 km thick' },
     state: { zh: '固态岩石表层', en: 'Solid silicate shell' },
   },
@@ -42,7 +45,10 @@ const EARTH_LAYERS: readonly {
     id: 'mantle',
     kind: 'layer',
     name: { zh: '地幔', en: 'Mantle' },
-    color: '#f97316',
+    summary: {
+      zh: '占地球体积约 84%，高温固态硅酸盐缓慢对流驱动板块运动。',
+      en: 'About 84% of Earth’s volume; slow solid-state convection drives plate tectonics.',
+    },
     depth: { zh: '深约 33–2,900 km', en: '33–2,900 km depth' },
     state: { zh: '高温固态（缓慢对流）', en: 'Hot solid (slow convection)' },
   },
@@ -50,7 +56,10 @@ const EARTH_LAYERS: readonly {
     id: 'outer-core',
     kind: 'layer',
     name: { zh: '外核', en: 'Outer Core' },
-    color: '#fbbf24',
+    summary: {
+      zh: '地震横波在此完全消失，液态铁镍对流产生地球主磁场。',
+      en: 'Seismic S-waves vanish here; convecting liquid iron-nickel generates Earth’s magnetic field.',
+    },
     depth: { zh: '深约 2,900–5,150 km', en: '2,900–5,150 km depth' },
     state: { zh: '液态铁镍', en: 'Liquid iron-nickel' },
   },
@@ -58,7 +67,10 @@ const EARTH_LAYERS: readonly {
     id: 'inner-core',
     kind: 'layer',
     name: { zh: '内核', en: 'Inner Core' },
-    color: '#fef08a',
+    summary: {
+      zh: '虽达约 5,000 °C 以上，但超高压仍把铁镍压成致密固态球体。',
+      en: 'Despite extreme heat (>5,000 °C), immense pressure keeps iron-nickel solid.',
+    },
     depth: { zh: '深约 5,150–6,371 km', en: '5,150–6,371 km depth' },
     state: { zh: '超高压固态铁镍', en: 'Solid iron-nickel' },
   },
@@ -66,7 +78,10 @@ const EARTH_LAYERS: readonly {
     id: 'moho',
     kind: 'boundary',
     name: { zh: '莫霍面', en: 'Moho' },
-    color: '#2dd4bf',
+    summary: {
+      zh: 'P 波与 S 波波速同时突增，标志从低密度地壳进入致密地幔。',
+      en: 'Both P- and S-wave speeds jump abruptly from crust into denser mantle.',
+    },
     depth: { zh: '平均深约 33 km', en: '~33 km avg. depth' },
     state: { zh: '地壳 / 地幔分界面', en: 'Crust / Mantle boundary' },
   },
@@ -74,16 +89,19 @@ const EARTH_LAYERS: readonly {
     id: 'gutenberg',
     kind: 'boundary',
     name: { zh: '古登堡面', en: 'Gutenberg' },
-    color: '#38bdf8',
+    summary: {
+      zh: 'S 波突然消失、P 波骤降，是外核呈液态的最直接地震学证据。',
+      en: 'S-waves disappear and P-waves drop sharply—direct proof of a liquid outer core.',
+    },
     depth: { zh: '深约 2,900 km', en: '~2,900 km depth' },
     state: { zh: '地幔 / 外核分界面', en: 'Mantle / Outer Core boundary' },
   },
 ];
 
 const PROJECTION_GROUPS = [
-  { id: 'equal-area', label: { zh: '等面积（保大小）', en: 'Equal-Area (Preserves Area)' } },
-  { id: 'conformal', label: { zh: '等角（保角度）', en: 'Conformal (Preserves Angles)' } },
-  { id: 'equidistant', label: { zh: '等距（保航程）', en: 'Equidistant (Preserves Distance)' } },
+  { id: 'equal-area', label: { zh: '等面积', en: 'Area' } },
+  { id: 'conformal', label: { zh: '等角', en: 'Angle' } },
+  { id: 'equidistant', label: { zh: '等距', en: 'Dist.' } },
 ] as const;
 
 const PROJECTIONS = [
@@ -91,6 +109,8 @@ const PROJECTIONS = [
     id: 'equal-earth',
     groupId: 'equal-area' as const,
     name: { zh: 'Equal Earth 等面积', en: 'Equal Earth' },
+    shortName: { zh: 'Equal Earth', en: 'Equal Earth' },
+    bestFor: { zh: '适用：全球专题统计与面积对比', en: 'Best for: global thematic & area comparison' },
     keep: { zh: '全球面积比例一致', en: 'Global area proportions' },
     trade: { zh: '高纬边缘轻微斜拉', en: 'Mild oblique shear near poles' },
     create: () => geoEqualEarth().scale(130),
@@ -99,40 +119,50 @@ const PROJECTIONS = [
     id: 'conic-equal',
     groupId: 'equal-area' as const,
     name: { zh: 'Albers 等面积圆锥', en: 'Albers Equal-Area Conic' },
-    keep: { zh: '中纬度东西向区域面积准确', en: 'Mid-latitude east-west areas' },
-    trade: { zh: '远离标准纬线处形状变扁', en: 'Shape flattens away from standard parallels' },
+    shortName: { zh: 'Albers 圆锥', en: 'Albers' },
+    bestFor: { zh: '适用：中国 / 美国等中纬东西向区域统计', en: 'Best for: mid-latitude east–west regions' },
+    keep: { zh: '中纬度东西向面积准确', en: 'Mid-latitude east–west areas' },
+    trade: { zh: '远离标准纬线处形状变扁', en: 'Flattens off standard parallels' },
     create: () => geoConicEqualArea().parallels([20, 50]).rotate([-105, 0]).scale(100),
   },
   {
     id: 'azimuthal-equal',
     groupId: 'equal-area' as const,
     name: { zh: '兰伯特方位等面积', en: 'Lambert Azimuthal Equal-Area' },
-    keep: { zh: '中心向外面积与方位一致', en: 'Area and azimuth from center' },
-    trade: { zh: '半球外缘明显挤压', en: 'Strong compression near outer rim' },
+    shortName: { zh: '兰伯特方位', en: 'Lambert' },
+    bestFor: { zh: '适用：大洲或半球范围面积专题图', en: 'Best for: continental & hemispheric maps' },
+    keep: { zh: '中心向外面积与方位一致', en: 'Area & azimuth from center' },
+    trade: { zh: '半球外缘明显挤压', en: 'Compression near outer rim' },
     create: () => geoAzimuthalEqualArea().rotate([-10, -30]).clipAngle(175).scale(110),
   },
   {
     id: 'mercator',
     groupId: 'conformal' as const,
     name: { zh: '墨卡托投影（等角）', en: 'Mercator (Conformal)' },
+    shortName: { zh: '墨卡托', en: 'Mercator' },
+    bestFor: { zh: '适用：在线瓦片底图与城市驾车导航', en: 'Best for: web map tiles & city navigation' },
     keep: { zh: '局部角度与正北方向', en: 'Local angles & true north' },
-    trade: { zh: '高纬度面积按 1/cos²φ 急剧膨胀', en: 'Polar area inflates by 1/cos²φ' },
+    trade: { zh: '高纬面积按 1/cos²φ 膨胀', en: 'Polar area inflates by 1/cos²φ' },
     create: () => geoMercator().scale(100),
   },
   {
     id: 'stereographic',
     groupId: 'conformal' as const,
     name: { zh: '极地立体投影（等角）', en: 'Polar Stereographic (Conformal)' },
-    keep: { zh: '极区局部圆与形状', en: 'Local shapes around the pole' },
-    trade: { zh: '离极点越远放得越大', en: 'Scale grows rapidly away from the pole' },
+    shortName: { zh: '极地立体', en: 'Polar' },
+    bestFor: { zh: '适用：南北极科考与极区航线制图', en: 'Best for: Arctic & Antarctic mapping' },
+    keep: { zh: '极区局部圆与形状', en: 'Local shapes around pole' },
+    trade: { zh: '离极点越远放得越大', en: 'Scale grows away from pole' },
     create: () => geoStereographic().rotate([0, -90]).clipAngle(115).scale(135),
   },
   {
     id: 'azimuthal-equidistant',
     groupId: 'equidistant' as const,
     name: { zh: '方位等距（北京中心）', en: 'Azimuthal Equidistant (Beijing)' },
-    keep: { zh: '北京到任意点的真实距离与方位', en: 'True distance & bearing from Beijing' },
-    trade: { zh: '外圈大陆被拉宽', en: 'Outer continents stretch tangentially' },
+    shortName: { zh: '方位等距', en: 'Azimuthal' },
+    bestFor: { zh: '适用：航程圈、无线电与地震波测距', en: 'Best for: flight range & seismic rings' },
+    keep: { zh: '北京到任意点的真实距离', en: 'True distance from Beijing' },
+    trade: { zh: '外圈大陆被切向拉宽', en: 'Outer continents stretch' },
     create: () => geoAzimuthalEquidistant().rotate([-116.4, -39.9]).clipAngle(172).scale(78),
   },
 ] as const;
@@ -255,6 +285,13 @@ export function EarthWorkbench({
   const [layer, setLayer] = useState<EarthLayerId>('crust');
   const activeLayer = EARTH_LAYERS.find((x) => x.id === layer) ?? EARTH_LAYERS[0];
 
+  const onSvgKey = (target: EarthLayerId) => (e: KeyboardEvent<SVGGElement>) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      setLayer(target);
+    }
+  };
+
   // 02 Geoid state
   const [exaggeration, setExaggeration] = useState(75);
   const [showEllipsoid, setShowEllipsoid] = useState(true);
@@ -264,7 +301,7 @@ export function EarthWorkbench({
   const [lat, setLat] = useState(40);
   const lonKm = 111.32 * Math.cos((lat * Math.PI) / 180);
   const widthRatio = Math.cos((lat * Math.PI) / 180);
-  const cellWidthPx = Math.max(14, Math.round(108 * widthRatio));
+  const cellWidthPx = Math.max(16, Math.round(108 * widthRatio));
 
   // Global orthographic overview synced to `lat` along the 115°E meridian
   const {
@@ -323,8 +360,6 @@ export function EarthWorkbench({
       })),
     [locale],
   );
-  const answeredCount = Object.keys(answers).length;
-  const correctCount = quizItems.filter((q) => answers[q.id] === q.answer).length;
 
   const { world, error } = data;
 
@@ -332,178 +367,284 @@ export function EarthWorkbench({
     {
       id: 'layers',
       code: '01',
-      title: t('地球分层', 'Interior'),
-      render: () => (
-        <div className="earth-split">
-          <div className="earth-canvas-pane">
-            <EarthCutaway3D activeLayer={layer} />
-          </div>
-          <div className="earth-prose" aria-live="polite">
-            <p className="earth-question">
-              {t('地球内部是什么结构？', 'What is inside Earth?')}
-            </p>
-            <div className="earth-prose-head">
-              <h3>{bi(locale, activeLayer.name)}</h3>
-            </div>
-            <div className="earth-facts-inline">
-              <div>
-                <span>
-                  {activeLayer.kind === 'boundary'
-                    ? t('界面深度', 'Boundary depth')
-                    : t('深度 / 厚度', 'Depth / Thickness')}
-                </span>
-                <strong>{bi(locale, activeLayer.depth)}</strong>
-              </div>
-              <div>
-                <span>
-                  {activeLayer.kind === 'boundary' ? t('位置', 'Interface') : t('物态', 'State')}
-                </span>
-                <strong>{bi(locale, activeLayer.state)}</strong>
-              </div>
-            </div>
-            {/* Interactive radial depth cross-section (0 km surface -> 6,371 km center) */}
-            <svg
-              className="earth-depth-profile"
-              viewBox="0 0 360 94"
-              role="img"
-              aria-label={t('地球径向深度剖面：0 至 6371 千米，点击可切换圈层与分界面', 'Radial Earth depth profile from 0 to 6,371 km; click to switch layer or boundary')}
-            >
-              {/* Crust (visually expanded to 18px sliver for readability) */}
-              <rect
-                x="14" y="24" width="18" height="34" rx="3"
-                fill="#3b8c66"
-                className="earth-depth-hit"
-                opacity={layer === 'crust' ? 1 : 0.42}
-                stroke={layer === 'crust' ? 'var(--ink)' : 'none'}
-                strokeWidth="1.5"
-                onClick={() => setLayer('crust')}
-              />
-              {/* Mantle (33 -> 2,900 km) */}
-              <rect
-                x="34" y="24" width="138" height="34"
-                fill="#ea580c"
-                className="earth-depth-hit"
-                opacity={layer === 'mantle' ? 1 : 0.42}
-                stroke={layer === 'mantle' ? 'var(--ink)' : 'none'}
-                strokeWidth="1.5"
-                onClick={() => setLayer('mantle')}
-              />
-              {/* Outer Core (2,900 -> 5,150 km) */}
-              <rect
-                x="174" y="24" width="108" height="34"
-                fill="#f59e0b"
-                className="earth-depth-hit"
-                opacity={layer === 'outer-core' ? 1 : 0.42}
-                stroke={layer === 'outer-core' ? 'var(--ink)' : 'none'}
-                strokeWidth="1.5"
-                onClick={() => setLayer('outer-core')}
-              />
-              {/* Inner Core (5,150 -> 6,371 km) */}
-              <rect
-                x="284" y="24" width="62" height="34" rx="3"
-                fill="#fde047"
-                className="earth-depth-hit"
-                opacity={layer === 'inner-core' ? 1 : 0.48}
-                stroke={layer === 'inner-core' ? 'var(--ink)' : 'none'}
-                strokeWidth="1.5"
-                onClick={() => setLayer('inner-core')}
-              />
-
-              {/* Moho discontinuity marker (x=33) */}
-              <g className="earth-depth-hit" onClick={() => setLayer('moho')} opacity={layer === 'moho' ? 1 : 0.78}>
-                <line x1="33" y1="16" x2="33" y2="66" stroke="#2dd4bf" strokeWidth={layer === 'moho' ? 3 : 2} />
-                <text x="33" y="12" textAnchor="start" fontSize="10.5" fontWeight={layer === 'moho' ? 700 : 600} fill="#0f766e">
-                  {t('莫霍面', 'Moho')}
-                </text>
-              </g>
-
-              {/* Gutenberg discontinuity marker (x=173) */}
-              <g className="earth-depth-hit" onClick={() => setLayer('gutenberg')} opacity={layer === 'gutenberg' ? 1 : 0.78}>
-                <line x1="173" y1="16" x2="173" y2="66" stroke="#38bdf8" strokeWidth={layer === 'gutenberg' ? 3 : 2} />
-                <text x="173" y="12" textAnchor="middle" fontSize="10.5" fontWeight={layer === 'gutenberg' ? 700 : 600} fill="#0284c7">
-                  {t('古登堡面', 'Gutenberg')}
-                </text>
-              </g>
-
-              {/* Layer names inside bands */}
-              <text x="103" y="45" textAnchor="middle" fontSize="11.5" fontWeight="700" fill="#fff" pointerEvents="none">
-                {t('地幔', 'Mantle')}
-              </text>
-              <text x="228" y="45" textAnchor="middle" fontSize="11.5" fontWeight="700" fill="#111827" pointerEvents="none">
-                {t('外核', 'Outer Core')}
-              </text>
-              <text x="315" y="45" textAnchor="middle" fontSize="11.5" fontWeight="700" fill="#111827" pointerEvents="none">
-                {t('内核', 'Inner')}
-              </text>
-
-              {/* Depth scale ticks (km) */}
-              <text x="14" y="80" textAnchor="start" fontSize="10.5" fontFamily="var(--mono)" fill="var(--muted)">0</text>
-              <text x="35" y="80" textAnchor="start" fontSize="10.5" fontFamily="var(--mono)" fill="var(--muted)">33</text>
-              <text x="173" y="80" textAnchor="middle" fontSize="10.5" fontFamily="var(--mono)" fill="var(--muted)">2900</text>
-              <text x="283" y="80" textAnchor="middle" fontSize="10.5" fontFamily="var(--mono)" fill="var(--muted)">5150</text>
-              <text x="346" y="80" textAnchor="end" fontSize="10.5" fontFamily="var(--mono)" fill="var(--muted)">6371 km</text>
-            </svg>
-          </div>
+      title: t('地球分层', 'Layers'),
+      canvas: () => (
+        <div className="earth-canvas-pane">
+          <EarthCutaway3D activeLayer={layer} />
         </div>
       ),
-      controls: () => (
-        <div className="study-controls earth-layer-controls" role="group" aria-label={t('切换地球分层与分界面', 'Switch Earth layers and discontinuities')}>
-          {EARTH_LAYERS.filter((item) => item.kind === 'layer').map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className="button compact"
-              aria-pressed={layer === item.id}
-              onClick={() => setLayer(item.id)}
+      readout: () => (
+        <>
+          <p className="earth-question">
+            {t('地球内部是什么结构？', 'What is inside Earth?')}
+          </p>
+          <div className="earth-prose-head">
+            <h3>{bi(locale, activeLayer.name)}</h3>
+          </div>
+          <p className="earth-conclusion earth-conclusion--fixed">
+            {bi(locale, activeLayer.summary)}
+          </p>
+          <div className="earth-facts-inline earth-facts-inline--fixed">
+            <div>
+              <span>
+                {activeLayer.kind === 'boundary'
+                  ? t('界面深度', 'Boundary depth')
+                  : t('深度 / 厚度', 'Depth / Thickness')}
+              </span>
+              <strong>{bi(locale, activeLayer.depth)}</strong>
+            </div>
+            <div>
+              <span>
+                {activeLayer.kind === 'boundary' ? t('位置', 'Interface') : t('物态', 'State')}
+              </span>
+              <strong>{bi(locale, activeLayer.state)}</strong>
+            </div>
+          </div>
+          {/* Single primary layer/boundary selector: interactive radial depth cross-section */}
+          <svg
+            className="earth-depth-profile"
+            viewBox="0 0 380 112"
+            role="group"
+            aria-label={t('地球径向深度剖面（0 至 6371 千米），点击选择圈层或分界面', 'Radial Earth depth profile (0 to 6,371 km); select a layer or boundary')}
+          >
+            {/* Crust (magnified sliver with broken-axis zoom mark for readability) */}
+            <g
+              className="earth-depth-hit"
+              role="button"
+              tabIndex={0}
+              aria-pressed={layer === 'crust'}
+              aria-label={t('选择地表与地壳（厚约 5–70 km）', 'Select Surface & Crust (5–70 km)')}
+              onClick={() => setLayer('crust')}
+              onKeyDown={onSvgKey('crust')}
             >
-              <i className="earth-swatch" style={{ background: item.color }} aria-hidden="true" />
-              {bi(locale, item.name)}
-            </button>
-          ))}
-          <span className="earth-control-sep" aria-hidden="true" />
-          {EARTH_LAYERS.filter((item) => item.kind === 'boundary').map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className="button compact"
-              aria-pressed={layer === item.id}
-              onClick={() => setLayer(item.id)}
+              <rect
+                className="earth-depth-band"
+                x="12" y="30" width="44" height="42" rx="4"
+                fill={layer === 'crust' ? 'var(--earth-crust)' : 'var(--earth-crust-muted)'}
+                stroke={layer === 'crust' ? 'var(--ink)' : 'none'}
+                strokeWidth="2"
+              />
+              <text
+                x="34" y="56"
+                textAnchor="middle"
+                fontSize="13"
+                fontWeight="700"
+                fill="var(--earth-band-ink-light)"
+                pointerEvents="none"
+              >
+                {t('地壳', 'Crust')}
+              </text>
+            </g>
+
+            {/* Mantle (33 -> 2,900 km) */}
+            <g
+              className="earth-depth-hit"
+              role="button"
+              tabIndex={0}
+              aria-pressed={layer === 'mantle'}
+              aria-label={t('选择地幔（33–2,900 km）', 'Select Mantle (33–2,900 km)')}
+              onClick={() => setLayer('mantle')}
+              onKeyDown={onSvgKey('mantle')}
             >
-              <i className="earth-swatch-line" style={{ background: item.color }} aria-hidden="true" />
-              {bi(locale, item.name)}
-            </button>
-          ))}
-        </div>
+              <rect
+                className="earth-depth-band"
+                x="60" y="30" width="128" height="42"
+                fill={layer === 'mantle' ? 'var(--earth-mantle)' : 'var(--earth-mantle-muted)'}
+                stroke={layer === 'mantle' ? 'var(--ink)' : 'none'}
+                strokeWidth="2"
+              />
+              <text
+                x="124" y="56"
+                textAnchor="middle"
+                fontSize="13.5"
+                fontWeight="700"
+                fill="var(--earth-band-ink-light)"
+                pointerEvents="none"
+              >
+                {t('地幔', 'Mantle')}
+              </text>
+            </g>
+
+            {/* Outer Core (2,900 -> 5,150 km) */}
+            <g
+              className="earth-depth-hit"
+              role="button"
+              tabIndex={0}
+              aria-pressed={layer === 'outer-core'}
+              aria-label={t('选择外核（2,900–5,150 km）', 'Select Outer Core (2,900–5,150 km)')}
+              onClick={() => setLayer('outer-core')}
+              onKeyDown={onSvgKey('outer-core')}
+            >
+              <rect
+                className="earth-depth-band"
+                x="192" y="30" width="94" height="42"
+                fill={layer === 'outer-core' ? 'var(--earth-outer-core)' : 'var(--earth-outer-core-muted)'}
+                stroke={layer === 'outer-core' ? 'var(--ink)' : 'none'}
+                strokeWidth="2"
+              />
+              <text
+                x="239" y="56"
+                textAnchor="middle"
+                fontSize="13"
+                fontWeight="700"
+                fill={layer === 'outer-core' ? 'var(--earth-band-ink-dark)' : 'var(--earth-band-ink-light)'}
+                pointerEvents="none"
+              >
+                {t('外核', 'Outer Core')}
+              </text>
+            </g>
+
+            {/* Inner Core (5,150 -> 6,371 km) */}
+            <g
+              className="earth-depth-hit"
+              role="button"
+              tabIndex={0}
+              aria-pressed={layer === 'inner-core'}
+              aria-label={t('选择内核（5,150–6,371 km）', 'Select Inner Core (5,150–6,371 km)')}
+              onClick={() => setLayer('inner-core')}
+              onKeyDown={onSvgKey('inner-core')}
+            >
+              <rect
+                className="earth-depth-band"
+                x="288" y="30" width="80" height="42" rx="4"
+                fill={layer === 'inner-core' ? 'var(--earth-inner-core)' : 'var(--earth-inner-core-muted)'}
+                stroke={layer === 'inner-core' ? 'var(--ink)' : 'none'}
+                strokeWidth="2"
+              />
+              <text
+                x="328" y="56"
+                textAnchor="middle"
+                fontSize="13"
+                fontWeight="700"
+                fill={layer === 'inner-core' ? 'var(--earth-band-ink-dark)' : 'var(--earth-band-ink-light)'}
+                pointerEvents="none"
+              >
+                {t('内核', 'Inner Core')}
+              </text>
+            </g>
+
+            {/* Moho discontinuity marker (x=58, >=24px transparent hit target) */}
+            <g
+              className="earth-depth-hit"
+              role="button"
+              tabIndex={0}
+              aria-pressed={layer === 'moho'}
+              aria-label={t('选择莫霍面（深约 33 km）', 'Select Moho discontinuity (~33 km)')}
+              onClick={() => setLayer('moho')}
+              onKeyDown={onSvgKey('moho')}
+            >
+              <rect x="46" y="2" width="24" height="82" fill="transparent" pointerEvents="all" />
+              <line
+                x1="58" y1="22" x2="58" y2="80"
+                stroke="var(--earth-moho)"
+                strokeWidth={layer === 'moho' ? 3.5 : 2.2}
+              />
+              <text
+                x="58" y="16"
+                textAnchor="middle"
+                fontSize="13"
+                fontWeight={layer === 'moho' ? 700 : 600}
+                fill="var(--earth-moho)"
+              >
+                {t('莫霍面', 'Moho')}
+              </text>
+            </g>
+
+            {/* Gutenberg discontinuity marker (x=190, >=24px transparent hit target) */}
+            <g
+              className="earth-depth-hit"
+              role="button"
+              tabIndex={0}
+              aria-pressed={layer === 'gutenberg'}
+              aria-label={t('选择古登堡面（深约 2,900 km）', 'Select Gutenberg discontinuity (~2,900 km)')}
+              onClick={() => setLayer('gutenberg')}
+              onKeyDown={onSvgKey('gutenberg')}
+            >
+              <rect x="178" y="2" width="24" height="82" fill="transparent" pointerEvents="all" />
+              <line
+                x1="190" y1="22" x2="190" y2="80"
+                stroke="var(--earth-gutenberg)"
+                strokeWidth={layer === 'gutenberg' ? 3.5 : 2.2}
+              />
+              <text
+                x="190" y="16"
+                textAnchor="middle"
+                fontSize="13"
+                fontWeight={layer === 'gutenberg' ? 700 : 600}
+                fill="var(--earth-gutenberg)"
+              >
+                {t('古登堡面', 'Gutenberg')}
+              </text>
+            </g>
+
+            {/* Broken-axis zoom indicator between 0 and 33 km (crust magnified) */}
+            <g stroke="var(--muted)" strokeWidth="1.4" aria-hidden="true">
+              <line x1="31" y1="98" x2="36" y2="87" />
+              <line x1="36" y1="98" x2="41" y2="87" />
+            </g>
+
+            {/* Depth scale ticks (km, >=13px) */}
+            <text x="12" y="98" textAnchor="start" fontSize="13" fontFamily="var(--mono)" fill="var(--muted)">0</text>
+            <text x="58" y="98" textAnchor="middle" fontSize="13" fontFamily="var(--mono)" fill="var(--earth-moho)">33</text>
+            <text x="190" y="98" textAnchor="middle" fontSize="13" fontFamily="var(--mono)" fill="var(--earth-gutenberg)">2900</text>
+            <text x="282" y="98" textAnchor="middle" fontSize="13" fontFamily="var(--mono)" fill="var(--muted)">5150</text>
+            <text x="368" y="98" textAnchor="end" fontSize="13" fontFamily="var(--mono)" fill="var(--muted)">6371 km</text>
+          </svg>
+        </>
       ),
     },
     {
       id: 'geoid',
       code: '02',
       title: t('重力土豆', 'Geoid'),
-      render: () => (
-        <div className="earth-split">
-          <div className="earth-canvas-pane">
-            <GeoidPotato3D exaggeration={exaggeration} showEllipsoid={showEllipsoid} />
+      canvas: () => (
+        <div className="earth-canvas-pane">
+          <GeoidPotato3D exaggeration={exaggeration} showEllipsoid={showEllipsoid} />
+        </div>
+      ),
+      readout: () => (
+        <>
+          <p className="earth-question">
+            {t('真实地球是什么形状？海拔与 GPS 坐标各自从哪起算？', 'What shape is Earth, and where do elevation and GPS coordinates start?')}
+          </p>
+          <div className="earth-prose-head">
+            <h3>{geoidNoteIdx === 0 ? t('大地水准面', 'Geoid') : t('参考椭球体', 'Reference Ellipsoid')}</h3>
           </div>
-          <div className="earth-prose" aria-live="polite">
-            <p className="earth-question">
-              {t('真实地球是什么形状？海拔与 GPS 坐标各自从哪起算？', 'What shape is Earth, and where do elevation and GPS coordinates start?')}
-            </p>
-            <div className="earth-prose-head">
-              <h3>{geoidNoteIdx === 0 ? t('大地水准面', 'Geoid') : t('参考椭球体', 'Reference Ellipsoid')}</h3>
-            </div>
-            <p>
-              {geoidNoteIdx === 0
-                ? t(
-                    '重力不均使静止海面起伏约 ±100 m，日常海拔从此面起算。',
-                    'Uneven gravity warps the equipotential sea surface by ~±100 m; elevation starts here.',
-                  )
-                : t(
-                    '测绘在其外拟合光滑旋转椭球（绿色线框），供经纬度与 GPS 坐标计算。',
-                    'Geodesy fits a smooth oblate spheroid (green wireframe) over it for geographic coordinates.',
-                  )}
-            </p>
-            <div className="earth-stage-step-row">
+          <p className="earth-conclusion earth-conclusion--fixed">
+            {geoidNoteIdx === 0
+              ? t(
+                  '重力不均使静止海面起伏约 ±100 m，日常海拔从此面起算。',
+                  'Uneven gravity warps the equipotential sea surface by ~±100 m; elevation starts here.',
+                )
+              : t(
+                  '测绘在其外拟合光滑旋转椭球（绿色线框），供经纬度与 GPS 坐标计算。',
+                  'Geodesy fits a smooth oblate spheroid (green wireframe) over it for geographic coordinates.',
+                )}
+          </p>
+          <div className="earth-facts-inline earth-facts-inline--fixed">
+            {geoidNoteIdx === 0 ? (
+              <>
+                <div><span>{t('重力起伏幅度', 'Undulation range')}</span><strong>±100 m</strong></div>
+                <div><span>{t('起算口径', 'Datum role')}</span><strong>{t('海拔 0 m 基准', '0 m elevation datum')}</strong></div>
+              </>
+            ) : (
+              <>
+                <div><span>{t('GPS 全球基准', 'Global GPS datum')}</span><strong>WGS84 (EPSG:4326)</strong></div>
+                <div><span>{t('中国国家标准', 'China national datum')}</span><strong>CGCS2000 (EPSG:4490)</strong></div>
+              </>
+            )}
+          </div>
+          <div className="earth-side-controls">
+            <TactileSlider
+              label={t('夸大重力起伏', 'Exaggeration')}
+              min={0}
+              max={100}
+              step={1}
+              value={exaggeration}
+              valueText={exaggeration === 0 ? t('光滑椭球', 'Smooth') : `${Math.round(exaggeration * 100)}×`}
+              onChange={setExaggeration}
+            />
+            <div className="earth-side-buttons" role="group" aria-label={t('大地水准面与椭球体切换', 'Geoid and ellipsoid controls')}>
               <button
                 type="button"
                 className="button compact"
@@ -523,288 +664,288 @@ export function EarthWorkbench({
               >
                 {t('② 参考椭球体', '2. Ellipsoid')}
               </button>
+              <span className="earth-control-sep" aria-hidden="true" />
+              <button
+                type="button"
+                className="button compact"
+                aria-pressed={showEllipsoid}
+                onClick={() => setShowEllipsoid((v) => !v)}
+              >
+                {showEllipsoid ? t('✓ 椭球线框', '✓ Wireframe') : t('椭球线框', 'Wireframe')}
+              </button>
             </div>
-            {geoidNoteIdx === 1 && (
-              <div className="earth-facts-inline">
-                <div><span>{t('GPS 全球基准', 'Global GPS datum')}</span><strong>WGS84 (EPSG:4326)</strong></div>
-                <div><span>{t('中国国家标准', 'China national datum')}</span><strong>CGCS2000 (EPSG:4490)</strong></div>
-              </div>
-            )}
           </div>
-        </div>
-      ),
-      controls: () => (
-        <>
-          <TactileSlider
-            label={t('夸大重力起伏', 'Exaggeration')}
-            min={0}
-            max={100}
-            step={1}
-            value={exaggeration}
-            valueText={exaggeration === 0 ? t('光滑椭球', 'Smooth') : `${Math.round(exaggeration * 100)}×`}
-            onChange={setExaggeration}
-          />
-          <label className="earth-inline-check">
-            <input type="checkbox" checked={showEllipsoid} onChange={(e) => setShowEllipsoid(e.target.checked)} />
-            {t('参考椭球体线框', 'Ellipsoid wireframe')}
-          </label>
         </>
       ),
     },
     {
       id: 'grid',
       code: '03',
-      title: t('1° 经纬网', '1° Graticule'),
-      render: () => {
+      title: t('1° 经纬网', 'Graticule'),
+      splitVariant: 'grid',
+      canvas: () => {
         const cellH = 112;
         const cellTop = 54;
-        const cellX = 336 - cellWidthPx / 2;
+        const cellX = 328 - cellWidthPx / 2;
         return (
-          <div className="earth-split earth-split--grid">
-            <div className="earth-canvas-pane">
-              <svg
-                className="earth-grid-svg"
-                viewBox="0 0 460 220"
-                role="img"
-                aria-label={t(
-                  `全球经纬网总览与北纬 ${lat} 度 1 度经纬网格对比`,
-                  `Global graticule overview and 1-degree cell width comparison at ${lat} degrees north`,
-                )}
-              >
-                {/* Left: Global Orthographic Overview */}
-                <g className="earth-mini-globe">
-                  <path d={globeSpherePath} className="earth-mini-ocean" />
-                  {globeLandPath && <path d={globeLandPath} className="earth-mini-land" />}
-                  <path d={globeGraticulePath} className="earth-mini-graticule" />
-                  <path d={globeEquatorPath} className="earth-mini-equator" />
-                  {lat > 0 && <path d={globeEqCellPath} className="earth-mini-eq-cell" />}
-                  <path d={globeParallelPath} className="earth-mini-parallel" />
-                  <path d={globeActiveCellPath} className="earth-mini-active-cell" />
-                  <path d={globeSpherePath} className="earth-mini-rim" />
+          <div className="earth-canvas-pane">
+            <svg
+              className="earth-grid-svg"
+              viewBox="0 0 476 220"
+              role="img"
+              aria-label={t(
+                `全球经纬网总览与北纬 ${lat} 度 1 度经纬网格对比`,
+                `Global graticule overview and 1-degree cell width comparison at ${lat} degrees north`,
+              )}
+            >
+              {/* Left: Global Orthographic Overview */}
+              <g className="earth-mini-globe">
+                <path d={globeSpherePath} className="earth-mini-ocean" />
+                {globeLandPath && <path d={globeLandPath} className="earth-mini-land" />}
+                <path d={globeGraticulePath} className="earth-mini-graticule" />
+                <path d={globeEquatorPath} className="earth-mini-equator" />
+                {lat > 0 && <path d={globeEqCellPath} className="earth-mini-eq-cell" />}
+                <path d={globeParallelPath} className="earth-mini-parallel" />
+                <path d={globeActiveCellPath} className="earth-mini-active-cell" />
+                <path d={globeSpherePath} className="earth-mini-rim" />
+              </g>
+
+              {/* Magnifier callout rays connecting globe cell to 1°×1° enlargement */}
+              {globeAnchor && (
+                <g className="earth-grid-rays" aria-hidden="true">
+                  <line x1={globeAnchor.x} y1={globeAnchor.y} x2={cellX} y2={cellTop} />
+                  <line x1={globeAnchor.x} y1={globeAnchor.y} x2={cellX} y2={cellTop + cellH} />
+                  <circle cx={globeAnchor.x} cy={globeAnchor.y} r="3" />
                 </g>
+              )}
 
-                {/* Magnifier callout rays connecting globe cell to 1°×1° enlargement */}
-                {globeAnchor && (
-                  <g className="earth-grid-rays" aria-hidden="true">
-                    <line x1={globeAnchor.x} y1={globeAnchor.y} x2={cellX} y2={cellTop} />
-                    <line x1={globeAnchor.x} y1={globeAnchor.y} x2={cellX} y2={cellTop + cellH} />
-                    <circle cx={globeAnchor.x} cy={globeAnchor.y} r="3" />
-                  </g>
-                )}
-
-                {/* Right: Enlarged 1° × 1° Metric Comparison */}
-                <rect
-                  x="282"
-                  y={cellTop}
-                  width="108"
-                  height={cellH}
-                  fill="none"
-                  stroke="var(--line-strong)"
-                  strokeWidth="1.3"
-                  strokeDasharray="4 4"
-                />
-                <rect
-                  x={cellX}
-                  y={cellTop}
-                  width={cellWidthPx}
-                  height={cellH}
-                  fill="rgba(15, 118, 110, 0.22)"
-                  stroke="var(--accent)"
-                  strokeWidth="2.2"
-                />
-                <text
-                  x="336"
-                  y={cellWidthPx >= 56 ? cellTop + cellH / 2 + 5 : cellTop - 10}
-                  textAnchor="middle"
-                  fontSize="13.5"
-                  fontWeight="700"
-                  fill="var(--ink)"
-                >
-                  {lonKm.toFixed(1)} km
-                </text>
-                <text x="398" y={cellTop + cellH / 2 + 4} textAnchor="start" fontSize="12" fill="var(--muted)">
-                  ↕ 111.1 km
-                </text>
-              </svg>
-            </div>
-            <div className="earth-prose">
-              <p className="earth-question">
-                {t('为什么经纬度（°）不能直接量米制距离？', 'Why can’t geographic degrees (°) measure metric distance?')}
-              </p>
-              <div className="earth-prose-head">
-                <h3>{t('同样是 1°，南北等长、东西变窄', 'Same 1°, constant height, shrinking width')}</h3>
-                <span className="earth-prose-tag">111.32 × cos(φ)</span>
-              </div>
-              <div className="earth-facts-inline">
-                <div><span>{t('纬度 1°', '1° lat')}</span><strong>111.1 km</strong></div>
-                <div><span>{t(`经度 1°（${lat}°N）`, `1° lon (${lat}°N)`)}</span><strong>{lonKm.toFixed(1)} km</strong></div>
-                <div><span>{t('相对赤道', 'vs. equator')}</span><strong>{Math.round(widthRatio * 100)}%</strong></div>
-              </div>
-            </div>
+              {/* Right: Enlarged 1° × 1° Metric Comparison */}
+              <rect
+                className="earth-grid-ref-box"
+                x="274"
+                y={cellTop}
+                width="108"
+                height={cellH}
+              />
+              <rect
+                className="earth-grid-active-box"
+                x={cellX}
+                y={cellTop}
+                width={cellWidthPx}
+                height={cellH}
+              />
+              <text
+                x="328"
+                y={cellWidthPx >= 64 ? cellTop + cellH / 2 + 5 : cellTop - 10}
+                textAnchor="middle"
+                fontSize="13.5"
+                fontWeight="700"
+                fill="var(--ink)"
+              >
+                {lonKm.toFixed(1)} km
+              </text>
+              <text x="390" y={cellTop + cellH / 2 + 5} textAnchor="start" fontSize="13.5" fill="var(--muted)">
+                ↕ 111.1 km
+              </text>
+            </svg>
           </div>
         );
       },
-      controls: () => (
-        <TactileSlider
-          label={t('拖动所在纬度', 'Latitude')}
-          min={0}
-          max={80}
-          step={1}
-          value={lat}
-          valueText={t(`${lat}°N · ${lonKm.toFixed(1)} km`, `${lat}°N · ${lonKm.toFixed(1)} km`)}
-          onChange={setLat}
-        />
+      readout: () => (
+        <>
+          <p className="earth-question">
+            {t('为什么经纬度（°）不能直接量米制距离？', 'Why can’t geographic degrees (°) measure metric distance?')}
+          </p>
+          <div className="earth-prose-head">
+            <h3>{t('南北等长、东西随纬度收窄', 'Constant height, shrinking width')}</h3>
+            <span className="earth-prose-tag">111.32 × cos(φ)</span>
+          </div>
+          <p className="earth-conclusion">
+            {t('量算距离或面积前，必须先投影到米制平面坐标系。', 'Always reproject to a metric planar CRS before measuring distance or area.')}
+          </p>
+          <div className="earth-facts-inline">
+            <div><span>{t('纬度 1°', '1° lat')}</span><strong>111.1 km</strong></div>
+            <div><span>{t(`经度 1°（${lat}°N）`, `1° lon (${lat}°N)`)}</span><strong>{lonKm.toFixed(1)} km</strong></div>
+            <div><span>{t('相对赤道', 'vs. equator')}</span><strong>{Math.round(widthRatio * 100)}%</strong></div>
+          </div>
+          <div className="earth-side-controls">
+            <TactileSlider
+              label={t('所在纬度', 'Latitude')}
+              min={0}
+              max={80}
+              step={1}
+              value={lat}
+              valueText={`${lat}°N · ${lonKm.toFixed(1)} km`}
+              onChange={setLat}
+            />
+          </div>
+        </>
       ),
     },
     {
       id: 'morph',
       code: '04',
       title: t('投影变形', 'Distortion'),
-      render: () => (
-        <div className="earth-map-chapter">
-          <div className="earth-map-bar">
-            <p className="earth-question">
-              {t('球面展平为什么必然变形？', 'Why does flattening a sphere distort area?')}
-            </p>
-            <strong className="earth-map-metric">
-              {t(
-                `非洲 : 格陵兰 ${morph >= 0.99 ? '= 14 : 1（真实面积比）' : `≈ ${visualRatio} : 1（图上视觉比）`}`,
-                `Africa : Greenland ${morph >= 0.99 ? '= 14 : 1 (true area)' : `≈ ${visualRatio} : 1 (visual)`}`,
-              )}
-            </strong>
-          </div>
-          <div className="earth-map-stage">
-            {error ? (
-              <p role="alert">{t('世界边界加载失败，请刷新重试。', 'Failed to load world boundaries. Please refresh.')}</p>
-            ) : !world ? (
-              <p role="status">{t('正在加载世界边界…', 'Loading world boundaries…')}</p>
-            ) : (
-              <WorldMap
-                world={world}
-                projection={morphProj}
-                centerY={morphCenterY}
-                highlight
-                overlayGreenland={overlay && morph > 0.75}
-                label={t('墨卡托与 Equal Earth 等面积投影对比', 'Mercator vs. Equal Earth projection comparison')}
-              />
-            )}
-          </div>
+      splitVariant: 'map',
+      canvas: () => (
+        <div className="earth-map-pane">
+          {error ? (
+            <p role="alert">{t('世界边界加载失败，请刷新重试。', 'Failed to load world boundaries. Please refresh.')}</p>
+          ) : !world ? (
+            <p role="status">{t('正在加载世界边界…', 'Loading world boundaries…')}</p>
+          ) : (
+            <WorldMap
+              world={world}
+              projection={morphProj}
+              centerY={morphCenterY}
+              highlight
+              overlayGreenland={overlay && morph > 0.75}
+              label={t('墨卡托与 Equal Earth 等面积投影对比', 'Mercator vs. Equal Earth projection comparison')}
+            />
+          )}
         </div>
       ),
-      controls: () => (
+      readout: () => (
         <>
-          <div className="study-controls">
-            <button
-              type="button"
-              className="button compact"
-              aria-pressed={morph < 0.5}
-              onClick={() => { setMorph(0); setOverlay(false); }}
-            >
-              {t('墨卡托', 'Mercator')}
-            </button>
-            <button
-              type="button"
-              className="button compact"
-              aria-pressed={morph >= 0.5 && !overlay}
-              onClick={() => { setMorph(1); setOverlay(false); }}
-            >
-              {t('Equal Earth 等面积', 'Equal Earth')}
-            </button>
-            <button
-              type="button"
-              className="button compact"
-              aria-pressed={overlay && morph > 0.75}
-              onClick={() => { setMorph(1); setOverlay((v) => !v); }}
-            >
-              {t('格陵兰叠放到非洲', 'Overlay Greenland')}
-            </button>
+          <p className="earth-question">
+            {t('球面展平为什么必然变形？', 'Why does flattening a sphere distort area?')}
+          </p>
+          <div className="earth-prose-head">
+            <h3>{t('球面曲率决定展平必有变形', 'Curvature makes distortion inevitable')}</h3>
           </div>
-          <TactileSlider
-            label={t('形变', 'Morph')}
-            min={0}
-            max={100}
-            step={1}
-            value={Math.round(morph * 100)}
-            valueText={`${Math.round(morph * 100)}%`}
-            onChange={(pct) => {
-              const v = pct / 100;
-              setMorph(v);
-              if (v <= 0.75) setOverlay(false);
-            }}
-          />
+          <p className="earth-conclusion">
+            {t('墨卡托为保直角把高纬拉伸，非洲真实面积其实是格陵兰的 14 倍。', 'Mercator stretches high latitudes to keep angles—Africa is actually 14× larger than Greenland.')}
+          </p>
+          <div className="earth-facts-inline">
+            <div>
+              <span>{t('非洲 : 格陵兰', 'Africa : Greenland')}</span>
+              <strong>{morph >= 0.99 ? '14 : 1' : `≈ ${visualRatio} : 1`}</strong>
+            </div>
+            <div>
+              <span>{t('当前口径', 'Mode')}</span>
+              <strong>{morph >= 0.99 ? t('真实面积比', 'True area') : t('图上视觉比', 'Visual ratio')}</strong>
+            </div>
+          </div>
+          <div className="earth-side-controls">
+            <TactileSlider
+              label={t('形变', 'Morph')}
+              min={0}
+              max={100}
+              step={1}
+              value={Math.round(morph * 100)}
+              valueText={`${Math.round(morph * 100)}%`}
+              onChange={(pct) => {
+                const v = pct / 100;
+                setMorph(v);
+                if (v <= 0.75) setOverlay(false);
+              }}
+            />
+            <div className="earth-side-buttons">
+              <button
+                type="button"
+                className="button compact"
+                aria-pressed={morph < 0.5}
+                onClick={() => { setMorph(0); setOverlay(false); }}
+              >
+                {t('墨卡托', 'Mercator')}
+              </button>
+              <button
+                type="button"
+                className="button compact"
+                aria-pressed={morph >= 0.5 && !overlay}
+                onClick={() => { setMorph(1); setOverlay(false); }}
+              >
+                {t('Equal Earth', 'Equal Earth')}
+              </button>
+              <button
+                type="button"
+                className="button compact"
+                aria-pressed={overlay && morph > 0.75}
+                onClick={() => { setMorph(1); setOverlay((v) => !v); }}
+              >
+                {t('格陵兰叠放到非洲', 'Overlay Greenland')}
+              </button>
+            </div>
+          </div>
         </>
       ),
     },
     {
       id: 'gallery',
       code: '05',
-      title: t('投影对比', 'Gallery'),
-      render: () => (
-        <div className="earth-map-chapter">
-          <div className="earth-map-bar">
-            <p className="earth-question">
-              {t('面积、角度、距离无法兼得，怎么选？', 'Area, angles, and distance cannot all be kept—which fits?')}
-            </p>
-            {showFlightRoute ? (
-              <div className="earth-route-inline">
-                <span><i className="earth-route-line gc" />{t('大圆航线 ≈ 10,980 km', 'Great circle ≈ 10,980 km')}</span>
-                <span><i className="earth-route-line rhumb" />{t('墨卡托直线 ≈ 14,400 km', 'Mercator line ≈ 14,400 km')}</span>
-              </div>
-            ) : (
-              <span className="earth-map-sub">
-                {t(
-                  `保：${selectedProj.keep.zh} · 失：${selectedProj.trade.zh}`,
-                  `Preserves: ${selectedProj.keep.en} · Trade-off: ${selectedProj.trade.en}`,
-                )}
-              </span>
-            )}
-          </div>
-          <div className="earth-map-stage" key={chosenProjId}>
-            {world && (
-              <WorldMap
-                world={world}
-                highlight
-                showTissot={showTissot}
-                showFlightRoute={showFlightRoute}
-                projection={selectedProj.create()}
-                label={t(`${selectedProj.name.zh}示意地图`, `${selectedProj.name.en} projection map`)}
-              />
-            )}
-          </div>
+      title: t('投影对比', 'Projections'),
+      splitVariant: 'map',
+      canvas: () => (
+        <div className="earth-map-pane" key={chosenProjId}>
+          {world && (
+            <WorldMap
+              world={world}
+              highlight
+              showTissot={showTissot}
+              showFlightRoute={showFlightRoute}
+              projection={selectedProj.create()}
+              label={t(`${selectedProj.name.zh}示意地图`, `${selectedProj.name.en} projection map`)}
+            />
+          )}
         </div>
       ),
-      controls: () => (
+      readout: () => (
         <>
-          <select
-            className="earth-select"
-            aria-label={t('选择地图投影', 'Select map projection')}
-            value={chosenProjId}
-            onChange={(e) => setChosenProjId(e.target.value)}
-          >
-            {PROJECTION_GROUPS.map((group) => (
-              <optgroup key={group.id} label={bi(locale, group.label)}>
-                {PROJECTIONS.filter((p) => p.groupId === group.id).map((p) => (
-                  <option key={p.id} value={p.id}>{bi(locale, p.name)}</option>
-                ))}
-              </optgroup>
-            ))}
-          </select>
-          <button
-            type="button"
-            className="button compact"
-            aria-pressed={showTissot}
-            onClick={() => setShowTissot((v) => !v)}
-          >
-            {showTissot ? t('✓ Tissot 变形圆', '✓ Tissot indicatrix') : t('叠加 Tissot 圆', 'Tissot circles')}
-          </button>
-          <button
-            type="button"
-            className="button compact"
-            aria-pressed={showFlightRoute}
-            onClick={() => setShowFlightRoute((v) => !v)}
-          >
-            {showFlightRoute ? t('✓ 北京↔纽约航线', '✓ Beijing–NYC route') : t('叠加北京↔纽约航线', 'Beijing–NYC route')}
-          </button>
+          <p className="earth-question">
+            {t('面积、角度、距离无法兼得，怎么选？', 'Area, angles, and distance cannot all be kept—which fits?')}
+          </p>
+          <div className="earth-prose-head">
+            <h3>{bi(locale, selectedProj.name)}</h3>
+          </div>
+          <p className="earth-conclusion">{bi(locale, selectedProj.bestFor)}</p>
+          <div className="earth-facts-inline">
+            <div><span>{t('保真', 'Preserves')}</span><strong>{bi(locale, selectedProj.keep)}</strong></div>
+            <div><span>{t('代价', 'Trade-off')}</span><strong>{bi(locale, selectedProj.trade)}</strong></div>
+          </div>
+          <div className="earth-side-controls">
+            <div className="earth-proj-groups" role="group" aria-label={t('选择地图投影', 'Select map projection')}>
+              {PROJECTION_GROUPS.map((group) => (
+                <div key={group.id} className="earth-proj-group">
+                  <span className="earth-proj-group-label">{bi(locale, group.label)}</span>
+                  <div className="earth-proj-chips">
+                    {PROJECTIONS.filter((p) => p.groupId === group.id).map((p) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        className="button compact earth-proj-chip"
+                        aria-pressed={chosenProjId === p.id}
+                        onClick={() => setChosenProjId(p.id)}
+                      >
+                        {bi(locale, p.shortName)}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="earth-side-buttons">
+              <button
+                type="button"
+                className="button compact"
+                aria-pressed={showTissot}
+                onClick={() => setShowTissot((v) => !v)}
+              >
+                {showTissot ? t('✓ Tissot 变形圆', '✓ Tissot circles') : t('叠加 Tissot 圆', 'Tissot circles')}
+              </button>
+              <button
+                type="button"
+                className="button compact"
+                aria-pressed={showFlightRoute}
+                onClick={() => setShowFlightRoute((v) => !v)}
+              >
+                {showFlightRoute ? t('✓ 北京↔纽约航线', '✓ Beijing–NYC route') : t('叠加北京↔纽约航线', 'Beijing–NYC route')}
+              </button>
+            </div>
+            <div className={`earth-route-inline${showFlightRoute ? '' : ' is-hidden'}`} aria-hidden={!showFlightRoute}>
+              <span><i className="earth-route-line gc" />{t('大圆 ≈ 10,980 km', 'Great circle ≈ 10,980 km')}</span>
+              <span><i className="earth-route-line rhumb" />{t('墨卡托 ≈ 14,400 km', 'Mercator ≈ 14,400 km')}</span>
+            </div>
+          </div>
         </>
       ),
     },
@@ -821,13 +962,6 @@ export function EarthWorkbench({
           practiceHref={practice}
           practiceLabel={t('进入 RustGIS 投影实操 →', 'Open RustGIS Projection Lab →')}
         />
-      ),
-      controls: () => (
-        <span className="stage-hint" aria-live="polite">
-          {answeredCount === quizItems.length
-            ? t(`已完成全部 ${quizItems.length} 题，答对 ${correctCount} 题`, `Completed ${quizItems.length} questions · ${correctCount} correct`)
-            : t(`已作答 ${answeredCount} / ${quizItems.length} 题`, `Answered ${answeredCount} / ${quizItems.length}`)}
-        </span>
       ),
     },
   ];
