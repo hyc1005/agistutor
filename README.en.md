@@ -35,11 +35,11 @@
   <tr>
     <td width="50%" align="center">
       <img src="docs/screenshots/curriculum-graph.png" alt="14-course prerequisite graph" />
-      <br /><sub><b>14-Course Prerequisite Graph & Tracks</b></sub>
+      <br /><sub><b>14-Course Roadmap (4 Stages + 4 GIS Capability Domains)</b></sub>
     </td>
     <td width="50%" align="center">
-      <img src="docs/screenshots/curriculum-detail.png" alt="Interactive concept lesson and lab stage" />
-      <br /><sub><b>Bidirectional Step Sync & Interactive Stage</b></sub>
+      <img src="docs/screenshots/curriculum-detail.png" alt="Earth Science 3D cutaway three-zone workbench" />
+      <br /><sub><b>Three-Zone Fixed-Height Workbench · 3D Cutaway Earth & Depth Profile</b></sub>
     </td>
   </tr>
 </table>
@@ -48,22 +48,26 @@
 
 ## Key Features
 
-- **14-Course Structured Route**: Organized across **Foundations (3) → Core (5) → Extension (4) → Practice (2)** with zero intra-column backtracking, graph/list views, bidirectional hover highlights (upstream prerequisites + downstream unlocks), and 3 goal-based tracks.
-- **Interactive Concept Stages**: Built on a shared `<StageShell>` foundation with route-level lazy loading, combining a `cobe` 2.1 unrolling 3D/2D globe (scroll-linked flatten, click-outside toggle, and offscreen idle pause), `d3-geo` map projections, `MapLibre GL` vector scenes, and `Three.js` terrain/hydrology simulations.
-- **Embedded RustGIS WASM Workbench**: Zero-install spatial analysis in a same-origin `iframe` (`postMessage` bridge) supporting buffers, clipping, Landsat band combinations, and identity-checked SQL attribute queries.
+- **14-Course Structured Route**: Organized across **Foundations (3) → Core (5) → Extension (4) → Practice (2)** with zero intra-column backtracking, graph/list toggle, bidirectional hover highlights (upstream prerequisites + downstream unlocks), and filtering across 4 orthogonal GIS capability domains (Geodesy & Datums / Remote Sensing & Cartography / Spatial Data & Analysis / Algorithms & Engineering).
+- **Learning Archive & 24-Plate EPSG Export Studio**: Features a 16-seal cartographic achievement vault (including 4 encrypted hidden easter eggs and custom-course guest seals), tiered stamp-unlock animations, custom 8-seal curation, and high-resolution bilingual PNG poster export across 24 curated EPSG plates (Archival Light / Obsidian Dark × Desktop 16:9 / Mobile 9:16).
+- **Interactive Concept Workbenches**: Built on a unified `<CourseChapterDeck>` three-zone contract (left visual canvas / top-anchored right readout & controls / pager-only footer), `<TactileSlider>` vernier scrub bars, `<ExercismQuiz>` focused single-question self-checks, and route-level lazy loading — powered by `cobe` 2.1 unrolling 3D/2D globe, `Three.js` 3D Earth cutaway & geoid potato, `d3-geo` global graticule & projection morphing, and `MapLibre GL` vector/terrain stages.
+- **Embedded RustGIS WASM Workbench**: Zero-install spatial analysis in a same-origin `iframe` (`postMessage` bridge) supporting buffers, clipping, Landsat band combinations, projection switching, and identity-checked SQL attribute queries.
 - **4-Step Course Authoring Editor**: Instructors can upload WGS84 GeoJSON, author explanation scenes and query-checked practice stages, and export/import portable `.json` course packages.
 - **Pure Static & Dual Theme**: Courses, project snapshots, and progress persist in browser `localStorage`; Light Studio and Precision Obsidian Dark themes sync seamlessly with RustGIS.
 
 ---
 
-## Representative Cases & Labs
+## Representative Courses & Labs
 
 | Case / Lab | Course | Format | What Students Do |
 | --- | --- | --- | --- |
-| Why do maps distort? | Earth Science | Interactive + RustGIS | Compare Greenland vs. Africa under Mercator and equal-area projections |
+| Earth interior, geoid & projections | Earth Science | 3D cutaway / geoid + projection lab + RustGIS | Explore 3D concentric cutaway strata & radial depth profile, 3D gravity potato, 115°E 1° graticule, PREM seismic velocity curves, 6-projection Tissot/great-circle comparison & CRS switching |
+| Two-station leveling & closure adjustment | Surveying | 5-chapter single-deck + 2.5D field sim | Contrast elevation/Δh/building height, slope vs. horizontal distance, telescopic leveling & handwritten fieldbook, 4-station closed-loop tolerance check & adjustment |
+| Satellite ranging & error diagnosis | GNSS Positioning | Interactive stage + SVG lab | 1/2/3-satellite trilateration, receiver clock bias Δt slider, DOP geometry comparison & multipath/occlusion troubleshooting |
+| Storm flood monitoring | GIS Programming | Block-style Python + live map | Reorder variables, trace `for + if` loops line-by-line to flag flood/elevation stations |
 | Campus building footprints | GIS Fundamentals | 3 scenes + 3 lab stages | Select buildings by attribute, compute geometry areas, and compare |
-| Campus AED coverage | Spatial Analysis | 4 scenes + 4 lab stages | Run a 300 m buffer & path clip; contrast coverage vs. walkable distance |
-| Remote sensing bands | Remote Sensing | Curtain + RustGIS | Interpret Landsat 7 true-colour (3-2-1), false-colour (4-3-2), and SLC-off gaps |
+| Campus AED coverage | Spatial Analysis | 4 scenes + 4 lab stages | Run a 300 m buffer & path clip; contrast straight-line coverage vs. walkable distance |
+| Remote sensing bands | Remote Sensing | Curtain + RustGIS | Interpret Landsat 7 true-colour (3-2-1), false-colour (4-3-2), and SLC-off scan gaps |
 | Web map layers & tile loading | WebGIS Development | CSS 3D cascade + dual viewport | Inspect real OSM 3-tier layers (basemap/data/view), tile caching, BBOX filtering, and GeoJSON export |
 
 ---
@@ -72,14 +76,15 @@
 
 - **Frontend**: `React 19` · `TypeScript` · `Vite 8` · `Base UI` · `Motion` · `Sonner` · `cobe` v2 · `d3-geo` · `MapLibre GL` · `Three.js`
 - **GIS Workbench Engine**: Powered by open-source [RustGIS](https://github.com/opengeos/RustGIS) (Rust → WebAssembly, Apache-2.0)
-- **Testing & CI**: `node:test` (93 unit tests) · `Playwright` E2E & dual-theme smoke suite · GitHub Actions deployment to GitHub Pages
+- **Testing & CI**: `node:test` (113 unit tests covering property invariants, handbook schema, archive atlas & RustGIS protocol checks) · `Playwright` E2E & 12-route dual-theme smoke suite · GitHub Actions deployment to GitHub Pages
 
 > **Workbench Attribution (RustGIS)**: AGISTutor does not build its own GIS engine — it **embeds and builds upon the open-source [RustGIS](https://github.com/opengeos/RustGIS) project (Apache-2.0)** as the in-browser GIS workbench (pinned WASM bundle in `public/rustgis/`, integrated via same-origin `iframe` + `postMessage`; you can also try its standalone hosted build at [web.rustgis.app](https://web.rustgis.app)). See [provenance.json](public/rustgis/provenance.json) and [LICENSE.txt](public/rustgis/LICENSE.txt).
 
 ```text
-src/                  React app (3D hero, curriculum route, concept stages, RustGIS lab, editor)
+src/                  React app (3D hero, curriculum route, single-deck workbenches, RustGIS lab, editor)
+docs/handbook/        Structured 14-course handbooks (for human study, future RAG & small-model fine-tuning)
 public/rustgis/       Pinned RustGIS WASM bundle, provenance manifest & license
-public/data/          Campus GeoJSON, Landsat imagery & synthetic inspection exercise data
+public/data/          Campus GeoJSON, Landsat imagery, synthetic inspection data & 96 v4 EPSG plates (WebP)
 tests/                node:test unit tests & Playwright browser regression suite
 .github/workflows/    GitHub Pages subpath (/agistutor/) build & deploy workflow
 ```
@@ -88,7 +93,7 @@ tests/                node:test unit tests & Playwright browser regression suite
 
 ## Local Development & Tests
 
-Requires **Node.js 24+** and a WebGL-capable Chromium browser:
+Requires **Node.js 22+** and a WebGL-capable Chromium browser:
 
 ```bash
 git clone https://github.com/hyc1005/agistutor.git
@@ -101,8 +106,8 @@ Open `http://127.0.0.1:5183/`.
 
 ```bash
 npm run build          # TypeScript check + Vite production build
-npm test               # Run 93 unit tests
-npm run test:theme     # Run light/dark dual-theme Playwright smoke check
+npm test               # Run 113 unit tests
+npm run test:theme     # Run light/dark dual-theme Playwright smoke check (requires dev server)
 npm run test:browser   # Run full Playwright suite (requires dev server on :5183)
 ```
 
@@ -118,7 +123,6 @@ npm run test:browser   # Run full Playwright suite (requires dev server on :5183
 - **Repository license**: Code in this repository does not yet include an open-source license file; please contact the maintainer via GitHub Issues before reusing or redistributing.
 
 </details>
-
 
 ---
 

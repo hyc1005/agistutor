@@ -38,8 +38,8 @@
       <br /><sub><b>14 门课程路线图（4 阶段 + 4 能力维度路径）</b></sub>
     </td>
     <td width="50%" align="center">
-      <img src="docs/screenshots/curriculum-detail.png" alt="交互式概念讲解与实验舞台" />
-      <br /><sub><b>步骤条、讲义与交互舞台双向联动</b></sub>
+      <img src="docs/screenshots/curriculum-detail.png" alt="地球科学概论 3D 剖切地球与三区交互工作台" />
+      <br /><sub><b>三区固定高度工作台 · 3D 剖切地球与径向深度剖面</b></sub>
     </td>
   </tr>
 </table>
@@ -50,7 +50,7 @@
 
 - **14 门系统化课程路线**：按 **基础（3）→ 核心（5）→ 拓展（4）→ 实战（2）** 零折返编排，支持关系图/列表切换、悬停双向高亮（上游先修 + 下游解锁）以及按四大 GIS 能力维度（测绘与基准 / 遥感与制图 / 数据与分析 / 算法与工程）筛选高亮。
 - **学习档案与 24 套 EPSG 双皮肤图谱导出**：内置 16 枚测绘检定印章总库（含 4 枚加密隐藏彩蛋与自定义课程客座印章）、分层落章解锁动效、自选 8 枚代表印章策展，以及基于 24 套 EPSG 双皮肤典藏底图（白昼典藏 / 暗黑铜版 × 桌面 16:9 / 手机 9:16）的中英文高清 PNG 导出。
-- **直观交互式概念舞台**：基于统一 `<CourseChapterDeck>`（固定高度单屏工作台）、`<TactileSlider>`（无圆点精密游标滑条）、`<StageShell>` 底座及按路由懒加载，结合 `cobe` 2.1 可展平 3D/2D 地球仪、`Three.js` 3D 剖切地球与重力土豆、`d3-geo` 全球经纬网联动与投影变形、`MapLibre GL` 矢量图层与地形水文模拟，并配备 Exercism 风格单题专注自测（`<ExercismQuiz>`），把抽象空间概念可视化。
+- **直观交互式概念舞台**：基于统一 `<CourseChapterDeck>`（固定高度单屏三区工作台：左画布 / 右结论与控件 / 底栏纯翻页）、`<TactileSlider>`（无圆点精密游标滑条）、`<StageShell>` 底座及按路由懒加载，结合 `cobe` 2.1 可展平 3D/2D 地球仪、`Three.js` 3D 剖切地球与重力土豆、`d3-geo` 全球经纬网联动与投影变形、`MapLibre GL` 矢量图层与地形水文模拟，并配备 Exercism 风格单题专注自测（`<ExercismQuiz>`），把抽象空间概念可视化。
 - **内嵌 RustGIS WASM 原生工作台**：无需安装 QGIS/ArcGIS，通过同源 `iframe` + `postMessage` 在浏览器直接完成缓冲区分析、裁剪、遥感波段组合与 SQL 属性查询，并按对象身份自动核对结果。
 - **4 步自定义建课编辑器**：教师无需写代码即可上传 WGS84 GeoJSON、配置讲解场景与属性查询检查关卡，并导出/导入 `.json` 课程包。
 - **纯前端零后端 & 双主题**：课程、工程快照与学习进度保存在浏览器 `localStorage`，支持 Light Studio 与 Precision Obsidian Dark Mode 一键切换并同步至 RustGIS。
@@ -93,7 +93,7 @@ tests/                node:test 单元测试与 Playwright 浏览器回归脚本
 
 ## 本地运行与测试
 
-需要 **Node.js 24+** 与支持 WebGL 的 Chromium 内核浏览器：
+需要 **Node.js 22+** 与支持 WebGL 的 Chromium 内核浏览器：
 
 ```bash
 git clone https://github.com/hyc1005/agistutor.git

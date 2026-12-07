@@ -681,6 +681,71 @@ export function SurveyStage({
     phase === 's2-scope-tp' ? 3 : 4;
   const fieldNodes = ['① 第1站·A后视', '② 第1站·TP前视', '③ 搬站转尺', '④ 第2站·TP后视', '⑤ B前视与检核'] as const;
 
+  const dockControls = (
+    <div className="stage-dock">
+      {phase === 'moving' ? (
+        <span className="stage-hint">搬站中：转点尺脚不动，只转尺面朝向第二站…</span>
+      ) : phase === 'done' ? (
+        <>
+          <span className="stage-hint">
+            {passed
+              ? `实测 B 点 ${elevB} m，偏差 ${errMm === 0 ? '0' : (errMm! > 0 ? `+${errMm}` : errMm)} mm（合格）。`
+              : `实测 B 点 ${elevB} m，偏差 ${errMm! > 0 ? `+${errMm}` : errMm} mm（超限）。`}
+          </span>
+          <button type="button" className="button compact" onClick={resetAll}>重新测量</button>
+        </>
+      ) : isScope && scopeConfig ? (
+        <>
+          <TactileSlider
+            label="调焦旋钮"
+            ariaLabel="调节望远镜焦距"
+            min={0}
+            max={4}
+            step={0.1}
+            value={focusBlur}
+            valueText={focusBlur <= 0.4 ? '清晰 ✓' : '模糊'}
+            onChange={setFocusBlur}
+          />
+          <div className="study-controls">
+            <button type="button" className="button compact" onClick={() => { setScopeYaw(scopeConfig.targetYaw); setFocusBlur(0); }}>
+              对准标尺
+            </button>
+            <button type="button" className="button compact primary" disabled={!canRecord} onClick={handleRecord}>
+              记录{scopeConfig.label} ({(liveMeasured ?? scopeConfig.reading).toFixed(3)} m)
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          <TactileSlider
+            label="扶正标尺"
+            ariaLabel="扶正水准尺倾角"
+            min={-18}
+            max={18}
+            step={1}
+            value={rodTilt}
+            valueText={straight ? `${rodTilt}° · 垂直 ✓` : `${rodTilt > 0 ? '+' : ''}${rodTilt}° · 偏斜`}
+            onChange={setRodTilt}
+          />
+          <div className="study-controls">
+            <button type="button" className="button compact" onClick={() => setRodTilt(0)}>一键扶垂直</button>
+            <button type="button" className="button compact primary" onClick={() => {
+              const next: SurveyPhase = phase === 's1-place-a' ? 's1-scope-a' : phase === 's1-place-tp' ? 's1-scope-tp' : 's2-scope-b';
+              setPhase(next);
+              setScopeYaw(next === 's1-scope-a' ? -14 : 14);
+              setFocusBlur(3.0);
+              if (next === 's1-scope-a') syncGuideStep(1);
+              else if (next === 's1-scope-tp') syncGuideStep(2);
+              else syncGuideStep(3);
+            }}>
+              开镜瞄准 →
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+
   return (
     <div className={`survey-stage-wrap${compact ? ' is-compact' : ''}`}>
       <div className="visual-stage">
@@ -735,68 +800,7 @@ export function SurveyStage({
           />
         </div>
 
-        <div className="stage-dock">
-          {phase === 'moving' ? (
-            <span className="stage-hint">正在搬站：注意跑尺员 A 脚底钉在转点寸步不离，仅把尺面转向第二站…</span>
-          ) : phase === 'done' ? (
-            <>
-              <span className="stage-hint">
-                {passed
-                  ? `观测完成：实测 B 点 = ${elevB} m，误差 ${errMm === 0 ? '0' : (errMm! > 0 ? `+${errMm}` : errMm)} mm，符合外业容差（±10 mm）！`
-                  : `观测完成：实测 B 点 = ${elevB} m（参考 100.000 m，偏差 ${errMm! > 0 ? `+${errMm}` : errMm} mm 超限），查看下方核验盖章。`}
-              </span>
-              <button type="button" className="button compact" onClick={resetAll}>扶正重测一遍</button>
-            </>
-          ) : isScope && scopeConfig ? (
-            <>
-              <TactileSlider
-                label="调焦旋钮"
-                ariaLabel="调节望远镜焦距"
-                min={0}
-                max={4}
-                step={0.1}
-                value={focusBlur}
-                valueText={focusBlur <= 0.4 ? '清晰 ✓' : '模糊'}
-                onChange={setFocusBlur}
-              />
-              <div className="study-controls">
-                <button type="button" className="button compact" onClick={() => { setScopeYaw(scopeConfig.targetYaw); setFocusBlur(0); }}>
-                  自动对准标尺
-                </button>
-                <button type="button" className="button compact primary" disabled={!canRecord} onClick={handleRecord}>
-                  记录{scopeConfig.label} ({(liveMeasured ?? scopeConfig.reading).toFixed(3)} m)
-                </button>
-              </div>
-            </>
-          ) : (
-            <>
-              <TactileSlider
-                label="扶正标尺"
-                ariaLabel="扶正水准尺倾角"
-                min={-18}
-                max={18}
-                step={1}
-                value={rodTilt}
-                valueText={straight ? `${rodTilt}° · 垂直 ✓` : `${rodTilt > 0 ? '+' : ''}${rodTilt}° · 偏斜`}
-                onChange={setRodTilt}
-              />
-              <div className="study-controls">
-                <button type="button" className="button compact" onClick={() => setRodTilt(0)}>一键扶垂直</button>
-                <button type="button" className="button compact primary" onClick={() => {
-                  const next: SurveyPhase = phase === 's1-place-a' ? 's1-scope-a' : phase === 's1-place-tp' ? 's1-scope-tp' : 's2-scope-b';
-                  setPhase(next);
-                  setScopeYaw(next === 's1-scope-a' ? -14 : 14);
-                  setFocusBlur(3.0);
-                  if (next === 's1-scope-a') syncGuideStep(1);
-                  else if (next === 's1-scope-tp') syncGuideStep(2);
-                  else syncGuideStep(3);
-                }}>
-                  切到小人 B · 开镜瞄准 →
-                </button>
-              </div>
-            </>
-          )}
-        </div>
+        {!compact && dockControls}
       </div>
 
       {/* Standard Leveling Field Book with Handwritten Fountain-Pen Reveal */}
@@ -862,21 +866,22 @@ export function SurveyStage({
           </tr>
         </tfoot>
       </table>
+      {compact && dockControls}
 
       {/* Final Verdict Bar with Animated Rubber Stamp (Pass / Fail) */}
       {allDone && (
         <section className={`survey-verdict${passed ? ' is-pass' : ' is-fail'}`} role="status" aria-live="polite">
           <div className="survey-verdict-main">
-            <h3>{passed ? '外业成果核验 · 精度达标' : '外业成果核验 · 误差超限，需复测'}</h3>
+            <h3>{passed ? '检核合格' : '误差超限，须重测'}</h3>
             <div className="survey-verdict-metrics">
-              <span>实测 B 点高程：<strong>{elevB} m</strong></span>
-              <span>参考答案：<strong>100.000 m</strong></span>
-              <span>闭合偏差：<strong>{errMm === 0 ? '0 mm' : `${errMm! > 0 ? '+' : ''}${errMm} mm`}</strong>（容差 ±10 mm）</span>
+              <span>实测 B 点：<strong>{elevB} m</strong></span>
+              <span>参考值：<strong>100.000 m</strong></span>
+              <span>偏差：<strong>{errMm === 0 ? '0 mm' : `${errMm! > 0 ? '+' : ''}${errMm} mm`}</strong>（限差 ±10 mm）</span>
             </div>
             {diagNotes.length > 0 ? (
-              <p className="survey-verdict-diag">偏差诊断：{diagNotes.join('；')}。立尺偏斜（1/cosθ）或未调焦模糊（1+n%）都会使读数偏大，请扶垂直并调清晰后再读数。</p>
+              <p className="survey-verdict-diag">偏差原因：{diagNotes.join('；')}。尺歪或未调清都会让读数偏大，扶直调清后再读。</p>
             ) : (
-              <p className="survey-verdict-diag">四次立尺均保持铅垂且调焦清晰，读数与闭合检核完全准确！</p>
+              <p className="survey-verdict-diag">四次立尺垂直、调焦清晰，读数准确。</p>
             )}
           </div>
           <div className={`survey-stamp${passed ? ' is-pass' : ' is-fail'}`} aria-label={passed ? '验收通过印章' : '复测不通过印章'}>
