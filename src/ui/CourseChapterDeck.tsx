@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { recordCourseStep } from '../progress-store';
+import { pickText, useLocale } from '../i18n';
 
 export type CourseChapter = {
   id: string;
@@ -13,16 +14,18 @@ export function CourseChapterDeck({
   courseId,
   chapters,
   practiceHref,
-  practiceLabel = '进入 RustGIS 实操 →',
+  practiceLabel,
 }: {
   courseId?: string;
   chapters: readonly CourseChapter[];
   practiceHref?: string;
   practiceLabel?: string;
 }) {
+  const [locale] = useLocale();
   const [activeIdx, setActiveIdx] = useState(0);
   const [visited, setVisited] = useState<ReadonlySet<number>>(() => new Set([0]));
   const deckRef = useRef<HTMLDivElement>(null);
+  const resolvedPracticeLabel = practiceLabel ?? pickText(locale, '进入 RustGIS 实操 →', 'Open RustGIS Lab →');
 
   useEffect(() => {
     if (courseId) {
@@ -50,8 +53,8 @@ export function CourseChapterDeck({
   const nextChapter = activeIdx < chapters.length - 1 ? chapters[activeIdx + 1] : null;
 
   return (
-    <section ref={deckRef} className="chapter-deck" aria-label="交互工作台">
-      <nav className="chapter-toc" aria-label="课程目录">
+    <section ref={deckRef} className="chapter-deck" aria-label={pickText(locale, '交互工作台', 'Interactive workbench')}>
+      <nav className="chapter-toc" aria-label={pickText(locale, '课程目录', 'Chapter navigation')}>
         <ol className="chapter-toc-list">
           {chapters.map((chapter, idx) => {
             const isActive = idx === activeIdx;
@@ -93,7 +96,7 @@ export function CourseChapterDeck({
             disabled={!prevChapter}
             onClick={() => goTo(activeIdx - 1)}
           >
-            ← 上一节
+            {pickText(locale, '← 上一节', '← Prev')}
           </button>
           {nextChapter ? (
             <button
@@ -101,12 +104,12 @@ export function CourseChapterDeck({
               className="button primary compact"
               onClick={() => goTo(activeIdx + 1)}
             >
-              下一节 →
+              {pickText(locale, '下一节 →', 'Next →')}
             </button>
           ) : (
             practiceHref && (
               <a className="button primary compact" href={practiceHref}>
-                {practiceLabel}
+                {resolvedPracticeLabel}
               </a>
             )
           )}

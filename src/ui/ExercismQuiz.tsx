@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { pickText, useLocale } from '../i18n';
 
 export type QuizChoice = {
   id: string;
@@ -21,7 +22,7 @@ export function ExercismQuiz({
   onAnswer,
   onReset,
   practiceHref,
-  practiceLabel = '进入 RustGIS 实操 →',
+  practiceLabel,
 }: {
   items: readonly QuizQuestion[];
   answers: Record<string, string>;
@@ -30,8 +31,10 @@ export function ExercismQuiz({
   practiceHref?: string;
   practiceLabel?: string;
 }) {
+  const [locale] = useLocale();
   const [index, setIndex] = useState(0);
   const [showSummary, setShowSummary] = useState(false);
+  const resolvedPracticeLabel = practiceLabel ?? pickText(locale, '进入 RustGIS 实操 →', 'Open RustGIS Lab →');
 
   const answeredCount = items.filter((q) => answers[q.id] !== undefined).length;
   const correctCount = items.filter((q) => answers[q.id] === q.answer).length;
@@ -44,8 +47,8 @@ export function ExercismQuiz({
     return (
       <div className="ex-quiz">
         <div className="ex-quiz-rail">
-          <span className="ex-quiz-counter">自测完成</span>
-          <div className="ex-quiz-dots" role="group" aria-label="点击题号回看">
+          <span className="ex-quiz-counter">{pickText(locale, '自测完成', 'Completed')}</span>
+          <div className="ex-quiz-dots" role="group" aria-label={pickText(locale, '点击题号回看', 'Review question')}>
             {items.map((item, idx) => {
               const ok = answers[item.id] === item.answer;
               return (
@@ -53,7 +56,7 @@ export function ExercismQuiz({
                   key={item.id}
                   type="button"
                   className={`ex-quiz-dot ${ok ? 'is-correct' : 'is-wrong'}`}
-                  title={`回看第 ${idx + 1} 题`}
+                  title={pickText(locale, `回看第 ${idx + 1} 题`, `Review question ${idx + 1}`)}
                   onClick={() => {
                     setIndex(idx);
                     setShowSummary(false);
@@ -69,10 +72,12 @@ export function ExercismQuiz({
         <div className="ex-quiz-summary" aria-live="polite">
           <div className="ex-quiz-score">{correctCount} / {items.length}</div>
           <h3 className="ex-quiz-summary-title">
-            {correctCount === items.length ? '全部答对' : `答对 ${correctCount} 题，点上方红叉可回看解析`}
+            {correctCount === items.length
+              ? pickText(locale, '全部答对', 'All correct')
+              : pickText(locale, `答对 ${correctCount} 题，点上方 × 回看解析`, `${correctCount} correct — click × above to review`)}
           </h3>
           <p className="ex-quiz-summary-desc">
-            概念检验已完成。点击下方按钮可以进入桌面端 RustGIS 实操，或者重置再练一遍。
+            {pickText(locale, '可以直接进入 RustGIS 实操，或重置再做一遍。', 'Continue to the RustGIS desktop lab, or reset to try again.')}
           </p>
           <div className="ex-quiz-summary-actions">
             <button
@@ -84,11 +89,11 @@ export function ExercismQuiz({
                 setShowSummary(false);
               }}
             >
-              重新作答
+              {pickText(locale, '重新作答', 'Retry')}
             </button>
             {practiceHref && (
               <a className="button primary compact" href={practiceHref}>
-                {practiceLabel}
+                {resolvedPracticeLabel}
               </a>
             )}
           </div>
@@ -101,9 +106,9 @@ export function ExercismQuiz({
     <div className="ex-quiz">
       <div className="ex-quiz-rail">
         <span className="ex-quiz-counter" aria-live="polite">
-          题目 {index + 1} / {items.length}
+          {pickText(locale, `题目 ${index + 1} / ${items.length}`, `Question ${index + 1} / ${items.length}`)}
         </span>
-        <div className="ex-quiz-dots" role="group" aria-label="切换题目">
+        <div className="ex-quiz-dots" role="group" aria-label={pickText(locale, '切换题目', 'Switch question')}>
           {items.map((item, idx) => {
             const ans = answers[item.id];
             const state = ans === undefined ? '' : ans === item.answer ? 'is-correct' : 'is-wrong';
@@ -113,7 +118,7 @@ export function ExercismQuiz({
                 type="button"
                 className={`ex-quiz-dot ${state}${idx === index ? ' is-current' : ''}`}
                 aria-current={idx === index ? 'step' : undefined}
-                aria-label={`第 ${idx + 1} 题`}
+                aria-label={pickText(locale, `第 ${idx + 1} 题`, `Question ${idx + 1}`)}
                 onClick={() => setIndex(idx)}
               >
                 {ans === undefined ? idx + 1 : ans === item.answer ? '✓' : '×'}
@@ -154,16 +159,16 @@ export function ExercismQuiz({
       {picked !== undefined && (
         <div className={`ex-quiz-feedback ${isCorrect ? 'is-correct' : 'is-wrong'}`} aria-live="polite">
           <p>
-            <strong>{isCorrect ? '回答正确。' : '不太对。'}</strong>
+            <strong>{isCorrect ? pickText(locale, '正确。', 'Correct. ') : pickText(locale, '不对。', 'Not quite. ')}</strong>
             {current.explain}
           </p>
           {!isLast ? (
             <button type="button" className="button primary compact" onClick={() => setIndex(index + 1)}>
-              下一题 →
+              {pickText(locale, '下一题 →', 'Next →')}
             </button>
           ) : answeredCount === items.length ? (
             <button type="button" className="button primary compact" onClick={() => setShowSummary(true)}>
-              查看成绩 →
+              {pickText(locale, '查看成绩 →', 'See score →')}
             </button>
           ) : null}
         </div>

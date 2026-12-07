@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { prefersReducedMotion } from './motion';
+import { pickText, useLocale } from './i18n';
 
 export type EarthLayerId = 'crust' | 'moho' | 'mantle' | 'gutenberg' | 'outer-core' | 'inner-core';
 
@@ -77,9 +78,44 @@ function createEarthSurfaceTexture(): THREE.CanvasTexture {
 }
 
 /**
+ * Procedural radial-gradient texture for concentric cutaway strata (Mantle / Outer Core).
+ * RingGeometry UVs map center -> (0.5, 0.5) and outer radius -> edge, so radial bands align cleanly.
+ */
+function createRadialStrataTexture(stops: readonly [number, string][]): THREE.CanvasTexture {
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    const cx = size / 2;
+    const cy = size / 2;
+    const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, cx);
+    for (const [offset, color] of stops) {
+      grad.addColorStop(offset, color);
+    }
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+
+    // Subtle concentric thermal/mineral rings for depth
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+    ctx.lineWidth = 1.2;
+    for (let r = 24; r < cx; r += 16) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/**
  * Interactive 3D Earth with a clean 1/8 octant cutaway revealing Crust, Mantle, Outer Core, and Inner Core.
  */
 export function EarthCutaway3D({ activeLayer }: { activeLayer: EarthLayerId }) {
+  const [locale] = useLocale();
   const hostRef = useRef<HTMLDivElement>(null);
   const [fallback, setFallback] = useState(false);
   const activeRef = useRef<EarthLayerId>(activeLayer);
@@ -109,28 +145,51 @@ export function EarthCutaway3D({ activeLayer }: { activeLayer: EarthLayerId }) {
     camera.position.set(2.35, 1.55, 2.55);
     camera.lookAt(0, 0, 0);
 
-    // Lighting
-    scene.add(new THREE.AmbientLight(0xffffff, 0.85));
+    // Balanced studio lighting so cutaway faces read cleanly in both light and dark modes
+    scene.add(new THREE.AmbientLight(0xffffff, 0.92));
     const keyLight = new THREE.DirectionalLight(0xffffff, 1.15);
     keyLight.position.set(5, 6, 4);
     scene.add(keyLight);
-    const rimLight = new THREE.DirectionalLight(0x99f6e4, 0.45);
-    rimLight.position.set(-4, -2, -4);
+    const fillLight = new THREE.DirectionalLight(0xe0f2fe, 0.48);
+    fillLight.position.set(-4, 2, 3);
+    scene.add(fillLight);
+    const rimLight = new THREE.DirectionalLight(0x99f6e4, 0.35);
+    rimLight.position.set(-4, -3, -4);
     scene.add(rimLight);
 
+    const BASE_ROT_X = 0.18;
+    const BASE_ROT_Y = -0.58;
     const root = new THREE.Group();
-    // Tilt slightly so the 1/8 cutaway (+x, +y, +z) faces viewer clearly
-    root.rotation.set(0.18, -0.58, 0);
+    root.rotation.set(BASE_ROT_X, BASE_ROT_Y, 0);
     scene.add(root);
 
     const surfaceTex = createEarthSurfaceTexture();
-    const crustMat = new THREE.MeshStandardMaterial({ map: surfaceTex, color: 0xffffff, roughness: 0.65, metalness: 0.05 });
-    const crustCutMat = new THREE.MeshStandardMaterial({ color: 0x7c5c3b, roughness: 0.8, side: THREE.DoubleSide });
-    const mantleMat = new THREE.MeshStandardMaterial({ color: 0xdc5c28, roughness: 0.72, side: THREE.DoubleSide });
-    const outerCoreMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.55, side: THREE.DoubleSide });
-    const innerCoreMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, roughness: 0.35, emissive: 0xfde047, emissiveIntensity: 0.25 });
+    const mantleTex = createRadialStrataTexture([
+      [0.52, '#9a2a14'],
+      [0.68, '#c2410c'],
+      [0.84, '#ea580c'],
+      [0.96, '#fb923c'],
+      [1.0, '#fdba74'],
+    ]);
+    const outerCoreTex = createRadialStrataTexture([
+      [0.42, '#fef08a'],
+      [0.68, '#fbbf24'],
+      [0.92, '#f59e0b'],
+      [1.0, '#d97706'],
+    ]);
 
-    // Build outer Earth shell with (+x, +y, +z) octant removed:
+    const crustMat = new THREE.MeshStandardMaterial({ map: surfaceTex, color: 0xffffff, roughness: 0.62, metalness: 0.04 });
+    const crustCutMat = new THREE.MeshStandardMaterial({ color: 0x8b6b48, roughness: 0.78, side: THREE.DoubleSide });
+    const mantleMat = new THREE.MeshStandardMaterial({ map: mantleTex, color: 0xffffff, roughness: 0.68, side: THREE.DoubleSide });
+    const outerCoreMat = new THREE.MeshStandardMaterial({ map: outerCoreTex, color: 0xffffff, roughness: 0.48, side: THREE.DoubleSide });
+    const innerCoreMat = new THREE.MeshStandardMaterial({
+      color: 0xfef9c3,
+      roughness: 0.28,
+      emissive: 0xfde047,
+      emissiveIntensity: 0.35,
+    });
+
+    // Build outer Earth shell with (+x, +y, +z) octant removed
     const lowerGeo = new THREE.SphereGeometry(1, 48, 24, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2);
     root.add(new THREE.Mesh(lowerGeo, crustMat));
     const upperGeo = new THREE.SphereGeometry(1, 48, 24, Math.PI, Math.PI * 1.5, 0, Math.PI / 2);
@@ -140,24 +199,31 @@ export function EarthCutaway3D({ activeLayer }: { activeLayer: EarthLayerId }) {
     const innerCoreMesh = new THREE.Mesh(new THREE.SphereGeometry(0.24, 32, 24), innerCoreMat);
     root.add(innerCoreMesh);
 
-    // Helper: add 3 orthogonal quarter-disk cross-section faces for each layer radius
-    const addCutawayFaces = (radius: number, mat: THREE.Material, zOffset: number) => {
-      const xy = new THREE.Mesh(new THREE.CircleGeometry(radius, 48, 0, Math.PI / 2), mat);
-      xy.position.z = zOffset;
+    // Helper: non-overlapping orthogonal quarter-ring faces for each stratum,
+    // returning face handles so the selected layer can smoothly step outward.
+    type StrataFaces = { xy: THREE.Mesh; yz: THREE.Mesh; xz: THREE.Mesh };
+    const addCutawayRingFaces = (innerR: number, outerR: number, mat: THREE.Material): StrataFaces => {
+      const xy = new THREE.Mesh(new THREE.RingGeometry(innerR, outerR, 48, 1, 0, Math.PI / 2), mat);
       root.add(xy);
 
-      const yz = new THREE.Mesh(new THREE.CircleGeometry(radius, 48, 0, Math.PI / 2), mat);
+      const yz = new THREE.Mesh(new THREE.RingGeometry(innerR, outerR, 48, 1, 0, Math.PI / 2), mat);
       yz.rotation.y = -Math.PI / 2;
-      yz.position.x = zOffset;
       root.add(yz);
 
-      const xz = new THREE.Mesh(new THREE.CircleGeometry(radius, 48, -Math.PI / 2, Math.PI / 2), mat);
+      const xz = new THREE.Mesh(new THREE.RingGeometry(innerR, outerR, 48, 1, -Math.PI / 2, Math.PI / 2), mat);
       xz.rotation.x = -Math.PI / 2;
-      xz.position.y = zOffset;
       root.add(xz);
+
+      return { xy, yz, xz };
     };
 
-    // Helper: add 3 orthogonal quarter-ring boundary arcs (used for Moho & Gutenberg discontinuities)
+    const setFacesOffset = (faces: StrataFaces, offset: number) => {
+      faces.xy.position.z = offset;
+      faces.yz.position.x = offset;
+      faces.xz.position.y = offset;
+    };
+
+    // Helper: add 3 orthogonal quarter-ring boundary arcs (used for Moho, Gutenberg & active highlights)
     const addBoundaryArcs = (radius: number, thickness: number, mat: THREE.Material, zOffset: number) => {
       const group = new THREE.Group();
       const innerR = Math.max(0.01, radius - thickness / 2);
@@ -181,25 +247,30 @@ export function EarthCutaway3D({ activeLayer }: { activeLayer: EarthLayerId }) {
       return group;
     };
 
-    // Stack cutaway planes with tiny offset to prevent z-fighting
-    addCutawayFaces(1.0, crustCutMat, 0.0005);
-    addCutawayFaces(0.94, mantleMat, 0.002);
-    addCutawayFaces(0.54, outerCoreMat, 0.004);
-    addCutawayFaces(0.24, innerCoreMat, 0.006);
+    // Non-overlapping concentric strata faces (zero z-fighting)
+    const crustFaces = addCutawayRingFaces(0.94, 1.0, crustCutMat);
+    const mantleFaces = addCutawayRingFaces(0.54, 0.94, mantleMat);
+    const outerCoreFaces = addCutawayRingFaces(0.24, 0.54, outerCoreMat);
+    setFacesOffset(crustFaces, 0.001);
+    setFacesOffset(mantleFaces, 0.001);
+    setFacesOffset(outerCoreFaces, 0.001);
 
-    // Subtle Moho (r=0.94) & Gutenberg (r=0.54) discontinuity arcs embedded cleanly on cutaway faces
-    const mohoMat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.45, side: THREE.DoubleSide });
-    const gutenbergMat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.45, side: THREE.DoubleSide });
-    const mohoArcs = addBoundaryArcs(0.94, 0.022, mohoMat, 0.009);
-    const gutenbergArcs = addBoundaryArcs(0.54, 0.022, gutenbergMat, 0.009);
+    // Moho (r=0.94) & Gutenberg (r=0.54) discontinuity arcs
+    const mohoMat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.5, side: THREE.DoubleSide });
+    const gutenbergMat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.5, side: THREE.DoubleSide });
+    const mohoArcs = addBoundaryArcs(0.94, 0.022, mohoMat, 0.012);
+    const gutenbergArcs = addBoundaryArcs(0.54, 0.022, gutenbergMat, 0.012);
 
-    // Active-layer subtle outer rim highlight
-    const rimMat = new THREE.MeshBasicMaterial({ color: 0x2dd4bf, transparent: true, opacity: 0.9, side: THREE.DoubleSide });
-    const crustRim = addBoundaryArcs(1.0, 0.026, rimMat, 0.011);
-    const innerRim = addBoundaryArcs(0.24, 0.024, rimMat, 0.011);
+    // Active-layer crisp outer rim highlight
+    const rimMat = new THREE.MeshBasicMaterial({ color: 0x2dd4bf, transparent: true, opacity: 0.92, side: THREE.DoubleSide });
+    const crustRim = addBoundaryArcs(1.0, 0.024, rimMat, 0.016);
+    const innerRim = addBoundaryArcs(0.24, 0.024, rimMat, 0.016);
 
-    // Subtle pointer drag rotation
+    // Pointer drag rotation + smooth recenter whenever activeLayer changes
     let dragging = false;
+    let userDragged = false;
+    let recenterRequested = false;
+    let lastLayer: EarthLayerId = activeRef.current;
     let lastX = 0;
     let lastY = 0;
     const dom = renderer.domElement;
@@ -208,6 +279,8 @@ export function EarthCutaway3D({ activeLayer }: { activeLayer: EarthLayerId }) {
 
     const onDown = (e: PointerEvent) => {
       dragging = true;
+      userDragged = true;
+      recenterRequested = false;
       lastX = e.clientX;
       lastY = e.clientY;
       dom.style.cursor = 'grabbing';
@@ -247,47 +320,85 @@ export function EarthCutaway3D({ activeLayer }: { activeLayer: EarthLayerId }) {
     };
     window.addEventListener('resize', onResize);
 
+    // Smooth per-stratum step-out interpolation state
+    let crustOff = 0.001;
+    let mantleOff = 0.001;
+    let outerOff = 0.001;
+    let innerScale = 1.0;
+    let elapsed = 0;
+
     let raf = 0;
     const reduced = prefersReducedMotion();
     const tick = () => {
       raf = requestAnimationFrame(tick);
       if (!visible) return;
+      elapsed += 0.018;
 
-      // Strong focus contrast: dim non-selected layers, highlight selected layer or discontinuity
       const cur = activeRef.current;
+      if (cur !== lastLayer) {
+        lastLayer = cur;
+        // Smoothly bring the cutaway back to the front whenever user picks a layer/boundary
+        recenterRequested = true;
+        userDragged = false;
+      }
+
       const isBoundary = cur === 'moho' || cur === 'gutenberg';
 
-      crustMat.color.setHex(cur === 'crust' ? 0xffffff : 0x5c6875);
+      // Harmonious focus contrast: keep unselected layers readable instead of muddy dark gray
+      crustMat.color.setHex(cur === 'crust' ? 0xffffff : 0xaab8c6);
       crustMat.emissive.setHex(cur === 'crust' ? 0x0f766e : 0x000000);
-      crustMat.emissiveIntensity = cur === 'crust' ? 0.22 : 0;
-      crustCutMat.color.setHex(cur === 'crust' ? 0xb4824c : 0x3b332c);
+      crustMat.emissiveIntensity = cur === 'crust' ? 0.16 : 0;
+      crustCutMat.color.setHex(cur === 'crust' ? 0xc8955c : 0x6b5c4d);
 
-      mantleMat.color.setHex(cur === 'mantle' ? 0xf97316 : isBoundary ? 0x5a3626 : 0x4e2a1e);
-      mantleMat.emissive.setHex(cur === 'mantle' ? 0x9a3412 : 0x000000);
-      mantleMat.emissiveIntensity = cur === 'mantle' ? 0.35 : 0;
+      mantleMat.color.setHex(cur === 'mantle' ? 0xffffff : isBoundary ? 0xb59588 : 0x9b8278);
+      mantleMat.emissive.setHex(cur === 'mantle' ? 0xc2410c : 0x000000);
+      mantleMat.emissiveIntensity = cur === 'mantle' ? 0.28 : 0;
 
-      outerCoreMat.color.setHex(cur === 'outer-core' ? 0xfbbf24 : isBoundary ? 0x6b4f1d : 0x573e16);
+      outerCoreMat.color.setHex(cur === 'outer-core' ? 0xffffff : isBoundary ? 0xc4ad84 : 0xa59272);
       outerCoreMat.emissive.setHex(cur === 'outer-core' ? 0xd97706 : 0x000000);
-      outerCoreMat.emissiveIntensity = cur === 'outer-core' ? 0.42 : 0;
+      outerCoreMat.emissiveIntensity = cur === 'outer-core' ? 0.32 : 0;
 
-      innerCoreMat.color.setHex(cur === 'inner-core' ? 0xfef9c3 : 0x6b643b);
-      innerCoreMat.emissiveIntensity = cur === 'inner-core' ? 0.78 : 0.08;
-      innerCoreMesh.scale.setScalar(cur === 'inner-core' ? 1.08 : 1.0);
+      innerCoreMat.color.setHex(cur === 'inner-core' ? 0xffffff : 0xc4bc8e);
+      innerCoreMat.emissiveIntensity = cur === 'inner-core' ? 0.85 : 0.18;
+
+      // Smooth 3D step-out highlight on the selected stratum
+      const lerpFactor = reduced ? 1 : 0.16;
+      crustOff += ((cur === 'crust' ? 0.014 : 0.001) - crustOff) * lerpFactor;
+      mantleOff += ((cur === 'mantle' ? 0.018 : 0.001) - mantleOff) * lerpFactor;
+      outerOff += ((cur === 'outer-core' ? 0.022 : 0.001) - outerOff) * lerpFactor;
+      innerScale += ((cur === 'inner-core' ? 1.12 : 1.0) - innerScale) * lerpFactor;
+
+      setFacesOffset(crustFaces, crustOff);
+      setFacesOffset(mantleFaces, mantleOff);
+      setFacesOffset(outerCoreFaces, outerOff);
+      innerCoreMesh.scale.setScalar(innerScale);
 
       // Moho (r=0.94) and Gutenberg (r=0.54) discontinuity arcs
+      const pulse = reduced ? 0 : Math.sin(elapsed * 2.8) * 0.006;
       mohoMat.color.setHex(cur === 'moho' ? 0x2dd4bf : cur === 'mantle' ? 0xfdba74 : 0xe2e8f0);
-      mohoMat.opacity = cur === 'moho' ? 1.0 : cur === 'crust' || cur === 'mantle' ? 0.65 : 0.28;
-      mohoArcs.scale.setScalar(cur === 'moho' ? 1.006 : 1.0);
+      mohoMat.opacity = cur === 'moho' ? 1.0 : cur === 'crust' || cur === 'mantle' ? 0.72 : 0.34;
+      mohoArcs.scale.setScalar(cur === 'moho' ? 1.008 + pulse : 1.0);
 
       gutenbergMat.color.setHex(cur === 'gutenberg' ? 0x38bdf8 : cur === 'outer-core' ? 0xfde68a : 0xe2e8f0);
-      gutenbergMat.opacity = cur === 'gutenberg' ? 1.0 : cur === 'mantle' || cur === 'outer-core' ? 0.65 : 0.28;
-      gutenbergArcs.scale.setScalar(cur === 'gutenberg' ? 1.01 : 1.0);
+      gutenbergMat.opacity = cur === 'gutenberg' ? 1.0 : cur === 'mantle' || cur === 'outer-core' ? 0.72 : 0.34;
+      gutenbergArcs.scale.setScalar(cur === 'gutenberg' ? 1.012 + pulse : 1.0);
 
       crustRim.visible = cur === 'crust';
       innerRim.visible = cur === 'inner-core';
 
-      if (!dragging && !reduced) {
-        root.rotation.y += 0.0022;
+      // Keep cutaway facing viewer with a gentle sway instead of spinning behind the globe
+      if (!dragging) {
+        if (recenterRequested) {
+          const targetY = BASE_ROT_Y + (reduced ? 0 : Math.sin(elapsed * 0.55) * 0.14);
+          root.rotation.y += (targetY - root.rotation.y) * 0.1;
+          root.rotation.x += (BASE_ROT_X - root.rotation.x) * 0.1;
+          if (Math.abs(targetY - root.rotation.y) < 0.005 && Math.abs(BASE_ROT_X - root.rotation.x) < 0.005) {
+            recenterRequested = false;
+          }
+        } else if (!userDragged && !reduced) {
+          root.rotation.y = BASE_ROT_Y + Math.sin(elapsed * 0.55) * 0.14;
+          root.rotation.x = BASE_ROT_X + Math.sin(elapsed * 0.35) * 0.03;
+        }
       }
       renderer.render(scene, camera);
     };
@@ -302,15 +413,27 @@ export function EarthCutaway3D({ activeLayer }: { activeLayer: EarthLayerId }) {
       dom.removeEventListener('pointerup', onUp);
       dom.removeEventListener('pointercancel', onUp);
       surfaceTex.dispose();
+      mantleTex.dispose();
+      outerCoreTex.dispose();
       renderer.dispose();
     };
   }, []);
 
   if (fallback) {
-    return <div className="earth-3d-fallback">当前浏览器未启用 WebGL，无法渲染 3D 剖切地球。</div>;
+    return (
+      <div className="earth-3d-fallback">
+        {pickText(locale, '当前浏览器未启用 WebGL，无法渲染 3D 剖切地球。', 'WebGL is disabled in this browser; unable to render the 3D Earth cutaway.')}
+      </div>
+    );
   }
 
-  return <div ref={hostRef} className="earth-3d-canvas" aria-label="可拖拽旋转的 3D 剖切地球，展示地壳、地幔、外核与内核" />;
+  return (
+    <div
+      ref={hostRef}
+      className="earth-3d-canvas"
+      aria-label={pickText(locale, '可拖拽旋转的 3D 剖切地球，展示地壳、地幔、外核与内核', 'Interactive 3D Earth cutaway showing crust, mantle, outer core, and inner core')}
+    />
+  );
 }
 
 /**
@@ -318,6 +441,7 @@ export function EarthCutaway3D({ activeLayer }: { activeLayer: EarthLayerId }) {
  * and exaggerated gravity undulations (100%) with optional Reference Ellipsoid wireframe.
  */
 export function GeoidPotato3D({ exaggeration, showEllipsoid }: { exaggeration: number; showEllipsoid: boolean }) {
+  const [locale] = useLocale();
   const hostRef = useRef<HTMLDivElement>(null);
   const [fallback, setFallback] = useState(false);
   const stateRef = useRef({ exaggeration, showEllipsoid });
@@ -518,8 +642,18 @@ export function GeoidPotato3D({ exaggeration, showEllipsoid }: { exaggeration: n
   }, []);
 
   if (fallback) {
-    return <div className="earth-3d-fallback">当前浏览器未启用 WebGL，无法渲染 3D 大地水准面。</div>;
+    return (
+      <div className="earth-3d-fallback">
+        {pickText(locale, '当前浏览器未启用 WebGL，无法渲染 3D 大地水准面。', 'WebGL is disabled in this browser; unable to render the 3D geoid.')}
+      </div>
+    );
   }
 
-  return <div ref={hostRef} className="earth-3d-canvas" aria-label="可旋转的 3D 大地水准面重力土豆与参考椭球体线框" />;
+  return (
+    <div
+      ref={hostRef}
+      className="earth-3d-canvas"
+      aria-label={pickText(locale, '可旋转的 3D 大地水准面重力土豆与参考椭球体线框', 'Interactive 3D geoid undulation model with reference ellipsoid wireframe')}
+    />
+  );
 }
