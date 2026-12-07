@@ -5,6 +5,7 @@ import type { FeatureCollection, Geometry } from 'geojson';
 import Lab from './Lab';
 import type { RustProject } from './custom-course';
 import { assetUrl } from './base-url';
+import { checkProjectionStep } from './projection-check';
 
 const KEY = 'agistutor:projection-practice-v2:project';
 const PROGRESS = 'agistutor:projection-practice-v2:step';
@@ -34,16 +35,6 @@ function createProject(world: FeatureCollection<Geometry>): RustProject {
   return { format: 1, name: '地图投影练习', active_map: 0, gp_history: [], maps: [map] };
 }
 
-function checkProjectionStep(_step: number, project: RustProject | null): string | null {
-  const map = project?.maps?.[0] as { projection?: unknown } | undefined;
-  const proj = typeof map?.projection === 'string' ? map.projection : '';
-  if (!proj || /mercator/i.test(proj)) {
-    return '当前地图仍为 Web 墨卡托投影。请点击底部坐标系名称，选择“Equal Earth 等积投影”并点击“应用”，再点击检查。';
-  }
-  if (/equal/i.test(proj)) return null;
-  return `当前投影为 ${proj}，请切换为“Equal Earth 等积投影”并点击“应用”后再检查。`;
-}
-
 export default function ProjectionLab() {
   const [project, setProject] = useState<RustProject | null>(null);
   const [error, setError] = useState('');
@@ -65,6 +56,7 @@ export default function ProjectionLab() {
   return <Lab key={run} step={step} onAdvance={(next) => { setStep(next); try { localStorage.setItem(PROGRESS, String(next)); } catch { /* Continue in this tab. */ } }}
     onReview={() => { location.hash = '#/curriculum/earth'; }} custom={{
       projectKey: KEY, initialProject: project, title: '地图投影练习', attribution: 'Natural Earth', startCollapsed: true, reviewLabel: ['返回地球科学概论', 'Back to Earth Science'], stageCount: 1, checkStep: checkProjectionStep, reset,
+      successFeedback: ['已检测到地图切换为 Equal Earth 等积投影！对比一下非洲与格陵兰现在的面积比例。'],
       task: { title: '找到坐标系并更换投影', body: '从 Web 墨卡托切换到 Equal Earth 等积投影，观察非洲和格陵兰的相对大小，然后点击“检查这一步”自动验证。', steps: [
         '在工作台底部找到当前坐标系，点击名称打开坐标系列表。',
         '选择“Equal Earth 等积投影”，点击“应用”。',

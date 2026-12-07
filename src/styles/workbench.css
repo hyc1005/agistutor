@@ -1,9 +1,9 @@
 ﻿/* Designed-to-Scale inspired Warm Paper Workbench */
 .concept-guide {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 316px;
-  grid-template-areas: "question question" "stage rail";
-  gap: 16px 24px;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "question" "stage";
+  gap: 16px;
   padding: 0;
   margin: 0 0 36px;
   border: 0;
@@ -65,48 +65,25 @@
 }
 .concept-timeline li.is-current .concept-step-name { color: var(--ink); font-weight: 600; }
 
-/* Right Inspector Rail */
-.concept-rail { grid-area: rail; min-width: 0; display: grid; gap: 14px; }
-.concept-rail-card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; display: flex; flex-direction: column; gap: 14px; }
-.concept-step-meta { display: flex; align-items: center; gap: 12px; }
-.concept-step-count { font-family: var(--mono); font-size: 12px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.concept-progress { display: block; flex: 1; height: 4px; border-radius: 4px; background: #e2e8f0; overflow: hidden; }
-.concept-progress b { display: block; height: 100%; background: var(--accent); transform-origin: left; transition: transform .35s var(--ease-emil); }
-.concept-step-title { margin: 0; font-size: 17px; font-weight: 700; color: var(--ink); line-height: 1.35; }
-.concept-instructions { min-width: 0; display: grid; gap: 12px; }
-.concept-body { margin: 0; font-size: 14px; line-height: 1.7; color: var(--muted); }
-.concept-facts { margin: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); display: grid; gap: 6px; }
-.concept-facts > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 12.5px; }
-.concept-facts dt { color: var(--muted); }
-.concept-facts dd { margin: 0; font-family: var(--mono); font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; text-align: right; }
-.concept-footer { display: grid; gap: 10px; padding-top: 8px; border-top: 1px solid #eef2f6; }
-.concept-nav-buttons { margin: 0; gap: 8px; }
-.concept-nav-buttons .button { flex: 1; }
-.concept-nav-buttons button[aria-disabled="true"] { opacity: .42; cursor: default; box-shadow: none; }
-
-/* Live-checked Learning Goals Card */
-.concept-goals-card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 16px 20px; display: grid; gap: 12px; }
-.concept-goals-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.concept-goals-head h4 { font-size: 13px; font-weight: 700; color: var(--ink); }
-.concept-goals-head span { font-family: var(--mono); font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.concept-goals-card .goal-list li { display: flex; align-items: flex-start; gap: 8px; line-height: 1.5; color: var(--muted); transition: color .15s var(--ease-emil); }
-.concept-goals-card .goal-list li.is-checked { color: var(--ink); }
-.goal-check {
-  flex: none;
-  width: 16px;
-  height: 16px;
-  margin-top: 2px;
-  border-radius: 4px;
-  border: 1.5px solid var(--line-strong);
-  background: var(--surface);
-  display: grid;
-  place-items: center;
-  font-size: 11px;
-  font-weight: 700;
-  color: #ffffff;
-  transition: background-color .15s var(--ease-emil), border-color .15s var(--ease-emil);
+/* Compact unified step detail bar inside stepper */
+.concept-step-detail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 20px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
 }
-.concept-goals-card .goal-list li.is-checked .goal-check { background: var(--accent); border-color: var(--accent); }
+.concept-step-title { margin: 0; font-size: 16px; font-weight: 700; color: var(--ink); line-height: 1.35; }
+.concept-instructions { flex: 1 1 360px; min-width: 0; display: grid; gap: 6px; }
+.concept-body { margin: 0; font-size: 14px; line-height: 1.65; color: var(--muted); }
+.concept-facts { margin: 4px 0 0; padding: 0; border: 0; background: transparent; display: flex; flex-wrap: wrap; gap: 8px; }
+.concept-facts > div { display: inline-flex; align-items: baseline; gap: 6px; font-size: 13px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.concept-facts dt { color: var(--muted); }
+.concept-facts dd { margin: 0; font-family: var(--mono); font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+.concept-nav-buttons { margin: 0; gap: 8px; flex: none; }
+.concept-nav-buttons button[aria-disabled="true"] { opacity: .42; cursor: default; box-shadow: none; }
 .study-state:has(.visual-stage) { padding: 0; border: 0; background: transparent; }
 @media (max-width: 900px) {
   .concept-guide { grid-template-columns: minmax(0, 1fr); grid-template-areas: "question" "stage" "rail"; gap: 16px; }

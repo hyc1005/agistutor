@@ -7,6 +7,19 @@
 export type CourseStage = '基础' | '核心' | '拓展' | '实战';
 export type CourseStatus = 'open' | 'planned' | 'intro';
 export type CaseId = 'aed' | 'building-area';
+export type CapabilityDomain = 'geodesy' | 'sensing' | 'analysis' | 'engineering';
+
+export const CAPABILITY_DOMAINS: readonly {
+  id: CapabilityDomain;
+  label: string;
+  enLabel: string;
+  summary: string;
+}[] = [
+  { id: 'geodesy', label: '测绘与基准', enLabel: 'Geodesy & Reference', summary: '球面投影、高程测量与卫星空间基准' },
+  { id: 'sensing', label: '遥感与制图', enLabel: 'Sensing & Cartography', summary: '多光谱判读、地图符号表达与三维地形' },
+  { id: 'analysis', label: '数据与分析', enLabel: 'Data & Analysis', summary: '空间数据模型、空间数据库与定量分析' },
+  { id: 'engineering', label: '算法与工程', enLabel: 'Algorithms & Engineering', summary: '程序结构、WebGIS 开发与综合工程实践' },
+];
 
 export const STAGES: readonly CourseStage[] = ['基础', '核心', '拓展', '实战'];
 
@@ -62,6 +75,9 @@ export type CurriculumCourse = {
   name: string;
   en: string;
   stage: CourseStage;
+  domain: CapabilityDomain;
+  /** Whether this course currently ships an interactive concept stage counted in mastery. */
+  interactive?: boolean;
   summary: string;
   goals: readonly string[];
   prerequisites: readonly string[];
@@ -77,6 +93,8 @@ export const COURSES: readonly CurriculumCourse[] = [
     name: '地球科学概论',
     en: 'Earth Science',
     stage: '基础',
+    domain: 'geodesy',
+    interactive: true,
     summary: '地图投影为什么会变形',
     goals: ['说明球面地球与平面地图之间的投影关系', '比较等面积与等角投影在面积、形状上的取舍', '结合具体地区解释投影选择对读图的影响'],
     prerequisites: [],
@@ -89,6 +107,8 @@ export const COURSES: readonly CurriculumCourse[] = [
     name: '测量学',
     en: 'Surveying',
     stage: '基础',
+    domain: 'geodesy',
+    interactive: true,
     summary: '理解坐标、距离与高程，建立空间测量、误差检查的基本概念。',
     goals: ['区分高程、高差与楼高', '用后视和前视完成两站高程传递', '检查闭合差并解释常见测量误差'],
     prerequisites: [],
@@ -100,6 +120,8 @@ export const COURSES: readonly CurriculumCourse[] = [
     name: '卫星导航定位原理与应用',
     en: 'Satellite Navigation',
     stage: '核心',
+    domain: 'geodesy',
+    interactive: true,
     summary: '了解卫星定位如何通过测距交会与钟差解算，为地图与测量提供精确空间基准。',
     goals: ['用距离交会解释定位的基本思路', '比较观测几何对定位精度的影响', '识别坏观测与常见误差来源'],
     prerequisites: ['survey'],
@@ -111,6 +133,8 @@ export const COURSES: readonly CurriculumCourse[] = [
     name: 'GIS 程序设计基础',
     en: 'GIS Programming',
     stage: '基础',
+    domain: 'engineering',
+    interactive: false,
     summary: '以 Python 为工具建立变量、条件与循环基础，为空间数据处理与开发打底。',
     goals: ['读懂并写出简单的输出语句', '使用变量保存中间结果', '用条件或循环完成一个小任务'],
     prerequisites: [],
@@ -122,6 +146,8 @@ export const COURSES: readonly CurriculumCourse[] = [
     name: '数据结构基础',
     en: 'Data Structures',
     stage: '核心',
+    domain: 'engineering',
+    interactive: false,
     summary: '认识栈、队列、堆与图/网结构，理解空间索引与最优路径算法如何组织数据。',
     goals: ['区分栈、队列与最小堆的行为', '说明 Dijkstra 算法中的松弛过程', '解释非负边权、不可达等边界条件'],
     prerequisites: ['programming'],
@@ -133,6 +159,8 @@ export const COURSES: readonly CurriculumCourse[] = [
     name: '地图学',
     en: 'Cartography',
     stage: '核心',
+    domain: 'sensing',
+    interactive: true,
     summary: '通过符号、配色、地图类型、图例与比例尺，准确表达空间信息。',
     goals: ['为分类数据选择容易区分的符号', '为数值数据设计有顺序的分级设色', '用图例和比例尺说明读图规则'],
     prerequisites: ['earth', 'survey'],
@@ -144,6 +172,8 @@ export const COURSES: readonly CurriculumCourse[] = [
     name: '地理信息系统原理',
     en: 'GIS Fundamentals',
     stage: '核心',
+    domain: 'analysis',
+    interactive: true,
     summary: '连接空间数据、分析方法与实际地理问题，理解矢量/栅格图层、属性表与叠加。',
     goals: ['区分点、线、面图层及其适用场景', '理解位置与属性如何共同描述一个对象', '通过图层叠加回答一个具体问题'],
     prerequisites: ['earth', 'survey'],
@@ -155,6 +185,8 @@ export const COURSES: readonly CurriculumCourse[] = [
     name: '空间数据库原理',
     en: 'Spatial Databases',
     stage: '拓展',
+    domain: 'analysis',
+    interactive: true,
     summary: '基于 PostgreSQL / PostGIS：用 SQL 与空间索引组合筛选地理对象。',
     goals: ['解释空间查询中的中心、半径与候选集', '组合距离条件与属性条件完成筛选', '判断查询结果是否满足覆盖目标'],
     prerequisites: ['gis', 'structures'],
@@ -166,6 +198,8 @@ export const COURSES: readonly CurriculumCourse[] = [
     name: '遥感原理与图像处理',
     en: 'Remote Sensing',
     stage: '核心',
+    domain: 'sensing',
+    interactive: true,
     summary: '从多光谱影像中识别地物，理解波段组合、辐射定标与监督分类。',
     goals: ['说明波段与多光谱影像的关系', '解释常见波段组合的用途', '认识影像判读的局限与数据要求'],
     prerequisites: ['earth'],
@@ -178,6 +212,8 @@ export const COURSES: readonly CurriculumCourse[] = [
     name: 'GIS 空间分析',
     en: 'Spatial Analysis',
     stage: '拓展',
+    domain: 'analysis',
+    interactive: true,
     summary: '从缓冲区、裁剪与距离量算到莫兰指数与地统计插值，把空间关系转化为定量判断。',
     goals: ['用缓冲区表达与某点的距离范围', '用裁剪把分析限制在目标区域内', '区分覆盖范围与步行可达，并解释结果边界'],
     prerequisites: ['gis', 'cartography'],
@@ -189,6 +225,8 @@ export const COURSES: readonly CurriculumCourse[] = [
     name: 'WebGIS 设计与开发',
     en: 'WebGIS Development',
     stage: '拓展',
+    domain: 'engineering',
+    interactive: true,
     summary: '结合前端地图 SDK 与开源 GIS 服务生态（WMS / GeoJSON），构建可交互网页地图应用。',
     goals: ['拆分数据、输入、处理与展示四个环节', '用配置描述一个带条件的查询应用', '理解导出与重载在应用中的作用'],
     prerequisites: ['gis', 'structures', 'programming'],
@@ -200,6 +238,8 @@ export const COURSES: readonly CurriculumCourse[] = [
     name: '三维地理信息系统',
     en: '3D GIS & Terrain',
     stage: '拓展',
+    domain: 'sensing',
+    interactive: true,
     summary: '基于 DEM 高程网格与三维场景，探索地形坡度、D8 汇流分析与三维体量表达。',
     goals: ['用高度属性把建筑拉伸成三维体量', '调整视角观察体量与遮挡关系', '区分数据加载与图层显示'],
     prerequisites: ['gis', 'survey', 'remote'],
@@ -211,6 +251,8 @@ export const COURSES: readonly CurriculumCourse[] = [
     name: 'GIS 软件实习',
     en: 'GIS Practice',
     stage: '实战',
+    domain: 'engineering',
+    interactive: true,
     summary: '综合运用空间数据管理、空间分析、制图表达与 Web 发布能力，完成一份完整成果。',
     goals: ['组合 Buffer 与 Clip 完成一次空间分析', '核对输出图层与分析历史', '保存工程并重新打开检查结果'],
     prerequisites: ['analysis', 'database', 'cartography', 'development'],
@@ -222,6 +264,8 @@ export const COURSES: readonly CurriculumCourse[] = [
     name: '3S 综合实习',
     en: 'Integrated 3S',
     stage: '实战',
+    domain: 'sensing',
+    interactive: false,
     summary: '结合 GIS、遥感与卫星导航，面向自然资源与生态监测完成综合地理信息实践。',
     goals: ['说明 GIS、RS、GNSS 各自解决的问题', '描述三者协同完成一次实践的工作流', '认识真实综合实践所需的数据与条件'],
     prerequisites: ['analysis', 'remote', 'gnss', 'web3d'],

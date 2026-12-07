@@ -8,12 +8,17 @@ import type { CaseProgress } from './curriculum';
 import CurriculumHome from './curriculum-home';
 import { assetUrl } from './base-url';
 import { MotionConfig } from 'motion/react';
-import { toast, Toaster } from 'sonner';
+import { Toaster } from 'sonner';
+import { INTERACTION_TAGS } from './achievements';
+import { AchievementUnlockPresenter } from './ui/AchievementUnlockPresenter';
 import { BrandMark } from './ui/BrandMark';
 import { UiTooltip, UiTooltipProvider } from './ui/Tooltip';
-import { getLocale, pickText, toggleLocale, useLocale } from './i18n';
-import { localizedAchievement } from './i18n-curriculum';
-import { notifyCaseProgressChanged, setAchievementUnlockHandler } from './progress-store';
+import { pickText, toggleLocale, useLocale } from './i18n';
+import {
+  inspectAchievementVault,
+  notifyCaseProgressChanged,
+  recordCourseInteraction,
+} from './progress-store';
 import './style.css';
 
 const CurriculumDetail = lazy(() => import('./curriculum-detail'));
@@ -235,7 +240,10 @@ function Header({ active, gateOnHero = false }: { active: 'home' | 'courses'; ga
           type="button"
           className="button compact locale-toggle"
           aria-label={pickText(locale, 'Switch to English', '切换至中文')}
-          onClick={() => toggleLocale()}
+          onClick={() => {
+            toggleLocale();
+            recordCourseInteraction('custom', INTERACTION_TAGS.BILINGUAL_STUDY);
+          }}
         >
           {locale === 'zh' ? 'EN' : '中文'}
         </button>
@@ -406,16 +414,17 @@ function ThemedToaster() {
     return () => observer.disconnect();
   }, []);
   useEffect(() => {
-    setAchievementUnlockHandler((badge) => {
-      const loc = getLocale();
-      const copy = localizedAchievement(badge, loc);
-      toast(loc === 'en' ? `Stamp Unlocked · ${copy.title}` : `印章解锁 · ${copy.title}`, {
-        description: copy.description,
-      });
-    });
-    return () => setAchievementUnlockHandler(null);
+    if (import.meta.env.DEV) {
+      (window as Window & { __AGIS_ACHIEVEMENTS__?: typeof inspectAchievementVault }).__AGIS_ACHIEVEMENTS__ =
+        () => inspectAchievementVault();
+    }
   }, []);
-  return <Toaster theme={theme} position="bottom-right" duration={2800} />;
+  return (
+    <>
+      <Toaster theme={theme} position="bottom-right" duration={2800} />
+      <AchievementUnlockPresenter />
+    </>
+  );
 }
 
 createRoot(document.getElementById('root')!).render(

@@ -253,28 +253,45 @@ export default function Lab({ campus, custom, step, onAdvance, onReview, active 
   const [draggingCard, setDraggingCard] = useState(false);
   const dragStart = useRef<{ px: number; py: number; ox: number; oy: number; baseLeft: number; baseTop: number; cardW: number; cardH: number } | null>(null);
 
+  const clampOverlayToViewport = useRef<() => void>(() => {});
+  clampOverlayToViewport.current = () => {
+    const lab = labRef.current;
+    const box = overlayRef.current;
+    if (!lab || !box) return;
+    const lr = lab.getBoundingClientRect();
+    const br = box.getBoundingClientRect();
+    if (lr.width <= 0 || lr.height <= 0 || br.width <= 0 || br.height <= 0) return;
+    setDragOffset((prev) => {
+      const margin = 12;
+      const baseLeft = br.left - lr.left - prev.x;
+      const baseTop = br.top - lr.top - prev.y;
+      const dxMin = margin - baseLeft;
+      const dxMax = Math.max(dxMin, lr.width - margin - br.width - baseLeft);
+      const dyMin = margin - baseTop;
+      const dyMax = Math.max(dyMin, lr.height - margin - br.height - baseTop);
+      const nextX = Math.round(Math.max(dxMin, Math.min(dxMax, prev.x)));
+      const nextY = Math.round(Math.max(dyMin, Math.min(dyMax, prev.y)));
+      if (nextX === prev.x && nextY === prev.y) return prev;
+      return { x: nextX, y: nextY };
+    });
+  };
+
   useEffect(() => {
-    const onResize = () => {
-      const lab = labRef.current;
-      const box = overlayRef.current;
-      if (!lab || !box) return;
-      const lr = lab.getBoundingClientRect();
-      const br = box.getBoundingClientRect();
-      setDragOffset(prev => {
-        const margin = 12;
-        const dxMin = margin - (br.left - prev.x);
-        const dxMax = lr.width - margin - (br.right - prev.x);
-        const dyMin = margin - (br.top - prev.y);
-        const dyMax = lr.height - margin - (br.bottom - prev.y);
-        return {
-          x: Math.max(dxMin, Math.min(dxMax, prev.x)),
-          y: Math.max(dyMin, Math.min(dyMax, prev.y)),
-        };
-      });
-    };
+    const onResize = () => clampOverlayToViewport.current();
     window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
+    const observer = new ResizeObserver(onResize);
+    if (overlayRef.current) observer.observe(overlayRef.current);
+    if (labRef.current) observer.observe(labRef.current);
+    return () => {
+      window.removeEventListener('resize', onResize);
+      observer.disconnect();
+    };
   }, []);
+
+  useEffect(() => {
+    const raf = requestAnimationFrame(() => clampOverlayToViewport.current());
+    return () => cancelAnimationFrame(raf);
+  }, [open, step, hint, feedback, full]);
 
   function startCardDrag(event: React.PointerEvent<HTMLDivElement>) {
     if ((event.target as HTMLElement | null)?.closest('button')) return;

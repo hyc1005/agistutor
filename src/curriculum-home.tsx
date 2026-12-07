@@ -36,12 +36,13 @@ const GRAPH_WIDTH = COLUMN * STAGES.length + 20;
 const MAX_ROWS = Math.max(...STAGES.map((stage) => coursesInStage(stage).length));
 const GRAPH_HEIGHT = GRAPH_TOP + MAX_ROWS * ROW + 16;
 
-type TrackId = 'all' | 'analysis' | 'remote3d' | 'survey';
+type TrackId = 'all' | 'geodesy' | 'sensing' | 'analysis' | 'engineering';
 const TRACKS: { id: TrackId; label: string; enLabel: string; courseIds: readonly string[] }[] = [
   { id: 'all', label: '全部 14 门', enLabel: 'All 14 Courses', courseIds: [] },
-  { id: 'analysis', label: '空间分析与开发路径', enLabel: 'Analysis & Dev Track', courseIds: ['earth', 'survey', 'programming', 'structures', 'gis', 'cartography', 'database', 'analysis', 'development', 'software'] },
-  { id: 'remote3d', label: '遥感与三维地形路径', enLabel: 'Remote Sensing & 3D Track', courseIds: ['earth', 'survey', 'gnss', 'gis', 'remote', 'web3d', '3s'] },
-  { id: 'survey', label: '测绘与制图路径', enLabel: 'Surveying & Cartography Track', courseIds: ['earth', 'survey', 'gnss', 'cartography', 'gis', 'analysis', 'software', '3s'] },
+  { id: 'geodesy', label: '测绘与基准', enLabel: 'Geodesy & Reference', courseIds: ['earth', 'survey', 'gnss'] },
+  { id: 'sensing', label: '遥感与制图', enLabel: 'Sensing & Cartography', courseIds: ['earth', 'survey', 'cartography', 'remote', 'gis', 'web3d', '3s'] },
+  { id: 'analysis', label: '数据与分析', enLabel: 'Data & Analysis', courseIds: ['earth', 'survey', 'programming', 'structures', 'cartography', 'gis', 'database', 'analysis'] },
+  { id: 'engineering', label: '算法与工程', enLabel: 'Algorithms & Engineering', courseIds: ['programming', 'structures', 'gis', 'database', 'cartography', 'analysis', 'development', 'software'] },
 ];
 
 function nodePosition(stage: CourseStage, row: number) {

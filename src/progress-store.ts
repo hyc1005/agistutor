@@ -1,12 +1,16 @@
 import { CASES, COURSES, casePhase, readCaseProgress } from './curriculum.ts';
 import {
   achievementById,
+  evaluateAchievementDetails,
   evaluateAchievements,
   type AchievementDef,
   type AchievementId,
   type CaseStatusMap,
   type CourseMastery,
   type CurriculumProgressSnapshot,
+  type CustomCourseBadge,
+  type CustomCourseCompletion,
+  type SealIconKind,
 } from './achievements.ts';
 
 export const CURRICULUM_PROGRESS_KEY = 'agistutor:curriculum-progress-v1';
@@ -67,11 +71,60 @@ export function normalizeProgress(raw: unknown): CurriculumProgressSnapshot {
       ? obj.updatedAt
       : 0;
 
+  const unlockedAt: Record<string, number> = {};
+  if (obj.unlockedAt && typeof obj.unlockedAt === 'object' && !Array.isArray(obj.unlockedAt)) {
+    for (const [k, v] of Object.entries(obj.unlockedAt as Record<string, unknown>)) {
+      if (typeof v === 'number' && Number.isFinite(v) && v > 0) {
+        unlockedAt[k] = v;
+      }
+    }
+  }
+
+  const pinnedRaw = Array.isArray(obj.pinnedSeals) ? obj.pinnedSeals : [];
+  const pinnedSeals = Array.from(
+    new Set(pinnedRaw.filter((s): s is string => typeof s === 'string' && s.length > 0 && s.length <= 64)),
+  ).slice(0, 8);
+
+  const exportedRaw = Array.isArray(obj.exportedPlates) ? obj.exportedPlates : [];
+  const exportedPlates = Array.from(
+    new Set(exportedRaw.filter((s): s is string => typeof s === 'string' && s.length > 0 && s.length <= 64)),
+  );
+
+  const customCompleted: Record<string, CustomCourseCompletion> = {};
+  if (obj.customCompleted && typeof obj.customCompleted === 'object' && !Array.isArray(obj.customCompleted)) {
+    for (const [cid, val] of Object.entries(obj.customCompleted as Record<string, unknown>)) {
+      if (!cid || cid.length > 96 || !val || typeof val !== 'object') continue;
+      const rec = val as Record<string, unknown>;
+      const title = typeof rec.title === 'string' && rec.title.trim() ? rec.title.trim().slice(0, 64) : cid;
+      const completedAt =
+        typeof rec.completedAt === 'number' && Number.isFinite(rec.completedAt) && rec.completedAt > 0
+          ? rec.completedAt
+          : Date.now();
+      let badge: CustomCourseBadge | undefined;
+      if (rec.badge && typeof rec.badge === 'object') {
+        const b = rec.badge as Record<string, unknown>;
+        if (typeof b.title === 'string' && b.title.trim()) {
+          badge = {
+            title: b.title.trim().slice(0, 24),
+            ...(typeof b.code === 'string' && b.code.trim() ? { code: b.code.trim().slice(0, 8) } : {}),
+            ...(typeof b.icon === 'string' ? { icon: b.icon as SealIconKind } : {}),
+            ...(typeof b.summary === 'string' && b.summary.trim() ? { summary: b.summary.trim().slice(0, 80) } : {}),
+          };
+        }
+      }
+      customCompleted[cid] = { title, completedAt, ...(badge ? { badge } : {}) };
+    }
+  }
+
   return {
     version: 1,
     courses,
     notifiedAchievements,
     updatedAt,
+    ...(Object.keys(unlockedAt).length > 0 ? { unlockedAt } : {}),
+    ...(pinnedSeals.length > 0 ? { pinnedSeals } : {}),
+    ...(exportedPlates.length > 0 ? { exportedPlates } : {}),
+    ...(Object.keys(customCompleted).length > 0 ? { customCompleted } : {}),
   };
 }
 
@@ -84,6 +137,18 @@ export function serializeProgressBackup(snapshot: CurriculumProgressSnapshot): s
       courses: snapshot.courses,
       notifiedAchievements: snapshot.notifiedAchievements,
       updatedAt: snapshot.updatedAt,
+      ...(snapshot.unlockedAt && Object.keys(snapshot.unlockedAt).length > 0
+        ? { unlockedAt: snapshot.unlockedAt }
+        : {}),
+      ...(snapshot.pinnedSeals && snapshot.pinnedSeals.length > 0
+        ? { pinnedSeals: snapshot.pinnedSeals }
+        : {}),
+      ...(snapshot.exportedPlates && snapshot.exportedPlates.length > 0
+        ? { exportedPlates: snapshot.exportedPlates }
+        : {}),
+      ...(snapshot.customCompleted && Object.keys(snapshot.customCompleted).length > 0
+        ? { customCompleted: snapshot.customCompleted }
+        : {}),
     },
     null,
     2,
@@ -175,11 +240,22 @@ function persistAndNotify(
   const notifiedSet = new Set(next.notifiedAchievements);
   const newlyUnlocked = currentlyUnlocked.filter((id) => !notifiedSet.has(id));
 
+  const now = Date.now();
+  const nextUnlockedAt: Record<string, number> = { ...(next.unlockedAt ?? {}) };
+  let unlockedAtChanged = false;
+  for (const id of currentlyUnlocked) {
+    if (nextUnlockedAt[id] == null) {
+      nextUnlockedAt[id] = now;
+      unlockedAtChanged = true;
+    }
+  }
+
   const finalSnapshot: CurriculumProgressSnapshot =
-    newlyUnlocked.length > 0
+    newlyUnlocked.length > 0 || unlockedAtChanged
       ? {
           ...next,
-          notifiedAchievements: [...next.notifiedAchievements, ...newlyUnlocked],
+          notifiedAchievements: Array.from(new Set([...next.notifiedAchievements, ...newlyUnlocked])),
+          ...(Object.keys(nextUnlockedAt).length > 0 ? { unlockedAt: nextUnlockedAt } : {}),
         }
       : next;
 
@@ -190,10 +266,14 @@ function persistAndNotify(
   }
   emitChange(finalSnapshot);
 
-  if (fireToasts && unlockHandler) {
-    for (const id of newlyUnlocked) {
-      const def = achievementById(id);
-      if (def) unlockHandler(def);
+  if (fireToasts && unlockHandler && newlyUnlocked.length > 0) {
+    // Emit ceremony-tier achievements first so major milestones/secrets take center stage.
+    const defs = newlyUnlocked
+      .map((id) => achievementById(id))
+      .filter((d): d is AchievementDef => Boolean(d))
+      .sort((a, b) => (a.celebration === b.celebration ? 0 : a.celebration === 'ceremony' ? -1 : 1));
+    for (const def of defs) {
+      unlockHandler(def);
     }
   }
 
@@ -280,6 +360,100 @@ export function recordCourseInteraction(
   };
 
   return persistAndNotify(next, storage, caseStatus, true);
+}
+
+export function recordPlateExport(
+  sceneId: string,
+  storage: StorageLike | null = getSafeStorage(),
+  caseStatus: CaseStatusMap = readCaseStatusMap(),
+): { unlocked: AchievementId[]; snapshot: CurriculumProgressSnapshot } {
+  if (!sceneId) return { unlocked: [], snapshot: getCurriculumProgressSnapshot() };
+  const current = readCurriculumProgress(storage);
+  const prev = current.exportedPlates ?? [];
+  const nextPlates = prev.includes(sceneId) ? prev : [...prev, sceneId];
+  if (nextPlates === prev) return { unlocked: [], snapshot: current };
+  return persistAndNotify(
+    { ...current, exportedPlates: nextPlates, updatedAt: Date.now() },
+    storage,
+    caseStatus,
+    true,
+  );
+}
+
+export function recordCustomCourseCompletion(
+  courseId: string,
+  title: string,
+  badge?: CustomCourseBadge,
+  storage: StorageLike | null = getSafeStorage(),
+  caseStatus: CaseStatusMap = readCaseStatusMap(),
+): { unlocked: AchievementId[]; snapshot: CurriculumProgressSnapshot } {
+  if (!courseId) return { unlocked: [], snapshot: getCurriculumProgressSnapshot() };
+  const current = readCurriculumProgress(storage);
+  const prevMap = current.customCompleted ?? {};
+  const existing = prevMap[courseId];
+  const nextEntry: CustomCourseCompletion = {
+    title: title.trim() || courseId,
+    completedAt: existing?.completedAt ?? Date.now(),
+    ...(badge ?? existing?.badge ? { badge: badge ?? existing?.badge } : {}),
+  };
+  const next: CurriculumProgressSnapshot = {
+    ...current,
+    customCompleted: {
+      ...prevMap,
+      [courseId]: nextEntry,
+    },
+    updatedAt: Date.now(),
+  };
+  return persistAndNotify(next, storage, caseStatus, true);
+}
+
+export function setPinnedSeals(
+  sealIds: string[],
+  storage: StorageLike | null = getSafeStorage(),
+): CurriculumProgressSnapshot {
+  const current = readCurriculumProgress(storage);
+  const cleaned = Array.from(new Set(sealIds.filter((id) => typeof id === 'string' && id.length > 0))).slice(0, 8);
+  const next: CurriculumProgressSnapshot = {
+    ...current,
+    pinnedSeals: cleaned.length > 0 ? cleaned : undefined,
+    updatedAt: Date.now(),
+  };
+  try {
+    storage?.setItem(CURRICULUM_PROGRESS_KEY, JSON.stringify(next));
+  } catch {
+    /* Ignore storage quota or private mode errors */
+  }
+  emitChange(next);
+  return next;
+}
+
+/** Developer-only full vault readout (includes secret achievements & live sub-progress). */
+export function inspectAchievementVault(
+  snapshot: CurriculumProgressSnapshot = getCurriculumProgressSnapshot(),
+  caseStatus: CaseStatusMap = readCaseStatusMap(),
+) {
+  const details = evaluateAchievementDetails(snapshot, caseStatus);
+  const unlockedCount = details.filter((d) => d.unlocked).length;
+  return {
+    summary: `${unlockedCount}/${details.length} unlocked · ${Object.keys(snapshot.customCompleted ?? {}).length} custom courses · ${(snapshot.exportedPlates ?? []).length} plates exported`,
+    items: details.map((d) => ({
+      code: d.def.stampCode,
+      id: d.def.id,
+      title: d.def.title,
+      category: d.def.category,
+      visibility: d.def.visibility,
+      unlocked: d.unlocked,
+      progress: d.progress ? `${d.progress.current}/${d.progress.target}` : '-',
+      unlockedAt: d.unlockedAt ? new Date(d.unlockedAt).toISOString() : null,
+      clue: d.def.clue,
+    })),
+    guestBadges: Object.entries(snapshot.customCompleted ?? {}).map(([id, rec]) => ({
+      courseId: id,
+      title: rec.title,
+      badge: rec.badge ?? null,
+      completedAt: new Date(rec.completedAt).toISOString(),
+    })),
+  };
 }
 
 export function notifyCaseProgressChanged(

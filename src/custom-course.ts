@@ -1,3 +1,4 @@
+import type { CustomCourseBadge } from './achievements';
 import type { Geometry, Position } from 'geojson';
 import type { LessonScene, SavedLayer, SceneLayer } from './scene-types';
 import {
@@ -33,6 +34,8 @@ export type CourseConfig = {
   layers: CourseLayer[];
   scenes: LessonScene[];
   stages: Stage[];
+  /** Optional guest verification seal awarded when a learner completes this custom course. */
+  badge?: CustomCourseBadge;
 };
 
 /** Persisted course: normalized layers, scenes and stages. */
@@ -43,6 +46,7 @@ export type CustomCourse = {
   layers: SavedLayer[];
   scenes: LessonScene[];
   stages: Stage[];
+  badge?: CustomCourseBadge;
 };
 
 const STORAGE = 'agistutor:custom-courses:v1';

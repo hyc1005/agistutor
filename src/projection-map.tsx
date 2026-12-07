@@ -51,7 +51,57 @@ export function interpolateProjection(t: number): { projection: GeoProjection; c
   return { projection: blended, centerY: 0 };
 }
 
-export function WorldMap({ world, projection, highlight = false, centerY = 240, label, overlayGreenland = false, showTissot = false, probeLat }: {
+const BEIJING: [number, number] = [116.4, 39.9];
+const NEW_YORK: [number, number] = [-74.0, 40.7];
+
+const GREAT_CIRCLE_ROUTE: Feature<Geometry> = {
+  type: 'Feature',
+  properties: { name: 'Great Circle (Beijing - New York)' },
+  geometry: {
+    type: 'LineString',
+    coordinates: [BEIJING, NEW_YORK],
+  },
+};
+
+/**
+ * Constant-bearing (Mercator straight line) sample across the Pacific from Beijing (116.4°E)
+ * to New York (-74.0°W, i.e. 286.0°E). Split at the antimeridian (±180°) so d3-geo renders
+ * clean segments without wrap-around spikes.
+ */
+function buildRhumbLine(): Feature<Geometry> {
+  const seg1: [number, number][] = [];
+  const seg2: [number, number][] = [];
+  const totalLonSpan = (360 - 74.0) - 116.4; // 169.6°
+  const steps = 36;
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const rawLon = 116.4 + totalLonSpan * t;
+    const lat = 39.9 + (40.7 - 39.9) * t;
+    if (rawLon <= 180) {
+      seg1.push([rawLon, lat]);
+    } else {
+      if (seg2.length === 0) {
+        const t180 = (180 - 116.4) / totalLonSpan;
+        const lat180 = 39.9 + (40.7 - 39.9) * t180;
+        seg1.push([179.95, lat180]);
+        seg2.push([-179.95, lat180]);
+      }
+      seg2.push([rawLon - 360, lat]);
+    }
+  }
+  return {
+    type: 'Feature',
+    properties: { name: 'Rhumb Line (Beijing - New York)' },
+    geometry: {
+      type: 'MultiLineString',
+      coordinates: [seg1, seg2],
+    },
+  };
+}
+
+const RHUMB_ROUTE = buildRhumbLine();
+
+export function WorldMap({ world, projection, highlight = false, centerY = 240, label, overlayGreenland = false, showTissot = false, showFlightRoute = false, probeLat }: {
   world: FeatureCollection<Geometry>;
   projection: GeoProjection;
   highlight?: boolean;
@@ -59,6 +109,7 @@ export function WorldMap({ world, projection, highlight = false, centerY = 240, 
   label: string;
   overlayGreenland?: boolean;
   showTissot?: boolean;
+  showFlightRoute?: boolean;
   probeLat?: number;
 }) {
   const [locale] = useLocale();
@@ -115,11 +166,15 @@ export function WorldMap({ world, projection, highlight = false, centerY = 240, 
   }, [overlayGreenland]);
 
   const tissotCircles = useMemo(() => showTissot ? [
-    geoCircle().center([-60, 0]).radius(7)(),
-    geoCircle().center([20, 4]).radius(7)(),
-    geoCircle().center([-100, 40]).radius(7)(),
-    geoCircle().center([105, 35]).radius(7)(),
-    geoCircle().center([-42, 72]).radius(7)(),
+    geoCircle().center([-100, 0]).radius(6.5)(),
+    geoCircle().center([20, 0]).radius(6.5)(),
+    geoCircle().center([120, 0]).radius(6.5)(),
+    geoCircle().center([-100, 35]).radius(6.5)(),
+    geoCircle().center([105, 35]).radius(6.5)(),
+    geoCircle().center([-60, -35]).radius(6.5)(),
+    geoCircle().center([135, -30]).radius(6.5)(),
+    geoCircle().center([-42, 68]).radius(6.5)(),
+    geoCircle().center([80, 68]).radius(6.5)(),
   ] : [], [showTissot]);
 
   const probeCircle = useMemo(() => (
@@ -129,12 +184,44 @@ export function WorldMap({ world, projection, highlight = false, centerY = 240, 
     probeLat !== undefined && probeLat > 2 ? geoCircle().center([10, 0]).radius(9)() : null
   ), [probeLat]);
 
+  const beijingPt = showFlightRoute ? configured(BEIJING) : null;
+  const nyPt = showFlightRoute ? configured(NEW_YORK) : null;
+
   return <svg className="projection-map" viewBox="0 0 720 480" role="img" aria-label={label}>
-    <path d={path(geoGraticule10()) ?? ''} fill="none" stroke="#bdccc2" strokeWidth="0.6" />
-    {world.features.map((item, index) => <path key={index} d={path(item) ?? ''} fill={highlight && Number(item.id) === 304 ? '#71599c' : highlight && africa.has(Number(item.id)) ? '#ba682e' : highlight ? '#d5d2c7' : '#7fa790'} stroke="#fff" strokeWidth="0.5" />)}
+    <path d={path(geoGraticule10()) ?? ''} className="projection-map-graticule" />
+    {world.features.map((item, index) => {
+      const idNum = Number(item.id);
+      const customFill = highlight && idNum === 304 ? '#71599c' : highlight && africa.has(idNum) ? '#ba682e' : undefined;
+      return (
+        <path
+          key={index}
+          d={path(item) ?? ''}
+          className={highlight ? 'projection-map-land' : 'projection-map-land-plain'}
+          style={customFill ? { fill: customFill } : undefined}
+        />
+      );
+    })}
     {tissotCircles.map((circle, idx) => (
-      <path key={idx} d={path(circle) ?? ''} fill="rgba(179, 65, 46, 0.24)" stroke="#b3412e" strokeWidth="1.6" />
+      <path key={idx} d={path(circle) ?? ''} fill="rgba(179, 65, 46, 0.24)" stroke="#b3412e" strokeWidth="1.5" />
     ))}
+    {showFlightRoute && (
+      <g className="flight-routes">
+        <path d={path(RHUMB_ROUTE) ?? ''} fill="none" stroke="#d97706" strokeWidth="2.2" strokeDasharray="6 4" opacity="0.9" />
+        <path d={path(GREAT_CIRCLE_ROUTE) ?? ''} fill="none" stroke="var(--accent)" strokeWidth="2.8" />
+        {beijingPt && (
+          <g transform={`translate(${beijingPt[0].toFixed(1)} ${beijingPt[1].toFixed(1)})`}>
+            <circle r="4.5" fill="var(--accent)" stroke="var(--panel)" strokeWidth="1.5" />
+            <text x="8" y="4" className="atlas-label">{pickText(locale, '北京', 'Beijing')}</text>
+          </g>
+        )}
+        {nyPt && (
+          <g transform={`translate(${nyPt[0].toFixed(1)} ${nyPt[1].toFixed(1)})`}>
+            <circle r="4.5" fill="var(--accent)" stroke="var(--panel)" strokeWidth="1.5" />
+            <text x="-8" y="4" textAnchor="end" className="atlas-label">{pickText(locale, '纽约', 'New York')}</text>
+          </g>
+        )}
+      </g>
+    )}
     {equatorRefCircle && (
       <path d={path(equatorRefCircle) ?? ''} fill="none" stroke="#b3412e" strokeWidth="1.3" strokeDasharray="4 3" opacity="0.55" />
     )}

@@ -6,14 +6,14 @@ import { ClipReview, CourseTask } from './course-task';
 import { courseAction, courseById, practiceRoutes } from './curriculum';
 import { pickText, useLocale } from './i18n';
 import { localizedCourse, localizedCourseStatus, localizedStage } from './i18n-curriculum';
-import { ProjectionComparison, useWorldMap } from './projection-map';
+import { useWorldMap } from './projection-map';
 import { assetUrl } from './base-url';
 import { StageShell } from './ui/StageShell';
 import { TactileTabs } from './ui/TactileTabs';
 import { UiDisclosure } from './ui/Disclosure';
 
 const VisualCards = lazy(() => import('./visual-cards').then(m => ({ default: m.VisualCards })));
-const EarthProjectionModules = lazy(() => import('./earth-projection-lab').then(m => ({ default: m.EarthProjectionModules })));
+const EarthWorkbench = lazy(() => import('./earth-workbench').then(m => ({ default: m.EarthWorkbench })));
 const SurveyWarmupPanel = lazy(() => import('./survey-modules').then(m => ({ default: m.SurveyWarmupPanel })));
 const SurveyClosureQuiz = lazy(() => import('./survey-modules').then(m => ({ default: m.SurveyClosureQuiz })));
 const GnssLabPanel = lazy(() => import('./gnss-modules').then(m => ({ default: m.GnssLabPanel })));
@@ -39,20 +39,20 @@ type ExplanationItem = {
 const explanations: Record<string, ExplanationItem[]> = {
   earth: [
     {
-      title: '球面到平面：三种常见投影面',
-      body: '可以把地球仪想象成发光球体，用纸卷成圆筒（圆柱投影）、折成甜筒（圆锥投影）或贴成平板（方位投影）去承接影像，纸面与球面贴合的地方变形最小。',
+      title: '大地水准面 vs 参考椭球体',
+      body: '海拔从重力等位面（大地水准面）起算，GPS 原始椭球高从平滑旋转椭球（WGS84 / CGCS2000）起算，两者在各地相差几米到近百米。',
     },
     {
-      title: '面积、角度、距离、方向无法同时保真',
-      body: '高斯绝妙定理决定了球面无法无撕裂地展成平面。任何地图投影都只能在“保面积”和“保局部角度”之间做取舍，不存在全球零失真的万能平面地图。',
+      title: '地理坐标系（°）vs 投影坐标系（m）',
+      body: '地理坐标系用经纬度记录位置，1° 经度随纬度按 cos(φ) 缩短；做 300 米缓冲或统计面积前，需先转换到米制投影坐标系。',
     },
     {
-      title: '等面积 vs 等角投影速查',
-      body: '比面积、密度或分布范围时选等面积投影；看局部转角、航向与导航底图时选等角投影。',
+      title: '面积、角度、距离无法同时保真',
+      body: '球面无法无撕裂地展成平面。比面积选等面积投影，看导航转角选等角投影，看中心航程选等距投影；球面最短路径是大圆航线而非墨卡托直线。',
       more: {
         summary: '展开常见投影选型对照表',
         paragraphs: [
-          '等面积投影让图上任意两块区域的面积比例与真实地球严格一致，但高纬或边缘形状会出现挤压或斜拉；等角投影保证任意小区域的夹角与局部形状准确，但高纬度面积会按 1 / cos²φ 急剧放大。',
+          '等面积投影让图上任意两块区域的面积比例与真实地球严格一致，但高纬或边缘形状会出现挤压或斜拉；等角投影保证任意小区域的夹角与局部形状准确，但高纬度面积会按 1 / cos²φ 急剧放大；等距投影保证从中心点出发的距离与方位准确。',
         ],
         table: {
           headers: ['投影类型', '保真特征', '典型代价', '适用场景'],
@@ -60,14 +60,11 @@ const explanations: Record<string, ExplanationItem[]> = {
             ['Equal Earth 等面积', '全球面积比例一致', '高纬边缘轻微斜拉', '全球专题统计、面积对比'],
             ['Albers 等面积圆锥', '中纬度面积保真', '远离标准纬线变形增大', '中国/美国等中纬东西向区域'],
             ['Web 墨卡托（等角）', '90° 路口与正北方向', '高纬度面积急剧膨胀', '在线瓦片地图、城市导航'],
-            ['极地立体 / 方位投影', '极点周边形状与方位', '远离极区尺度放大', '南北极科考与极地航线'],
+            ['极地立体（等角）', '极点周边形状与局部圆', '远离极区尺度放大', '南北极科考与极地航线'],
+            ['方位等距', '中心出发的距离与方位', '外圈大陆拉宽变形', '航程圈、信号与地震波距离'],
           ],
         },
       },
-    },
-    {
-      title: '读图防误导三问',
-      body: '看到一张世界地图前先问三件事：这张图在比较面积还是方向？用的是哪类投影？高纬度或图幅边缘是否存在明显拉伸？',
     },
   ],
   programming: [
@@ -300,23 +297,13 @@ function SymbolComparison({ step }: { step: number }) {
   </figure>;
 }
 
-function EarthCourseFlow({ question, steps, practice, goals }: {
-  question: string;
-  steps: ReturnType<typeof getConceptLesson>['steps'];
-  practice?: string;
-  goals: string[];
-}) {
+function EarthCourseFlow({ practice }: { practice?: string }) {
   const data = useWorldMap();
-  return <>
-    <section>
-      <ConceptGuide key="earth" courseId="earth" question={question} steps={steps} practice={practice} goals={goals}>
-        {step => <ProjectionComparison data={data} step={step} />}
-      </ConceptGuide>
-    </section>
-    <Suspense fallback={<div className="stage-loading">正在准备交互舞台…</div>}>
-      <EarthProjectionModules data={data} />
+  return (
+    <Suspense fallback={<div className="stage-loading">正在准备地球科学工作台…</div>}>
+      <EarthWorkbench data={data} practice={practice} />
     </Suspense>
-  </>;
+  );
 }
 
 export default function CurriculumDetail({ id }: { id: string }) {
@@ -364,7 +351,7 @@ export default function CurriculumDetail({ id }: { id: string }) {
 
     <div className={conceptLessons[id] ? 'lesson-reading guided-reading' : 'lesson-reading'}>
       <section className="detail-main">
-        {id === 'earth' && lessonCopy && <EarthCourseFlow question={lessonCopy.question} steps={lessonCopy.steps} practice={practice} goals={[...copy.goals].slice(0, 3)} />}
+        {id === 'earth' && <EarthCourseFlow practice={practice} />}
         {id === 'survey' && <Suspense fallback={<div className="stage-loading">正在准备交互舞台…</div>}><SurveyWarmupPanel /></Suspense>}
         {action.status === "可自练" && <section id="course-task" tabIndex={-1}><CourseTask key={id} id={id} practice={practice} goals={[...copy.goals].slice(0, 3)} /></section>}
         {id === 'survey' && <Suspense fallback={null}><SurveyClosureQuiz /></Suspense>}

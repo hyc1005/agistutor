@@ -7,6 +7,7 @@ import {
 } from './custom-course';
 import type { LessonScene, SceneLayer } from './scene-types';
 import { deriveLegend } from './scene-data';
+import { recordCustomCourseCompletion } from './progress-store';
 
 const CUSTOM_PADDING = 24;
 const TABLE_INSET = 180;
@@ -85,6 +86,9 @@ export default function CustomCoursePage({ id, mode, header }: Props) {
     setStep(next);
     if (!course) return;
     try { localStorage.setItem(progressKey(course), String(next)); } catch { /* The current tab can still continue. */ }
+    if (course.stages.length > 0 && next >= course.stages.length) {
+      recordCustomCourseCompletion(course.id, course.title, course.badge);
+    }
   }
 
   function resetLab() {

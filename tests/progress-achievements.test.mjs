@@ -2,22 +2,28 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   ACHIEVEMENTS,
+  INTERACTION_TAGS,
   INTERACTIVE_COURSE_IDS,
   computeRadarAxes,
   countMasteredCourses,
   courseProgressRatio,
   courseVisualState,
+  evaluateAchievementDetails,
   evaluateAchievements,
 } from '../src/achievements.ts';
 import {
   createEmptyProgress,
   importCurriculumProgress,
+  inspectAchievementVault,
   parseProgressBackup,
   readCurriculumProgress,
   recordCourseInteraction,
   recordCourseStep,
+  recordCustomCourseCompletion,
+  recordPlateExport,
   resetCurriculumProgress,
   serializeProgressBackup,
+  setPinnedSeals,
 } from '../src/progress-store.ts';
 
 function createMemoryStorage() {
@@ -29,11 +35,13 @@ function createMemoryStorage() {
   };
 }
 
-test('成就清单包含 10 枚不重复的制图印章与编码', () => {
-  assert.equal(ACHIEVEMENTS.length, 10);
-  assert.equal(new Set(ACHIEVEMENTS.map((a) => a.id)).size, 10);
-  assert.equal(new Set(ACHIEVEMENTS.map((a) => a.stampCode)).size, 10);
+test('成就总库包含 16 枚不重复的制图印章、编码与可见度配置', () => {
+  assert.equal(ACHIEVEMENTS.length, 16);
+  assert.equal(new Set(ACHIEVEMENTS.map((a) => a.id)).size, 16);
+  assert.equal(new Set(ACHIEVEMENTS.map((a) => a.stampCode)).size, 16);
   assert.equal(INTERACTIVE_COURSE_IDS.length, 11);
+  const secrets = ACHIEVEMENTS.filter((a) => a.visibility === 'secret');
+  assert.equal(secrets.length, 4);
 });
 
 test('步骤推进记录进度、最后一步自动完成且不重复触发解锁通知', () => {
@@ -127,4 +135,46 @@ test('进度 JSON 导出/导入往返一致，非法 JSON 被安全拒绝，重�
 
   resetCurriculumProgress(storage2);
   assert.deepEqual(readCurriculumProgress(storage2).courses, {});
+});
+
+test('隐藏彩蛋、自定义课程印章、图幅导出与置顶策展均正常工作且支持 Sticky Unlock', () => {
+  const storage = createMemoryStorage();
+
+  // D8 interior sink secret
+  const sink = recordCourseInteraction('web3d', INTERACTION_TAGS.D8_SINK_TRAPPED, storage, {});
+  assert.ok(sink.unlocked.includes('dam-builder'));
+
+  // Polar plate export secret
+  const polar = recordPlateExport('23-epsg-3031-antarctica', storage, {});
+  assert.ok(polar.unlocked.includes('polar-voyager'));
+
+  // Custom courses (1st -> custom-voyager, 3rd -> secret custom-curator)
+  const c1 = recordCustomCourseCompletion('c-1', '河岸巡检', { title: '河岸巡检师', code: 'C-01' }, storage, {});
+  assert.ok(c1.unlocked.includes('custom-voyager'));
+  recordCustomCourseCompletion('c-2', '湿地监测', undefined, storage, {});
+  const c3 = recordCustomCourseCompletion('c-3', '城市热岛', undefined, storage, {});
+  assert.ok(c3.unlocked.includes('custom-curator'));
+
+  // Pinned seals curation + backup round-trip
+  const pinnedSnap = setPinnedSeals(['dam-builder', 'polar-voyager', 'guest:c-1'], storage);
+  assert.deepEqual(pinnedSnap.pinnedSeals, ['dam-builder', 'polar-voyager', 'guest:c-1']);
+
+  const backup = serializeProgressBackup(pinnedSnap);
+  const parsed = parseProgressBackup(backup);
+  assert.equal(parsed.ok, true);
+  assert.deepEqual(parsed.data.pinnedSeals, ['dam-builder', 'polar-voyager', 'guest:c-1']);
+  assert.ok(parsed.data.unlockedAt?.['dam-builder']);
+
+  // Sticky Unlock: even if interactions are cleared, unlockedAt keeps the seal permanently unlocked
+  const stickyDetails = evaluateAchievementDetails({
+    ...createEmptyProgress(),
+    unlockedAt: { 'full-atlas': 1700000000000 },
+  });
+  const fullAtlas = stickyDetails.find((d) => d.def.id === 'full-atlas');
+  assert.equal(fullAtlas?.unlocked, true);
+
+  // Dev vault readout includes all 16 achievements + guest badges
+  const vault = inspectAchievementVault(pinnedSnap, {});
+  assert.equal(vault.items.length, 16);
+  assert.equal(vault.guestBadges.length, 3);
 });

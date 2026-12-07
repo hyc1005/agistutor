@@ -424,3 +424,33 @@ fieldset.study-controls { border: 1px solid var(--line); border-radius: 10px; pa
   background: transparent;
 }
 
+
+/* WorldMap theme-aware land & graticule styling (shared by Home & Earth course) */
+.projection-map-land {
+  fill: #d5d2c7;
+  stroke: var(--panel);
+  stroke-width: 0.55;
+}
+.projection-map-land-plain {
+  fill: #7fa790;
+  stroke: var(--panel);
+  stroke-width: 0.55;
+}
+.projection-map-graticule {
+  fill: none;
+  stroke: var(--line-strong);
+  stroke-width: 0.65;
+  opacity: 0.72;
+}
+html[data-theme="dark"] .projection-map-land {
+  fill: #273545;
+  stroke: #0f151c;
+}
+html[data-theme="dark"] .projection-map-land-plain {
+  fill: #2a5a4c;
+  stroke: #0f151c;
+}
+html[data-theme="dark"] .projection-map-graticule {
+  stroke: #2c3b4d;
+  opacity: 0.85;
+}

@@ -42,7 +42,7 @@
 - **触感与触屏隔离**：所有 `:hover` 视觉变化限制在 `@media (hover: hover) and (pointer: fine)` 内；按键 `:active` 保持 `translateY(1.5px) scale(0.985)` 的 100ms 干脆按压反馈。
 - **Headless 原语优先**：Tooltip（`UiTooltip`）、折叠面板（`UiDisclosure`）、带共享指示条的选项卡（`TactileTabs`）统一基于 `@base-ui/react` + `motion` 封装，保证键盘焦点与 WAI-ARIA 语义；非阻塞瞬态反馈（导入/导出/保存）使用 `sonner` Toast，不滥用于直接操纵动作。
 - **减弱动态效果兜底**：所有新增 CSS 过渡与循环动效必须响应 `@media (prefers-reduced-motion: reduce)`，教学 SVG 动画统一走 `src/motion.ts` 的 `MotionClock`。
-- **新课标准接入范式**：所有新建交互课程统一使用 `<StageShell>`（[StageShell.tsx](file:///c:/testfileplace/ai_repo/agistutor/agistutor/src/ui/StageShell.tsx)）包裹舞台、通过 `React.lazy()` 按路由懒加载，专属样式独立存放于 `src/styles/stage-<id>.css` 并由对应舞台组件自行引入，上线前运行 `npm run test:theme` 通过日/夜间双主题巡检。
+- **新课标准接入范式**：所有新建交互课程统一使用 `<CourseChapterDeck>`（单一固定高度工作台，内部零套盒）或 `<StageShell>` 包裹舞台、自测题统一使用 `<ExercismQuiz>`（[ExercismQuiz.tsx](file:///c:/testfileplace/ai_repo/agistutor/agistutor/src/ui/ExercismQuiz.tsx)）单题专注流范式，通过 `React.lazy()` 按路由懒加载，专属样式独立存放于 `src/styles/stage-<id>.css` 并由对应舞台组件自行引入，上线前运行 `npm run test:theme` 通过日/夜间双主题巡检。
 
 ---
 

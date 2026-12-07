@@ -10,6 +10,7 @@ import {
 } from './geostat-math';
 import { StageShell } from './ui/StageShell';
 import { TactileTabs } from './ui/TactileTabs';
+import { INTERACTION_TAGS } from './achievements';
 import { recordCourseInteraction } from './progress-store';
 import './styles/stage-geostat.css';
 
@@ -144,6 +145,9 @@ export function GeostatStage() {
             onValueChange={(v) => {
               setMode(v);
               recordCourseInteraction('analysis', `analysis:geostat-${v}`);
+              if (v === 'kriging' || v === 'variance') {
+                recordCourseInteraction('analysis', INTERACTION_TAGS.GEOSTAT_COMPARE);
+              }
             }}
             layoutId="geostat-mode-tabs"
             ariaLabel="切换插值模式"

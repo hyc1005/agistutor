@@ -3,6 +3,7 @@ import { base, launch, report } from './helpers.mjs';
 
 const ROUTES = [
   { name: 'home', hash: '#/' },
+  { name: 'earth', hash: '#/curriculum/earth' },
   { name: 'gis', hash: '#/curriculum/gis' },
   { name: 'survey', hash: '#/curriculum/survey' },
   { name: 'structures', hash: '#/curriculum/structures' },

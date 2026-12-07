@@ -1,5 +1,6 @@
 import createGlobe, { type Globe } from 'cobe';
 import { useEffect, useRef, useState } from 'react';
+import { getLocale } from './i18n';
 import { prefersReducedMotion } from './motion';
 
 type LatLng = [number, number];
@@ -7,26 +8,27 @@ type Vec3 = [number, number, number];
 
 interface CityNode {
   name: string;
+  enName: string;
   coordLabel: string;
   location: LatLng;
   isChina?: boolean;
 }
 
 const CITIES: readonly CityNode[] = [
-  { name: '北京', coordLabel: '39.9°N 116.4°E', location: [39.9, 116.4], isChina: true },
-  { name: '上海', coordLabel: '31.2°N 121.5°E', location: [31.2, 121.5], isChina: true },
-  { name: '武汉', coordLabel: '30.6°N 114.3°E', location: [30.6, 114.3], isChina: true },
-  { name: '成都', coordLabel: '30.7°N 104.1°E', location: [30.7, 104.1], isChina: true },
-  { name: '东京', coordLabel: '35.7°N 139.7°E', location: [35.7, 139.7] },
-  { name: '新加坡', coordLabel: '1.4°N 103.8°E', location: [1.35, 103.8] },
-  { name: '悉尼', coordLabel: '33.9°S 151.2°E', location: [-33.9, 151.2] },
-  { name: '苏黎世', coordLabel: '47.4°N 8.5°E', location: [47.4, 8.5] },
-  { name: '伦敦', coordLabel: '51.5°N 0.1°W', location: [51.5, -0.1] },
-  { name: '内罗毕', coordLabel: '1.3°S 36.8°E', location: [-1.3, 36.8] },
-  { name: 'UC Davis', coordLabel: '38.5°N 121.7°W', location: [38.5, -121.7] },
-  { name: '雷克雅未克', coordLabel: '64.1°N 21.9°W', location: [64.1, -21.9] },
-  { name: '圣保罗', coordLabel: '23.6°S 46.6°W', location: [-23.55, -46.63] },
-  { name: '开普敦', coordLabel: '33.9°S 18.4°E', location: [-33.92, 18.42] },
+  { name: '北京', enName: 'Beijing', coordLabel: '39.9°N 116.4°E', location: [39.9, 116.4], isChina: true },
+  { name: '上海', enName: 'Shanghai', coordLabel: '31.2°N 121.5°E', location: [31.2, 121.5], isChina: true },
+  { name: '武汉', enName: 'Wuhan', coordLabel: '30.6°N 114.3°E', location: [30.6, 114.3], isChina: true },
+  { name: '成都', enName: 'Chengdu', coordLabel: '30.7°N 104.1°E', location: [30.7, 104.1], isChina: true },
+  { name: '东京', enName: 'Tokyo', coordLabel: '35.7°N 139.7°E', location: [35.7, 139.7] },
+  { name: '新加坡', enName: 'Singapore', coordLabel: '1.4°N 103.8°E', location: [1.35, 103.8] },
+  { name: '悉尼', enName: 'Sydney', coordLabel: '33.9°S 151.2°E', location: [-33.9, 151.2] },
+  { name: '苏黎世', enName: 'Zurich', coordLabel: '47.4°N 8.5°E', location: [47.4, 8.5] },
+  { name: '伦敦', enName: 'London', coordLabel: '51.5°N 0.1°W', location: [51.5, -0.1] },
+  { name: '内罗毕', enName: 'Nairobi', coordLabel: '1.3°S 36.8°E', location: [-1.3, 36.8] },
+  { name: 'UC Davis', enName: 'UC Davis', coordLabel: '38.5°N 121.7°W', location: [38.5, -121.7] },
+  { name: '雷克雅未克', enName: 'Reykjavik', coordLabel: '64.1°N 21.9°W', location: [64.1, -21.9] },
+  { name: '圣保罗', enName: 'São Paulo', coordLabel: '23.6°S 46.6°W', location: [-23.55, -46.63] },
+  { name: '开普敦', enName: 'Cape Town', coordLabel: '33.9°S 18.4°E', location: [-33.92, 18.42] },
 ];
 
 // Restrained cartographic palette: primary teal + subtle ice-cyan + warm amber accent
@@ -437,7 +439,7 @@ function drawSignalOverlay(
       const alpha = active.labelAlpha * limbSmooth * (isDark ? 0.92 : 0.9);
       ctx.save();
       ctx.font = '600 11.5px "IBM Plex Sans", "PingFang SC", "Microsoft YaHei", sans-serif';
-      const cityText = CITIES[i].name;
+      const cityText = getLocale() === 'en' ? CITIES[i].enName : CITIES[i].name;
       const cityW = ctx.measureText(cityText).width;
       ctx.font = '500 10px "IBM Plex Mono", Consolas, monospace';
       const coordW = ctx.measureText(CITIES[i].coordLabel).width;

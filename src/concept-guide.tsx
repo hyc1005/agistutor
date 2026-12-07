@@ -11,7 +11,7 @@ import { recordCourseStep } from './progress-store';
 export type Fact = [label: string, value: string];
 export type Observation = [title: string, explanation: string, facts?: Fact[]];
 
-export function ConceptGuide({ courseId, question, steps, practice, goals, children }: {
+export function ConceptGuide({ courseId, question, steps, practice, children }: {
   courseId?: string;
   question?: string;
   steps: Observation[];
@@ -66,9 +66,6 @@ export function ConceptGuide({ courseId, question, steps, practice, goals, child
   };
 
   const [stepTitle, stepBody, facts] = steps[step];
-  const unlockedGoals = goals && goals.length > 0
-    ? (last ? goals.length : Math.min(goals.length, Math.floor(((step + 1) / steps.length) * goals.length)))
-    : 0;
 
   return <MotionClockProvider clock={clock}>
     <section className="concept-guide" aria-labelledby={heading} onKeyDown={handleKeyDown}>
@@ -79,7 +76,7 @@ export function ConceptGuide({ courseId, question, steps, practice, goals, child
           <div className="concept-stepper-head">
             <span className="concept-stepper-label">{pickText(locale, '本课步骤', 'Lesson Steps')}</span>
             <span className="concept-stepper-count" aria-live="polite">
-              {locale === 'en' ? `Step ${step + 1} of ${steps.length}` : `第 ${step + 1} 步，共 ${steps.length} 步`}
+              {locale === 'en' ? `Step ${step + 1} / ${steps.length}` : `第 ${step + 1} / ${steps.length} 步`}
             </span>
           </div>
           <ol className="concept-timeline">
@@ -100,24 +97,15 @@ export function ConceptGuide({ courseId, question, steps, practice, goals, child
               </li>;
             })}
           </ol>
-        </nav>
-      </div>
-      <aside className="concept-rail">
-        <div className="concept-rail-card">
-          <div className="concept-step-meta">
-            <span className="concept-step-count" aria-live="polite">
-              {locale === 'en' ? `Step ${step + 1} / ${steps.length}` : `第 ${step + 1} / ${steps.length} 步`}
-            </span>
-            <i className="concept-progress" aria-hidden="true"><b style={{ transform: `scaleX(${(step + 1) / steps.length})` }} /></i>
-          </div>
-          <h3 id={heading} ref={headingElement} className="concept-step-title" aria-live="polite">{stepTitle}</h3>
-          <div className="concept-instructions" ref={instructions}>
-            <p className="concept-body" aria-live="polite">{stepBody}</p>
-            {facts && facts.length > 0 && <dl className="concept-facts">
-              {facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
-            </dl>}
-          </div>
-          <div className="concept-footer">
+
+          <div className="concept-step-detail">
+            <div className="concept-instructions" ref={instructions}>
+              <h3 id={heading} ref={headingElement} className="concept-step-title" aria-live="polite">{stepTitle}</h3>
+              <p className="concept-body" aria-live="polite">{stepBody}</p>
+              {facts && facts.length > 0 && <dl className="concept-facts">
+                {facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+              </dl>}
+            </div>
             <div className="study-controls concept-nav-buttons">
               <button className="button compact" type="button" disabled={step === 0} onClick={() => setStep(step - 1)}>
                 {pickText(locale, '← 上一步', '← Previous')}
@@ -128,20 +116,8 @@ export function ConceptGuide({ courseId, question, steps, practice, goals, child
                     onClick={() => { if (!last) setStep(step + 1); }}>{pickText(locale, '下一步 →', 'Next →')}</button>}
             </div>
           </div>
-        </div>
-        {goals && goals.length > 0 && <div className="concept-goals-card">
-          <div className="concept-goals-head">
-            <h4>{pickText(locale, '你将学到', 'Key Takeaways')}</h4>
-            <span>{unlockedGoals} / {goals.length}</span>
-          </div>
-          <ul className="goal-list">
-            {goals.map((goal, idx) => <li key={goal} className={idx < unlockedGoals ? 'is-checked' : undefined}>
-              <span className="goal-check" aria-hidden="true">{idx < unlockedGoals ? '✓' : ''}</span>
-              <span>{goal}</span>
-            </li>)}
-          </ul>
-        </div>}
-      </aside>
+        </nav>
+      </div>
     </section>
   </MotionClockProvider>;
 }

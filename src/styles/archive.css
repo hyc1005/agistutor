@@ -497,3 +497,814 @@
     transition: none;
   }
 }
+
+
+/* --- v4 CRS Atlas Poster Export Studio ----------------------------------- */
+.poster-modal-backdrop {
+  z-index: 70;
+}
+
+.poster-modal {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 71;
+  width: min(1160px, calc(100vw - 32px));
+  height: min(760px, calc(100vh - 32px));
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  box-shadow: var(--shadow-popover);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  outline: none;
+}
+
+.poster-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 22px 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.poster-modal-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.poster-modal-subtitle {
+  margin: 3px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.poster-modal-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 316px;
+}
+
+.poster-stage-col {
+  min-width: 0;
+  min-height: 0;
+  padding: 20px;
+  background: var(--surface);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-right: 1px solid var(--line);
+}
+
+.poster-stage-frame {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.poster-stage-viewport {
+  position: relative;
+  overflow: hidden;
+  border-radius: 4px;
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.22), 0 0 0 1px rgba(15, 23, 42, 0.08);
+}
+
+.poster-logical-canvas {
+  position: relative;
+  transform-origin: top left;
+  font-family: 'IBM Plex Sans', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+.poster-base-plate {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+
+.poster-base-plate.is-loaded {
+  opacity: 1;
+}
+
+.poster-safe-zone {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+}
+
+.poster-identity-block {
+  border-bottom: 0.75px solid var(--p-rule);
+}
+
+.poster-identity-main {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+}
+
+.poster-user-name {
+  font-family: 'STSong', 'Songti SC', 'SimSun', Georgia, serif;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  line-height: 1.02;
+  color: var(--p-ink);
+  white-space: nowrap;
+}
+
+.poster-rank-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  color: var(--p-ink-soft);
+  white-space: nowrap;
+}
+
+.poster-rank-diamond {
+  width: 5px;
+  height: 5px;
+  background: var(--p-accent);
+  transform: rotate(45deg);
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.poster-metrics-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  border-bottom: 0.75px solid var(--p-rule);
+}
+
+.poster-hero-stat {
+  display: flex;
+  flex-direction: column;
+}
+
+.poster-hero-num-wrap {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.poster-hero-num {
+  font-family: 'Palatino Linotype', 'Book Antiqua', Georgia, serif;
+  font-size: 94px;
+  font-weight: 400;
+  line-height: 0.85;
+  letter-spacing: -0.02em;
+  color: var(--p-ink);
+}
+
+.poster-hero-pct {
+  font-family: 'Palatino Linotype', Georgia, serif;
+  font-style: italic;
+  font-size: 30px;
+  color: var(--p-accent);
+}
+
+.poster-hero-label {
+  margin-top: 10px;
+  font-size: 11.5px;
+  letter-spacing: 0.18em;
+  color: var(--p-ink-soft);
+}
+
+.poster-sub-stats {
+  display: flex;
+  gap: 32px;
+  align-items: flex-end;
+  padding-bottom: 4px;
+}
+
+.poster-sub-stat {
+  padding-left: 20px;
+  border-left: 0.75px solid var(--p-rule);
+}
+
+.poster-sub-val {
+  font-family: 'IBM Plex Mono', Consolas, monospace;
+  font-size: 30px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: var(--p-ink);
+}
+
+.poster-sub-val span {
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--p-ink-faint);
+  margin-left: 2px;
+}
+
+.poster-sub-lbl {
+  margin-top: 8px;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  color: var(--p-ink-soft);
+}
+
+.poster-mastery-section {
+  border-bottom: 0.75px solid var(--p-rule);
+}
+
+.poster-sb-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.poster-sb-item {
+  display: flex;
+  flex-direction: column;
+}
+
+.poster-sb-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 8px;
+}
+
+.poster-sb-zh {
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  color: var(--p-ink);
+}
+
+.poster-sb-ratio {
+  font-family: 'IBM Plex Mono', Consolas, monospace;
+  font-size: 12px;
+  color: var(--p-ink);
+}
+
+.poster-sb-ratio strong {
+  font-weight: 600;
+  color: var(--p-accent);
+}
+
+.poster-sb-ratio span {
+  color: var(--p-ink-faint);
+  font-size: 10.5px;
+}
+
+.poster-sb-bar {
+  display: flex;
+  height: 5px;
+  gap: 3px;
+}
+
+.poster-sb-cell {
+  flex: 1;
+  height: 100%;
+}
+
+.poster-sb-cell.is-filled {
+  background: var(--p-accent);
+}
+
+.poster-sb-cell.is-filled.is-alt {
+  background: var(--p-accent-alt);
+}
+
+.poster-sb-cell.is-empty {
+  background: var(--p-rule);
+}
+
+.poster-seals-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.poster-seal {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.poster-seal-name {
+  margin-top: 7px;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* Controls Sidebar */
+.poster-controls-col {
+  min-height: 0;
+  padding: 16px 18px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  background: var(--panel);
+}
+
+.poster-control-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.poster-control-row {
+  display: grid;
+  gap: 12px;
+}
+
+.poster-control-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  letter-spacing: 0.02em;
+}
+
+.poster-text-input {
+  width: 100%;
+  height: 36px;
+  padding: 0 11px;
+  border-radius: 8px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 14px;
+}
+
+.poster-text-input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.poster-atlas-group {
+  flex: 1;
+  min-height: 0;
+}
+
+.poster-atlas-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.poster-random-btn {
+  min-height: 26px;
+  padding: 2px 10px;
+  font-size: 12px;
+}
+
+.poster-atlas-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-right: 4px;
+}
+
+.poster-atlas-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.poster-atlas-item:hover {
+  border-color: var(--line-strong);
+  background: var(--surface-hover);
+}
+
+.poster-atlas-item.is-active {
+  border-color: var(--accent);
+  background: var(--mint);
+}
+
+.poster-atlas-no {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+  min-width: 20px;
+}
+
+.poster-atlas-item.is-active .poster-atlas-no {
+  color: var(--accent);
+}
+
+.poster-atlas-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.poster-atlas-info strong {
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--ink);
+}
+
+.poster-atlas-info span {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.poster-export-actions {
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.poster-export-btn {
+  width: 100%;
+  justify-content: center;
+}
+
+@media (max-width: 860px) {
+  .poster-modal {
+    width: calc(100vw - 16px);
+    height: calc(100vh - 16px);
+  }
+  .poster-modal-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(260px, 1fr) minmax(0, 1fr);
+  }
+  .poster-stage-col {
+    border-right: none;
+    border-bottom: 1px solid var(--line);
+    padding: 12px;
+  }
+}
+
+
+/* --- Rank Strip & Unified Seal Gallery ----------------------------------- */
+.archive-rank-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  padding: 11px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.archive-rank-current {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.archive-rank-diamond {
+  width: 6px;
+  height: 6px;
+  background: var(--accent);
+  transform: rotate(45deg);
+  display: inline-block;
+}
+
+.archive-rank-next {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.archive-badge-card {
+  grid-template-columns: 56px minmax(0, 1fr);
+  align-items: start;
+  gap: 10px 12px;
+}
+
+.archive-badge-seal-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-top: 2px;
+}
+
+.archive-badge-content {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.archive-badge-card.is-secret-locked {
+  opacity: 0.82;
+  background: var(--surface);
+}
+
+.archive-stamp-date {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.archive-secret-tag {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  color: var(--muted);
+}
+
+.archive-badge-card.is-unlocked .archive-secret-tag {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.archive-badge-progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.archive-badge-progress-track {
+  flex: 1;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.archive-badge-progress-track > i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: left center;
+}
+
+.archive-badge-progress span {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.archive-badge-go {
+  display: inline-block;
+  margin-top: 3px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.archive-badge-go:hover {
+  text-decoration: underline;
+}
+
+/* Poster Curate Chips & Atlas Recommendation Tags */
+.poster-curate-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  max-height: 112px;
+  overflow-y: auto;
+  padding: 6px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.poster-curate-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--line-strong);
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.poster-curate-chip code {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--muted);
+}
+
+.poster-curate-chip.is-pinned {
+  border-color: var(--accent);
+  background: var(--mint);
+}
+
+.poster-curate-chip.is-pinned code {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.poster-curate-chip.is-locked {
+  opacity: 0.62;
+  border-style: dashed;
+}
+
+.poster-atlas-top-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.poster-atlas-tag {
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 0 5px;
+  border-radius: 4px;
+  line-height: 1.5;
+}
+
+.poster-atlas-tag.is-rec {
+  background: var(--mint);
+  color: var(--accent);
+}
+
+.poster-atlas-tag.is-saved {
+  border: 1px solid var(--line-strong);
+  color: var(--muted);
+}
+
+/* --- Tiered Achievement Unlock Animations -------------------------------- */
+.stamp-ceremony-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  background: rgba(10, 14, 18, 0.56);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  cursor: pointer;
+}
+
+.stamp-ceremony-card {
+  width: min(360px, 100%);
+  padding: 28px 24px 22px;
+  border-radius: 14px;
+  background: var(--panel);
+  color: var(--ink);
+  border: 1.5px solid var(--accent);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.34), inset 0 0 0 4px var(--panel), inset 0 0 0 5px var(--line-strong);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+}
+
+.stamp-ceremony-eyebrow {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  color: var(--accent);
+  text-transform: uppercase;
+}
+
+.stamp-ceremony-seal {
+  margin: 4px 0;
+}
+
+.stamp-ceremony-title {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--ink);
+}
+
+.stamp-ceremony-desc {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.stamp-ceremony-hint {
+  margin-top: 6px;
+  font-size: 11.5px;
+  color: var(--subtle);
+}
+
+.stamp-toast-dock {
+  position: fixed;
+  right: 20px;
+  bottom: 84px;
+  z-index: 10000;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.stamp-toast-card {
+  pointer-events: auto;
+  width: min(360px, calc(100vw - 32px));
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--ink);
+  border: 1.25px solid var(--accent);
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.22), inset 0 0 0 3px var(--panel), inset 0 0 0 3.75px var(--line);
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+}
+
+.stamp-toast-card.is-secret {
+  border-width: 1.5px;
+}
+
+.stamp-toast-seal {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.stamp-toast-body {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.stamp-toast-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--accent);
+}
+
+.stamp-toast-eyebrow span {
+  color: var(--muted);
+}
+
+.stamp-toast-body strong {
+  font-size: 14.5px;
+  color: var(--ink);
+  line-height: 1.3;
+}
+
+.stamp-toast-body p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.stamp-toast-close {
+  align-self: start;
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.stamp-toast-close:hover {
+  background: var(--surface-hover);
+  color: var(--ink);
+}

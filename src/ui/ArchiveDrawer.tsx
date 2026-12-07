@@ -6,12 +6,18 @@ import {
   ACHIEVEMENTS,
   computeRadarAxes,
   countMasteredCourses,
-  evaluateAchievements,
+  evaluateAchievementDetails,
   type AchievementCategory,
   type CaseStatusMap,
   type CurriculumProgressSnapshot,
   type RadarAxis,
 } from '../achievements';
+import {
+  buildAllDisplaySeals,
+  deriveLearnerTitle,
+  nextLearnerRank,
+  selectArchiveSeals,
+} from '../archive-atlas';
 import { pickText, useLocale, type Locale } from '../i18n';
 import { localizedAchievement, localizedRadarLabel } from '../i18n-curriculum';
 import {
@@ -19,11 +25,22 @@ import {
   resetCurriculumProgress,
   serializeProgressBackup,
 } from '../progress-store';
+import { ArchivePosterModal } from './ArchivePosterModal';
 import { BrandMark } from './BrandMark';
+import { CartographicSealSvg } from './CartographicSealSvg';
 import { TactileTabs } from './TactileTabs';
 import '../styles/archive.css';
 
 type BadgeFilter = 'all' | AchievementCategory;
+
+function formatUnlockDate(ts: number | undefined): string {
+  if (!ts) return '';
+  const d = new Date(ts);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}.${m}.${day}`;
+}
 
 function CapabilityRadar({ axes, locale }: { axes: RadarAxis[]; locale: Locale }) {
   const cx = 92;
@@ -48,7 +65,7 @@ function CapabilityRadar({ axes, locale }: { axes: RadarAxis[]; locale: Locale }
     <div className="archive-radar-card">
       <svg
         className="archive-radar-svg"
-        viewBox="0 0 184 168"
+        viewBox="-48 0 280 168"
         role="img"
         aria-label={pickText(locale, 'GIS 四维能力雷达图', '4-axis GIS capability radar')}
       >
@@ -124,18 +141,49 @@ export function ArchiveDrawer({
 }) {
   const [locale] = useLocale();
   const [open, setOpen] = useState(false);
+  const [posterOpen, setPosterOpen] = useState(false);
   const [filter, setFilter] = useState<BadgeFilter>('all');
   const [confirmReset, setConfirmReset] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const reduced = useReducedMotion();
 
-  const unlockedList = evaluateAchievements(snapshot, caseStatus);
-  const unlockedSet = new Set(unlockedList);
+  const evaluated = evaluateAchievementDetails(snapshot, caseStatus);
+  const unlockedItems = evaluated.filter((item) => item.unlocked);
+  const unlockedSet = new Set(unlockedItems.map((item) => item.def.id));
+  const secretUnlockedCount = unlockedItems.filter((item) => item.def.visibility === 'secret').length;
+  const secretTotalCount = evaluated.filter((item) => item.def.visibility === 'secret').length;
   const axes = computeRadarAxes(snapshot, caseStatus);
   const counts = countMasteredCourses(snapshot, caseStatus);
+  const rankInfo = nextLearnerRank(counts.mastered, counts.interactiveTotal);
 
-  const visibleBadges =
-    filter === 'all' ? ACHIEVEMENTS : ACHIEVEMENTS.filter((item) => item.category === filter);
+  const strongestDomain = [...axes].sort((a, b) => b.score - a.score)[0]?.id ?? 'geodesy';
+  const eligibleSeals = buildAllDisplaySeals(unlockedSet, snapshot.customCompleted, locale);
+  const selectedSeals = selectArchiveSeals(unlockedSet, snapshot.pinnedSeals, snapshot.customCompleted, locale);
+
+  const posterBaseData = {
+    title: deriveLearnerTitle(counts.mastered, counts.interactiveTotal, locale),
+    completionPct: Math.round((counts.mastered / Math.max(1, counts.interactiveTotal)) * 100),
+    coursesDone: counts.mastered,
+    coursesTotal: counts.interactiveTotal,
+    stampsDone: unlockedItems.length,
+    stampsTotal: ACHIEVEMENTS.length,
+    dimensions: axes.map((axis) => ({
+      id: axis.id,
+      label: localizedRadarLabel(axis.id, axis.label, locale),
+      done: axis.mastered,
+      total: axis.total,
+    })),
+    stamps: selectedSeals,
+  };
+
+  const visibleEvaluated =
+    filter === 'all'
+      ? evaluated
+      : filter === 'secret'
+        ? evaluated.filter((item) => item.def.visibility === 'secret')
+        : evaluated.filter((item) => item.def.category === filter);
+
+  const guestBadges = Object.entries(snapshot.customCompleted ?? {}).filter(([, rec]) => Boolean(rec.badge));
 
   function handleExportJson() {
     const json = serializeProgressBackup(snapshot);
@@ -186,7 +234,7 @@ export function ArchiveDrawer({
         <span className="route-progress-track" aria-hidden="true">
           <i
             className="route-progress-fill"
-            style={{ transform: `scaleX(${counts.mastered / counts.interactiveTotal})` }}
+            style={{ transform: `scaleX(${counts.mastered / Math.max(1, counts.interactiveTotal)})` }}
           />
         </span>
       </div>
@@ -204,7 +252,7 @@ export function ArchiveDrawer({
               <BrandMark size={15} />
               <span>{pickText(locale, '学习档案', 'Archive')}</span>
               <span className="archive-trigger-count">
-                {unlockedList.length}/{ACHIEVEMENTS.length}
+                {unlockedItems.length}/{ACHIEVEMENTS.length}
               </span>
             </button>
           }
@@ -233,8 +281,8 @@ export function ArchiveDrawer({
                 </Dialog.Title>
                 <Dialog.Description className="archive-subtitle">
                   {locale === 'en'
-                    ? `${counts.mastered} / ${counts.interactiveTotal} interactive courses mastered · ${unlockedList.length} / ${ACHIEVEMENTS.length} stamps`
-                    : `已掌握 ${counts.mastered} / ${counts.interactiveTotal} 门主干互动课 · 已点亮 ${unlockedList.length} / ${ACHIEVEMENTS.length} 枚印章`}
+                    ? `${counts.mastered}/${counts.interactiveTotal} interactive courses · ${unlockedItems.length}/${ACHIEVEMENTS.length} seals (${secretUnlockedCount}/${secretTotalCount} secret)`
+                    : `已掌握 ${counts.mastered}/${counts.interactiveTotal} 门主干课 · 已点亮 ${unlockedItems.length}/${ACHIEVEMENTS.length} 枚印章（含隐藏 ${secretUnlockedCount}/${secretTotalCount}）`}
                 </Dialog.Description>
               </div>
               <Dialog.Close
@@ -251,52 +299,167 @@ export function ArchiveDrawer({
             </header>
 
             <div className="archive-body">
-              <section aria-label={pickText(locale, '能力雷达', 'Capability radar')}>
+              <section className="archive-rank-strip" aria-label={pickText(locale, '当前头衔', 'Current rank')}>
+                <div className="archive-rank-current">
+                  <span className="archive-rank-diamond" aria-hidden="true" />
+                  <strong>{pickText(locale, rankInfo.current.title, rankInfo.current.enTitle)}</strong>
+                </div>
+                <span className="archive-rank-next">
+                  {rankInfo.next
+                    ? pickText(
+                        locale,
+                        `再掌握 ${rankInfo.remaining} 门主干课晋升「${rankInfo.next.title}」`,
+                        `Master ${rankInfo.remaining} more course(s) for ${rankInfo.next.enTitle}`,
+                      )
+                    : pickText(locale, '已达成最高典藏头衔', 'Highest archival rank achieved')}
+                </span>
+              </section>
+
+              <section aria-label={pickText(locale, '四维能力雷达', 'Capability radar')}>
                 <CapabilityRadar axes={axes} locale={locale} />
               </section>
 
-              <section aria-label={pickText(locale, '成就印章列表', 'Achievement stamps')}>
+              <section aria-label={pickText(locale, '检定印章陈列柜', 'Verification seal cabinet')}>
                 <div className="archive-section-head">
-                  <h3>{pickText(locale, '成就印章', 'Achievement Stamps')}</h3>
+                  <h3>{pickText(locale, '检定印章', 'Verification Seals')}</h3>
                   <TactileTabs
                     value={filter}
                     onValueChange={setFilter}
                     layoutId="archive-badge-filter"
-                    ariaLabel={pickText(locale, '按类别筛选印章', 'Filter stamps by category')}
+                    ariaLabel={pickText(locale, '按类别筛选印章', 'Filter seals by category')}
                     items={[
                       { value: 'all', label: pickText(locale, `全部 ${ACHIEVEMENTS.length}`, `All ${ACHIEVEMENTS.length}`) },
                       { value: 'milestone', label: pickText(locale, '里程碑', 'Milestones') },
-                      { value: 'experiment', label: pickText(locale, '实验彩蛋', 'Labs') },
-                      { value: 'explore', label: pickText(locale, '探索', 'Explore') },
+                      { value: 'experiment', label: pickText(locale, '实验', 'Labs') },
+                      { value: 'explore', label: pickText(locale, '扩展', 'Custom') },
+                      { value: 'secret', label: pickText(locale, '隐藏', 'Secret') },
                     ]}
                   />
                 </div>
                 <div className="archive-badge-grid">
-                  {visibleBadges.map((badge) => {
-                    const unlocked = unlockedSet.has(badge.id);
-                    const copy = localizedAchievement(badge, locale);
+                  {visibleEvaluated.map(({ def, unlocked, unlockedAt, progress }) => {
+                    const isMaskedSecret = def.visibility === 'secret' && !unlocked;
+                    const copy = localizedAchievement(def, locale);
+                    const dateStr = formatUnlockDate(unlockedAt);
+
                     return (
                       <article
-                        key={badge.id}
-                        className={`archive-badge-card${unlocked ? ' is-unlocked' : ''}`}
+                        key={def.id}
+                        className={`archive-badge-card${unlocked ? ' is-unlocked' : ''}${isMaskedSecret ? ' is-secret-locked' : ''}`}
                       >
-                        <div className="archive-badge-top">
-                          <span className="archive-stamp-code">{badge.stampCode}</span>
-                          <span className="archive-stamp-mark" aria-hidden="true">
-                            {unlocked ? '✓' : '·'}
-                          </span>
+                        <div className="archive-badge-seal-wrap">
+                          <CartographicSealSvg
+                            icon={def.icon}
+                            code={def.stampCode}
+                            unlocked={unlocked}
+                            maskedSecret={isMaskedSecret}
+                            size={56}
+                          />
                         </div>
-                        <strong>{copy.title}</strong>
-                        <p>{unlocked ? copy.description : copy.clue}</p>
+                        <div className="archive-badge-content">
+                          <div className="archive-badge-top">
+                            <span className="archive-stamp-code">
+                              {isMaskedSecret ? '???' : def.stampCode}
+                            </span>
+                            {unlocked && dateStr ? (
+                              <span className="archive-stamp-date">{dateStr}</span>
+                            ) : def.visibility === 'secret' ? (
+                              <span className="archive-secret-tag">
+                                {unlocked
+                                  ? pickText(locale, '已解密', 'Decoded')
+                                  : pickText(locale, '隐藏', 'Secret')}
+                              </span>
+                            ) : null}
+                          </div>
+
+                          <strong>
+                            {isMaskedSecret
+                              ? pickText(locale, '未解密隐藏印章', 'Encrypted Secret Seal')
+                              : copy.title}
+                          </strong>
+                          <p>
+                            {isMaskedSecret
+                              ? pickText(
+                                  locale,
+                                  '在交互舞台、自定义课程或图谱探索中触发特定条件后自动解密。',
+                                  'Explore interactive stages, custom courses, or atlas plates to decode.',
+                                )
+                              : unlocked
+                                ? copy.description
+                                : copy.clue}
+                          </p>
+
+                          {!unlocked && !isMaskedSecret && progress && progress.target > 1 ? (
+                            <div className="archive-badge-progress">
+                              <div className="archive-badge-progress-track">
+                                <i
+                                  style={{
+                                    transform: `scaleX(${Math.min(1, progress.current / progress.target)})`,
+                                  }}
+                                />
+                              </div>
+                              <span>
+                                {progress.current}/{progress.target}
+                              </span>
+                            </div>
+                          ) : null}
+
+                          {!unlocked && !isMaskedSecret && def.targetHref ? (
+                            <a
+                              className="archive-badge-go"
+                              href={def.targetHref}
+                              onClick={() => setOpen(false)}
+                            >
+                              {pickText(locale, '前往挑战 →', 'Go to stage →')}
+                            </a>
+                          ) : null}
+                        </div>
                       </article>
                     );
                   })}
                 </div>
               </section>
+
+              {guestBadges.length > 0 ? (
+                <section aria-label={pickText(locale, '自定义课程客座印章', 'Custom course guest seals')}>
+                  <div className="archive-section-head">
+                    <h3>{pickText(locale, '客座课程印章', 'Guest Course Seals')}</h3>
+                  </div>
+                  <div className="archive-badge-grid">
+                    {guestBadges.map(([courseId, rec], idx) => (
+                      <article key={courseId} className="archive-badge-card is-unlocked">
+                        <div className="archive-badge-seal-wrap">
+                          <CartographicSealSvg
+                            icon={rec.badge?.icon ?? 'waypoint'}
+                            code={rec.badge?.code ?? `C-0${idx + 1}`}
+                            unlocked
+                            size={56}
+                          />
+                        </div>
+                        <div className="archive-badge-content">
+                          <div className="archive-badge-top">
+                            <span className="archive-stamp-code">{rec.badge?.code ?? `C-0${idx + 1}`}</span>
+                            <span className="archive-stamp-date">{formatUnlockDate(rec.completedAt)}</span>
+                          </div>
+                          <strong>{rec.badge?.title ?? rec.title}</strong>
+                          <p>{rec.badge?.summary ?? rec.title}</p>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                </section>
+              ) : null}
             </div>
 
             <footer className="archive-footer">
               <div className="archive-footer-actions">
+                <button
+                  type="button"
+                  className="button primary compact"
+                  onClick={() => setPosterOpen(true)}
+                >
+                  {pickText(locale, '导出档案图谱', 'Export Archive Plate')}
+                </button>
                 <button type="button" className="button compact" onClick={handleExportJson}>
                   {pickText(locale, '导出进度 JSON', 'Export Progress JSON')}
                 </button>
@@ -350,6 +513,17 @@ export function ArchiveDrawer({
           </Dialog.Popup>
         </Dialog.Portal>
       </Dialog.Root>
+
+      <ArchivePosterModal
+        open={posterOpen}
+        onOpenChange={setPosterOpen}
+        baseData={posterBaseData}
+        eligibleSeals={eligibleSeals}
+        pinnedSeals={snapshot.pinnedSeals ?? []}
+        exportedPlates={snapshot.exportedPlates ?? []}
+        recommendedDomain={strongestDomain}
+        locale={locale}
+      />
     </div>
   );
 }

@@ -1,7 +1,9 @@
 import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
+import { INTERACTION_TAGS } from './achievements';
 import { computeD8, D8_PRESETS, RIVER_THRESHOLD, type D8Cell } from './d8-math';
 import { pickText, useLocale } from './i18n';
 import { ease, prefersReducedMotion, useMotionScript } from './motion';
+import { recordCourseInteraction } from './progress-store';
 
 const D8Diorama = lazy(() => import('./terrain-scene'));
 
@@ -103,9 +105,19 @@ export default function D8Stage({ step }: { step: number }) {
 
   const editCell = useCallback((r: number, c: number) => {
     if (!editable) return;
-    setGrid(prev => prev.map((row, ri) => row.map((v, ci) =>
-      ri === r && ci === c ? Math.max(90, Math.min(130, v + (editMode === 'raise' ? 2 : -2))) : v,
-    )));
+    setGrid(prev => {
+      const next = prev.map((row, ri) => row.map((v, ci) =>
+        ri === r && ci === c ? Math.max(90, Math.min(130, v + (editMode === 'raise' ? 2 : -2))) : v,
+      ));
+      const res = computeD8(next);
+      const hasInteriorSink = res.cells.flat().some(
+        (cell) => cell.isSink && cell.r > 0 && cell.r < res.rows - 1 && cell.c > 0 && cell.c < res.cols - 1,
+      );
+      if (hasInteriorSink) {
+        recordCourseInteraction('web3d', INTERACTION_TAGS.D8_SINK_TRAPPED);
+      }
+      return next;
+    });
   }, [editable, editMode]);
 
   const handleFallback = useCallback(() => setWebglFailed(true), []);

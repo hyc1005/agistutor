@@ -216,18 +216,48 @@ export const ACHIEVEMENT_EN: Record<
     clue: 'Complete the spatial + attribute filtering workflow in Spatial Databases.',
     description: 'Combined spatial proximity and attribute conditions cleanly',
   },
+  'geostat-kriger': {
+    title: 'Geostatistics Interpolator',
+    clue: 'Compare IDW and Ordinary Kriging surfaces in the Spatial Analysis lab.',
+    description: 'Contrasted inverse-distance weighting with Kriging variance estimation',
+  },
   'course-architect': {
     title: 'Course Architect',
     clue: 'Import or export 1 custom course package in Custom Courses.',
     description: 'Stepped from learner to designer of interactive GIS exercises',
   },
+  'custom-voyager': {
+    title: 'Guest Voyager',
+    clue: 'Complete any 1 custom or imported topic course.',
+    description: 'Charted an independent path beyond the core curriculum',
+  },
+  'custom-curator': {
+    title: 'Topic Curator',
+    clue: 'Complete 3 distinct custom courses.',
+    description: 'Completed three independent topic packages across domains',
+  },
+  'dam-builder': {
+    title: 'Artificial Impoundment',
+    clue: 'Dig an interior sink pit in the D8 terrain stage and trap flow.',
+    description: 'Constructed a closed depression to verify why DEM pit-filling matters',
+  },
+  'polar-voyager': {
+    title: 'Polar Expedition',
+    clue: 'Export a high-res learning archive using a polar projection plate (Greenland or Antarctica).',
+    description: 'Sealed a cartographic dossier framed in polar stereographic projection',
+  },
+  'bilingual-cartographer': {
+    title: 'Bilingual Cartographer',
+    clue: 'Switch between Chinese and English interfaces during exploration.',
+    description: 'Navigated geographic information concepts across both languages',
+  },
 };
 
 export const RADAR_LABEL_EN: Record<string, string> = {
-  foundations: 'Foundations',
-  core: 'Core Theory',
-  analysis: 'Analysis & Data',
-  practice: 'Dev & Practice',
+  geodesy: 'Geodesy',
+  sensing: 'Sensing & Map',
+  analysis: 'Data & Analysis',
+  engineering: 'Algo & Eng',
 };
 
 export function localizedStage(stage: CourseStage, locale: Locale): string {
