@@ -76,9 +76,6 @@ export function CourseChapterDeck({
             );
           })}
         </ol>
-        <span className="chapter-toc-progress" aria-live="polite">
-          {activeIdx + 1} / {chapters.length}
-        </span>
       </nav>
 
       <div key={current.id} className="chapter-stage-viewport">

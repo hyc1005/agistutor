@@ -41,8 +41,9 @@
 - **GPU 合成优先**：严禁在高频交互组件上对 `width` / `height` / `padding` 做 CSS 过渡；统一使用 `transform`、`opacity` 与 `var(--ease-emil)`（`cubic-bezier(0.23, 1, 0.32, 1)`）。
 - **触感与触屏隔离**：所有 `:hover` 视觉变化限制在 `@media (hover: hover) and (pointer: fine)` 内；按键 `:active` 保持 `translateY(1.5px) scale(0.985)` 的 100ms 干脆按压反馈。
 - **Headless 原语优先**：Tooltip（`UiTooltip`）、折叠面板（`UiDisclosure`）、带共享指示条的选项卡（`TactileTabs`）统一基于 `@base-ui/react` + `motion` 封装，保证键盘焦点与 WAI-ARIA 语义；非阻塞瞬态反馈（导入/导出/保存）使用 `sonner` Toast，不滥用于直接操纵动作。
+- **唯一滑条范式（`<TactileSlider>`）**：全站所有数值/参数调节滑条统一使用 `<TactileSlider>`（[TactileSlider.tsx](file:///c:/testfileplace/ai_repo/agistutor/agistutor/src/ui/TactileSlider.tsx)），禁用浏览器原生圆点 `<input type="range">`；采用无圆点精密游标槽（GPU `scaleX` 柔和填充 + 2px 竖直游标线 + 槽内左标签/右等宽读数 + 双极零点刻度），步进优先细化为 `1`（或 `0.1`），并在 3D/画布渲染层配合阻尼插值（lerp）消除滞涩跳变。
 - **减弱动态效果兜底**：所有新增 CSS 过渡与循环动效必须响应 `@media (prefers-reduced-motion: reduce)`，教学 SVG 动画统一走 `src/motion.ts` 的 `MotionClock`。
-- **新课标准接入范式**：所有新建交互课程统一使用 `<CourseChapterDeck>`（单一固定高度工作台，内部零套盒）或 `<StageShell>` 包裹舞台、自测题统一使用 `<ExercismQuiz>`（[ExercismQuiz.tsx](file:///c:/testfileplace/ai_repo/agistutor/agistutor/src/ui/ExercismQuiz.tsx)）单题专注流范式，通过 `React.lazy()` 按路由懒加载，专属样式独立存放于 `src/styles/stage-<id>.css` 并由对应舞台组件自行引入，上线前运行 `npm run test:theme` 通过日/夜间双主题巡检。
+- **新课标准接入范式**：所有新建交互课程统一使用 `<CourseChapterDeck>`（单一固定高度工作台，内部零套盒）或 `<StageShell>` 包裹舞台、参数滑条统一使用 `<TactileSlider>`、自测题统一使用 `<ExercismQuiz>`（[ExercismQuiz.tsx](file:///c:/testfileplace/ai_repo/agistutor/agistutor/src/ui/ExercismQuiz.tsx)）单题专注流范式，通过 `React.lazy()` 按路由懒加载，专属样式独立存放于 `src/styles/stage-<id>.css` 并由对应舞台组件自行引入，上线前运行 `npm run test:theme` 通过日/夜间双主题巡检。
 
 ---
 

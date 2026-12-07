@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { prefersReducedMotion } from './motion';
 import { assetUrl } from './base-url';
+import { TactileSlider } from './ui/TactileSlider';
 
 type SurveyPhase =
   | 's1-place-a'
@@ -223,7 +224,15 @@ function HandwrittenCell({
   );
 }
 
-export function SurveyStage({ step, onStepChange }: { step: number; onStepChange?: (next: number) => void }) {
+export function SurveyStage({
+  step,
+  onStepChange,
+  compact = false,
+}: {
+  step: number;
+  onStepChange?: (next: number) => void;
+  compact?: boolean;
+}) {
   const [phase, setPhase] = useState<SurveyPhase>('s1-place-a');
   const [rodTilt, setRodTilt] = useState<number>(12);
   const [scopeYaw, setScopeYaw] = useState<number>(-14);
@@ -673,7 +682,7 @@ export function SurveyStage({ step, onStepChange }: { step: number; onStepChange
   const fieldNodes = ['① 第1站·A后视', '② 第1站·TP前视', '③ 搬站转尺', '④ 第2站·TP后视', '⑤ B前视与检核'] as const;
 
   return (
-    <div className="survey-stage-wrap">
+    <div className={`survey-stage-wrap${compact ? ' is-compact' : ''}`}>
       <div className="visual-stage">
         <div className="stage-header">
           <span className="stage-kicker">
@@ -740,13 +749,16 @@ export function SurveyStage({ step, onStepChange }: { step: number; onStepChange
             </>
           ) : isScope && scopeConfig ? (
             <>
-              <label className="stage-slider">
-                <span>调焦旋钮</span>
-                <input type="range" min="0" max="4" step="0.2" value={focusBlur}
-                  aria-label="调节望远镜焦距"
-                  onChange={e => setFocusBlur(Number(e.target.value))} />
-                <strong>{focusBlur <= 0.4 ? '清晰 ✓' : '模糊'}</strong>
-              </label>
+              <TactileSlider
+                label="调焦旋钮"
+                ariaLabel="调节望远镜焦距"
+                min={0}
+                max={4}
+                step={0.1}
+                value={focusBlur}
+                valueText={focusBlur <= 0.4 ? '清晰 ✓' : '模糊'}
+                onChange={setFocusBlur}
+              />
               <div className="study-controls">
                 <button type="button" className="button compact" onClick={() => { setScopeYaw(scopeConfig.targetYaw); setFocusBlur(0); }}>
                   自动对准标尺
@@ -758,13 +770,16 @@ export function SurveyStage({ step, onStepChange }: { step: number; onStepChange
             </>
           ) : (
             <>
-              <label className="stage-slider">
-                <span>扶正标尺（倾角 {rodTilt}°）</span>
-                <input type="range" min="-18" max="18" step="1" value={rodTilt}
-                  aria-label="扶正水准尺倾角"
-                  onChange={e => setRodTilt(Number(e.target.value))} />
-                <strong>{straight ? '垂直 ✓' : '偏斜（读数将偏大）'}</strong>
-              </label>
+              <TactileSlider
+                label="扶正标尺"
+                ariaLabel="扶正水准尺倾角"
+                min={-18}
+                max={18}
+                step={1}
+                value={rodTilt}
+                valueText={straight ? `${rodTilt}° · 垂直 ✓` : `${rodTilt > 0 ? '+' : ''}${rodTilt}° · 偏斜`}
+                onChange={setRodTilt}
+              />
               <div className="study-controls">
                 <button type="button" className="button compact" onClick={() => setRodTilt(0)}>一键扶垂直</button>
                 <button type="button" className="button compact primary" onClick={() => {
@@ -785,6 +800,7 @@ export function SurveyStage({ step, onStepChange }: { step: number; onStepChange
       </div>
 
       {/* Standard Leveling Field Book with Handwritten Fountain-Pen Reveal */}
+      <div className="survey-book-col">
       <table className="study-table survey-fieldbook">
         <caption>水准观测手簿</caption>
         <thead>
@@ -869,6 +885,7 @@ export function SurveyStage({ step, onStepChange }: { step: number; onStepChange
           </div>
         </section>
       )}
+      </div>
     </div>
   );
 }

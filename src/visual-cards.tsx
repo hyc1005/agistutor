@@ -5,7 +5,7 @@ import { pickText, useLocale } from './i18n';
 type VisualCard = {
   title: string;
   enTitle?: string;
-  body: string;
+  body?: string;
   enBody?: string;
   svg?: ReactNode;
   viewBox?: string;
@@ -131,8 +131,6 @@ const cardsByCourse: Record<string, VisualCard[]> = {
     {
       title: '把球面摊平的三种思路',
       enTitle: 'Three Ways to Unwrap a Sphere',
-      body: '像拿纸包地球仪：卷成圆筒（圆柱）、折成甜筒（圆锥）或贴成平板（方位），切口不同，变形位置也不同。',
-      enBody: 'Wrap a globe with a cylinder, a cone, or a flat plane—where the paper touches the globe has the least distortion.',
       image: assetUrl('/data/illus-proj-surfaces.jpg'),
       alt: '淡彩手绘示意：三个地球仪分别被半透明圆柱、圆锥和极区平面包裹，展示三种地图投影面',
       enAlt: 'Illustration of three globes wrapped in cylindrical, conic, and azimuthal projection surfaces',
@@ -148,8 +146,6 @@ const cardsByCourse: Record<string, VisualCard[]> = {
     {
       title: '为什么手机导航偏爱墨卡托？',
       enTitle: 'Why Mobile Navigation Uses Mercator',
-      body: '墨卡托把十字路口永远画成直角、正北永远朝上，开车转弯不迷糊；只是别拿它去比南北大洲的面积。',
-      enBody: 'Mercator keeps street intersections at crisp 90° angles and north straight up for turn-by-turn navigation—just never use it to compare continental areas.',
       image: assetUrl('/data/illus-mercator-angles.jpg'),
       alt: '淡彩手绘城市直角街区俯视图：墨绿色导航路线在十字路口呈精准 90 度右转',
       enAlt: 'Top-down city block diagram showing a crisp 90-degree navigation turn',
@@ -590,7 +586,7 @@ export function VisualCards({ id }: { id: string }) {
           )}
           <div className="visual-card-body">
             <h3>{pickText(locale, card.title, card.enTitle ?? card.title)}</h3>
-            <p>{pickText(locale, card.body, card.enBody ?? card.body)}</p>
+            {card.body && <p>{pickText(locale, card.body, card.enBody ?? card.body)}</p>}
           </div>
         </article>
       ))}

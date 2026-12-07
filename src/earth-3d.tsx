@@ -613,10 +613,12 @@ export function GeoidPotato3D({ exaggeration, showEllipsoid }: { exaggeration: n
       raf = requestAnimationFrame(tick);
       if (!visible) return;
 
-      const { exaggeration: ex, showEllipsoid: show } = stateRef.current;
-      if (ex !== lastExag) {
-        applyDeformation(ex);
-        lastExag = ex;
+      const { exaggeration: targetEx, showEllipsoid: show } = stateRef.current;
+      const diff = targetEx - lastExag;
+      if (Math.abs(diff) > 0.04) {
+        lastExag = reduced ? targetEx : lastExag + diff * 0.24;
+        if (Math.abs(targetEx - lastExag) <= 0.04) lastExag = targetEx;
+        applyDeformation(lastExag);
       }
       wire.visible = show;
 

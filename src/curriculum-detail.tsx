@@ -1,11 +1,11 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useState, type ReactNode } from 'react';
 import { ConceptGuide, useObservationChoice } from './concept-guide';
 import { conceptLessons } from './concept-lessons';
 import { getConceptLesson } from './concept-lessons-en';
 import { ClipReview, CourseTask } from './course-task';
 import { courseAction, courseById, practiceRoutes } from './curriculum';
-import { pickText, useLocale } from './i18n';
-import { localizedCourse, localizedCourseStatus, localizedStage } from './i18n-curriculum';
+import { pickText, useLocale, type Locale } from './i18n';
+import { localizedCourse, localizedCourseStatus } from './i18n-curriculum';
 import { useWorldMap } from './projection-map';
 import { assetUrl } from './base-url';
 import { StageShell } from './ui/StageShell';
@@ -14,8 +14,7 @@ import { UiDisclosure } from './ui/Disclosure';
 
 const VisualCards = lazy(() => import('./visual-cards').then(m => ({ default: m.VisualCards })));
 const EarthWorkbench = lazy(() => import('./earth-workbench').then(m => ({ default: m.EarthWorkbench })));
-const SurveyWarmupPanel = lazy(() => import('./survey-modules').then(m => ({ default: m.SurveyWarmupPanel })));
-const SurveyClosureQuiz = lazy(() => import('./survey-modules').then(m => ({ default: m.SurveyClosureQuiz })));
+const SurveyWorkbench = lazy(() => import('./survey-workbench').then(m => ({ default: m.SurveyWorkbench })));
 const GnssLabPanel = lazy(() => import('./gnss-modules').then(m => ({ default: m.GnssLabPanel })));
 const GnssErrorQuiz = lazy(() => import('./gnss-modules').then(m => ({ default: m.GnssErrorQuiz })));
 const ProgrammingWorkbench = lazy(() => import('./programming-modules').then(m => ({ default: m.ProgrammingWorkbench })));
@@ -28,32 +27,171 @@ const Integrated3SStage = lazy(() => import('./stage-3s').then(m => ({ default: 
 
 type ExplanationItem = {
   title: string;
+  enTitle?: string;
   body: string;
+  enBody?: string;
+  points?: string[];
+  enPoints?: string[];
+  diagram?: (locale: Locale) => ReactNode;
   more?: {
     summary: string;
     paragraphs: string[];
     table?: { headers: string[]; rows: string[][] };
+    enTable?: { headers: string[]; rows: string[][] };
   };
 };
 
 const explanations: Record<string, ExplanationItem[]> = {
   earth: [
     {
+      title: '地震波（P 波与 S 波）如何探测地球内部',
+      enTitle: 'How Seismic P- and S-Waves Probe Earth’s Interior',
+      body: '纵波（P 波）与横波（S 波）从地表同步向下传播，波速随深度突变的位置即为圈层分界面：',
+      enBody: 'Longitudinal P-waves and transverse S-waves travel downward from the surface; abrupt velocity jumps mark internal boundaries:',
+      diagram: (locale) => (
+        <svg
+          className="concept-glossary-diagram"
+          viewBox="0 0 380 236"
+          role="img"
+          aria-label={pickText(locale, '地震纵波与横波随深度变化的经典波速剖面图（0 至 6371 千米）', 'PREM seismic P- and S-wave velocity vs. depth profile from 0 to 6,371 km')}
+        >
+          {/* Plot area: x = 62..302 (0..15 km/s, 16px per km/s), y = 34..216 (0..6371 km) */}
+          <rect x="62" y="34" width="240" height="7" fill="rgba(59, 140, 102, 0.16)" />
+          <rect x="62" y="41" width="240" height="76" fill="rgba(234, 88, 12, 0.08)" />
+          <rect x="62" y="117" width="240" height="64" fill="rgba(245, 158, 11, 0.11)" />
+          <rect x="62" y="181" width="240" height="35" fill="rgba(254, 240, 138, 0.22)" />
+
+          {[0, 3, 6, 9, 12, 15].map((v) => {
+            const x = 62 + v * 16;
+            return (
+              <g key={v}>
+                <line x1={x} y1="34" x2={x} y2="216" stroke="var(--line)" strokeWidth="1" />
+                <text x={x} y="26" textAnchor="middle" fontSize="10" fontFamily="var(--mono)" fill="var(--muted)">{v}</text>
+              </g>
+            );
+          })}
+          <text x="182" y="12" textAnchor="middle" fontSize="11" fontWeight="600" fill="var(--ink)">
+            {pickText(locale, '波速 (km/s)', 'Velocity (km/s)')}
+          </text>
+          <line x1="62" y1="34" x2="302" y2="34" stroke="var(--line-strong)" strokeWidth="1.4" />
+          <line x1="62" y1="34" x2="62" y2="216" stroke="var(--line-strong)" strokeWidth="1.4" />
+
+          <line x1="62" y1="41" x2="302" y2="41" stroke="#0f766e" strokeWidth="1.1" strokeDasharray="4 3" />
+          <line x1="62" y1="117" x2="302" y2="117" stroke="#0284c7" strokeWidth="1.3" strokeDasharray="4 3" />
+          <line x1="62" y1="181" x2="302" y2="181" stroke="var(--line-strong)" strokeWidth="1" strokeDasharray="3 3" />
+
+          <text x="56" y="38" textAnchor="end" fontSize="10" fontFamily="var(--mono)" fill="var(--muted)">0</text>
+          <text x="56" y="47" textAnchor="end" fontSize="9.5" fontFamily="var(--mono)" fill="#0f766e">33</text>
+          <text x="56" y="120" textAnchor="end" fontSize="10" fontFamily="var(--mono)" fill="#0284c7">2900</text>
+          <text x="56" y="184" textAnchor="end" fontSize="10" fontFamily="var(--mono)" fill="var(--muted)">5150</text>
+          <text x="56" y="218" textAnchor="end" fontSize="10" fontFamily="var(--mono)" fill="var(--muted)">6371</text>
+          <text x="16" y="128" textAnchor="middle" fontSize="10.5" fill="var(--muted)" transform="rotate(-90 16 128)">
+            {pickText(locale, '深度 (km)', 'Depth (km)')}
+          </text>
+
+          <text x="310" y="40" fontSize="10.5" fill="#0f766e" fontWeight="600">{pickText(locale, '地壳 / 莫霍面', 'Crust / Moho')}</text>
+          <text x="310" y="82" fontSize="11" fill="var(--ink)" fontWeight="600">{pickText(locale, '地幔', 'Mantle')}</text>
+          <text x="310" y="120" fontSize="10.5" fill="#0284c7" fontWeight="600">{pickText(locale, '古登堡面', 'Gutenberg')}</text>
+          <text x="310" y="152" fontSize="11" fill="var(--ink)" fontWeight="600">{pickText(locale, '外核（液态）', 'Outer Core')}</text>
+          <text x="310" y="201" fontSize="11" fill="var(--ink)" fontWeight="600">{pickText(locale, '内核（固态）', 'Inner Core')}</text>
+
+          <polyline
+            points="118,34 121,41 134,42 146,56 164,84 179,117"
+            fill="none"
+            stroke="#d97706"
+            strokeWidth="2.4"
+            strokeLinejoin="round"
+          />
+          <circle cx="179" cy="117" r="3.2" fill="#dc2626" />
+          <text x="148" y="96" fontSize="11" fontWeight="700" fill="#d97706">{pickText(locale, 'S 波', 'S-wave')}</text>
+          <text x="142" y="131" fontSize="10" fontWeight="600" fill="#dc2626">{pickText(locale, 'S 波消失', 'S-wave stops')}</text>
+
+          <polyline
+            points="158,34 166,41 190,42 214,58 256,88 281,117 192,118 208,148 227,181 240,183 242,216"
+            fill="none"
+            stroke="var(--accent)"
+            strokeWidth="2.5"
+            strokeLinejoin="round"
+          />
+          <text x="252" y="74" fontSize="11" fontWeight="700" fill="var(--accent)">{pickText(locale, 'P 波', 'P-wave')}</text>
+        </svg>
+      ),
+      points: [
+        '莫霍面（33 km）：P 波与 S 波波速同时突增，进入高密度地幔。',
+        '古登堡面（2,900 km）：S 波完全消失、P 波骤降，直接证明外核为液态。',
+      ],
+      enPoints: [
+        'Moho (33 km): both P- and S-wave speeds jump into the denser mantle.',
+        'Gutenberg (2,900 km): S-waves vanish and P-waves drop sharply, proving a liquid outer core.',
+      ],
+    },
+    {
       title: '大地水准面 vs 参考椭球体',
-      body: '海拔从重力等位面（大地水准面）起算，GPS 原始椭球高从平滑旋转椭球（WGS84 / CGCS2000）起算，两者在各地相差几米到近百米。',
+      enTitle: 'Geoid vs. Reference Ellipsoid',
+      body: '两者在各地相差几米到近百米，决定海拔与 GPS 高度口径：',
+      enBody: 'They differ by meters up to ~100 m globally, separating sea-level elevation from GPS ellipsoidal height:',
+      diagram: (locale) => (
+        <svg
+          className="concept-glossary-diagram"
+          viewBox="0 0 340 96"
+          role="img"
+          aria-label={pickText(locale, '大地水准面起伏与光滑参考椭球体对照示意', 'Wavy geoid surface compared with smooth reference ellipsoid')}
+        >
+          <path d="M 18 58 Q 170 28 322 58" fill="none" stroke="var(--accent)" strokeWidth="2" strokeDasharray="5 4" />
+          <path d="M 18 54 C 70 36, 118 68, 170 42 C 222 18, 268 62, 322 48" fill="none" stroke="#2563eb" strokeWidth="2.2" />
+          <line x1="214" y1="36" x2="214" y2="44" stroke="#d97706" strokeWidth="2" />
+          <text x="220" y="42" fontSize="11" fontWeight="700" fill="#d97706">±100 m</text>
+          <text x="24" y="24" fontSize="11.5" fill="#2563eb">{pickText(locale, '蓝实线：大地水准面（海拔 0 m）', 'Solid blue: Geoid (0 m elevation)')}</text>
+          <text x="24" y="84" fontSize="11.5" fill="var(--accent)">{pickText(locale, '绿虚线：参考椭球体（WGS84 / CGCS2000）', 'Dashed teal: Reference ellipsoid (WGS84 / CGCS2000)')}</text>
+        </svg>
+      ),
+      points: [
+        '海拔从重力等位面（大地水准面）起算。',
+        'GPS 原始椭球高从光滑旋转椭球起算。',
+      ],
+      enPoints: [
+        'Orthometric elevation is measured from the gravity equipotential surface (geoid).',
+        'Raw GPS height is measured from the smooth reference ellipsoid.',
+      ],
     },
     {
       title: '地理坐标系（°）vs 投影坐标系（m）',
-      body: '地理坐标系用经纬度记录位置，1° 经度随纬度按 cos(φ) 缩短；做 300 米缓冲或统计面积前，需先转换到米制投影坐标系。',
+      enTitle: 'Geographic CRS (°) vs. Projected CRS (m)',
+      body: '量算距离与面积前，必须先从角度单位转到米制平面：',
+      enBody: 'Always reproject from angular degrees to a metric planar CRS before computing distance or area:',
+      diagram: (locale) => (
+        <svg
+          className="concept-glossary-diagram"
+          viewBox="0 0 340 92"
+          role="img"
+          aria-label={pickText(locale, '经纬网随纬度收窄与平面米制格网对照', 'Converging geographic meridians projected to a uniform metric grid')}
+        >
+          <path d="M 28 76 Q 40 44 54 16 M 62 76 Q 62 44 62 16 M 96 76 Q 84 44 70 16" fill="none" stroke="var(--line-strong)" strokeWidth="1.3" />
+          <path d="M 32 66 L 92 66 M 42 42 L 82 42 M 50 22 L 74 22" fill="none" stroke="var(--line-strong)" strokeWidth="1.3" />
+          <text x="62" y="88" textAnchor="middle" fontSize="11" fill="var(--muted)">{pickText(locale, '地理坐标（°）越北越窄', 'Geographic (°) narrows')}</text>
+          <path d="M 122 48 L 166 48" stroke="var(--accent)" strokeWidth="2" />
+          <polygon points="168,48 160,44 160,52" fill="var(--accent)" />
+          <text x="145" y="40" textAnchor="middle" fontSize="11" fontWeight="600" fill="var(--accent)">{pickText(locale, '投影', 'Project')}</text>
+          <rect x="192" y="16" width="96" height="58" fill="none" stroke="var(--accent)" strokeWidth="1.5" />
+          <path d="M 224 16 L 224 74 M 256 16 L 256 74 M 192 35 L 288 35 M 192 55 L 288 55" stroke="var(--accent)" strokeWidth="1" opacity="0.6" />
+          <text x="240" y="88" textAnchor="middle" fontSize="11" fill="var(--ink)">{pickText(locale, '投影坐标（m）等距量算', 'Projected (m) metric')}</text>
+        </svg>
+      ),
+      points: [
+        '1° 经度随纬度按 cos(φ) 缩短，不能直接拿度算米制缓冲或面积。',
+      ],
+      enPoints: [
+        '1° of longitude shrinks by cos(φ) toward the poles—never run metric buffers or area stats in degrees.',
+      ],
     },
     {
       title: '面积、角度、距离无法同时保真',
-      body: '球面无法无撕裂地展成平面。比面积选等面积投影，看导航转角选等角投影，看中心航程选等距投影；球面最短路径是大圆航线而非墨卡托直线。',
+      enTitle: 'Area, Angles & Distance Trade-offs',
+      body: '按任务核心需求做取舍：',
+      enBody: 'Choose a projection based on the property your task must preserve:',
       more: {
-        summary: '展开常见投影选型对照表',
-        paragraphs: [
-          '等面积投影让图上任意两块区域的面积比例与真实地球严格一致，但高纬或边缘形状会出现挤压或斜拉；等角投影保证任意小区域的夹角与局部形状准确，但高纬度面积会按 1 / cos²φ 急剧放大；等距投影保证从中心点出发的距离与方位准确。',
-        ],
+        summary: '常见投影选型对照表',
+        paragraphs: [],
         table: {
           headers: ['投影类型', '保真特征', '典型代价', '适用场景'],
           rows: [
@@ -62,6 +200,16 @@ const explanations: Record<string, ExplanationItem[]> = {
             ['Web 墨卡托（等角）', '90° 路口与正北方向', '高纬度面积急剧膨胀', '在线瓦片地图、城市导航'],
             ['极地立体（等角）', '极点周边形状与局部圆', '远离极区尺度放大', '南北极科考与极地航线'],
             ['方位等距', '中心出发的距离与方位', '外圈大陆拉宽变形', '航程圈、信号与地震波距离'],
+          ],
+        },
+        enTable: {
+          headers: ['Projection', 'Preserves', 'Trade-off', 'Best For'],
+          rows: [
+            ['Equal Earth', 'Global area proportions', 'Mild oblique shear near poles', 'Global thematic & area comparisons'],
+            ['Albers Equal-Area', 'Mid-latitude area', 'Shape flattens off standard parallels', 'East–west countries (China, US)'],
+            ['Web Mercator', '90° corners & true north', 'Extreme high-latitude inflation', 'Web map tiles & city navigation'],
+            ['Polar Stereographic', 'Local polar shapes', 'Scale grows away from the pole', 'Arctic/Antarctic mapping'],
+            ['Azimuthal Equidistant', 'Distance & bearing from center', 'Outer rim stretches tangentially', 'Flight range & seismic rings'],
           ],
         },
       },
@@ -298,9 +446,10 @@ function SymbolComparison({ step }: { step: number }) {
 }
 
 function EarthCourseFlow({ practice }: { practice?: string }) {
+  const [locale] = useLocale();
   const data = useWorldMap();
   return (
-    <Suspense fallback={<div className="stage-loading">正在准备地球科学工作台…</div>}>
+    <Suspense fallback={<div className="stage-loading">{pickText(locale, '正在准备地球科学工作台…', 'Loading Earth Science workbench…')}</div>}>
       <EarthWorkbench data={data} practice={practice} />
     </Suspense>
   );
@@ -333,13 +482,7 @@ export default function CurriculumDetail({ id }: { id: string }) {
     <a className="back" href="#/">{pickText(locale, '← 课程路线', '← Curriculum')}</a>
     <header className="detail-head">
       <div className="detail-head-main">
-        <div className="detail-meta">
-          <span>{localizedStage(course.stage, locale)}</span>
-          <span className="detail-meta-sep" aria-hidden="true">·</span>
-          <span className={`status-chip status-${course.status}`}>{localizedCourseStatus(course, locale)}</span>
-        </div>
         <h1>{copy.name}</h1>
-        <p className="detail-summary">{copy.summary}</p>
       </div>
       <div className="detail-head-actions">
         <div className="study-controls">
@@ -352,9 +495,14 @@ export default function CurriculumDetail({ id }: { id: string }) {
     <div className={conceptLessons[id] ? 'lesson-reading guided-reading' : 'lesson-reading'}>
       <section className="detail-main">
         {id === 'earth' && <EarthCourseFlow practice={practice} />}
-        {id === 'survey' && <Suspense fallback={<div className="stage-loading">正在准备交互舞台…</div>}><SurveyWarmupPanel /></Suspense>}
-        {action.status === "可自练" && <section id="course-task" tabIndex={-1}><CourseTask key={id} id={id} practice={practice} goals={[...copy.goals].slice(0, 3)} /></section>}
-        {id === 'survey' && <Suspense fallback={null}><SurveyClosureQuiz /></Suspense>}
+        {id === 'survey' && (
+          <section id="course-task" tabIndex={-1}>
+            <Suspense fallback={<div className="stage-loading">正在准备测量学工作台…</div>}>
+              <SurveyWorkbench />
+            </Suspense>
+          </section>
+        )}
+        {action.status === "可自练" && id !== 'survey' && <section id="course-task" tabIndex={-1}><CourseTask key={id} id={id} practice={practice} goals={[...copy.goals].slice(0, 3)} /></section>}
         {id === 'gnss' && <Suspense fallback={<div className="stage-loading">正在准备交互舞台…</div>}><GnssLabPanel /><GnssErrorQuiz /></Suspense>}
         {id === 'programming' && <Suspense fallback={<div className="stage-loading">正在准备交互舞台…</div>}><ProgrammingWorkbench /><ProgrammingQuiz /></Suspense>}
         {id === 'structures' && <Suspense fallback={<div className="stage-loading">正在准备交互舞台…</div>}><StructuresWorkbench /></Suspense>}
@@ -372,26 +520,39 @@ export default function CurriculumDetail({ id }: { id: string }) {
         <div className="course-reference">
         <Suspense fallback={null}><VisualCards id={id} /></Suspense>
         {explanations[id] && <details className="course-topics course-unit-details">
-          <summary>{pickText(locale, '更多概念速查', 'Quick Concept Reference (ZH)')}</summary>
-          {explanations[id].map(section => <article key={section.title}>
-            <h3>{section.title}</h3>
-            <p>{section.body}</p>
-            {section.more && <UiDisclosure summary={section.more.summary} className="concept-glossary-more">
-              <div className="concept-glossary-body">
-                {section.more.paragraphs.map(text => <p key={text}>{text}</p>)}
-                {section.more.table && <table className="study-table concept-glossary-table">
-                  <thead>
-                    <tr>{section.more.table.headers.map(h => <th key={h} scope="col">{h}</th>)}</tr>
-                  </thead>
-                  <tbody>
-                    {section.more.table.rows.map(row => <tr key={row[0]}>
-                      {row.map((cell, idx) => idx === 0 ? <th key={cell} scope="row">{cell}</th> : <td key={cell}>{cell}</td>)}
-                    </tr>)}
-                  </tbody>
-                </table>}
-              </div>
-            </UiDisclosure>}
-          </article>)}
+          <summary>{pickText(locale, '更多概念速查', id === 'earth' ? 'Quick Concept Reference' : 'Quick Concept Reference (ZH)')}</summary>
+          {explanations[id].map(section => {
+            const pts = locale === 'en' && section.enPoints ? section.enPoints : section.points;
+            const tbl = locale === 'en' && section.more?.enTable ? section.more.enTable : section.more?.table;
+            return (
+              <UiDisclosure key={section.title} summary={pickText(locale, section.title, section.enTitle ?? section.title)} className="concept-glossary-more">
+                <div className="concept-glossary-body">
+                  {section.diagram?.(locale)}
+                  <p>{pickText(locale, section.body, section.enBody ?? section.body)}</p>
+                  {pts && (
+                    <ul className="concept-glossary-points">
+                      {pts.map(pt => <li key={pt}>{pt}</li>)}
+                    </ul>
+                  )}
+                  {section.more && (
+                    <>
+                      {section.more.paragraphs.map(text => <p key={text}>{text}</p>)}
+                      {tbl && <table className="study-table concept-glossary-table">
+                        <thead>
+                          <tr>{tbl.headers.map(h => <th key={h} scope="col">{h}</th>)}</tr>
+                        </thead>
+                        <tbody>
+                          {tbl.rows.map(row => <tr key={row[0]}>
+                            {row.map((cell, idx) => idx === 0 ? <th key={cell} scope="row">{cell}</th> : <td key={cell}>{cell}</td>)}
+                          </tr>)}
+                        </tbody>
+                      </table>}
+                    </>
+                  )}
+                </div>
+              </UiDisclosure>
+            );
+          })}
         </details>}
         {id === 'cartography' && <section className="map-examples"><h2>地图实例</h2><p>观察地图的目的、符号和图例，再比较不同地图的表达方式。</p><ul>
           <li><a href="https://wellcomecollection.org/works/dx4prdbj" target="_blank" rel="noreferrer">John Snow 霍乱分布图</a>
@@ -422,7 +583,7 @@ export default function CurriculumDetail({ id }: { id: string }) {
             <a href={`#/curriculum/${item.id}`}>{localizedCourse(item, locale).name}</a>
             <span>{localizedCourseStatus(item, locale)}</span>
           </li>)}</ul>
-          : <p className="detail-plain">{pickText(locale, '无', 'None')}</p>}
+          : <p className="detail-plain">{pickText(locale, '零先修门槛 · 课程路线起点，可直接开始', 'No prerequisites · Starting point of the curriculum')}</p>}
         </div>
       </section>
 

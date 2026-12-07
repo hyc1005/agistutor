@@ -150,6 +150,57 @@
   flex-wrap: wrap;
 }
 
+.earth-question {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+  line-height: 1.45;
+}
+
+.earth-stage-step-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* 01 Interactive radial depth cross-section strip */
+.earth-depth-profile {
+  width: 100%;
+  max-width: 380px;
+  height: auto;
+  display: block;
+  margin-top: 2px;
+}
+
+.earth-depth-hit {
+  cursor: pointer;
+  transition: opacity 150ms ease;
+}
+
+.earth-depth-hit:hover {
+  opacity: 1 !important;
+}
+
+.concept-glossary-diagram {
+  width: 100%;
+  max-width: 400px;
+  height: auto;
+  display: block;
+  margin: 6px 0 10px;
+}
+
+.concept-glossary-points {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
 .earth-prose-head h3 {
   font-size: 18px;
   font-weight: 700;
@@ -211,24 +262,28 @@
 .earth-map-chapter {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 }
 
 .earth-map-bar {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
-  gap: 8px 16px;
+  gap: 6px 16px;
+  min-height: 24px;
 }
 
-.earth-map-bar strong {
-  font-size: 16px;
+.earth-map-metric {
+  font-family: var(--mono);
+  font-size: 13.5px;
+  font-weight: 700;
   color: var(--ink);
+  font-variant-numeric: tabular-nums;
 }
 
 .earth-map-sub {
-  font-size: 13.5px;
+  font-size: 13px;
   color: var(--muted);
 }
 
@@ -244,7 +299,7 @@
 .earth-map-stage .projection-map {
   width: auto;
   max-width: 100%;
-  max-height: 336px;
+  max-height: 312px;
   height: auto;
   display: block;
 }
