@@ -33,8 +33,8 @@ import {
   type CapabilityDomain, type CurriculumCase, type CurriculumCourse, type CourseStage,
 } from './curriculum';
 
-const COLUMN = 204;
-const NODE_WIDTH = 168;
+const COLUMN = 246;
+const NODE_WIDTH = 208;
 const NODE_HEIGHT = 68;
 const ROW = 82;
 const GRAPH_TOP = 64;
@@ -444,6 +444,7 @@ export default function CurriculumHome() {
 
   const trackRef = useRef<HTMLDivElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
+  const globeScrollRef = useRef<((p: number) => void) | null>(null);
 
   useEffect(() => {
     const track = trackRef.current;
@@ -461,12 +462,14 @@ export default function CurriculumHome() {
       if (window.innerWidth <= 860) {
         viewport.style.setProperty('--hero-p', '0');
         viewport.dataset.act = 'both';
+        globeScrollRef.current?.(0);
         return;
       }
       const scrollable = Math.max(1, track.offsetHeight - window.innerHeight);
       const p = Math.max(0, Math.min(1, -track.getBoundingClientRect().top / scrollable));
       viewport.style.setProperty('--hero-p', p.toFixed(4));
       viewport.dataset.act = p >= 0.44 ? '2' : '1';
+      globeScrollRef.current?.(p);
     };
     const onScrollOrResize = () => {
       if (!raf) raf = requestAnimationFrame(sync);
@@ -485,7 +488,7 @@ export default function CurriculumHome() {
     <section className="curriculum-hero">
       <div className="hero-scrolly-track" ref={trackRef}>
         <div className="hero-sticky-viewport" ref={viewportRef} data-act="1">
-          <HeroGlobe />
+          <HeroGlobe scrollHandlerRef={globeScrollRef} />
 
           <div className="hero-act1-layer">
             <div className="hero-header hero-copy">

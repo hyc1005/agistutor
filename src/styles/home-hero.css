@@ -42,7 +42,7 @@ html, body { overflow-x: clip; }
   position: relative;
   width: 100vw;
   margin-left: calc(50% - 50vw);
-  height: 195svh;
+  height: 155svh;
 }
 .hero-sticky-viewport {
   position: sticky;
@@ -66,7 +66,6 @@ html, body { overflow-x: clip; }
   transform: translate3d(0, calc(var(--hero-p, 0) * -48px), 0);
   pointer-events: none;
 }
-.hero-sticky-viewport[data-act="1"] .hero-scroll-cue,
 .hero-sticky-viewport[data-act="1"] .hero-header,
 .hero-sticky-viewport[data-act="both"] .hero-header { pointer-events: auto; }
 .hero-act2-layer {
@@ -84,7 +83,7 @@ html, body { overflow-x: clip; }
   pointer-events: auto;
 }
 .hero-act2-inner {
-  width: min(1060px, calc(100% - 112px));
+  width: var(--container-w);
   margin: 0 auto;
 }
 .hero-act2-panel {
@@ -120,29 +119,6 @@ html, body { overflow-x: clip; }
   line-height: 1.65;
   color: var(--muted);
   margin: 0;
-}
-.hero-act2-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  list-style: none;
-  padding: 0;
-  margin: 2px 0 4px;
-}
-.hero-act2-tags li {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--ink);
-  background: var(--bg);
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  padding: 4px 12px;
-}
-.hero-act2-panel .hero-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 4px;
 }
 .hero-globe-backdrop {
   position: absolute;
@@ -237,54 +213,6 @@ html, body { overflow-x: clip; }
   max-width: 540px;
   margin: 0;
   text-wrap: balance;
-}
-.hero-scroll-cue {
-  position: absolute;
-  bottom: 24px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 2;
-  display: inline-flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--muted);
-  transition: color .15s var(--ease-emil);
-}
-.hero-scroll-cue:hover { color: var(--ink); }
-.hero-reveal-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px 24px;
-  padding: 20px 24px;
-  margin-top: 24px;
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  background: var(--panel);
-  scroll-margin-top: 76px;
-}
-.hero-reveal-copy {
-  display: grid;
-  gap: 4px;
-}
-.hero-reveal-copy strong {
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--ink);
-}
-.hero-reveal-copy span {
-  font-size: 13.5px;
-  color: var(--muted);
-}
-.hero-reveal-bar .hero-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin: 0;
 }
 
 /* Play section: featured lazy-mounted projection specimen + 3 demo cards */
@@ -440,7 +368,6 @@ html, body { overflow-x: clip; }
 .map-examples li { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; }
 .map-examples li a { display: block; font-weight: 600; margin-bottom: 4px; }
 @media (max-width: 900px) {
-  .hero-specimen-band .atlas-study { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .home-split { grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 36px 0; }
 }
 @media (max-width: 860px) {
@@ -457,7 +384,6 @@ html, body { overflow-x: clip; }
   .hero-act1-layer { min-height: 440px; padding: 48px 24px 56px; opacity: 1; transform: none; }
   .hero-act2-layer { position: relative; opacity: 1; transform: none; pointer-events: auto; padding: 0 0 24px; }
   .hero-act2-panel { pointer-events: auto; }
-  .hero-scroll-cue { display: none; }
 }
 @media (max-width: 760px) {
   .curriculum-home .curriculum-hero {

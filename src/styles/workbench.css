@@ -233,6 +233,7 @@
 .route-track-bar { display: flex; flex-wrap: wrap; gap: 8px; }
 .route-track-bar .button[aria-pressed="true"] { border: 1.5px solid var(--ink-border); background: var(--mint); color: var(--ink); font-weight: 600; box-shadow: 0 2px 0 var(--ink-border); }
 .route-graph-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); padding: 8px 4px; }
+.route-graph { margin: 0 auto; }
 .route-edge { stroke: #cbd5e1; stroke-width: 1.35; transition: stroke .16s var(--ease-emil), stroke-width .16s var(--ease-emil), opacity .16s var(--ease-emil); }
 .route-edge-dot { fill: #94a3b8; transition: fill .16s var(--ease-emil), opacity .16s var(--ease-emil); }
 .route-edge-active .route-edge { stroke: var(--accent); stroke-width: 2.2; }

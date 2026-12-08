@@ -639,7 +639,11 @@ function drawSignalOverlay(
   }
 }
 
-export function HeroGlobe() {
+export function HeroGlobe({
+  scrollHandlerRef,
+}: {
+  scrollHandlerRef?: React.MutableRefObject<((p: number) => void) | null>;
+} = {}) {
   const backdropRef = useRef<HTMLDivElement>(null);
   const scaleLayerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -683,14 +687,15 @@ export function HeroGlobe() {
       return;
     }
 
-    const computeTarget = () => {
+    const computeTarget = (externalP?: number) => {
       const track = layer.closest('.hero-scrolly-track') as HTMLElement | null;
       if (window.innerWidth <= 860 || !track) {
         scrollProgressRef.current = 0;
         return { x: 0, y: 0, scale: 1, scrollP: 0 };
       }
-      const scrollable = Math.max(1, track.offsetHeight - window.innerHeight);
-      const p = Math.max(0, Math.min(1, -track.getBoundingClientRect().top / scrollable));
+      const p = externalP !== undefined
+        ? externalP
+        : Math.max(0, Math.min(1, -track.getBoundingClientRect().top / Math.max(1, track.offsetHeight - window.innerHeight)));
       scrollProgressRef.current = p;
 
       const u = Math.min(1, p / 0.78);
@@ -749,8 +754,8 @@ export function HeroGlobe() {
       raf = requestAnimationFrame(step);
     };
 
-    const onScrollOrResize = () => {
-      target = computeTarget();
+    const onScrollOrResize = (externalP?: number) => {
+      target = computeTarget(externalP);
       if (Math.abs(target.scrollP - lastScrollP) > 0.04) {
         manualOverrideRef.current = false;
       }
@@ -774,15 +779,25 @@ export function HeroGlobe() {
       }
     };
 
-    window.addEventListener('scroll', onScrollOrResize, { passive: true });
-    window.addEventListener('resize', onScrollOrResize, { passive: true });
+    if (scrollHandlerRef) {
+      scrollHandlerRef.current = (p: number) => onScrollOrResize(p);
+      return () => {
+        scrollHandlerRef.current = null;
+        nudgeTransformRef.current = null;
+        if (raf) cancelAnimationFrame(raf);
+      };
+    }
+
+    const onWindowEvent = () => onScrollOrResize();
+    window.addEventListener('scroll', onWindowEvent, { passive: true });
+    window.addEventListener('resize', onWindowEvent, { passive: true });
     return () => {
       nudgeTransformRef.current = null;
       if (raf) cancelAnimationFrame(raf);
-      window.removeEventListener('scroll', onScrollOrResize);
-      window.removeEventListener('resize', onScrollOrResize);
+      window.removeEventListener('scroll', onWindowEvent);
+      window.removeEventListener('resize', onWindowEvent);
     };
-  }, [webglFailed]);
+  }, [webglFailed, scrollHandlerRef]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
