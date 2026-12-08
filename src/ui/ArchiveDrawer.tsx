@@ -1,6 +1,6 @@
 import { Dialog } from '@base-ui/react/dialog';
 import { motion, useReducedMotion } from 'motion/react';
-import { useRef, useState } from 'react';
+import { lazy, Suspense, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
   ACHIEVEMENTS,
@@ -25,11 +25,14 @@ import {
   resetCurriculumProgress,
   serializeProgressBackup,
 } from '../progress-store';
-import { ArchivePosterModal } from './ArchivePosterModal';
 import { BrandMark } from './BrandMark';
 import { CartographicSealSvg } from './CartographicSealSvg';
 import { TactileTabs } from './TactileTabs';
 import '../styles/archive.css';
+
+const ArchivePosterModal = lazy(() =>
+  import('./ArchivePosterModal').then((mod) => ({ default: mod.ArchivePosterModal })),
+);
 
 type BadgeFilter = 'all' | AchievementCategory;
 
@@ -135,12 +138,20 @@ function CapabilityRadar({ axes, locale }: { axes: RadarAxis[]; locale: Locale }
 export function ArchiveDrawer({
   snapshot,
   caseStatus,
+  open: controlledOpen,
+  onOpenChange: controlledOnOpenChange,
+  hideTrigger = false,
 }: {
   snapshot: CurriculumProgressSnapshot;
   caseStatus: CaseStatusMap;
+  open?: boolean;
+  onOpenChange?: (next: boolean) => void;
+  hideTrigger?: boolean;
 }) {
   const [locale] = useLocale();
-  const [open, setOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = controlledOpen ?? internalOpen;
+  const setOpen = controlledOnOpenChange ?? setInternalOpen;
   const [posterOpen, setPosterOpen] = useState(false);
   const [filter, setFilter] = useState<BadgeFilter>('all');
   const [confirmReset, setConfirmReset] = useState(false);
@@ -218,26 +229,28 @@ export function ArchiveDrawer({
   }
 
   return (
-    <div className="route-archive-summary">
-      <div
-        className="route-progress-pill"
-        aria-label={
-          locale === 'en'
-            ? `Mastered ${counts.mastered} of ${counts.interactiveTotal} interactive backbone courses`
-            : `已掌握 ${counts.mastered} / ${counts.interactiveTotal} 门互动主干课程`
-        }
-      >
-        <span>{pickText(locale, '已掌握', 'Mastered')}</span>
-        <strong>
-          {counts.mastered}/{counts.interactiveTotal}
-        </strong>
-        <span className="route-progress-track" aria-hidden="true">
-          <i
-            className="route-progress-fill"
-            style={{ transform: `scaleX(${counts.mastered / Math.max(1, counts.interactiveTotal)})` }}
-          />
-        </span>
-      </div>
+    <div className={hideTrigger ? undefined : 'route-archive-summary'}>
+      {!hideTrigger && (
+        <div
+          className="route-progress-pill"
+          aria-label={
+            locale === 'en'
+              ? `Mastered ${counts.mastered} of ${counts.interactiveTotal} interactive backbone courses`
+              : `已掌握 ${counts.mastered} / ${counts.interactiveTotal} 门互动主干课程`
+          }
+        >
+          <span>{pickText(locale, '已掌握', 'Mastered')}</span>
+          <strong>
+            {counts.mastered}/{counts.interactiveTotal}
+          </strong>
+          <span className="route-progress-track" aria-hidden="true">
+            <i
+              className="route-progress-fill"
+              style={{ transform: `scaleX(${counts.mastered / Math.max(1, counts.interactiveTotal)})` }}
+            />
+          </span>
+        </div>
+      )}
 
       <Dialog.Root
         open={open}
@@ -246,17 +259,19 @@ export function ArchiveDrawer({
           if (!next) setConfirmReset(false);
         }}
       >
-        <Dialog.Trigger
-          render={
-            <button type="button" className="button compact archive-trigger-btn">
-              <BrandMark size={15} />
-              <span>{pickText(locale, '学习档案', 'Archive')}</span>
-              <span className="archive-trigger-count">
-                {unlockedItems.length}/{ACHIEVEMENTS.length}
-              </span>
-            </button>
-          }
-        />
+        {!hideTrigger && (
+          <Dialog.Trigger
+            render={
+              <button type="button" className="button compact archive-trigger-btn">
+                <BrandMark size={15} />
+                <span>{pickText(locale, '学习档案', 'Archive')}</span>
+                <span className="archive-trigger-count">
+                  {unlockedItems.length}/{ACHIEVEMENTS.length}
+                </span>
+              </button>
+            }
+          />
+        )}
 
         <Dialog.Portal>
           <Dialog.Backdrop className="archive-backdrop" />
@@ -514,16 +529,20 @@ export function ArchiveDrawer({
         </Dialog.Portal>
       </Dialog.Root>
 
-      <ArchivePosterModal
-        open={posterOpen}
-        onOpenChange={setPosterOpen}
-        baseData={posterBaseData}
-        eligibleSeals={eligibleSeals}
-        pinnedSeals={snapshot.pinnedSeals ?? []}
-        exportedPlates={snapshot.exportedPlates ?? []}
-        recommendedDomain={strongestDomain}
-        locale={locale}
-      />
+      {posterOpen && (
+        <Suspense fallback={null}>
+          <ArchivePosterModal
+            open={posterOpen}
+            onOpenChange={setPosterOpen}
+            baseData={posterBaseData}
+            eligibleSeals={eligibleSeals}
+            pinnedSeals={snapshot.pinnedSeals ?? []}
+            exportedPlates={snapshot.exportedPlates ?? []}
+            recommendedDomain={strongestDomain}
+            locale={locale}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

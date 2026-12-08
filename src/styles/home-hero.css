@@ -13,6 +13,29 @@
   pointer-events: none;
 }
 
+/* Lightweight floating tools in Hero top-right before full header appears */
+.hero-floating-tools {
+  position: fixed;
+  top: 16px;
+  right: 24px;
+  z-index: 35;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px;
+  border-radius: 12px;
+  background: rgba(244, 246, 248, 0.78);
+  border: 1px solid var(--line);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+@media (max-width: 760px) {
+  .hero-floating-tools {
+    top: 12px;
+    right: 14px;
+  }
+}
+
 /* Two-act sticky scrollytelling orbital 3D Earth Hero */
 html, body { overflow-x: clip; }
 .hero-scrolly-track {
@@ -198,7 +221,14 @@ html, body { overflow-x: clip; }
   font-weight: 500;
   line-height: 1.55;
   color: #1f2937;
-  max-width: 480px;
+  max-width: 520px;
+}
+.hero-header .hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 8px;
 }
 .hero-header .hero-sub {
   font-size: 14.5px;
@@ -257,8 +287,13 @@ html, body { overflow-x: clip; }
   margin: 0;
 }
 
-/* Full-width 980px horizontal 2D projection specimen below orbital Hero */
-.hero-specimen-band {
+/* Play section: featured lazy-mounted projection specimen + 3 demo cards */
+.play-showcase {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.play-featured-card {
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -267,6 +302,61 @@ html, body { overflow-x: clip; }
   border-radius: 16px;
   background: var(--panel);
   min-width: 0;
+}
+.play-featured-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.play-featured-link {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--accent);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.play-featured-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.play-featured-card .atlas-study {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(220px, 0.85fr);
+  align-items: center;
+  gap: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.play-featured-skeleton {
+  min-height: 240px;
+  display: grid;
+  place-items: center;
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 13.5px;
+}
+.starter-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--tint);
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.starter-grid.play-card-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+@media (max-width: 900px) {
+  .play-featured-card .atlas-study { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .starter-grid.play-card-grid { grid-template-columns: minmax(0, 1fr); }
 }
 .hero-panel-bar {
   display: flex;

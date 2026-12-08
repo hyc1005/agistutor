@@ -5,8 +5,14 @@ import { assetUrl } from './base-url';
 import { ProjectionComparison, useWorldMap } from './projection-map';
 import { prefersReducedMotion } from './motion';
 import { TactileTabs } from './ui/TactileTabs';
-import { ArchiveDrawer } from './ui/ArchiveDrawer';
-import { courseProgressRatio, courseVisualState } from './achievements';
+import { RouteArchiveSummary } from './ui/ArchiveHost';
+import {
+  countMasteredCourses,
+  courseProgressRatio,
+  courseVisualState,
+  type CaseStatusMap,
+  type CurriculumProgressSnapshot,
+} from './achievements';
 import { pickText, useLocale } from './i18n';
 import {
   localizedCase,
@@ -22,9 +28,9 @@ import {
   subscribeCurriculumProgress,
 } from './progress-store';
 import {
-  CAPABILITY_DOMAINS, practiceRoutes, CASES, COURSES, STAGES, caseActionLabel, caseHref, casePhase, casePhaseLabel,
+  CAPABILITY_DOMAINS, practiceRoutes, CASES, COURSES, STAGES, caseHref, casePhase,
   casesForCourse, courseById, coursesInStage, domainTrackCourseIds, readCaseProgress,
-  type CapabilityDomain, type CurriculumCase, type CourseStage,
+  type CapabilityDomain, type CurriculumCase, type CurriculumCourse, type CourseStage,
 } from './curriculum';
 
 const COLUMN = 204;
@@ -47,6 +53,8 @@ const TRACKS: { id: TrackId; label: string; enLabel: string; courseIds: readonly
   })),
 ];
 
+const PRACTICE_COUNT = Object.keys(practiceRoutes).length;
+
 function nodePosition(stage: CourseStage, row: number) {
   const column = STAGES.indexOf(stage);
   return {
@@ -59,16 +67,136 @@ function stageIndex(stage: CourseStage) {
   return STAGES.indexOf(stage);
 }
 
+/** Pick the most actionable next course/case for Hero CTA and idle route preview. */
+function resolveNextLearningTarget(
+  snapshot: CurriculumProgressSnapshot,
+  caseStatus: CaseStatusMap,
+): { kind: 'continue-case' | 'continue-course' | 'recommended' | 'start'; course: CurriculumCourse; href: string; label: string } {
+  const inProgressCase = CASES
+    .map((item) => ({ item, progress: readCaseProgress(item) }))
+    .filter(({ item, progress }) => casePhase(progress, item) === 'in-progress')
+    .sort((a, b) => (b.progress?.updatedAt ?? 0) - (a.progress?.updatedAt ?? 0))[0];
+
+  if (inProgressCase) {
+    const course = courseById(inProgressCase.item.courseId) ?? COURSES[0];
+    return {
+      kind: 'continue-case',
+      course,
+      href: caseHref(inProgressCase.progress, inProgressCase.item),
+      label: `继续：${inProgressCase.item.title}`,
+    };
+  }
+
+  const inProgressCourse = COURSES.find(
+    (c) => courseVisualState(c.id, snapshot, caseStatus) === 'in-progress',
+  );
+  if (inProgressCourse) {
+    return {
+      kind: 'continue-course',
+      course: inProgressCourse,
+      href: `#/curriculum/${inProgressCourse.id}`,
+      label: `继续：${inProgressCourse.name}`,
+    };
+  }
+
+  const { mastered } = countMasteredCourses(snapshot, caseStatus);
+  const recommendedCourse = COURSES.find(
+    (c) => courseVisualState(c.id, snapshot, caseStatus) === 'recommended',
+  );
+  if (mastered > 0 && recommendedCourse) {
+    return {
+      kind: 'recommended',
+      course: recommendedCourse,
+      href: `#/curriculum/${recommendedCourse.id}`,
+      label: `推荐下一课：${recommendedCourse.name}`,
+    };
+  }
+
+  const first = COURSES[0];
+  return {
+    kind: 'start',
+    course: first,
+    href: `#/curriculum/${first.id}`,
+    label: '开始第一课 →',
+  };
+}
+
+function LazyProjectionCard() {
+  const map = useWorldMap();
+  const hostRef = useRef<HTMLDivElement>(null);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    const el = hostRef.current;
+    if (!el || mounted) return;
+
+    const heroOffscreen = () => {
+      if (prefersReducedMotion() || window.innerWidth <= 860) return true;
+      const hero = document.querySelector('.hero-scrolly-track');
+      if (!hero) return true;
+      return hero.getBoundingClientRect().bottom <= window.innerHeight * 0.2;
+    };
+
+    let inView = false;
+    const tryMount = () => {
+      if (inView && heroOffscreen()) setMounted(true);
+    };
+
+    const io = typeof IntersectionObserver !== 'undefined'
+      ? new IntersectionObserver(
+          (entries) => {
+            inView = entries[0]?.isIntersecting ?? false;
+            tryMount();
+          },
+          { rootMargin: '160px 0px' },
+        )
+      : null;
+
+    if (io) io.observe(el);
+    else setMounted(true);
+
+    const onScroll = () => tryMount();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      io?.disconnect();
+      window.removeEventListener('scroll', onScroll);
+    };
+  }, [mounted]);
+
+  return (
+    <div ref={hostRef} className="hero-map play-featured-card">
+      <div className="hero-panel-bar">
+        <div className="play-featured-title">
+          <span className="starter-tag">交互对比</span>
+          <span className="hero-panel-tag">格陵兰和非洲谁更大？</span>
+        </div>
+        <a className="play-featured-link" href="#/curriculum/earth">进入第 01 课 →</a>
+      </div>
+      {mounted ? (
+        <ProjectionComparison compact data={map}>
+          <a href="#/curriculum/earth">看完整地球投影讲解 →</a>
+        </ProjectionComparison>
+      ) : (
+        <div className="play-featured-skeleton" aria-hidden="true">
+          <span>滚动至此即加载交互投影对照图…</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function CurriculumGraph() {
   const [locale] = useLocale();
   const [hover, setHover] = useState<string | null>(null);
   const [focus, setFocus] = useState<string | null>(null);
   const [track, setTrack] = useState<TrackId>('all');
+  const [onlyPractice, setOnlyPractice] = useState(false);
   const progressSnapshot = useSyncExternalStore(
     subscribeCurriculumProgress,
     getCurriculumProgressSnapshot,
   );
   const caseStatus = readCaseStatusMap();
+  const nextTarget = resolveNextLearningTarget(progressSnapshot, caseStatus);
   const active = hover ?? focus;
   const activeCourse = active ? courseById(active) : null;
   const activeCourseCopy = activeCourse ? localizedCourse(activeCourse, locale) : null;
@@ -81,6 +209,14 @@ function CurriculumGraph() {
   for (const stage of STAGES) {
     coursesInStage(stage).forEach((course, row) => positions.set(course.id, nodePosition(stage, row)));
   }
+
+  const matchesGraphFilter = (courseId: string) => {
+    const inTrack = track === 'all' || activeTrackIds.includes(courseId);
+    const inPractice = !onlyPractice || Boolean(practiceRoutes[courseId]);
+    return inTrack && inPractice;
+  };
+  const hasFilterActive = track !== 'all' || onlyPractice;
+
   return <div className="route-graph-panel">
     <div className="route-controls-bar">
       <div className="route-track-bar">
@@ -91,8 +227,16 @@ function CurriculumGraph() {
           ariaLabel={pickText(locale, '按学习目标高亮路径', 'Highlight learning track')}
           items={TRACKS.map(t => ({ value: t.id, label: pickText(locale, t.label, t.enLabel) }))}
         />
+        <button
+          type="button"
+          className={`button compact route-practice-toggle${onlyPractice ? ' is-active' : ''}`}
+          aria-pressed={onlyPractice}
+          onClick={() => setOnlyPractice((v) => !v)}
+        >
+          含 RustGIS 实操 ({PRACTICE_COUNT})
+        </button>
       </div>
-      <ArchiveDrawer snapshot={progressSnapshot} caseStatus={caseStatus} />
+      <RouteArchiveSummary />
     </div>
     <div className="route-graph-scroll">
       <div className="route-graph" style={{ width: GRAPH_WIDTH, height: GRAPH_HEIGHT }} role="group" aria-label={pickText(locale, '课程先修关系图', 'Course prerequisite graph')}>
@@ -110,8 +254,8 @@ function CurriculumGraph() {
               : `M ${x1} ${y1} C ${x1 + 38} ${y1}, ${x2 - 38} ${y2}, ${x2} ${y2}`;
             const isPrereqEdge = active === course.id;
             const isNextEdge = active === prerequisite;
-            const isTrackEdge = !active && track !== 'all' && activeTrackIds.includes(course.id) && activeTrackIds.includes(prerequisite);
-            const isMuted = (active && !isPrereqEdge && !isNextEdge) || (!active && track !== 'all' && !isTrackEdge);
+            const isTrackEdge = !active && hasFilterActive && matchesGraphFilter(course.id) && matchesGraphFilter(prerequisite);
+            const isMuted = (active && !isPrereqEdge && !isNextEdge) || (!active && hasFilterActive && !isTrackEdge);
             const edgeClass = isNextEdge ? 'route-edge-next' : (isPrereqEdge || isTrackEdge) ? 'route-edge-active' : isMuted ? 'route-edge-muted' : undefined;
             return [<g key={`${prerequisite}-${course.id}`} className={edgeClass}>
               <path className="route-edge" d={path} />
@@ -137,8 +281,8 @@ function CurriculumGraph() {
           const isPrereq = Boolean(active && activePrerequisiteIds.includes(course.id));
           const isNext = Boolean(active && activeDependentIds.includes(course.id));
           const isRelated = Boolean(active && (active === course.id || isPrereq || isNext));
-          const isTrackMember = !active && track !== 'all' && activeTrackIds.includes(course.id);
-          const isDimmed = (active && !isRelated) || (!active && track !== 'all' && !isTrackMember);
+          const isTrackMember = !active && hasFilterActive && matchesGraphFilter(course.id);
+          const isDimmed = (active && !isRelated) || (!active && hasFilterActive && !isTrackMember);
           const mastery = courseVisualState(course.id, progressSnapshot, caseStatus);
           const ratio = courseProgressRatio(course.id, progressSnapshot, caseStatus);
           const masteryLabel = mastery === 'mastered'
@@ -188,9 +332,12 @@ function CurriculumGraph() {
             ? `${pickText(locale, '先修：', 'Prerequisites: ')}${activeCourse.prerequisites.map(id => names.get(id) ?? id).join(locale === 'en' ? ', ' : '、')}`
             : pickText(locale, '零基础起点', 'Beginner friendly')}
         </span>
-      </> : <span className="route-preview-idle">
-        {pickText(locale, '悬停任意课程节点查看先修链路与核心主题，点击进入学习。', 'Hover any course node to inspect prerequisites and topics, or click to start learning.')}
-      </span>}
+      </> : <>
+        <span className="route-preview-badge">推荐下一课</span>
+        <strong>{nextTarget.course.name}</strong>
+        <span className="route-preview-summary">{nextTarget.course.summary}</span>
+        <a className="route-preview-cta" href={nextTarget.href}>{nextTarget.kind.startsWith('continue') ? '继续学习 →' : '开始学习 →'}</a>
+      </>}
     </div>
   </div>;
 }
@@ -276,12 +423,25 @@ function CaseCard({ item }: { item: CurriculumCase }) {
 
 export default function CurriculumHome() {
   const [locale] = useLocale();
-  const map = useWorldMap();
   const [view, setView] = useState<'graph' | 'list'>(() => (window.matchMedia('(max-width: 860px)').matches ? 'list' : 'graph'));
   const [filter, setFilter] = useState<DeviceFilter>('all');
-  const [cases] = useState(() => CASES.map((item) => ({ item, progress: readCaseProgress(item) })));
-  const continueCase = cases.filter(({ item, progress }) => casePhase(progress, item) === 'in-progress')
-    .sort((a, b) => (b.progress?.updatedAt ?? 0) - (a.progress?.updatedAt ?? 0))[0];
+  const progressSnapshot = useSyncExternalStore(
+    subscribeCurriculumProgress,
+    getCurriculumProgressSnapshot,
+  );
+  const caseStatus = readCaseStatusMap();
+  const nextTarget = resolveNextLearningTarget(progressSnapshot, caseStatus);
+
+  // Sort campus cases so any in-progress case appears first
+  const orderedCases = [...CASES].sort((a, b) => {
+    const pa = readCaseProgress(a);
+    const pb = readCaseProgress(b);
+    const aIn = casePhase(pa, a) === 'in-progress' ? 1 : 0;
+    const bIn = casePhase(pb, b) === 'in-progress' ? 1 : 0;
+    if (aIn !== bIn) return bIn - aIn;
+    return (pb?.updatedAt ?? 0) - (pa?.updatedAt ?? 0);
+  });
+
   const trackRef = useRef<HTMLDivElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
 
@@ -330,113 +490,71 @@ export default function CurriculumHome() {
           <div className="hero-act1-layer">
             <div className="hero-header hero-copy">
               <h1>AGISTutor</h1>
-              <p className="hero-lead">{pickText(locale, '面向初学者的地理信息交互导学。', 'Interactive GIS fundamentals for beginners.')}</p>
+              <p className="hero-lead">在浏览器里学 GIS，也在浏览器里把练习做出来</p>
+              <div className="hero-actions">
+                <a className="button primary" href={nextTarget.href}>{nextTarget.label}</a>
+                <a className="button" href="#course-route" onClick={event => {
+                  event.preventDefault();
+                  document.getElementById('course-route')?.scrollIntoView({ behavior: 'smooth' });
+                  document.getElementById('course-route')?.focus({ preventScroll: true });
+                }}>查看 14 门路线</a>
+              </div>
             </div>
-            <a
-              className="hero-scroll-cue"
-              href="#hero-explore"
-              onClick={event => {
-                event.preventDefault();
-                const track = trackRef.current;
-                if (track && window.innerWidth > 860) {
-                  const targetY = track.offsetTop + (track.offsetHeight - window.innerHeight) * 0.78;
-                  window.scrollTo({ top: targetY, behavior: 'smooth' });
-                } else {
-                  document.getElementById('hero-explore')?.scrollIntoView({ behavior: 'smooth' });
-                }
-              }}
-            >
-              <span>{pickText(locale, '向下探索', 'Scroll to explore')}</span>
-              <span aria-hidden="true">↓</span>
-            </a>
           </div>
 
           <div id="hero-explore" className="hero-act2-layer">
             <div className="hero-act2-inner">
               <div className="hero-act2-panel">
-                <span className="hero-act2-eyebrow">{pickText(locale, '交互式 GIS 导学', 'Interactive GIS Learning')}</span>
-                <h2>{pickText(locale, '从一个直观的问题开始认识地理信息', 'Learn geographic thinking through hands-on questions')}</h2>
+                <span className="hero-act2-eyebrow">空间直觉 · 即开即练</span>
+                <h2>从球面到平面，在交互中建立空间思维</h2>
                 <p className="hero-act2-desc">
-                  {pickText(
-                    locale,
-                    '无需安装桌面软件，在浏览器中通过交互图解与真实空间计算，建立从地球投影到空间分析的完整直觉。',
-                    'No desktop installation needed—build spatial intuition from map projections to real GIS analysis right in your browser.',
-                  )}
+                  无需安装桌面软件，直接通过可视化图解与浏览器内 RustGIS 空间计算，亲手验证每一个地理原理。
                 </p>
-                <ul className="hero-act2-tags" aria-label={pickText(locale, '核心学习方式', 'Core learning modes')}>
-                  <li>{pickText(locale, '14 门课程路线', '14-Course Roadmap')}</li>
-                  <li>{pickText(locale, '浏览器内 RustGIS 实操', 'In-Browser RustGIS Labs')}</li>
-                  <li>{pickText(locale, '交互式概念图解', 'Interactive Visual Stages')}</li>
-                </ul>
-                <div className="hero-actions">
-                  {continueCase
-                    ? <a className="button primary" href={caseHref(continueCase.progress, continueCase.item)}>
-                        {pickText(locale, '继续：', 'Continue: ')}{localizedCase(continueCase.item, locale).title}
-                      </a>
-                    : <a className="button primary" href="#/curriculum/earth">{pickText(locale, '开始第一课 →', 'Start First Lesson →')}</a>}
-                  <a className="button" href="#course-route" onClick={event => {
-                    event.preventDefault();
-                    document.getElementById('course-route')?.scrollIntoView({ behavior: 'smooth' });
-                    document.getElementById('course-route')?.focus({ preventScroll: true });
-                  }}>{pickText(locale, '查看课程路线', 'View Curriculum')}</a>
-                </div>
               </div>
             </div>
           </div>
         </div>
       </div>
+    </section>
 
-      <div id="hero-specimen" className="hero-map hero-specimen-band">
-        <div className="hero-panel-bar">
-          <span className="hero-panel-tag">{pickText(locale, '平面投影对照', 'Map Projection Comparison')}</span>
-          <span className="hero-panel-meta">{pickText(locale, '格陵兰 vs 非洲', 'Greenland vs. Africa')}</span>
+    <section className="starter-strip home-split" aria-label="玩：30 秒直觉概念演示">
+      <div className="split-intro">
+        <h2>玩 · 30 秒看懂直觉</h2>
+        <p>先动手拨一拨，建立核心空间概念。</p>
+      </div>
+      <div className="play-showcase">
+        <LazyProjectionCard />
+        <div className="starter-grid play-card-grid">
+          <a className="starter-card" href="#/curriculum/remote">
+            <div className="starter-card-head"><span className="starter-tag">卷帘对比</span></div>
+            <strong>绿田怎么一秒变红？</strong>
+            <p>拖动 Landsat 多光谱卷帘，用近红外波段识别健康植被。</p>
+          </a>
+          <a className="starter-card" href="#/curriculum/web3d">
+            <div className="starter-card-head"><span className="starter-tag">三维地形</span></div>
+            <strong>雨水怎么汇成河？</strong>
+            <p>在 DEM 地形上筑坝挖沟，实时观察 D8 汇流改道。</p>
+          </a>
+          <a className="starter-card" href="#/curriculum/development">
+            <div className="starter-card-head"><span className="starter-tag">三层拆解</span></div>
+            <strong>网页地图怎么分层渲染？</strong>
+            <p>旋转拆解底图、数据与视图三层，看清瓦片缓存与 BBOX 查询。</p>
+          </a>
         </div>
-        <ProjectionComparison compact data={map}>
-          <a href="#/curriculum/earth">{pickText(locale, '看完整讲解 →', 'Read full guide →')}</a>
-        </ProjectionComparison>
       </div>
     </section>
 
-    <section className="starter-strip home-split" aria-label={pickText(locale, '零基础推荐起点', 'Quick starters')}>
+    <section className="case-strip home-split" aria-label="做：10 到 20 分钟浏览器真算">
       <div className="split-intro">
-        <span className="split-index">01</span>
-        <h2>{pickText(locale, '3 分钟看懂 GIS', 'GIS in 3 Minutes')}</h2>
+        <h2>做 · 浏览器真算实操</h2>
+        <p>10–20 分钟，用 RustGIS 完整跑通真实校园分析。</p>
       </div>
-      <div className="starter-grid">
-        <a className="starter-card" href="#/curriculum/earth">
-          <div className="starter-card-head"><span>01</span></div>
-          <strong>{pickText(locale, '格陵兰和非洲谁更大？', 'Greenland or Africa—which is larger?')}</strong>
-          <p>{pickText(locale, '对比墨卡托与等面积投影下的陆地比例。', 'Compare landmass scale under Mercator vs. equal-area projections.')}</p>
-        </a>
-        <a className="starter-card" href="#/curriculum/analysis">
-          <div className="starter-card-head"><span>02</span></div>
-          <strong>{pickText(locale, '300 米圈怎么切开步道？', 'How does a 300 m buffer clip paths?')}</strong>
-          <p>{pickText(locale, '观察 300 米缓冲区如何裁切校园步道。', 'Watch a 300 m buffer zone clip campus walking paths in real time.')}</p>
-        </a>
-        <a className="starter-card" href="#/curriculum/remote">
-          <div className="starter-card-head"><span>03</span></div>
-          <strong>{pickText(locale, '绿田怎么一秒变红？', 'Why do green fields turn bright red?')}</strong>
-          <p>{pickText(locale, '用近红外假彩色识别健康植被。', 'Use near-infrared false-color imagery to spot healthy vegetation.')}</p>
-        </a>
-        <a className="starter-card" href="#/curriculum/web3d">
-          <div className="starter-card-head"><span>04</span></div>
-          <strong>{pickText(locale, '雨水怎么汇成河？', 'How does rainfall form a stream?')}</strong>
-          <p>{pickText(locale, '模拟地形汇流与校园最短路径。', 'Simulate DEM flow accumulation and shortest campus routes.')}</p>
-        </a>
-      </div>
+      <div className="case-grid">{orderedCases.map(item => <CaseCard key={item.id} item={item} />)}</div>
     </section>
 
-    <section className="case-strip home-split" aria-label={pickText(locale, '校园实操案例', 'Campus hands-on labs')}>
-      <div className="split-intro">
-        <span className="split-index">02</span>
-        <h2>{pickText(locale, '校园实操案例', 'Campus Hands-On Labs')}</h2>
-      </div>
-      <div className="case-grid">{CASES.map(item => <CaseCard key={item.id} item={item} />)}</div>
-    </section>
-
-    <section id="course-route" tabIndex={-1} className="curriculum-route" aria-label={pickText(locale, '课程路线', 'Curriculum roadmap')}>
+    <section id="course-route" tabIndex={-1} className="curriculum-route" aria-label="学：14 门系统路线">
       <div className="route-toolbar">
-        <h2>{pickText(locale, '课程路线', 'Curriculum Roadmap')}</h2>
+        <h2>学 · 14 门系统路线</h2>
         <TactileTabs
           value={view}
           onValueChange={setView}
@@ -450,6 +568,10 @@ export default function CurriculumHome() {
         />
       </div>
       {view === 'graph' ? <CurriculumGraph /> : <CurriculumListSection filter={filter} onFilterChange={setFilter} />}
+      <div className="route-author-banner">
+        <span>教师 / 课程作者：想用自己的校园或专题数据制作一套交互课？</span>
+        <a href="#/courses">进入自定义建课 →</a>
+      </div>
     </section>
 
     <footer className="home-footer">
@@ -459,6 +581,7 @@ export default function CurriculumHome() {
       </div>
       <div className="home-footer-meta">
         <span>{pickText(locale, '14 门课程路线 · 浏览器内实时实操', '14-Course Roadmap · Browser-Native GIS Labs')}</span>
+        <a href="#/courses">自定义建课</a>
         <a
           href="#top"
           onClick={event => {
@@ -481,11 +604,6 @@ function CurriculumListSection({
   onFilterChange: (next: DeviceFilter) => void;
 }) {
   const [locale] = useLocale();
-  const progressSnapshot = useSyncExternalStore(
-    subscribeCurriculumProgress,
-    getCurriculumProgressSnapshot,
-  );
-  const caseStatus = readCaseStatusMap();
   return <>
     <div className="route-list-toolbar">
       <label className="route-list-filter">
@@ -500,7 +618,7 @@ function CurriculumListSection({
           <option value="practice">{pickText(locale, '含 RustGIS 实操', 'With RustGIS Lab')}</option>
         </select>
       </label>
-      <ArchiveDrawer snapshot={progressSnapshot} caseStatus={caseStatus} />
+      <RouteArchiveSummary />
     </div>
     <CurriculumList filter={filter} />
   </>;

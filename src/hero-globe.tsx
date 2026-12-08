@@ -1020,28 +1020,8 @@ export function HeroGlobe() {
         phiRef.current += dx * 0.0055;
         velocityX.current = dx * 0.0028;
       }}
-      onPointerUp={e => {
-        const wasClick = pointerDown.current && !pointerMoved.current;
+      onPointerUp={() => {
         pointerDown.current = false;
-        if (wasClick && scrollProgressRef.current < 0.25) {
-          const rect = scaleLayerRef.current?.getBoundingClientRect();
-          const isOutsideMap = !rect || (() => {
-            const cx = rect.left + rect.width * 0.5;
-            const cy = rect.top + rect.height * 0.5;
-            const f = flattenCurrentRef.current;
-            const rx = rect.width * (0.28 + 0.17 * f);
-            const ry = rect.height * (0.43 - 0.04 * f);
-            const nx = (e.clientX - cx) / Math.max(1, rx);
-            const ny = (e.clientY - cy) / Math.max(1, ry);
-            return f < 0.5 ? (nx * nx + ny * ny > 1.0) : (Math.abs(nx) > 1.0 || Math.abs(ny) > 1.0);
-          })();
-
-          if (isOutsideMap) {
-            manualOverrideRef.current = true;
-            flattenTargetRef.current = flattenTargetRef.current < 0.5 ? 1 : 0;
-            nudgeTransformRef.current?.();
-          }
-        }
       }}
       onPointerCancel={() => { pointerDown.current = false; }}
     >

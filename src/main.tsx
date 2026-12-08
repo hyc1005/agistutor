@@ -1,16 +1,15 @@
 import { DesktopPracticeNotice, isHandheldPractice } from './desktop-practice';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { ATTRIBUTION, loadCampus, type BuiltinLesson, type Campus } from './campus';
-import { buildLesson } from './lesson-scenes';
-import Lab, { requestLabFullscreen } from './Lab';
+import type { BuiltinLesson, Campus } from './campus';
+import type { buildLesson as BuildLessonFn } from './lesson-scenes';
 import type { CaseProgress } from './curriculum';
 import CurriculumHome from './curriculum-home';
-import { assetUrl } from './base-url';
 import { MotionConfig } from 'motion/react';
 import { Toaster } from 'sonner';
 import { INTERACTION_TAGS } from './achievements';
 import { AchievementUnlockPresenter } from './ui/AchievementUnlockPresenter';
+import { ArchiveHost, ArchiveTriggerButton } from './ui/ArchiveHost';
 import { BrandMark } from './ui/BrandMark';
 import { UiTooltip, UiTooltipProvider } from './ui/Tooltip';
 import { pickText, toggleLocale, useLocale } from './i18n';
@@ -21,6 +20,14 @@ import {
 } from './progress-store';
 import './style.css';
 
+const CAMPUS_ATTRIBUTION = '© OpenStreetMap contributors';
+
+function requestLabFullscreen() {
+  const root = document.getElementById('root');
+  if (!document.fullscreenElement) void root?.requestFullscreen?.().catch(() => {});
+}
+
+const Lab = lazy(() => import('./Lab'));
 const CurriculumDetail = lazy(() => import('./curriculum-detail'));
 
 const CustomCourses = lazy(() => import('./CustomCourses'));
@@ -132,6 +139,7 @@ function Header({ active, gateOnHero = false }: { active: 'home' | 'courses'; ga
   const [dark, toggleTheme] = useTheme();
   const [locale] = useLocale();
   const [visible, setVisible] = useState(false);
+  const [pastHero, setPastHero] = useState(!gateOnHero);
   const hoveredRef = useRef(false);
   const focusedRef = useRef(false);
   const lastScrollY = useRef(typeof window !== 'undefined' ? window.scrollY : 0);
@@ -145,7 +153,9 @@ function Header({ active, gateOnHero = false }: { active: 'home' | 'courses'; ga
       return hero.getBoundingClientRect().bottom <= 88;
     };
 
-    if (!isPastHero() && !focusedRef.current) setVisible(false);
+    const initialPast = isPastHero();
+    setPastHero(initialPast);
+    if (!initialPast && !focusedRef.current) setVisible(false);
 
     const clearHideTimer = () => {
       if (hideTimerRef.current !== null) {
@@ -164,7 +174,9 @@ function Header({ active, gateOnHero = false }: { active: 'home' | 'courses'; ga
       const y = window.scrollY;
       const delta = y - lastScrollY.current;
       lastScrollY.current = y;
-      if (!isPastHero()) {
+      const past = isPastHero();
+      setPastHero(past);
+      if (!past) {
         clearHideTimer();
         if (!focusedRef.current) setVisible(false);
         return;
@@ -197,79 +209,91 @@ function Header({ active, gateOnHero = false }: { active: 'home' | 'courses'; ga
     };
   }, [gateOnHero]);
 
-  return <header
-    className={`site-header is-auto-hide${visible ? '' : ' is-hidden'}`}
-    onMouseEnter={() => {
-      hoveredRef.current = true;
-      if (hideTimerRef.current !== null) {
-        window.clearTimeout(hideTimerRef.current);
-        hideTimerRef.current = null;
-      }
-      setVisible(true);
-    }}
-    onMouseLeave={() => {
-      hoveredRef.current = false;
-      if (!focusedRef.current) {
-        hideTimerRef.current = window.setTimeout(() => {
-          if (!hoveredRef.current && !focusedRef.current) setVisible(false);
-        }, 550);
-      }
-    }}
-    onFocus={() => {
-      focusedRef.current = true;
-      setVisible(true);
-    }}
-    onBlur={event => {
-      if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
-        focusedRef.current = false;
-        if (!hoveredRef.current) {
+  const tools = <>
+    <ArchiveTriggerButton compact={gateOnHero && !pastHero} />
+    <UiTooltip label={pickText(locale, 'Switch to English', '切换至中文')}>
+      <button
+        type="button"
+        className="button compact locale-toggle"
+        aria-label={pickText(locale, 'Switch to English', '切换至中文')}
+        onClick={() => {
+          toggleLocale();
+          recordCourseInteraction('custom', INTERACTION_TAGS.BILINGUAL_STUDY);
+        }}
+      >
+        {locale === 'zh' ? 'EN' : '中文'}
+      </button>
+    </UiTooltip>
+    <UiTooltip label={dark ? pickText(locale, '切换至日间模式', 'Switch to light mode') : pickText(locale, '切换至夜间模式', 'Switch to dark mode')}>
+    <button
+      type="button"
+      className="button compact theme-toggle"
+      aria-label={dark ? pickText(locale, '切换至日间模式', 'Switch to light mode') : pickText(locale, '切换至夜间模式', 'Switch to dark mode')}
+      aria-pressed={dark}
+      onClick={toggleTheme}
+    >
+      {dark ? (
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+        </svg>
+      ) : (
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+        </svg>
+      )}
+    </button>
+    </UiTooltip>
+  </>;
+
+  return <>
+    {gateOnHero && !pastHero && (
+      <div className="hero-floating-tools" aria-label="快捷工具">
+        {tools}
+      </div>
+    )}
+    <header
+      className={`site-header is-auto-hide${visible ? '' : ' is-hidden'}`}
+      onMouseEnter={() => {
+        hoveredRef.current = true;
+        if (hideTimerRef.current !== null) {
+          window.clearTimeout(hideTimerRef.current);
+          hideTimerRef.current = null;
+        }
+        setVisible(true);
+      }}
+      onMouseLeave={() => {
+        hoveredRef.current = false;
+        if (!focusedRef.current) {
           hideTimerRef.current = window.setTimeout(() => {
             if (!hoveredRef.current && !focusedRef.current) setVisible(false);
           }, 550);
         }
-      }
-    }}
-  >
-    <div className="header-inner"><Brand /><nav aria-label={pickText(locale, '主要导航', 'Primary navigation')}>
-      <a href="#/" aria-current={active === 'home' ? 'page' : undefined}>{pickText(locale, '学习首页', 'Home')}</a>
-      <a href="#/courses" aria-current={active === 'courses' ? 'page' : undefined}>{pickText(locale, '自定义课程', 'Custom Courses')}</a>
-    </nav>
-    <div className="header-tools">
-      <UiTooltip label={pickText(locale, 'Switch to English', '切换至中文')}>
-        <button
-          type="button"
-          className="button compact locale-toggle"
-          aria-label={pickText(locale, 'Switch to English', '切换至中文')}
-          onClick={() => {
-            toggleLocale();
-            recordCourseInteraction('custom', INTERACTION_TAGS.BILINGUAL_STUDY);
-          }}
-        >
-          {locale === 'zh' ? 'EN' : '中文'}
-        </button>
-      </UiTooltip>
-      <UiTooltip label={dark ? pickText(locale, '切换至日间模式', 'Switch to light mode') : pickText(locale, '切换至夜间模式', 'Switch to dark mode')}>
-      <button
-        type="button"
-        className="button compact theme-toggle"
-        aria-label={dark ? pickText(locale, '切换至日间模式', 'Switch to light mode') : pickText(locale, '切换至夜间模式', 'Switch to dark mode')}
-        aria-pressed={dark}
-        onClick={toggleTheme}
-      >
-        {dark ? (
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
-          </svg>
-        ) : (
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
-          </svg>
-        )}
-      </button>
-      </UiTooltip>
-    </div>
-    </div>
-  </header>;
+      }}
+      onFocus={() => {
+        focusedRef.current = true;
+        setVisible(true);
+      }}
+      onBlur={event => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+          focusedRef.current = false;
+          if (!hoveredRef.current) {
+            hideTimerRef.current = window.setTimeout(() => {
+              if (!hoveredRef.current && !focusedRef.current) setVisible(false);
+            }, 550);
+          }
+        }
+      }}
+    >
+      <div className="header-inner"><Brand /><nav aria-label={pickText(locale, '主要导航', 'Primary navigation')}>
+        <a href="#/" aria-current={active === 'home' ? 'page' : undefined}>{pickText(locale, '学习首页', 'Home')}</a>
+        <a href="#/courses" aria-current={active === 'courses' ? 'page' : undefined}>{pickText(locale, '自定义课程', 'Custom Courses')}</a>
+      </nav>
+      <div className="header-tools">
+        {tools}
+      </div>
+      </div>
+    </header>
+  </>;
 }
 
 function Desktop({ route }: { route: Extract<Route, { kind: 'home' } | { kind: 'learn' } | { kind: 'lab' }> }) {
@@ -282,13 +306,14 @@ function Desktop({ route }: { route: Extract<Route, { kind: 'home' } | { kind: '
   const lesson: BuiltinLesson = route.kind === 'home' ? 'aed' : route.lesson;
   const [progress, setProgress] = useState<CourseProgress>(() => ({ aed: readProgress('aed'), 'building-area': readProgress('building-area') }));
   const [campus, setCampus] = useState<Campus | null>(null);
+  const [buildLessonFn, setBuildLessonFn] = useState<typeof BuildLessonFn | null>(null);
   const [dataError, setDataError] = useState('');
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [lastLab, setLastLab] = useState<BuiltinLesson | null>(() => (route.kind === 'lab' ? lesson : null));
   const definitions = useMemo(() => {
-    if (!campus) return null;
-    return { aed: buildLesson('aed', campus, locale), 'building-area': buildLesson('building-area', campus, locale) };
-  }, [campus, locale]);
+    if (!campus || !buildLessonFn) return null;
+    return { aed: buildLessonFn('aed', campus, locale), 'building-area': buildLessonFn('building-area', campus, locale) };
+  }, [campus, buildLessonFn, locale]);
   const course = definitions?.[lesson] ?? null;
   const meta = META[lesson];
   const saved = progress[lesson];
@@ -304,7 +329,17 @@ function Desktop({ route }: { route: Extract<Route, { kind: 'home' } | { kind: '
   useEffect(() => {
     if (page === 'home') return;
     let active = true;
-    loadCampus().then((data) => { if (active) setCampus(data); }, () => { if (active) setDataError('校园地图暂时无法载入。'); });
+    Promise.all([import('./campus'), import('./lesson-scenes')])
+      .then(async ([campusMod, scenesMod]) => {
+        const data = await campusMod.loadCampus();
+        if (active) {
+          setCampus(data);
+          setBuildLessonFn(() => scenesMod.buildLesson);
+        }
+      })
+      .catch(() => {
+        if (active) setDataError('校园地图暂时无法载入。');
+      });
     return () => { active = false; };
   }, [loadAttempt, page === 'home']);
 
@@ -350,7 +385,7 @@ function Desktop({ route }: { route: Extract<Route, { kind: 'home' } | { kind: '
       lineOpacity={course.lineOpacity}
       padding={course.padding}
       bottomInset={course.bottomInset}
-      attribution={ATTRIBUTION}
+      attribution={CAMPUS_ATTRIBUTION}
       attributionHref="https://www.openstreetmap.org/copyright"
       variant="campus"
       dataVersion={lesson}
@@ -361,12 +396,12 @@ function Desktop({ route }: { route: Extract<Route, { kind: 'home' } | { kind: '
       <p>{dataError || '正在加载校园地图…'}</p>
       {dataError && <button className="button" onClick={() => { setDataError(''); setLoadAttempt(loadAttempt + 1); }}>重试</button>}
     </main>}
-    {mountedLab && campus && <div hidden={page !== 'lab'}><Lab key={mountedLab} lesson={mountedLab} campus={campus} active={page === 'lab'} step={progress[mountedLab]?.step ?? 0} onAdvance={(next) => updateProgress(mountedLab, { page: 'lab', step: next })} onReview={() => {
+    {mountedLab && campus && <div hidden={page !== 'lab'}><Suspense fallback={<main className="scene-placeholder">正在加载实操工作台…</main>}><Lab key={mountedLab} lesson={mountedLab} campus={campus} active={page === 'lab'} step={progress[mountedLab]?.step ?? 0} onAdvance={(next) => updateProgress(mountedLab, { page: 'lab', step: next })} onReview={() => {
       const currentStep = progress[mountedLab]?.step ?? 0;
       const reviewScene = mountedLab === 'aed' ? currentStep + 1 : currentStep;
       updateProgress(mountedLab, { page: 'learn', scene: Math.min(reviewScene, META[mountedLab].scenes - 1) });
       go('learn', mountedLab);
-    }} /></div>}
+    }} /></Suspense></div>}
     {page === 'lab' && !campus && <main className="scene-placeholder"><p>{dataError || '正在加载校园数据…'}</p>{dataError && <button className="button" onClick={() => { setDataError(''); setLoadAttempt(loadAttempt + 1); }}>重试</button>}</main>}
   </>;
 }
@@ -431,6 +466,7 @@ createRoot(document.getElementById('root')!).render(
   <MotionConfig reducedMotion="user">
     <UiTooltipProvider>
       <App />
+      <ArchiveHost />
       <ThemedToaster />
     </UiTooltipProvider>
   </MotionConfig>

@@ -86,6 +86,10 @@ html[data-theme="dark"] .route-track-bar .button[aria-pressed="true"] {
   color: #e6fffa;
   box-shadow: 0 2px 0 #092b28;
 }
+html[data-theme="dark"] .hero-floating-tools {
+  background: rgba(19, 26, 34, 0.82);
+  border-color: var(--line-strong);
+}
 html[data-theme="dark"] .hero-header {
   background: radial-gradient(ellipse at center, rgba(12, 17, 22, .94) 38%, rgba(12, 17, 22, .68) 66%, rgba(12, 17, 22, 0) 88%);
 }
