@@ -5,7 +5,8 @@
  */
 
 export type CourseStage = '基础' | '核心' | '拓展' | '实战';
-export type CourseStatus = 'open' | 'planned' | 'intro';
+export type CourseStatus = 'open' | 'interactive' | 'planned' | 'intro';
+export type CourseMaturity = 'benchmark' | 'complete' | 'draft';
 export type CaseId = 'aed' | 'building-area';
 export type CapabilityDomain = 'geodesy' | 'sensing' | 'analysis' | 'engineering';
 
@@ -82,8 +83,9 @@ export type CurriculumCourse = {
   goals: readonly string[];
   prerequisites: readonly string[];
   status: CourseStatus;
+  maturity: CourseMaturity;
   caseIds: readonly CaseId[];
-  /** Why a course is not open yet; shown on its detail page. */
+  /** Supplementary status note shown on the detail page. */
   note?: string;
 };
 
@@ -99,6 +101,7 @@ export const COURSES: readonly CurriculumCourse[] = [
     goals: ['说明球面地球与平面地图之间的投影关系', '比较等面积与等角投影在面积、形状上的取舍', '结合具体地区解释投影选择对读图的影响'],
     prerequisites: [],
     status: 'open',
+    maturity: 'benchmark',
     caseIds: [],
     note: '提供地图投影讲解与互动案例。',
   },
@@ -112,7 +115,8 @@ export const COURSES: readonly CurriculumCourse[] = [
     summary: '理解坐标、距离与高程，建立空间测量、误差检查的基本概念。',
     goals: ['区分高程、高差与楼高', '用后视和前视完成两站高程传递', '检查闭合差并解释常见测量误差'],
     prerequisites: [],
-    status: 'planned',
+    status: 'interactive',
+    maturity: 'complete',
     caseIds: [],
   },
   {
@@ -125,7 +129,8 @@ export const COURSES: readonly CurriculumCourse[] = [
     summary: '了解卫星定位如何通过测距交会与钟差解算，为地图与测量提供精确空间基准。',
     goals: ['用距离交会解释定位的基本思路', '比较观测几何对定位精度的影响', '识别坏观测与常见误差来源'],
     prerequisites: ['survey'],
-    status: 'planned',
+    status: 'interactive',
+    maturity: 'draft',
     caseIds: [],
   },
   {
@@ -138,7 +143,8 @@ export const COURSES: readonly CurriculumCourse[] = [
     summary: '以 Python 为工具建立变量、条件与循环基础，为空间数据处理与开发打底。',
     goals: ['读懂并写出简单的输出语句', '使用变量保存中间结果', '用条件或循环完成一个小任务'],
     prerequisites: [],
-    status: 'planned',
+    status: 'interactive',
+    maturity: 'draft',
     caseIds: [],
   },
   {
@@ -151,7 +157,8 @@ export const COURSES: readonly CurriculumCourse[] = [
     summary: '认识栈、队列、堆与图/网结构，理解空间索引与最优路径算法如何组织数据。',
     goals: ['区分栈、队列与最小堆的行为', '说明 Dijkstra 算法中的松弛过程', '解释非负边权、不可达等边界条件'],
     prerequisites: ['programming'],
-    status: 'planned',
+    status: 'interactive',
+    maturity: 'draft',
     caseIds: [],
   },
   {
@@ -164,7 +171,8 @@ export const COURSES: readonly CurriculumCourse[] = [
     summary: '通过符号、配色、地图类型、图例与比例尺，准确表达空间信息。',
     goals: ['为分类数据选择容易区分的符号', '为数值数据设计有顺序的分级设色', '用图例和比例尺说明读图规则'],
     prerequisites: ['earth', 'survey'],
-    status: 'planned',
+    status: 'open',
+    maturity: 'draft',
     caseIds: [],
   },
   {
@@ -178,6 +186,7 @@ export const COURSES: readonly CurriculumCourse[] = [
     goals: ['区分点、线、面图层及其适用场景', '理解位置与属性如何共同描述一个对象', '通过图层叠加回答一个具体问题'],
     prerequisites: ['earth', 'survey'],
     status: 'open',
+    maturity: 'complete',
     caseIds: ['building-area'],
   },
   {
@@ -190,7 +199,8 @@ export const COURSES: readonly CurriculumCourse[] = [
     summary: '基于 PostgreSQL / PostGIS：用 SQL 与空间索引组合筛选地理对象。',
     goals: ['解释空间查询中的中心、半径与候选集', '组合距离条件与属性条件完成筛选', '判断查询结果是否满足覆盖目标'],
     prerequisites: ['gis', 'structures'],
-    status: 'planned',
+    status: 'open',
+    maturity: 'draft',
     caseIds: [],
   },
   {
@@ -203,9 +213,10 @@ export const COURSES: readonly CurriculumCourse[] = [
     summary: '从多光谱影像中识别地物，理解波段组合、辐射定标与监督分类。',
     goals: ['说明波段与多光谱影像的关系', '解释常见波段组合的用途', '认识影像判读的局限与数据要求'],
     prerequisites: ['earth'],
-    status: 'intro',
+    status: 'open',
+    maturity: 'complete',
     caseIds: [],
-    note: '使用同一景真实影像比较波段，另有桌面 RustGIS 复现。',
+    note: '使用同一景真实影像比较波段，另有浏览器内 RustGIS 复现。',
   },
   {
     id: 'analysis',
@@ -218,6 +229,7 @@ export const COURSES: readonly CurriculumCourse[] = [
     goals: ['用缓冲区表达与某点的距离范围', '用裁剪把分析限制在目标区域内', '区分覆盖范围与步行可达，并解释结果边界'],
     prerequisites: ['gis', 'cartography'],
     status: 'open',
+    maturity: 'complete',
     caseIds: ['aed'],
   },
   {
@@ -230,7 +242,8 @@ export const COURSES: readonly CurriculumCourse[] = [
     summary: '结合前端地图 SDK 与开源 GIS 服务生态（WMS / GeoJSON），构建可交互网页地图应用。',
     goals: ['拆分数据、输入、处理与展示四个环节', '用配置描述一个带条件的查询应用', '理解导出与重载在应用中的作用'],
     prerequisites: ['gis', 'structures', 'programming'],
-    status: 'planned',
+    status: 'interactive',
+    maturity: 'draft',
     caseIds: [],
   },
   {
@@ -243,7 +256,8 @@ export const COURSES: readonly CurriculumCourse[] = [
     summary: '基于 DEM 高程网格与三维场景，探索地形坡度、D8 汇流分析与三维体量表达。',
     goals: ['用高度属性把建筑拉伸成三维体量', '调整视角观察体量与遮挡关系', '区分数据加载与图层显示'],
     prerequisites: ['gis', 'survey', 'remote'],
-    status: 'planned',
+    status: 'interactive',
+    maturity: 'draft',
     caseIds: [],
   },
   {
@@ -256,7 +270,8 @@ export const COURSES: readonly CurriculumCourse[] = [
     summary: '综合运用空间数据管理、空间分析、制图表达与 Web 发布能力，完成一份完整成果。',
     goals: ['组合 Buffer 与 Clip 完成一次空间分析', '核对输出图层与分析历史', '保存工程并重新打开检查结果'],
     prerequisites: ['analysis', 'database', 'cartography', 'development'],
-    status: 'planned',
+    status: 'open',
+    maturity: 'draft',
     caseIds: [],
   },
   {
@@ -269,9 +284,10 @@ export const COURSES: readonly CurriculumCourse[] = [
     summary: '结合 GIS、遥感与卫星导航，面向自然资源与生态监测完成综合地理信息实践。',
     goals: ['说明 GIS、RS、GNSS 各自解决的问题', '描述三者协同完成一次实践的工作流', '认识真实综合实践所需的数据与条件'],
     prerequisites: ['analysis', 'remote', 'gnss', 'web3d'],
-    status: 'intro',
+    status: 'interactive',
+    maturity: 'draft',
     caseIds: [],
-    note: '仅提供课程介绍，暂不设体验关卡，也不提供完成判定。',
+    note: '提供 3S 协同链路交互演练与自测题。',
   },
 ];
 
@@ -292,19 +308,52 @@ export function caseById(id: CaseId) {
 }
 
 export function statusLabel(status: CourseStatus) {
-  if (status === 'open') return '案例已开放';
+  if (status === 'open') return '含实操已开放';
+  if (status === 'interactive') return '交互课已开放';
   if (status === 'intro') return '仅介绍';
   return '规划中';
+}
+
+export function maturityLabel(maturity: CourseMaturity) {
+  if (maturity === 'benchmark') return '标杆';
+  if (maturity === 'complete') return '完整';
+  return '初版';
 }
 
 export function statusDescription(course: CurriculumCourse) {
   if (course.id === 'earth') return '提供地图投影讲解与互动案例。完成案例不代表修完整门课程。';
   if (course.status === 'open') {
     const count = casesForCourse(course.id).length;
-    return `已关联 ${count} 个可直接学习的案例。完成案例只代表这个案例完成，不代表修完整门课程。`;
+    if (count > 0) {
+      return `已关联 ${count} 个可直接学习的案例。完成案例只代表这个案例完成，不代表修完整门课程。`;
+    }
+    return course.note ?? '提供交互概念舞台与浏览器内 RustGIS 实操。';
+  }
+  if (course.status === 'interactive') {
+    return course.note ?? '提供交互概念舞台与自测练习，可直接开始学习。';
   }
   if (course.status === 'intro') return course.note ?? '仅提供课程介绍，暂不设体验环节。';
   return course.note ?? '课程介绍已提供；实验仍在规划中，暂不提供开始入口。';
+}
+
+/** Derive track course IDs from a CapabilityDomain plus its transitive prerequisite closure. */
+export function domainTrackCourseIds(
+  domain: CapabilityDomain,
+  courses: readonly CurriculumCourse[] = COURSES,
+): string[] {
+  const byId = new Map(courses.map((c) => [c.id, c]));
+  const included = new Set<string>();
+  const addWithPrereqs = (id: string) => {
+    if (included.has(id)) return;
+    included.add(id);
+    const course = byId.get(id);
+    if (!course) return;
+    for (const pre of course.prerequisites) addWithPrereqs(pre);
+  };
+  for (const course of courses) {
+    if (course.domain === domain) addWithPrereqs(course.id);
+  }
+  return courses.filter((c) => included.has(c.id)).map((c) => c.id);
 }
 
 export type CaseProgress = { page: 'learn' | 'lab'; scene: number; step: number; updatedAt?: number };

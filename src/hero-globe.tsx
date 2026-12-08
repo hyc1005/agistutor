@@ -438,15 +438,15 @@ function drawSignalOverlay(
 
       const alpha = active.labelAlpha * limbSmooth * (isDark ? 0.92 : 0.9);
       ctx.save();
-      ctx.font = '600 11.5px "IBM Plex Sans", "PingFang SC", "Microsoft YaHei", sans-serif';
+      ctx.font = '600 13px "IBM Plex Sans", "PingFang SC", "Microsoft YaHei", sans-serif';
       const cityText = getLocale() === 'en' ? CITIES[i].enName : CITIES[i].name;
       const cityW = ctx.measureText(cityText).width;
-      ctx.font = '500 10px "IBM Plex Mono", Consolas, monospace';
+      ctx.font = '500 13px "IBM Plex Mono", Consolas, monospace';
       const coordW = ctx.measureText(CITIES[i].coordLabel).width;
 
-      const padX = 7;
-      const boxW = padX * 2 + cityW + 6 + coordW;
-      const boxH = 20;
+      const padX = 8;
+      const boxW = padX * 2 + cityW + 8 + coordW;
+      const boxH = 24;
       const flipLeft = pt.x + 12 + boxW > width - 16;
       const bx = flipLeft ? pt.x - 10 - boxW : pt.x + 10;
       const by = pt.y - boxH * 0.5 - 9;
@@ -484,15 +484,15 @@ function drawSignalOverlay(
       const textY = by + boxH * 0.5 + 0.5;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.font = '600 11.5px "IBM Plex Sans", "PingFang SC", "Microsoft YaHei", sans-serif';
+      ctx.font = '600 13px "IBM Plex Sans", "PingFang SC", "Microsoft YaHei", sans-serif';
       ctx.fillStyle = isDark
         ? `rgba(237, 242, 247, ${alpha.toFixed(3)})`
         : `rgba(15, 23, 42, ${alpha.toFixed(3)})`;
       ctx.fillText(cityText, bx + padX, textY);
 
-      ctx.font = '500 10px "IBM Plex Mono", Consolas, monospace';
+      ctx.font = '500 13px "IBM Plex Mono", Consolas, monospace';
       ctx.fillStyle = hexToRgba(hex, alpha * 0.92);
-      ctx.fillText(CITIES[i].coordLabel, bx + padX + cityW + 6, textY);
+      ctx.fillText(CITIES[i].coordLabel, bx + padX + cityW + 8, textY);
       ctx.restore();
     }
   }
@@ -1007,7 +1007,9 @@ export function HeroGlobe() {
         pointerStartY.current = e.clientY;
         lastX.current = e.clientX;
         velocityX.current = 0;
-        e.currentTarget.setPointerCapture?.(e.pointerId);
+        if (e.pointerType !== 'touch') {
+          e.currentTarget.setPointerCapture?.(e.pointerId);
+        }
       }}
       onPointerMove={e => {
         if (!pointerDown.current) return;

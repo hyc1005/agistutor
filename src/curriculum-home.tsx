@@ -22,9 +22,9 @@ import {
   subscribeCurriculumProgress,
 } from './progress-store';
 import {
-  practiceRoutes, CASES, COURSES, STAGES, caseActionLabel, caseHref, casePhase, casePhaseLabel,
-  casesForCourse, courseById, coursesInStage, readCaseProgress,
-  type CurriculumCase, type CourseStage,
+  CAPABILITY_DOMAINS, practiceRoutes, CASES, COURSES, STAGES, caseActionLabel, caseHref, casePhase, casePhaseLabel,
+  casesForCourse, courseById, coursesInStage, domainTrackCourseIds, readCaseProgress,
+  type CapabilityDomain, type CurriculumCase, type CourseStage,
 } from './curriculum';
 
 const COLUMN = 204;
@@ -36,13 +36,15 @@ const GRAPH_WIDTH = COLUMN * STAGES.length + 20;
 const MAX_ROWS = Math.max(...STAGES.map((stage) => coursesInStage(stage).length));
 const GRAPH_HEIGHT = GRAPH_TOP + MAX_ROWS * ROW + 16;
 
-type TrackId = 'all' | 'geodesy' | 'sensing' | 'analysis' | 'engineering';
+type TrackId = 'all' | CapabilityDomain;
 const TRACKS: { id: TrackId; label: string; enLabel: string; courseIds: readonly string[] }[] = [
   { id: 'all', label: '全部 14 门', enLabel: 'All 14 Courses', courseIds: [] },
-  { id: 'geodesy', label: '测绘与基准', enLabel: 'Geodesy & Reference', courseIds: ['earth', 'survey', 'gnss'] },
-  { id: 'sensing', label: '遥感与制图', enLabel: 'Sensing & Cartography', courseIds: ['earth', 'survey', 'cartography', 'remote', 'gis', 'web3d', '3s'] },
-  { id: 'analysis', label: '数据与分析', enLabel: 'Data & Analysis', courseIds: ['earth', 'survey', 'programming', 'structures', 'cartography', 'gis', 'database', 'analysis'] },
-  { id: 'engineering', label: '算法与工程', enLabel: 'Algorithms & Engineering', courseIds: ['programming', 'structures', 'gis', 'database', 'cartography', 'analysis', 'development', 'software'] },
+  ...CAPABILITY_DOMAINS.map((domain) => ({
+    id: domain.id,
+    label: domain.label,
+    enLabel: domain.enLabel,
+    courseIds: domainTrackCourseIds(domain.id),
+  })),
 ];
 
 function nodePosition(stage: CourseStage, row: number) {
@@ -289,7 +291,7 @@ export default function CurriculumHome() {
     if (!track || !viewport) return;
     if (prefersReducedMotion()) {
       viewport.style.setProperty('--hero-p', '0');
-      viewport.dataset.act = '1';
+      viewport.dataset.act = 'both';
       return;
     }
 

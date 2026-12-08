@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  CASES, COURSES, STAGES, caseActionLabel, caseById, caseHref, casePhase, casePhaseLabel,
-  coursesInStage, prerequisiteProblems, statusDescription, statusLabel,
+  CAPABILITY_DOMAINS, CASES, COURSES, STAGES, caseActionLabel, caseById, caseHref, casePhase, casePhaseLabel,
+  coursesInStage, domainTrackCourseIds, maturityLabel, practiceRoutes, prerequisiteProblems, statusDescription, statusLabel,
 } from '../src/curriculum.ts';
 
 const IDS = ['earth', 'survey', 'gnss', 'programming', 'structures', 'cartography', 'gis', 'database', 'remote', 'analysis', 'development', 'web3d', 'software', '3s'];
@@ -34,9 +34,9 @@ test('先修引用有效且无环', () => {
   }
 });
 
-test('三个案例对应的课程标记为已开放', () => {
+test('课程状态、成熟度与实操路由口径一致', () => {
   const open = COURSES.filter((course) => course.status === 'open');
-  assert.deepEqual(open.map((course) => course.id).sort(), ['analysis', 'earth', 'gis']);
+  assert.deepEqual(open.map((course) => course.id).sort(), Object.keys(practiceRoutes).sort());
   assert.deepEqual(CASES.map((item) => item.id), ['building-area', 'aed']);
   assert.equal(CASES.length, 2);
   for (const item of CASES) {
@@ -45,8 +45,33 @@ test('三个案例对应的课程标记为已开放', () => {
     assert.ok(course.caseIds.includes(item.id), `课程 ${course.id} 未登记案例 ${item.id}`);
     assert.ok(course.status === 'open', `案例课程 ${course.id} 应为 open`);
   }
-  assert.deepEqual(COURSES.filter((course) => course.status === 'intro').map((course) => course.id), ['remote', '3s']);
-  assert.deepEqual(COURSES.filter((course) => course.status === 'planned').length, 9);
+  assert.equal(COURSES.filter((course) => course.status === 'interactive').length, 7);
+  assert.equal(COURSES.filter((course) => course.status === 'planned').length, 0);
+  assert.equal(COURSES.filter((course) => course.status === 'intro').length, 0);
+  for (const course of COURSES) {
+    assert.ok(['benchmark', 'complete', 'draft'].includes(course.maturity), `${course.id} 缺少合法 maturity`);
+  }
+  assert.equal(COURSES.find((c) => c.id === 'earth')?.maturity, 'benchmark');
+  assert.equal(maturityLabel('benchmark'), '标杆');
+  assert.equal(maturityLabel('complete'), '完整');
+  assert.equal(maturityLabel('draft'), '初版');
+});
+
+test('能力域路线与先修闭包一致', () => {
+  const byId = new Map(COURSES.map((c) => [c.id, c]));
+  for (const domain of CAPABILITY_DOMAINS) {
+    const trackIds = new Set(domainTrackCourseIds(domain.id));
+    for (const course of COURSES) {
+      if (course.domain === domain.id) {
+        assert.ok(trackIds.has(course.id), `${domain.id} 路线应包含本域课程 ${course.id}`);
+      }
+    }
+    for (const id of trackIds) {
+      for (const pre of byId.get(id)?.prerequisites ?? []) {
+        assert.ok(trackIds.has(pre), `${domain.id} 路线中 ${id} 的先修 ${pre} 缺失`);
+      }
+    }
+  }
 });
 
 test('案例路由、进度键与步数保持现有约定', () => {
@@ -86,15 +111,18 @@ test('案例状态、链接与文案按进度切换', () => {
 });
 
 test('建设状态文案与界面用语一致', () => {
-  assert.equal(statusLabel('open'), '案例已开放');
+  assert.equal(statusLabel('open'), '含实操已开放');
+  assert.equal(statusLabel('interactive'), '交互课已开放');
   assert.equal(statusLabel('planned'), '规划中');
   assert.equal(statusLabel('intro'), '仅介绍');
   const gis = COURSES.find((course) => course.id === 'gis');
   const earth = COURSES.find((course) => course.id === 'earth');
   const remote = COURSES.find((course) => course.id === 'remote');
+  const s3 = COURSES.find((course) => course.id === '3s');
   assert.match(statusDescription(gis), /完成案例只代表这个案例完成/);
   assert.match(statusDescription(earth), /地图投影讲解与互动案例/);
   assert.match(statusDescription(remote), /真实影像/);
+  assert.match(statusDescription(s3), /3S 协同链路/);
 });
 
 test('先修检查能发现缺失引用和循环', () => {

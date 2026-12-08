@@ -44,7 +44,8 @@ html, body { overflow-x: clip; }
   pointer-events: none;
 }
 .hero-sticky-viewport[data-act="1"] .hero-scroll-cue,
-.hero-sticky-viewport[data-act="1"] .hero-header { pointer-events: auto; }
+.hero-sticky-viewport[data-act="1"] .hero-header,
+.hero-sticky-viewport[data-act="both"] .hero-header { pointer-events: auto; }
 .hero-act2-layer {
   position: absolute;
   inset: 0;
@@ -130,7 +131,7 @@ html, body { overflow-x: clip; }
   justify-content: center;
   pointer-events: auto;
   cursor: grab;
-  touch-action: none;
+  touch-action: pan-y;
 }
 .hero-globe-backdrop:active { cursor: grabbing; }
 .hero-globe-scale-layer {
@@ -319,7 +320,7 @@ html, body { overflow-x: clip; }
   border-top: 1px solid var(--line);
 }
 .split-intro { display: grid; gap: 8px; }
-.split-index { font-family: var(--mono); font-size: 12px; font-weight: 600; color: var(--subtle); letter-spacing: .06em; }
+.split-index { font-family: var(--mono); font-size: 13px; font-weight: 600; color: var(--subtle); letter-spacing: .06em; }
 .split-intro h2 { font-size: 20px; font-weight: 700; letter-spacing: -.015em; color: var(--ink); }
 .split-intro p { font-size: 14px; color: var(--muted); line-height: 1.65; }
 
@@ -359,6 +360,14 @@ html, body { overflow-x: clip; }
   .hero-act2-layer { position: relative; opacity: 1; transform: none; pointer-events: auto; padding: 0 0 12px; }
   .hero-act2-inner { width: min(1060px, calc(100% - 32px)); }
   .hero-act2-panel { max-width: none; padding: 22px 20px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-scrolly-track { height: auto; }
+  .hero-sticky-viewport { position: relative; height: auto; overflow: visible; display: grid; gap: 16px; }
+  .hero-act1-layer { min-height: 440px; padding: 48px 24px 56px; opacity: 1; transform: none; }
+  .hero-act2-layer { position: relative; opacity: 1; transform: none; pointer-events: auto; padding: 0 0 24px; }
+  .hero-act2-panel { pointer-events: auto; }
+  .hero-scroll-cue { display: none; }
 }
 @media (max-width: 760px) {
   .curriculum-home .curriculum-hero {

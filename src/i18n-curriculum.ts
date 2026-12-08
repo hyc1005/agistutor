@@ -302,11 +302,13 @@ export function localizedRadarLabel(id: string, fallback: string, locale: Locale
 
 export function localizedStatusLabel(status: CourseStatus, locale: Locale): string {
   if (locale === 'zh') {
-    if (status === 'open') return '案例已开放';
+    if (status === 'open') return '含实操已开放';
+    if (status === 'interactive') return '交互课已开放';
     if (status === 'intro') return '仅介绍';
     return '规划中';
   }
-  if (status === 'open') return 'Case Open';
+  if (status === 'open') return 'Lab Open';
+  if (status === 'interactive') return 'Interactive';
   if (status === 'intro') return 'Overview';
   return 'Planned';
 }
