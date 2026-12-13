@@ -74,7 +74,8 @@ public/rustgis/            固定版本 RustGIS WASM 发行包、SHA-256 清单�
 public/data/               校园 GeoJSON、Landsat 影像、合成教学数据与 96 张 v4 EPSG 典藏底图
 scripts/                   可复现数据准备脚本（prepare-campus.py、landsat-tools.py）
 tests/                     node:test 单元测试与 Playwright 浏览器回归脚本
-.github/workflows/         GitHub Pages 自动构建与部署工作流（deploy.yml）
+.github/workflows/         PR 自动验证 CI（ci.yml）与 GitHub Pages 部署工作流（deploy.yml）
+.coderabbit.yaml           CodeRabbit 自动 PR 审阅配置（辅助提醒，非强制合入门禁）
 ```
 
 ---
@@ -117,7 +118,7 @@ tests/                     node:test 单元测试与 Playwright 浏览器回归�
 
 ### 基础构建与单元测试（所有代码与手册 PR 必跑）
 
-与 CI（[.github/workflows/deploy.yml](.github/workflows/deploy.yml)）一致：
+面向 `main` 的每个 PR 都会由 [.github/workflows/ci.yml](.github/workflows/ci.yml) 自动执行以下检查（与 [.github/workflows/deploy.yml](.github/workflows/deploy.yml) 保持一致）：
 
 ```bash
 npm run build   # TypeScript 严格类型检查 (tsc --noEmit) + Vite 生产构建
@@ -172,6 +173,9 @@ npm run test:browser    # 完整 Playwright 浏览器回归套件
   - 常用 `scope`：`home`、`deck`、`earth`、`survey`、`ui`、`courses`、`archive`、`handbook`、`readme`、`deploy`
   - 示例：`feat(survey): align leveling workbench with three-zone deck contract`
 - **AI 辅助贡献说明**：可以使用 AI 工具辅助编码或文档整理，但提交者须自行核验 GIS 专业概念、代码逻辑、双主题实机效果与文案风格，不提交未经验证的生成内容。
+- **PR 自动验证与审阅机制**：
+  - **CI 门禁**：向 `main` 发起 PR 后，[.github/workflows/ci.yml](.github/workflows/ci.yml) 会自动运行 `VITE_BASE=/agistutor/ npm run build && npm test`，构建与全部单测通过后方可合入。
+  - **CodeRabbit 辅助审阅**：非 Draft PR 会由 CodeRabbit 按 [.coderabbit.yaml](.coderabbit.yaml) 自动给出中文审阅建议（重点检查子路径资源、双主题变量、13px 底线与手册 Schema）。CodeRabbit 仅作辅助提示（`request_changes_workflow: false`），不作为硬性合入门禁，如遇到误报或风格偏好建议可在评论中说明理由并由维护者最终拍板。
 
 ### PR 提交前检查清单
 

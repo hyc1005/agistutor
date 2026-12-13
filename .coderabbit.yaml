@@ -1,0 +1,45 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+
+language: "zh-CN"
+
+reviews:
+  profile: "chill"
+  request_changes_workflow: false
+  high_level_summary: true
+  poem: false
+  review_status: true
+  auto_review:
+    enabled: true
+    drafts: false
+  path_filters:
+    - "!public/rustgis/**"
+    - "!public/data/**"
+    - "!docs/screenshots/**"
+    - "!docs/archive/**"
+    - "!package-lock.json"
+  path_instructions:
+    - path: "src/**/*.{ts,tsx}"
+      instructions: |
+        按 AGISTutor 的 DESIGN.md 与 CONTRIBUTING.md 审阅前端代码：
+        1. 引用 public/ 下的静态资源必须通过 assetUrl()（src/base-url.ts），严禁写死 /data/ 或 /rustgis/ 等根路径（会破坏 GitHub Pages /agistutor/ 子路径部署）。
+        2. 严禁裸用原生 <input type="range">，参数滑条必须使用 <TactileSlider>；交互课程使用 <CourseChapterDeck> 时遵循三区契约（canvas / readout / 仅翻页 footer，不使用已弃用的 controls 槽位）。
+        3. 严禁在组件或内联 SVG 中写死 #fff 背景或深色文字，必须使用主题 CSS 变量并兼顾 Light Studio 与 Precision Obsidian Dark 对比度；可读文字字号不低于 13px。
+        4. 保持纯前端零后端，不破坏既有 localStorage 键名及自定义课程命名空间隔离；RustGIS 实操 checkStep 校验应抽离为纯函数并配单测。
+        5. 项目遵循「先中文、后英文」（DESIGN.md §7）：不要在仅提交中文初版的 PR 中要求提前补全英文翻译，但若改动了 src/curriculum.ts 的目标数量/阶段/印章，请提示同步更新 src/i18n-curriculum.ts。
+    - path: "src/styles/**/*.css"
+      instructions: |
+        1. 检查是否使用主题 CSS 变量而非硬编码颜色，确保日/夜间双主题对比度正常。
+        2. 可读 UI 文字字号不得低于 13px。
+        3. 高频过渡优先使用 transform/opacity，避免对 width/height/padding 做过渡；:hover 样式应限制在 @media (hover: hover) and (pointer: fine) 内；新增循环或过渡动效须响应 @media (prefers-reduced-motion: reduce)。
+    - path: "docs/handbook/**/*.md"
+      instructions: |
+        按 docs/handbook/SCHEMA.md 校验课程手册：
+        1. 检查 13 项 YAML Frontmatter（route/lab_route 与代码路由一致）、固定 8 个二级标题顺序、唯一 ### [<courseId>-NN] 概念锚点，以及第 6 节不少于 6 组带引用锚点与站内路由的问答种子。
+        2. 核对 GIS 专业术语是否与 docs/handbook/GLOSSARY.md 一致，行文保持客观克制的科学编辑体。
+    - path: "tests/**/*.mjs"
+      instructions: |
+        1. 若新增了 tests/*.test.mjs 单元测试文件，确认是否已同步加入 package.json 的 "test" 脚本中，避免 CI 漏跑。
+        2. 确保测试确定性执行、不依赖外网，且不破坏属性不变量校验。
+
+chat:
+  auto_reply: true
