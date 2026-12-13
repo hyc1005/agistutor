@@ -90,22 +90,27 @@ html[data-theme="dark"] .hero-floating-tools {
   background: rgba(19, 26, 34, 0.82);
   border-color: var(--line-strong);
 }
-html[data-theme="dark"] .hero-header {
-  background: radial-gradient(ellipse at center, rgba(12, 17, 22, .94) 38%, rgba(12, 17, 22, .68) 66%, rgba(12, 17, 22, 0) 88%);
+html[data-theme="dark"] .hero-stage {
+  /* Lower 30% slightly brighter slate vs deeper upper 70% obsidian canopy */
+  background: linear-gradient(180deg, #131c26 0%, #151f2a 78%, var(--bg) 100%);
 }
-html[data-theme="dark"] .hero-act2-panel {
-  background: rgba(19, 26, 34, .94);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  border-color: var(--line);
-  box-shadow: 0 22px 54px -24px rgba(0, 0, 0, .62);
+html[data-theme="dark"] .hero-stage::before {
+  background-image: radial-gradient(rgba(148, 163, 184, 0.14) 1px, transparent 1px);
 }
-html[data-theme="dark"] .hero-act2-tags li {
-  background: #0f151c;
-  border-color: #212c38;
-  color: var(--ink);
+html[data-theme="dark"] .earth-orb-hint-pill,
+html[data-theme="dark"] .earth-orb-popover {
+  background: rgba(19, 26, 34, 0.94);
+  border-color: var(--line-strong);
+  box-shadow: 0 22px 48px -20px rgba(0, 0, 0, 0.65);
 }
-html[data-theme="dark"] .hero-header .hero-lead { color: #cbd5e1; }
+html[data-theme="dark"] .earth-orb-action.is-primary {
+  background: rgba(20, 184, 166, 0.14);
+  border-color: rgba(45, 212, 191, 0.28);
+  color: #5eead4;
+}
+html[data-theme="dark"] .polar-footer-bar {
+  border-top-color: rgba(148, 163, 184, 0.14);
+}
 html[data-theme="dark"] .hero-map .atlas-surface,
 html[data-theme="dark"] .visual-stage {
   background-color: var(--surface);

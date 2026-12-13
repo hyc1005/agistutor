@@ -36,183 +36,309 @@
   }
 }
 
-/* Two-act sticky scrollytelling orbital 3D Earth Hero */
+/* Three-act droplet Earth Hero, right-edge Agent orb dock, and polar finale */
 html, body { overflow-x: clip; }
-.hero-scrolly-track {
+
+.hero-stage {
   position: relative;
   width: 100vw;
   margin-left: calc(50% - 50vw);
-  height: 155svh;
-}
-.hero-sticky-viewport {
-  position: sticky;
-  top: 0;
-  width: 100%;
+  min-height: 92svh;
   height: 100svh;
-  overflow: hidden;
+  max-height: 980px;
   display: grid;
-  place-items: center;
+  align-items: stretch;
+  overflow: hidden;
+  touch-action: pan-y;
+  /* Lower 30% bright luminous field */
+  background: linear-gradient(180deg, #fafcfd 0%, #ffffff 78%, var(--bg) 100%);
 }
-.hero-act1-layer {
-  position: relative;
-  z-index: 2;
+.hero-physics-canvas {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
+  z-index: 1;
+  display: block;
+  pointer-events: none;
+}
+
+.hero-stage::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background-image: radial-gradient(rgba(15, 23, 42, 0.08) 1px, transparent 1px);
+  background-size: 28px 28px;
+  -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.42) 0%, rgba(0, 0, 0, 0.18) 64%, transparent 72%);
+  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.42) 0%, rgba(0, 0, 0, 0.18) 64%, transparent 72%);
+}
+.hero-stage-inner {
+  position: relative;
+  z-index: 2;
+  width: var(--container-w);
+  height: 70%;
+  margin: 0 auto;
+  display: grid;
+  align-items: center;
+}
+.hero-copy-col {
   display: grid;
   align-content: center;
-  justify-items: center;
-  padding: 48px 24px 80px;
-  opacity: clamp(0, 1 - var(--hero-p, 0) * 3.1, 1);
-  transform: translate3d(0, calc(var(--hero-p, 0) * -48px), 0);
-  pointer-events: none;
+  justify-items: start;
+  gap: 16px;
+  max-width: 560px;
+  padding: 24px 0 12px;
 }
-.hero-sticky-viewport[data-act="1"] .hero-header,
-.hero-sticky-viewport[data-act="both"] .hero-header { pointer-events: auto; }
-.hero-act2-layer {
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  display: grid;
-  align-items: center;
-  opacity: clamp(0, (var(--hero-p, 0) - 0.36) / 0.32, 1);
-  transform: translate3d(0, calc((1 - clamp(0, (var(--hero-p, 0) - 0.36) / 0.32, 1)) * 28px), 0);
-  pointer-events: none;
+.hero-copy-col h1 {
+  margin: 0;
+  font-size: clamp(46px, 6.2vw, 72px);
+  line-height: 1.04;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  color: var(--ink);
 }
-.hero-sticky-viewport[data-act="2"] .hero-act2-panel,
-.hero-sticky-viewport[data-act="both"] .hero-act2-panel {
-  pointer-events: auto;
-}
-.hero-act2-inner {
-  width: var(--container-w);
-  margin: 0 auto;
-}
-.hero-act2-panel {
-  max-width: 470px;
-  display: grid;
-  gap: 14px;
-  padding: 28px 30px;
-  border: 1px solid var(--line);
-  border-radius: 20px;
-  background: rgba(255, 255, 255, .94);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  box-shadow: 0 20px 52px -24px rgba(17, 24, 39, .16);
-}
-.hero-act2-eyebrow {
-  font-family: var(--font-mono);
-  font-size: 13px;
+.hero-audience {
+  margin: 0;
+  font-size: clamp(17px, 1.65vw, 21px);
   font-weight: 600;
-  letter-spacing: .04em;
+  line-height: 1.45;
+  letter-spacing: -0.015em;
   color: var(--accent);
 }
-.hero-act2-panel h2 {
-  font-size: clamp(24px, 2.6vw, 32px);
-  line-height: 1.24;
-  letter-spacing: -.025em;
-  font-weight: 700;
-  color: var(--ink);
+.hero-subtitle {
   margin: 0;
-  text-wrap: balance;
-}
-.hero-act2-desc {
-  font-size: 15px;
-  line-height: 1.65;
+  max-width: 440px;
+  font-size: 15.5px;
+  line-height: 1.7;
   color: var(--muted);
-  margin: 0;
 }
-.hero-globe-backdrop {
-  position: absolute;
-  inset: 0;
+
+/* Single continuous traveling micro-globe (Hero -> Right Dock -> Heavy Footer Lake Plunge) */
+.earth-orb-fixed {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 148px;
+  height: 148px;
+  z-index: 38;
+  will-change: transform, opacity;
+  pointer-events: auto;
+}
+.earth-orb-trigger {
   width: 100%;
   height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  touch-action: manipulation;
+  transition: filter 0.2s var(--ease-emil);
+}
+.earth-orb-trigger:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+.earth-orb-canvas {
+  width: 148px;
+  height: 148px;
+  display: block;
+  pointer-events: none;
+}
+
+/* Right-edge proximity hotzone for smooth dock emergence */
+.earth-orb-proximity {
+  position: fixed;
+  top: calc(52svh - 86px);
+  right: 0;
+  width: 96px;
+  height: 172px;
+  z-index: 37;
+}
+
+/* Floating label & minimal Agent preview popover beside right dock */
+.earth-orb-dock-ui {
+  position: fixed;
+  top: 52svh;
+  right: 92px;
+  transform: translateY(-50%);
+  z-index: 39;
+  pointer-events: none;
+}
+.earth-orb-hint-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 10px 26px -12px rgba(15, 23, 42, 0.2);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+  animation: orb-ui-enter 0.18s var(--ease-emil);
+}
+.earth-orb-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px var(--tint);
+  flex-shrink: 0;
+}
+.earth-orb-popover {
+  pointer-events: auto;
+  width: 288px;
+  padding: 16px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: 0 22px 48px -20px rgba(15, 23, 42, 0.24);
+  display: grid;
+  gap: 12px;
+  animation: orb-ui-enter 0.2s var(--ease-emil);
+}
+@keyframes orb-ui-enter {
+  from { opacity: 0; transform: translateX(8px) scale(0.98); }
+  to { opacity: 1; transform: translateX(0) scale(1); }
+}
+.earth-orb-popover-head {
   display: flex;
   align-items: center;
-  justify-content: center;
-  pointer-events: auto;
-  cursor: grab;
-  touch-action: pan-y;
+  justify-content: space-between;
+  gap: 10px;
 }
-.hero-globe-backdrop:active { cursor: grabbing; }
-.hero-globe-scale-layer {
-  position: relative;
-  width: min(1180px, 92vw);
-  aspect-ratio: 16 / 10;
-  max-height: 82svh;
-  transform-origin: center center;
-  will-change: transform;
+.earth-orb-popover-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14.5px;
+  color: var(--ink);
 }
-.hero-globe-stage {
-  position: relative;
+.earth-orb-status-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--tint);
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+}
+.earth-orb-popover-desc {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+.earth-orb-popover-actions {
+  display: grid;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.earth-orb-action {
   width: 100%;
-  height: 100%;
-  -webkit-mask-image:
-    linear-gradient(to bottom, transparent 0%, #000 8%, #000 90%, transparent 100%),
-    linear-gradient(to right, transparent 0%, #000 6%, #000 94%, transparent 100%);
-  -webkit-mask-composite: source-in;
-  mask-image:
-    linear-gradient(to bottom, transparent 0%, #000 8%, #000 90%, transparent 100%),
-    linear-gradient(to right, transparent 0%, #000 6%, #000 94%, transparent 100%);
-  mask-composite: intersect;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 11px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 0.14s var(--ease-emil), border-color 0.14s var(--ease-emil), color 0.14s var(--ease-emil);
 }
-.hero-globe-bg-canvas,
-.hero-globe-fallback-bg,
-.hero-signal-overlay {
-  width: 100%;
-  height: 100%;
-  margin: 0 auto;
-  display: block;
+.earth-orb-action.is-primary {
+  background: var(--tint);
+  border-color: rgba(15, 118, 110, 0.22);
+  color: var(--accent);
+  font-weight: 600;
 }
-.hero-globe-bg-canvas,
-.hero-globe-fallback-bg {
-  opacity: .98;
+@media (hover: hover) and (pointer: fine) {
+  .earth-orb-action:hover {
+    background: var(--surface);
+    border-color: var(--line);
+    color: var(--accent);
+  }
+  .earth-orb-action.is-primary:hover {
+    background: rgba(15, 118, 110, 0.14);
+    border-color: rgba(15, 118, 110, 0.34);
+  }
 }
-.hero-signal-overlay {
+
+/* Act 3: Unified Polar Footer — North Pole top-down Earth as the footer's living background */
+.layout.curriculum-home {
+  padding-bottom: 0;
+}
+.home-footer.polar-footer {
+  position: relative;
+  width: 100vw;
+  margin-left: calc(50% - 50vw);
+  margin-top: 56px;
+  padding: 0;
+  border-top: 0;
+  min-height: clamp(310px, 42svh, 400px);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  overflow: hidden;
+  background: transparent;
+}
+.polar-footer-bg {
   position: absolute;
   inset: 0;
   pointer-events: none;
+  /* Softly dissolve top edge into page shell so there is zero harsh horizontal cut */
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.85) 18%, #000 36%, #000 100%);
+  mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.85) 18%, #000 36%, #000 100%);
 }
-.hero-header {
+.polar-impact-anchor {
+  position: absolute;
+  top: 42%;
+  left: 50%;
+  width: 12px;
+  height: 12px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.polar-finale-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.polar-footer-content {
   position: relative;
   z-index: 2;
-  display: grid;
-  justify-items: center;
-  text-align: center;
-  gap: 12px;
-  max-width: 640px;
+  width: var(--container-w);
   margin: 0 auto;
-  padding: 28px 44px;
-  border-radius: 32px;
-  background: radial-gradient(ellipse at center, rgba(244, 246, 248, .94) 38%, rgba(244, 246, 248, .66) 66%, rgba(244, 246, 248, 0) 88%);
+  padding: 28px 0 34px;
 }
-.hero-header h1 {
-  font-size: clamp(40px, 5.2vw, 60px);
-  line-height: 1.1;
-  font-weight: 700;
-  letter-spacing: -.035em;
-  color: var(--ink);
-  text-wrap: balance;
-}
-.hero-header .hero-lead {
-  font-size: 18px;
-  font-weight: 500;
-  line-height: 1.55;
-  color: #1f2937;
-  max-width: 520px;
-}
-.hero-header .hero-actions {
+.polar-footer-bar {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
-  gap: 10px;
-  margin-top: 8px;
-}
-.hero-header .hero-sub {
-  font-size: 14.5px;
-  line-height: 1.65;
-  color: var(--muted);
-  max-width: 540px;
-  margin: 0;
-  text-wrap: balance;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(15, 23, 42, 0.08);
 }
 
 /* Play section: featured lazy-mounted projection specimen + 3 demo cards */
@@ -371,26 +497,38 @@ html, body { overflow-x: clip; }
   .home-split { grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 36px 0; }
 }
 @media (max-width: 860px) {
-  .hero-scrolly-track { height: auto; }
-  .hero-sticky-viewport { position: relative; height: auto; overflow: visible; display: grid; gap: 16px; }
-  .hero-act1-layer { min-height: 440px; padding: 36px 16px 64px; opacity: 1; transform: none; }
-  .hero-act2-layer { position: relative; opacity: 1; transform: none; pointer-events: auto; padding: 0 0 12px; }
-  .hero-act2-inner { width: min(1060px, calc(100% - 32px)); }
-  .hero-act2-panel { max-width: none; padding: 22px 20px; }
+  .hero-stage {
+    min-height: 100svh;
+    height: 100svh;
+    max-height: none;
+  }
+  .hero-stage-inner {
+    height: 65%;
+    padding-top: 36px;
+  }
+  .earth-orb-proximity {
+    top: calc(62svh - 72px);
+    width: 64px;
+    height: 144px;
+  }
+  .earth-orb-dock-ui {
+    top: 62svh;
+    right: 72px;
+  }
+  .earth-orb-popover {
+    width: min(272px, calc(100vw - 88px));
+  }
+  .home-footer.polar-footer {
+    min-height: 290px;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
-  .hero-scrolly-track { height: auto; }
-  .hero-sticky-viewport { position: relative; height: auto; overflow: visible; display: grid; gap: 16px; }
-  .hero-act1-layer { min-height: 440px; padding: 48px 24px 56px; opacity: 1; transform: none; }
-  .hero-act2-layer { position: relative; opacity: 1; transform: none; pointer-events: auto; padding: 0 0 24px; }
-  .hero-act2-panel { pointer-events: auto; }
+  .earth-orb-hint-pill,
+  .earth-orb-popover {
+    animation: none;
+  }
 }
 @media (max-width: 760px) {
-  .curriculum-home .curriculum-hero {
-    padding: 12px 0 32px;
-    gap: 20px;
-  }
-  .hero-header { padding: 12px; }
   .case-grid { grid-template-columns: minmax(0, 1fr); gap: 20px; }
   .visual-explainer { grid-template-columns: minmax(0, 1fr); gap: 16px; }
 }

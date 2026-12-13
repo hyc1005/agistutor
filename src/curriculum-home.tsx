@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { CourseIcon } from './course-icons';
-import { HeroGlobe } from './hero-globe';
+import { HomeDropletHero, HomeEarthOrchestrator, PolarEarthFooter } from './home-droplet-earth';
 import { assetUrl } from './base-url';
 import { ProjectionComparison, useWorldMap } from './projection-map';
 import { prefersReducedMotion } from './motion';
@@ -121,8 +121,7 @@ function resolveNextLearningTarget(
   };
 }
 
-function LazyProjectionCard() {
-  const map = useWorldMap();
+function LazyProjectionCard({ map }: { map: ReturnType<typeof useWorldMap> }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const [mounted, setMounted] = useState(false);
 
@@ -132,9 +131,9 @@ function LazyProjectionCard() {
 
     const heroOffscreen = () => {
       if (prefersReducedMotion() || window.innerWidth <= 860) return true;
-      const hero = document.querySelector('.hero-scrolly-track');
+      const hero = document.querySelector('.hero-stage');
       if (!hero) return true;
-      return hero.getBoundingClientRect().bottom <= window.innerHeight * 0.2;
+      return hero.getBoundingClientRect().bottom <= window.innerHeight * 0.4;
     };
 
     let inView = false;
@@ -442,83 +441,18 @@ export default function CurriculumHome() {
     return (pb?.updatedAt ?? 0) - (pa?.updatedAt ?? 0);
   });
 
-  const trackRef = useRef<HTMLDivElement>(null);
-  const viewportRef = useRef<HTMLDivElement>(null);
-  const globeScrollRef = useRef<((p: number) => void) | null>(null);
-
-  useEffect(() => {
-    const track = trackRef.current;
-    const viewport = viewportRef.current;
-    if (!track || !viewport) return;
-    if (prefersReducedMotion()) {
-      viewport.style.setProperty('--hero-p', '0');
-      viewport.dataset.act = 'both';
-      return;
-    }
-
-    let raf = 0;
-    const sync = () => {
-      raf = 0;
-      if (window.innerWidth <= 860) {
-        viewport.style.setProperty('--hero-p', '0');
-        viewport.dataset.act = 'both';
-        globeScrollRef.current?.(0);
-        return;
-      }
-      const scrollable = Math.max(1, track.offsetHeight - window.innerHeight);
-      const p = Math.max(0, Math.min(1, -track.getBoundingClientRect().top / scrollable));
-      viewport.style.setProperty('--hero-p', p.toFixed(4));
-      viewport.dataset.act = p >= 0.44 ? '2' : '1';
-      globeScrollRef.current?.(p);
-    };
-    const onScrollOrResize = () => {
-      if (!raf) raf = requestAnimationFrame(sync);
-    };
-    sync();
-    window.addEventListener('scroll', onScrollOrResize, { passive: true });
-    window.addEventListener('resize', onScrollOrResize, { passive: true });
-    return () => {
-      if (raf) cancelAnimationFrame(raf);
-      window.removeEventListener('scroll', onScrollOrResize);
-      window.removeEventListener('resize', onScrollOrResize);
-    };
-  }, []);
+  const worldMap = useWorldMap();
+  const heroRef = useRef<HTMLElement>(null);
+  const heroCanvasRef = useRef<HTMLCanvasElement>(null);
+  const finaleRef = useRef<HTMLElement>(null);
+  const finaleCanvasRef = useRef<HTMLCanvasElement>(null);
+  const finaleImpactRef = useRef<HTMLDivElement>(null);
 
   return <main className="layout curriculum-home">
-    <section className="curriculum-hero">
-      <div className="hero-scrolly-track" ref={trackRef}>
-        <div className="hero-sticky-viewport" ref={viewportRef} data-act="1">
-          <HeroGlobe scrollHandlerRef={globeScrollRef} />
-
-          <div className="hero-act1-layer">
-            <div className="hero-header hero-copy">
-              <h1>AGISTutor</h1>
-              <p className="hero-lead">在浏览器里学 GIS，也在浏览器里把练习做出来</p>
-              <div className="hero-actions">
-                <a className="button primary" href={nextTarget.href}>{nextTarget.label}</a>
-                <a className="button" href="#course-route" onClick={event => {
-                  event.preventDefault();
-                  document.getElementById('course-route')?.scrollIntoView({ behavior: 'smooth' });
-                  document.getElementById('course-route')?.focus({ preventScroll: true });
-                }}>查看 14 门路线</a>
-              </div>
-            </div>
-          </div>
-
-          <div id="hero-explore" className="hero-act2-layer">
-            <div className="hero-act2-inner">
-              <div className="hero-act2-panel">
-                <span className="hero-act2-eyebrow">空间直觉 · 即开即练</span>
-                <h2>从球面到平面，在交互中建立空间思维</h2>
-                <p className="hero-act2-desc">
-                  无需安装桌面软件，直接通过可视化图解与浏览器内 RustGIS 空间计算，亲手验证每一个地理原理。
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
+    <HomeDropletHero
+      heroRef={heroRef}
+      heroCanvasRef={heroCanvasRef}
+    />
 
     <section className="starter-strip home-split" aria-label="玩：30 秒直觉概念演示">
       <div className="split-intro">
@@ -526,7 +460,7 @@ export default function CurriculumHome() {
         <p>先动手拨一拨，建立核心空间概念。</p>
       </div>
       <div className="play-showcase">
-        <LazyProjectionCard />
+        <LazyProjectionCard map={worldMap} />
         <div className="starter-grid play-card-grid">
           <a className="starter-card" href="#/curriculum/remote">
             <div className="starter-card-head"><span className="starter-tag">卷帘对比</span></div>
@@ -577,25 +511,21 @@ export default function CurriculumHome() {
       </div>
     </section>
 
-    <footer className="home-footer">
-      <div className="home-footer-brand">
-        <strong>AGISTutor</strong>
-        <span>{pickText(locale, '交互式 GIS 导学工作台', 'Interactive GIS Learning Workbench')}</span>
-      </div>
-      <div className="home-footer-meta">
-        <span>{pickText(locale, '14 门课程路线 · 浏览器内实时实操', '14-Course Roadmap · Browser-Native GIS Labs')}</span>
-        <a href="#/courses">自定义建课</a>
-        <a
-          href="#top"
-          onClick={event => {
-            event.preventDefault();
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-          }}
-        >
-          {pickText(locale, '回到顶部 ↑', 'Back to top ↑')}
-        </a>
-      </div>
-    </footer>
+    <PolarEarthFooter
+      finaleRef={finaleRef}
+      canvasRef={finaleCanvasRef}
+      impactRef={finaleImpactRef}
+    />
+
+    <HomeEarthOrchestrator
+      world={worldMap.world}
+      heroRef={heroRef}
+      heroCanvasRef={heroCanvasRef}
+      finaleRef={finaleRef}
+      finaleCanvasRef={finaleCanvasRef}
+      finaleImpactRef={finaleImpactRef}
+      nextTarget={{ href: nextTarget.href, label: nextTarget.label }}
+    />
   </main>;
 }
 

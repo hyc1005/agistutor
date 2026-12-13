@@ -3,7 +3,7 @@ import { base, launch, report } from './helpers.mjs';
 
 const errors = [];
 
-// 1. Desktop prefers-reduced-motion: Act 2 must be statically visible & clickable
+// 1. Desktop prefers-reduced-motion: static hero (no CTA buttons), clickable Agent orb popover, static polar finale
 {
   const { browser, page, errors: errs } = await launch(
     { width: 1440, height: 900 },
@@ -14,40 +14,34 @@ const errors = [];
       localStorage.setItem('agistutor:theme', 'light');
       localStorage.setItem('agistutor:locale', 'zh');
     });
-    await page.goto(`${base}/#/`, { waitUntil: 'load' });
-    await page.waitForTimeout(400);
+    await page.goto(`${base}/#/`, { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('.hero-stage h1')).toBeVisible({ timeout: 10000 });
+    await page.waitForTimeout(450);
 
-    const reducedAudit = await page.evaluate(() => {
-      const viewport = document.querySelector('.hero-sticky-viewport');
-      const act2 = document.querySelector('.hero-act2-layer');
-      const panel = document.querySelector('.hero-act2-panel');
-      return {
-        act: viewport?.getAttribute('data-act'),
-        viewportPos: viewport ? getComputedStyle(viewport).position : null,
-        act2Pos: act2 ? getComputedStyle(act2).position : null,
-        act2Opacity: act2 ? getComputedStyle(act2).opacity : null,
-        panelPointer: panel ? getComputedStyle(panel).pointerEvents : null,
-      };
-    });
+    await expect(page.locator('.hero-stage h1')).toHaveText('AGISTutor');
+    await expect(page.locator('.hero-stage .button')).toHaveCount(0);
 
-    expect(reducedAudit.act, 'reduced-motion data-act').toBe('both');
-    expect(reducedAudit.viewportPos, 'reduced-motion viewport not sticky').toBe('relative');
-    expect(reducedAudit.act2Pos, 'reduced-motion act2 static/relative').toBe('relative');
-    expect(Number(reducedAudit.act2Opacity), 'reduced-motion act2 visible').toBe(1);
-    expect(reducedAudit.panelPointer, 'reduced-motion panel clickable').toBe('auto');
+    const orbTrigger = page.locator('.earth-orb-trigger');
+    await expect(orbTrigger).toBeVisible();
+    await orbTrigger.click();
 
-    // Verify Act 2 CTA is clickable (or Act 1 CTA if moved)
-    const primaryCta = page.locator('.curriculum-hero .button.primary').first();
-    await expect(primaryCta).toBeVisible();
-    await primaryCta.click();
-    await expect(page).toHaveURL(/#\/curriculum\/earth/);
+    const popover = page.locator('#agent-orb-popover');
+    await expect(popover).toBeVisible();
+    await expect(popover).toContainText('AI 地理助教');
+    await expect(popover).toContainText('即将接入');
+
+    await page.keyboard.press('Escape');
+    await expect(popover).toHaveCount(0);
+
+    const polarCanvas = page.locator('.polar-finale-canvas');
+    await expect(polarCanvas).toBeVisible();
   } finally {
     await browser.close();
     errors.push(...errs);
   }
 }
 
-// 2. Mobile touch viewport: .hero-globe-backdrop must allow pan-y vertical scroll
+// 2. Mobile touch viewport: .hero-stage must allow pan-y vertical scroll
 {
   const { browser, page, errors: errs } = await launch(
     { width: 390, height: 844 },
@@ -58,15 +52,15 @@ const errors = [];
       localStorage.setItem('agistutor:theme', 'light');
       localStorage.setItem('agistutor:locale', 'zh');
     });
-    await page.goto(`${base}/#/`, { waitUntil: 'load' });
-    await page.waitForTimeout(400);
+    await page.goto(`${base}/#/`, { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('.hero-stage h1')).toBeVisible({ timeout: 10000 });
+    await page.waitForTimeout(450);
 
-    const touchAction = await page.locator('.hero-globe-backdrop').evaluate(
+    const touchAction = await page.locator('.hero-stage').evaluate(
       (el) => getComputedStyle(el).touchAction,
     );
-    expect(touchAction, 'mobile globe touch-action').toBe('pan-y');
+    expect(touchAction, 'mobile hero touch-action').toBe('pan-y');
 
-    // Verify vertical scroll works smoothly on mobile viewport
     const beforeY = await page.evaluate(() => window.scrollY);
     await page.evaluate(() => window.scrollBy(0, 420));
     await page.waitForTimeout(150);
@@ -78,7 +72,7 @@ const errors = [];
   }
 }
 
-// 3. 13px minimum font-size floor audit on home page (both graph and list views)
+// 3. Desktop 3-act scroll journey + 13px minimum font-size floor audit
 {
   const { browser, page, errors: errs } = await launch({ width: 1440, height: 900 });
   try {
@@ -86,8 +80,21 @@ const errors = [];
       localStorage.setItem('agistutor:theme', 'light');
       localStorage.setItem('agistutor:locale', 'zh');
     });
-    await page.goto(`${base}/#/`, { waitUntil: 'load' });
+    await page.goto(`${base}/#/`, { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('.hero-stage h1')).toBeVisible({ timeout: 10000 });
+    await page.waitForTimeout(500);
+
+    // Act 1: Hero phase
+    await expect(page.locator('.earth-orb-fixed')).toHaveClass(/is-phase-hero/);
+    await expect(page.locator('.hero-stage .button')).toHaveCount(0);
+
+    // Act 2: Mid-page scroll -> orb docks on right & popover opens on click
+    await page.evaluate(() => window.scrollTo(0, 1100));
     await page.waitForTimeout(400);
+    await expect(page.locator('.earth-orb-fixed')).toHaveClass(/is-phase-dock/);
+
+    await page.locator('.earth-orb-trigger').click();
+    await expect(page.locator('#agent-orb-popover')).toBeVisible();
 
     const checkSelectors = async (selectors) => {
       return page.evaluate((sels) => {
@@ -102,12 +109,24 @@ const errors = [];
       }, selectors);
     };
 
-    const graphViolations = await checkSelectors([
+    const violations = await checkSelectors([
+      '.hero-audience',
+      '.hero-subtitle',
+      '.earth-orb-status-badge',
+      '.earth-orb-popover-desc',
+      '.earth-orb-action',
       '.starter-card-head > span',
       '.split-index',
       '.status-chip',
     ]);
-    expect(graphViolations, '13px floor (graph view)').toEqual([]);
+    expect(violations, '13px floor (graph view + droplet orb)').toEqual([]);
+
+    await page.keyboard.press('Escape');
+
+    // Act 3: Bottom scroll -> orb drops & unfolds into North Pole Earth
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await page.waitForTimeout(500);
+    await expect(page.locator('.earth-orb-fixed')).toHaveClass(/is-phase-(drop|unfolded)/);
 
     // Switch to list view to check list-specific selectors
     const listTab = page.locator('.view-toggle [role="tab"]').nth(1);
@@ -128,5 +147,5 @@ const errors = [];
   }
 }
 
-console.log('HOME P0 BROWSER REGRESSION PASSED (reduced-motion + mobile pan-y + 13px floor)');
+console.log('HOME P0 BROWSER REGRESSION PASSED (3-act droplet orb + reduced-motion + mobile pan-y + 13px floor)');
 report(errors);
