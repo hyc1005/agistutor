@@ -13,7 +13,7 @@
 
 <br />
 
-<img src="docs/screenshots/hero-act1-light.png" alt="AGISTutor 3D Earth Hero and Signal Arcs" width="880" />
+<img src="docs/screenshots/hero-act1-light.png" alt="AGISTutor WebGL Crystal Teardrop Earth Hero and Meniscus" width="880" />
 
 </div>
 
@@ -24,12 +24,12 @@
 <table>
   <tr>
     <td width="50%" align="center">
-      <img src="docs/screenshots/hero-act2-light.png" alt="Two-act sticky docking hero in Light Studio mode" />
-      <br /><sub><b>Light Studio · Sticky Docking Overview</b></sub>
+      <img src="docs/screenshots/hero-act2-dark.png" alt="Crystal teardrop Earth hero in Precision Obsidian Dark mode" />
+      <br /><sub><b>Precision Obsidian · Crystal Teardrop Hero in Synced Dark Mode</b></sub>
     </td>
     <td width="50%" align="center">
-      <img src="docs/screenshots/hero-act2-dark.png" alt="Two-act sticky docking hero in Precision Obsidian Dark mode" />
-      <br /><sub><b>Precision Obsidian · Synced Dark Mode</b></sub>
+      <img src="docs/screenshots/hero-act2-light.png" alt="Play / Do / Learn homepage with right-docked AI Tutor orb" />
+      <br /><sub><b>Play / Do / Learn Homepage · Right-Docked AI Tutor Water Bead</b></sub>
     </td>
   </tr>
   <tr>
@@ -48,6 +48,7 @@
 
 ## Key Features
 
+- **Beginner-Friendly Three-Act WebGL Droplet Homepage**: Zero-dependency WebGL shaders render a translucent meniscus ceiling and a suspended crystal-clear teardrop encapsulating the spinning dot-matrix Earth (with phase-lagged meniscus coupling, tip-aiming tilt, and damped capillary surface ripples). On scroll, the teardrop morphs into a right-edge magnetic "AI GIS Tutor" orb, then plunges into the footer's North Pole Earth lake with real-time 2D wave-equation refraction ripples before auto-sleeping at 0% GPU.
 - **14-Course Structured Route**: Organized across **Foundations (3) → Core (5) → Extension (4) → Practice (2)** with zero intra-column backtracking, graph/list toggle, bidirectional hover highlights (upstream prerequisites + downstream unlocks), and filtering across 4 orthogonal GIS capability domains (Geodesy & Datums / Remote Sensing & Cartography / Spatial Data & Analysis / Algorithms & Engineering).
 - **Learning Archive & 24-Plate EPSG Export Studio**: Features a 16-seal cartographic achievement vault (including 4 encrypted hidden easter eggs and custom-course guest seals), tiered stamp-unlock animations, custom 8-seal curation, and high-resolution bilingual PNG poster export across 24 curated EPSG plates (Archival Light / Obsidian Dark × Desktop 16:9 / Mobile 9:16).
 - **Interactive Concept Workbenches**: Built on a unified `<CourseChapterDeck>` three-zone contract (left visual canvas / top-anchored right readout & controls / pager-only footer), `<TactileSlider>` vernier scrub bars, `<ExercismQuiz>` focused single-question self-checks, and route-level lazy loading — powered by `cobe` 2.1 unrolling 3D/2D globe, `Three.js` 3D Earth cutaway & geoid potato, `d3-geo` global graticule & projection morphing, and `MapLibre GL` vector/terrain stages.
@@ -74,14 +75,14 @@
 
 ## Tech Stack & Structure
 
-- **Frontend**: `React 19` · `TypeScript` · `Vite 8` · `Base UI` · `Motion` · `Sonner` · `cobe` v2 · `d3-geo` · `MapLibre GL` · `Three.js`
+- **Frontend**: `React 19` · `TypeScript` · `Vite 8` · `Base UI` · `Motion` · `Sonner` · Native `WebGL` Fluid & Wave Shaders · `d3-geo` · `MapLibre GL` · `Three.js`
 - **GIS Workbench Engine**: Powered by open-source [RustGIS](https://github.com/opengeos/RustGIS) (Rust → WebAssembly, Apache-2.0)
 - **Testing & CI**: `node:test` (113 unit tests covering property invariants, handbook schema, archive atlas & RustGIS protocol checks) · `Playwright` E2E & 12-route dual-theme smoke suite · GitHub Actions deployment to GitHub Pages
 
 > **Workbench Attribution (RustGIS)**: AGISTutor does not build its own GIS engine — it **embeds and builds upon the open-source [RustGIS](https://github.com/opengeos/RustGIS) project (Apache-2.0)** as the in-browser GIS workbench (pinned WASM bundle in `public/rustgis/`, integrated via same-origin `iframe` + `postMessage`; you can also try its standalone hosted build at [web.rustgis.app](https://web.rustgis.app)). See [provenance.json](public/rustgis/provenance.json) and [LICENSE.txt](public/rustgis/LICENSE.txt).
 
 ```text
-src/                  React app (3D hero, curriculum route, single-deck workbenches, RustGIS lab, editor)
+src/                  React app (3-act WebGL droplet hero, curriculum route, single-deck workbenches, RustGIS lab, editor)
 docs/handbook/        Structured 14-course handbooks (for human study, future RAG & small-model fine-tuning)
 public/rustgis/       Pinned RustGIS WASM bundle, provenance manifest & license
 public/data/          Campus GeoJSON, Landsat imagery, synthetic inspection data & 96 v4 EPSG plates (WebP)
