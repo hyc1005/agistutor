@@ -111,7 +111,6 @@ const errors = [];
 
     const violations = await checkSelectors([
       '.hero-audience',
-      '.hero-subtitle',
       '.earth-orb-status-badge',
       '.earth-orb-popover-desc',
       '.earth-orb-action',

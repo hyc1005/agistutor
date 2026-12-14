@@ -166,10 +166,8 @@ const easeOutQuart = (t: number) => 1 - (1 - t) ** 4;
 const easeInOutCubic = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - ((-2 * t + 2) ** 3) / 2);
 
 /**
- * Draw the 7:3 Hero liquid ceiling + real Young-Laplace / Bond-number-inspired pendant drop
- * + Plateau-Rayleigh bottom dripping physics on a single crisp Canvas 2D (NO frosted glass).
- * Returns the exact screen-local center (cx, cy) of the pendant drop belly so the micro-globe
- * tracks the physically oscillating droplet with zero drift.
+ * Canvas 2D fallback for the Hero crystal-clear liquid ceiling + 03 RELEASE meniscus cusp
+ * when WebGL is unavailable. Mirrors HeroSdfLiquidRenderer geometry and palette.
  */
 function drawHeroPendantPhysics(
   ctx: CanvasRenderingContext2D,
@@ -186,108 +184,89 @@ function drawHeroPendantPhysics(
   ctx.clearRect(0, 0, width, height);
 
   const axisX = width * (isMobile ? 0.67 : 0.7) + swayX * (1 - detachP);
-  const ceilingY = height * 0.655; // ~66-68% upper darker field -> 7:3 visual split
-
-  // Damped spring recoil when the globe detaches on scroll
+  const ceilingY = height * 0.56;
   const recoil = easeInOutCubic(clamp01(detachP));
   const volumeScale = 1 - recoil;
 
-  // Base pendant drop geometry (Bond-number pear profile: narrow inflection waist, fuller gravity-weighted belly)
-  const baseBellyR = isMobile ? 54 : 68;
-  // Volume conservation: vertical stretch slightly narrows waist & elongates belly
-  const stretchFactor = 1 + springStretch * 0.14;
-  const invSqrtStretch = 1 / Math.sqrt(Math.max(0.75, stretchFactor));
+  const stretchFactor = 1 + (reduced ? 0 : springStretch * 0.12);
+  const cuspDepth = (isMobile ? 30 : 40) * volumeScale * stretchFactor;
+  const shoulderW = isMobile ? 96 : 138;
+  const tipW = shoulderW * 0.19;
 
-  const bellyR = baseBellyR * Math.max(0.05, volumeScale) * invSqrtStretch;
-  const neckLen = (isMobile ? 42 : 56) * Math.max(0, 1 - recoil * 1.1) * stretchFactor;
-  const bellyCy = ceilingY + neckLen + bellyR * 0.84 * stretchFactor;
-  const bellyBottomY = bellyCy + bellyR * 1.04 * stretchFactor;
-  const waistY = ceilingY + neckLen * 0.56;
-  const waistHalf = Math.max(2, bellyR * (0.44 - springStretch * 0.05));
-  const shoulderSpan = (isMobile ? 145 : 225) * (1 - recoil * 0.35);
+  const surfaceYAt = (x: number) => {
+    const wave =
+      Math.sin(x * 0.0038 + nowSec * 0.62) * 2.2 +
+      Math.sin(x * 0.0085 - nowSec * 0.38) * 1.0;
+    const dx = x - axisX;
+    const sag = cuspDepth * 0.38 * Math.exp(-(dx * dx) / (2 * shoulderW * shoulderW));
+    const tip = cuspDepth * 0.62 * Math.exp(-(dx * dx) / (2 * tipW * tipW));
+    return ceilingY + wave + sag + tip;
+  };
 
-  // Build ONE continuous path for the 70% liquid ceiling + seamless pendant drop!
-  const traceLiquidProfile = () => {
+  // Fill upper crystal-clear liquid membrane
+  const canopyGrad = ctx.createLinearGradient(0, 0, 0, ceilingY + Math.max(44, cuspDepth));
+  if (palette.isDark) {
+    canopyGrad.addColorStop(0, '#070c11');
+    canopyGrad.addColorStop(0.62, '#0a1219');
+    canopyGrad.addColorStop(1, '#0f1c26');
+  } else {
+    canopyGrad.addColorStop(0, '#e3f0f9');
+    canopyGrad.addColorStop(0.62, '#ebf5fc');
+    canopyGrad.addColorStop(1, '#f4fafe');
+  }
+
+  const traceProfile = (yOffset = 0) => {
     ctx.beginPath();
     ctx.moveTo(0, 0);
     ctx.lineTo(width, 0);
-    ctx.lineTo(width, ceilingY - 6);
-
-    if (volumeScale > 0.04) {
-      // Right ceiling edge curving smoothly into the right shoulder & catenoid waist
-      const xR0 = Math.min(width, axisX + shoulderSpan);
-      const xL0 = Math.max(0, axisX - shoulderSpan);
-
-      ctx.bezierCurveTo(
-        xR0 + (width - xR0) * 0.45, ceilingY - 4,
-        xR0 + (width - xR0) * 0.15, ceilingY - 1,
-        xR0, ceilingY,
-      );
-      // Right meniscus shoulder -> inflection waist
-      ctx.bezierCurveTo(
-        axisX + shoulderSpan * 0.46, ceilingY + 3,
-        axisX + waistHalf * 1.35, waistY - neckLen * 0.32,
-        axisX + waistHalf, waistY,
-      );
-      // Right waist -> gravity-weighted bulbous pear belly -> bottom apex
-      ctx.bezierCurveTo(
-        axisX + waistHalf * 0.82, waistY + neckLen * 0.36,
-        axisX + bellyR * 1.08, bellyCy - bellyR * 0.46,
-        axisX + bellyR * 1.02, bellyCy + bellyR * 0.08,
-      );
-      ctx.bezierCurveTo(
-        axisX + bellyR * 0.96, bellyCy + bellyR * 0.68,
-        axisX + bellyR * 0.48, bellyBottomY,
-        axisX, bellyBottomY,
-      );
-      // Bottom apex -> left bulbous belly -> left waist
-      ctx.bezierCurveTo(
-        axisX - bellyR * 0.48, bellyBottomY,
-        axisX - bellyR * 0.96, bellyCy + bellyR * 0.68,
-        axisX - bellyR * 1.02, bellyCy + bellyR * 0.08,
-      );
-      ctx.bezierCurveTo(
-        axisX - bellyR * 1.08, bellyCy - bellyR * 0.46,
-        axisX - waistHalf * 0.82, waistY + neckLen * 0.36,
-        axisX - waistHalf, waistY,
-      );
-      // Left waist -> left meniscus shoulder -> left edge
-      ctx.bezierCurveTo(
-        axisX - waistHalf * 1.35, waistY - neckLen * 0.32,
-        axisX - shoulderSpan * 0.46, ceilingY + 3,
-        xL0, ceilingY,
-      );
-      ctx.bezierCurveTo(
-        xL0 * 0.72, ceilingY - 2,
-        xL0 * 0.35, ceilingY - 6,
-        0, ceilingY - 8,
-      );
-    } else {
-      // Recoiled calm liquid horizon with gentle damped surface wave
-      const wave = Math.sin(nowSec * 3.2) * 3 * (1 - clamp01((detachP - 0.8) / 0.2));
-      ctx.bezierCurveTo(
-        width * 0.75, ceilingY - 4 + wave,
-        width * 0.35, ceilingY - 6 - wave,
-        0, ceilingY - 8,
-      );
+    const steps = 64;
+    for (let i = steps; i >= 0; i--) {
+      const x = (i / steps) * width;
+      ctx.lineTo(x, surfaceYAt(x) + yOffset);
     }
     ctx.closePath();
   };
 
-  // Fill upper 70% liquid field + fused pendant drop
-  const canopyGrad = ctx.createLinearGradient(0, 0, 0, Math.max(ceilingY + 180, bellyBottomY));
-  canopyGrad.addColorStop(0, palette.canopyTop);
-  canopyGrad.addColorStop(0.58, palette.canopyMid);
-  canopyGrad.addColorStop(1, palette.canopyBottom);
-
-  traceLiquidProfile();
+  traceProfile(0);
   ctx.fillStyle = canopyGrad;
   ctx.fill();
 
-  // Soft contact gravity shadow beneath the pendant drop in the bright lower 30%
-  if (volumeScale > 0.15) {
-    const shadowY = Math.min(height - 14, bellyBottomY + (isMobile ? 48 : 58));
-    const shadowRx = bellyR * 0.82 * volumeScale;
+  // Inner bright meniscus highlight band
+  ctx.save();
+  ctx.beginPath();
+  const steps = 64;
+  for (let i = 0; i <= steps; i++) {
+    const x = (i / steps) * width;
+    const y = surfaceYAt(x) - 3.2;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.strokeStyle = palette.isDark ? 'rgba(94, 234, 212, 0.24)' : 'rgba(255, 255, 255, 0.9)';
+  ctx.lineWidth = 3.2;
+  ctx.stroke();
+
+  // Outer refractive meniscus rim
+  ctx.beginPath();
+  for (let i = 0; i <= steps; i++) {
+    const x = (i / steps) * width;
+    const y = surfaceYAt(x);
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.strokeStyle = palette.isDark ? 'rgba(45, 212, 191, 0.42)' : 'rgba(76, 152, 190, 0.48)';
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
+  ctx.restore();
+
+  const heroScale = isMobile ? 0.86 : 1.04;
+  const bellyR = 54 * heroScale;
+  const gap = (isMobile ? 12 : 16) + (reduced ? 0 : Math.max(0, springStretch) * 6);
+  const dropCenterY = ceilingY + cuspDepth + gap + bellyR * 1.94;
+
+  // Soft suspended shadow + caustic beneath the floating teardrop
+  if (volumeScale > 0.12) {
+    const shadowY = Math.min(height - 16, dropCenterY + bellyR * 1.62);
+    const shadowRx = bellyR * 0.92 * volumeScale;
     const shadowGrad = ctx.createRadialGradient(axisX, shadowY, 2, axisX, shadowY, shadowRx);
     shadowGrad.addColorStop(0, palette.isDark ? 'rgba(0,0,0,0.42)' : 'rgba(15, 23, 42, 0.08)');
     shadowGrad.addColorStop(1, 'rgba(0,0,0,0)');
@@ -299,235 +278,163 @@ function drawHeroPendantPhysics(
     ctx.restore();
   }
 
-  // Optical internal liquid shading (clipped cleanly inside the continuous liquid contour — NO frosted glass!)
-  if (volumeScale > 0.12) {
-    ctx.save();
-    traceLiquidProfile();
-    ctx.clip();
-
-    // Subtle internal water depth & bottom caustic bounce inside the pear belly
-    const bellyGrad = ctx.createRadialGradient(
-      axisX - bellyR * 0.26,
-      bellyCy - bellyR * 0.32,
-      bellyR * 0.06,
-      axisX,
-      bellyCy,
-      bellyR * 1.15,
-    );
-    bellyGrad.addColorStop(0, palette.isDark ? 'rgba(45, 212, 191, 0.12)' : 'rgba(255, 255, 255, 0.65)');
-    bellyGrad.addColorStop(0.65, 'rgba(255, 255, 255, 0)');
-    bellyGrad.addColorStop(1, palette.dropCaustic);
-    ctx.fillStyle = bellyGrad;
-    ctx.beginPath();
-    ctx.arc(axisX, bellyCy, bellyR * 1.18, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Crisp curved optical specular highlight on the upper-left neck/shoulder of the drop
-    ctx.strokeStyle = palette.dropHighlight;
-    ctx.lineWidth = 2.2;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.arc(axisX, bellyCy, bellyR * 0.84, Math.PI * 1.12, Math.PI * 1.38);
-    ctx.stroke();
-
-    // Subtle lower rim internal caustic arc
-    ctx.strokeStyle = palette.dropHighlight;
-    ctx.globalAlpha = palette.isDark ? 0.35 : 0.72;
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.arc(axisX, bellyCy + 2, bellyR * 0.86, Math.PI * 0.24, Math.PI * 0.76);
-    ctx.stroke();
-
-    ctx.restore();
-  }
-
-  // Crisp surface-tension meniscus rim stroke along the entire 7:3 boundary + pendant drop
-  ctx.save();
-  traceLiquidProfile();
-  const rimGrad = ctx.createLinearGradient(0, ceilingY, width, ceilingY);
-  rimGrad.addColorStop(0, 'rgba(15, 118, 110, 0.05)');
-  rimGrad.addColorStop(0.54, 'rgba(15, 118, 110, 0.15)');
-  rimGrad.addColorStop(isMobile ? 0.67 : 0.7, palette.canopyRim);
-  rimGrad.addColorStop(0.84, 'rgba(15, 118, 110, 0.12)');
-  rimGrad.addColorStop(1, 'rgba(15, 118, 110, 0.04)');
-  ctx.strokeStyle = rimGrad;
-  ctx.lineWidth = 1.4;
-  ctx.stroke();
-  ctx.restore();
-
-  // --- REAL PLATEAU-RAYLEIGH DRIPPING AT THE BOTTOM APEX OF THE PENDANT DROP ---
-  if (volumeScale > 0.45 && !reduced) {
-    const cycleDur = 3.2; // seconds per drop
-    const t = (nowSec % cycleDur) / cycleDur;
-    const apexX = axisX;
-    const apexY = bellyBottomY - 1.5;
-    const fallDist = Math.max(46, Math.min(height - apexY - 14, isMobile ? 96 : 112));
-    const dropAlpha = clamp01((volumeScale - 0.45) / 0.35);
-
-    ctx.save();
-    ctx.globalAlpha = dropAlpha;
-
-    if (t < 0.52) {
-      // Phase 1 & 2: Pendant micro-drop swells from apex and thins its liquid filament (r_neck ~ (1-u)^(2/3))
-      const u = t / 0.52;
-      const swell = easeOutCubic(Math.min(1, u / 0.68));
-      const pinch = clamp01((u - 0.55) / 0.45);
-      const rBead = (2.6 + 3.4 * swell) * (1 - 0.08 * pinch);
-      const neckH = 4 + 22 * (u ** 1.45);
-      const beadCy = apexY + neckH + rBead * 0.4;
-      // Inviscid pinch-off scaling law: filament waist thins rapidly to 0
-      const filamentHalf = Math.max(0.45, rBead * 0.62 * ((1 - pinch) ** 0.68));
-      const baseHalf = rBead * 1.45 * (1 - 0.35 * pinch);
-
-      ctx.beginPath();
-      ctx.moveTo(apexX - baseHalf, apexY);
-      ctx.bezierCurveTo(
-        apexX - baseHalf * 0.5, apexY + neckH * 0.25,
-        apexX - filamentHalf, apexY + neckH * 0.62,
-        apexX - filamentHalf, apexY + neckH * 0.78,
-      );
-      ctx.bezierCurveTo(
-        apexX - rBead * 1.05, beadCy - rBead * 0.35,
-        apexX - rBead * 1.02, beadCy + rBead * 0.75,
-        apexX, beadCy + rBead * 1.05,
-      );
-      ctx.bezierCurveTo(
-        apexX + rBead * 1.02, beadCy + rBead * 0.75,
-        apexX + rBead * 1.05, beadCy - rBead * 0.35,
-        apexX + filamentHalf, apexY + neckH * 0.78,
-      );
-      ctx.bezierCurveTo(
-        apexX + filamentHalf, apexY + neckH * 0.62,
-        apexX + baseHalf * 0.5, apexY + neckH * 0.25,
-        apexX + baseHalf, apexY,
-      );
-      ctx.closePath();
-
-      ctx.fillStyle = palette.dripFill;
-      ctx.fill();
-      ctx.strokeStyle = palette.dripRim;
-      ctx.lineWidth = 0.9;
-      ctx.stroke();
-
-      // Tiny crisp specular dot inside the swelling bead
-      ctx.fillStyle = palette.dropHighlight;
-      ctx.beginPath();
-      ctx.arc(apexX - rBead * 0.3, beadCy - rBead * 0.15, Math.max(0.9, rBead * 0.24), 0, Math.PI * 2);
-      ctx.fill();
-    } else if (t < 0.8) {
-      // Phase 3: Detached drop in real gravity free-fall (y = y0 + v0*u + 0.5*g*u^2) + damped capillary oscillation
-      const u = (t - 0.52) / 0.28;
-      const startY = apexY + 26;
-      const y = startY + (fallDist - 26) * (0.18 * u + 0.82 * u * u);
-      const rBase = 5.4;
-      // Prolate/oblate capillary oscillation after pinch-off
-      const osc = Math.exp(-u * 3.2) * Math.cos(u * Math.PI * 3.5) * 0.22;
-      const rx = rBase * (1 - osc * 0.75);
-      const ry = rBase * (1 + osc + 0.14 * u);
-
-      // Tiny recoiling meniscus nib at apex right after snap
-      if (u < 0.26) {
-        const rec = 1 - u / 0.26;
-        ctx.beginPath();
-        ctx.moveTo(apexX - 7 * rec, apexY);
-        ctx.quadraticCurveTo(apexX, apexY + 8 * rec * Math.cos(u * 14), apexX + 7 * rec, apexY);
-        ctx.fillStyle = palette.dripFill;
-        ctx.fill();
-      }
-
-      // Sleek falling teardrop
-      ctx.beginPath();
-      ctx.moveTo(apexX, y - ry * 1.28);
-      ctx.bezierCurveTo(
-        apexX + rx * 0.78, y - ry * 0.42,
-        apexX + rx * 1.06, y + ry * 0.48,
-        apexX, y + ry,
-      );
-      ctx.bezierCurveTo(
-        apexX - rx * 1.06, y + ry * 0.48,
-        apexX - rx * 0.78, y - ry * 0.42,
-        apexX, y - ry * 1.28,
-      );
-      ctx.closePath();
-      ctx.fillStyle = palette.dripFill;
-      ctx.fill();
-      ctx.strokeStyle = palette.dripRim;
-      ctx.lineWidth = 0.9;
-      ctx.stroke();
-
-      // Optical glint
-      ctx.fillStyle = palette.dropHighlight;
-      ctx.beginPath();
-      ctx.arc(apexX - rx * 0.28, y + ry * 0.1, 1.35, 0, Math.PI * 2);
-      ctx.fill();
-    } else {
-      // Phase 4: Delicate expanding capillary impact ripple at bottom
-      const u = (t - 0.8) / 0.2;
-      const hitY = apexY + fallDist;
-      for (let k = 0; k < 2; k++) {
-        const rk = clamp01((u - k * 0.18) / 0.82);
-        if (rk <= 0) continue;
-        const rx = 5 + easeOutCubic(rk) * (24 + k * 10);
-        const ry = rx * 0.24;
-        ctx.strokeStyle = palette.dripRim;
-        ctx.globalAlpha = dropAlpha * (1 - rk) * (k === 0 ? 0.65 : 0.35);
-        ctx.lineWidth = 1.15 - rk * 0.5;
-        ctx.beginPath();
-        ctx.ellipse(apexX, hitY, rx, ry, 0, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-    }
-    ctx.restore();
-  }
-
   return {
     dropCenterX: axisX,
-    dropCenterY: bellyCy,
+    dropCenterY,
     bellyR,
   };
 }
 
-/** Draw the micro-globe orb (Hero -> Right Agent dock -> Heavy Footer Plunge) */
+const ORB_LOGICAL_W = 164;
+const ORB_LOGICAL_H = 216;
+const ORB_CENTER_X = 82;
+const ORB_CENTER_Y = 142;
+const ORB_DROP_R = 54;
+
+/**
+ * Parametric C1-smooth teardrop silhouette that morphs seamlessly between:
+ * - teardropFactor = 0: compact round water bead (Act 2 right-edge Agent dock)
+ * - teardropFactor = 1: full 03 RELEASE pinched-apex teardrop (Act 1 Hero & Act 3 plunge)
+ */
+function traceTeardropPath(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  r: number,
+  teardropFactor: number,
+) {
+  const t = clamp01(teardropFactor);
+  const k = 0.55228475;
+  const topY = cy - r * (1 + 0.94 * t);
+  const eqY = cy + r * 0.06 * t;
+  const botY = cy + r * (1 + 0.03 * t);
+
+  ctx.beginPath();
+  ctx.moveTo(cx, topY);
+  // Top apex -> right belly equator (capillary inflection waist when t -> 1)
+  ctx.bezierCurveTo(
+    cx + r * (k * (1 - t) + 0.04 * t),
+    topY + r * (0.58 * t),
+    cx + r,
+    eqY - r * (k * (1 - t) + 0.56 * t),
+    cx + r,
+    eqY,
+  );
+  // Right equator -> bottom apex
+  ctx.bezierCurveTo(
+    cx + r,
+    eqY + r * k * (1 - 0.04 * t),
+    cx + r * k,
+    botY,
+    cx,
+    botY,
+  );
+  // Bottom apex -> left equator
+  ctx.bezierCurveTo(
+    cx - r * k,
+    botY,
+    cx - r,
+    eqY + r * k * (1 - 0.04 * t),
+    cx - r,
+    eqY,
+  );
+  // Left equator -> top apex
+  ctx.bezierCurveTo(
+    cx - r,
+    eqY - r * (k * (1 - t) + 0.56 * t),
+    cx - r * (k * (1 - t) + 0.04 * t),
+    topY + r * (0.58 * t),
+    cx,
+    topY,
+  );
+  ctx.closePath();
+}
+
+/**
+ * Draw the crystal-clear 03 RELEASE teardrop optical shell encapsulating the minimalist
+ * dot-matrix Earth (Hero -> Right Agent dock -> Heavy Footer Plunge).
+ */
 function drawMicroOrb(
   ctx: CanvasRenderingContext2D,
-  size: number,
   dots: LandDot[],
   rotLonRad: number,
   tiltLatRad: number,
   plungeIntensity: number,
+  teardropFactor: number,
+  tiltRad: number,
   palette: Palette,
 ) {
-  const cx = size / 2;
-  const cy = size / 2;
-  const r = size * 0.42;
+  const w = ORB_LOGICAL_W;
+  const h = ORB_LOGICAL_H;
+  const cx = ORB_CENTER_X;
+  const cy = ORB_CENTER_Y;
+  const dropR = ORB_DROP_R;
+  const earthR = dropR * 0.875;
+  const td = clamp01(teardropFactor);
 
-  ctx.clearRect(0, 0, size, size);
+  ctx.clearRect(0, 0, w, h);
+  ctx.save();
+  if (Math.abs(tiltRad) > 0.0005) {
+    ctx.translate(cx, cy);
+    ctx.rotate(tiltRad);
+    ctx.translate(-cx, -cy);
+  }
 
-  // Soft studio outer halo (intensifies slightly during heavy lake plunge)
-  const haloR = r * (1.14 + plungeIntensity * 0.1);
-  const halo = ctx.createRadialGradient(cx, cy, r * 0.82, cx, cy, haloR);
-  halo.addColorStop(0, palette.haloInner);
-  halo.addColorStop(1, palette.haloOuter);
+  // 0. Subtle ambient optical halo around the water droplet
+  const haloR = dropR * (1.2 + plungeIntensity * 0.12);
+  const halo = ctx.createRadialGradient(cx, cy, dropR * 0.78, cx, cy, haloR);
+  halo.addColorStop(0, palette.isDark ? 'rgba(45, 212, 191, 0.22)' : 'rgba(56, 168, 210, 0.16)');
+  halo.addColorStop(1, 'rgba(56, 168, 210, 0)');
   ctx.fillStyle = halo;
   ctx.beginPath();
   ctx.arc(cx, cy, haloR, 0, Math.PI * 2);
   ctx.fill();
 
-  const body = ctx.createRadialGradient(cx - r * 0.28, cy - r * 0.3, r * 0.08, cx, cy, r);
+  // 1. LAYER 1: Crystal-clear water cavity base (clipped to teardrop silhouette)
+  ctx.save();
+  traceTeardropPath(ctx, cx, cy, dropR, td);
+  ctx.clip();
+
+  const topY = cy - dropR * (1 + 0.94 * td);
+  const waterBase = ctx.createLinearGradient(cx, topY, cx, cy + dropR * 1.05);
+  if (palette.isDark) {
+    waterBase.addColorStop(0, 'rgba(94, 234, 212, 0.28)');
+    waterBase.addColorStop(0.35, 'rgba(20, 62, 76, 0.56)');
+    waterBase.addColorStop(0.72, 'rgba(13, 30, 44, 0.84)');
+    waterBase.addColorStop(1, 'rgba(24, 92, 102, 0.72)');
+  } else {
+    waterBase.addColorStop(0, 'rgba(232, 246, 254, 0.82)');
+    waterBase.addColorStop(0.38, 'rgba(216, 238, 250, 0.74)');
+    waterBase.addColorStop(0.75, 'rgba(235, 247, 253, 0.82)');
+    waterBase.addColorStop(1, 'rgba(196, 230, 246, 0.88)');
+  }
+  ctx.fillStyle = waterBase;
+  ctx.fillRect(0, 0, w, h);
+
+  // Subtle internal refraction ring shadow near the outer liquid wall
+  const wallDepth = ctx.createRadialGradient(cx, cy - dropR * 0.08, dropR * 0.66, cx, cy, dropR * 1.08);
+  wallDepth.addColorStop(0, 'rgba(0,0,0,0)');
+  wallDepth.addColorStop(0.78, palette.isDark ? 'rgba(4, 14, 22, 0.26)' : 'rgba(22, 92, 132, 0.14)');
+  wallDepth.addColorStop(1, palette.isDark ? 'rgba(45, 212, 191, 0.28)' : 'rgba(38, 128, 168, 0.28)');
+  ctx.fillStyle = wallDepth;
+  ctx.fillRect(0, 0, w, h);
+
+  // 2. LAYER 2: Encapsulated minimalist dot-matrix Earth nestled inside the lower water belly
+  const body = ctx.createRadialGradient(cx - earthR * 0.28, cy - earthR * 0.3, earthR * 0.08, cx, cy, earthR);
   body.addColorStop(0, palette.sphereBg);
   body.addColorStop(1, palette.sphereEdge);
   ctx.fillStyle = body;
   ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.arc(cx, cy, earthR, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.save();
   ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.arc(cx, cy, earthR, 0, Math.PI * 2);
   ctx.clip();
 
   ctx.strokeStyle = palette.graticule;
-  ctx.lineWidth = Math.max(0.75, size * 0.008);
+  ctx.lineWidth = 0.9;
   const cosT = Math.cos(tiltLatRad);
   const sinT = Math.sin(tiltLatRad);
 
@@ -545,8 +452,8 @@ function drawMicroOrb(
       const y1 = y0 * cosT - z0 * sinT;
       const z1 = y0 * sinT + z0 * cosT;
       if (z1 >= 0) {
-        const px = cx + x0 * r;
-        const py = cy - y1 * r;
+        const px = cx + x0 * earthR;
+        const py = cy - y1 * earthR;
         if (!started) {
           ctx.moveTo(px, py);
           started = true;
@@ -576,8 +483,8 @@ function drawMicroOrb(
       const y1 = y0 * cosT - z0 * sinT;
       const z1 = y0 * sinT + z0 * cosT;
       if (z1 >= 0) {
-        const px = cx + x0 * r;
-        const py = cy - y1 * r;
+        const px = cx + x0 * earthR;
+        const py = cy - y1 * earthR;
         if (!started) {
           ctx.moveTo(px, py);
           started = true;
@@ -591,7 +498,7 @@ function drawMicroOrb(
     ctx.stroke();
   }
 
-  const dotRadius = Math.max(0.85, size * 0.0125);
+  const dotRadius = 1.45;
   for (let i = 0; i < dots.length; i++) {
     const d = dots[i];
     const lam = d.lonRad + rotLonRad;
@@ -602,9 +509,9 @@ function drawMicroOrb(
     const z1 = y0 * sinT + z0 * cosT;
     if (z1 <= 0.04) continue;
 
-    const px = cx + x0 * r;
-    const py = cy - y1 * r;
-    ctx.globalAlpha = 0.26 + 0.74 * Math.min(1, z1 * 1.15);
+    const px = cx + x0 * earthR;
+    const py = cy - y1 * earthR;
+    ctx.globalAlpha = 0.28 + 0.72 * Math.min(1, z1 * 1.15);
     ctx.fillStyle = d.latRad > 0.85 ? palette.dotAccent : palette.dotColor;
     ctx.beginPath();
     ctx.arc(px, py, dotRadius * (0.72 + 0.36 * z1), 0, Math.PI * 2);
@@ -612,21 +519,154 @@ function drawMicroOrb(
   }
   ctx.globalAlpha = 1;
 
-  const spec = ctx.createRadialGradient(cx - r * 0.34, cy - r * 0.34, r * 0.02, cx - r * 0.28, cy - r * 0.28, r * 0.56);
-  spec.addColorStop(0, palette.isDark ? 'rgba(255,255,255,0.18)' : 'rgba(255,255,255,0.82)');
-  spec.addColorStop(1, 'rgba(255,255,255,0)');
-  ctx.fillStyle = spec;
+  // Aqueous spherical refraction edge blend around the encapsulated Earth
+  const earthEdge = ctx.createRadialGradient(cx, cy, earthR * 0.72, cx, cy, earthR);
+  earthEdge.addColorStop(0, 'rgba(0,0,0,0)');
+  earthEdge.addColorStop(1, palette.isDark ? 'rgba(20, 184, 166, 0.22)' : 'rgba(56, 152, 196, 0.20)');
+  ctx.fillStyle = earthEdge;
   ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.arc(cx, cy, earthR, 0, Math.PI * 2);
   ctx.fill();
-
   ctx.restore();
 
-  ctx.strokeStyle = palette.sphereRim;
-  ctx.lineWidth = Math.max(1.1, size * 0.013);
+  // 3. LAYER 3: Foreground crystal water optical shell (drawn OVER the Earth!)
+
+  // 3a. Luminous transmitted core inside the pinched teardrop apex
+  if (td > 0.05) {
+    const apexCore = ctx.createLinearGradient(cx, topY + 4, cx, cy - earthR * 0.78);
+    if (palette.isDark) {
+      apexCore.addColorStop(0, `rgba(153, 246, 228, ${0.72 * td})`);
+      apexCore.addColorStop(0.55, `rgba(45, 212, 191, ${0.26 * td})`);
+      apexCore.addColorStop(1, 'rgba(45, 212, 191, 0)');
+    } else {
+      apexCore.addColorStop(0, `rgba(255, 255, 255, ${0.95 * td})`);
+      apexCore.addColorStop(0.52, `rgba(224, 244, 254, ${0.52 * td})`);
+      apexCore.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    }
+    ctx.fillStyle = apexCore;
+    ctx.beginPath();
+    ctx.moveTo(cx, topY + 6);
+    ctx.bezierCurveTo(
+      cx + dropR * 0.14 * td,
+      topY + dropR * 0.45 * td,
+      cx + dropR * 0.28 * td,
+      cy - earthR * 0.92,
+      cx,
+      cy - earthR * 0.82,
+    );
+    ctx.bezierCurveTo(
+      cx - dropR * 0.28 * td,
+      cy - earthR * 0.92,
+      cx - dropR * 0.14 * td,
+      topY + dropR * 0.45 * td,
+      cx,
+      topY + 6,
+    );
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // 3b. Soft front water dome sheen over upper-left Earth
+  const frontSheen = ctx.createRadialGradient(
+    cx - dropR * 0.34,
+    cy - dropR * 0.34,
+    dropR * 0.03,
+    cx - dropR * 0.24,
+    cy - dropR * 0.24,
+    dropR * 0.62,
+  );
+  frontSheen.addColorStop(0, palette.isDark ? 'rgba(224, 255, 250, 0.26)' : 'rgba(255, 255, 255, 0.72)');
+  frontSheen.addColorStop(0.45, palette.isDark ? 'rgba(94, 234, 212, 0.08)' : 'rgba(255, 255, 255, 0.24)');
+  frontSheen.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  ctx.fillStyle = frontSheen;
   ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.arc(cx, cy, dropR, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 3c. Crisp curved primary studio specular crescent along the left shoulder & belly
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = palette.isDark ? 'rgba(204, 251, 241, 0.56)' : 'rgba(255, 255, 255, 0.94)';
+  ctx.lineWidth = 3.2;
+  ctx.beginPath();
+  ctx.arc(cx, cy, dropR * 0.87, Math.PI * 1.07, Math.PI * 1.36);
   ctx.stroke();
+
+  // Secondary tiny crisp highlight bead near upper-left shoulder
+  ctx.fillStyle = palette.isDark ? 'rgba(240, 253, 250, 0.72)' : 'rgba(255, 255, 255, 0.96)';
+  ctx.beginPath();
+  ctx.ellipse(
+    cx - dropR * (0.28 + 0.14 * (1 - td)),
+    cy - dropR * (0.72 + 0.22 * td),
+    2.4,
+    5.4 * (0.65 + 0.35 * td),
+    0.34,
+    0,
+    Math.PI * 2,
+  );
+  ctx.fill();
+
+  // Delicate right-side counter-specular streak along the pinched waist
+  if (td > 0.12) {
+    ctx.strokeStyle = palette.isDark
+      ? `rgba(153, 246, 228, ${0.32 * td})`
+      : `rgba(255, 255, 255, ${0.78 * td})`;
+    ctx.lineWidth = 1.65;
+    ctx.beginPath();
+    ctx.moveTo(cx + dropR * 0.16, topY + dropR * 0.42);
+    ctx.quadraticCurveTo(cx + dropR * 0.54, cy - dropR * 0.62, cx + dropR * 0.82, cy - dropR * 0.16);
+    ctx.stroke();
+  }
+
+  // 3d. Bottom internal-reflection caustic arc (hallmark of a real transparent water droplet)
+  const causticGrad = ctx.createRadialGradient(
+    cx,
+    cy + dropR * 0.76,
+    dropR * 0.06,
+    cx,
+    cy + dropR * 0.72,
+    dropR * 0.58,
+  );
+  causticGrad.addColorStop(0, palette.isDark ? 'rgba(94, 234, 212, 0.42)' : 'rgba(255, 255, 255, 0.88)');
+  causticGrad.addColorStop(0.55, palette.isDark ? 'rgba(45, 212, 191, 0.16)' : 'rgba(186, 234, 252, 0.44)');
+  causticGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  ctx.fillStyle = causticGrad;
+  ctx.beginPath();
+  ctx.arc(cx, cy + dropR * 0.52, dropR * 0.64, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = palette.isDark ? 'rgba(153, 246, 228, 0.52)' : 'rgba(255, 255, 255, 0.92)';
+  ctx.lineWidth = 2.0;
+  ctx.beginPath();
+  ctx.arc(cx, cy + 1, dropR * 0.89, Math.PI * 0.24, Math.PI * 0.76);
+  ctx.stroke();
+  ctx.restore();
+
+  // Inner bright Fresnel rim just inside the silhouette
+  traceTeardropPath(ctx, cx, cy, dropR - 1.5, td);
+  ctx.strokeStyle = palette.isDark ? 'rgba(153, 246, 228, 0.34)' : 'rgba(255, 255, 255, 0.85)';
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
+
+  ctx.restore(); // end teardrop clip
+
+  // 4. Outer crisp refractive meniscus border (total internal reflection edge)
+  traceTeardropPath(ctx, cx, cy, dropR, td);
+  const rimGrad = ctx.createLinearGradient(cx, topY, cx, cy + dropR);
+  if (palette.isDark) {
+    rimGrad.addColorStop(0, 'rgba(153, 246, 228, 0.72)');
+    rimGrad.addColorStop(0.55, 'rgba(45, 212, 191, 0.48)');
+    rimGrad.addColorStop(1, 'rgba(94, 234, 212, 0.68)');
+  } else {
+    rimGrad.addColorStop(0, 'rgba(92, 168, 206, 0.68)');
+    rimGrad.addColorStop(0.55, 'rgba(56, 134, 174, 0.54)');
+    rimGrad.addColorStop(1, 'rgba(32, 108, 148, 0.62)');
+  }
+  ctx.strokeStyle = rimGrad;
+  ctx.lineWidth = 1.35;
+  ctx.stroke();
+
+  ctx.restore();
 }
 
 const ARCTIC_CIRCLE = geoCircle().center([0, 90]).radius(23.44)();
@@ -795,16 +835,20 @@ export function HomeDropletHero({
   heroRef: React.RefObject<HTMLElement | null>;
   heroCanvasRef: React.RefObject<HTMLCanvasElement | null>;
 }) {
+  const [locale] = useLocale();
   return (
-    <section className="hero-stage" ref={heroRef} aria-label="AGISTutor 首屏">
-      {/* Single physics-driven 7:3 liquid ceiling + pendant drop + Plateau-Rayleigh drip canvas */}
+    <section
+      className="hero-stage"
+      ref={heroRef}
+      aria-label={pickText(locale, 'AGISTutor 首屏', 'AGISTutor Hero')}
+    >
+      {/* Crystal-clear liquid ceiling meniscus canvas (03 RELEASE aesthetic) */}
       <canvas ref={heroCanvasRef} className="hero-physics-canvas" aria-hidden="true" />
 
       <div className="hero-stage-inner">
         <div className="hero-copy-col">
           <h1>AGISTutor</h1>
-          <p className="hero-audience">面向高校地理、测绘与 GIS 学习者</p>
-          <p className="hero-subtitle">在浏览器里建立空间直觉，也把每一次空间分析亲手做出来。</p>
+          <p className="hero-audience">{pickText(locale, '面向 GIS 初学者', 'For GIS Beginners')}</p>
         </div>
       </div>
     </section>
@@ -933,12 +977,16 @@ export function HomeEarthOrchestrator({
     let lastPolarH = 0;
     let dockRevealMix = reduced ? 1 : 0;
 
-    // Damped spring-mass physics state for the Hero pendant drop
+    // Damped spring-mass physics state for the Hero teardrop & decoupled ceiling meniscus
     let springStretch = 0;
     let springVel = 0;
     let swayX = 0;
     let swayVel = 0;
+    let cuspXOffset = 0;
+    let cuspVelX = 0;
+    let surfaceAgitation = 0;
     let targetSwayX = 0;
+    let targetMouseStretch = 0;
     let lastScrollY = window.scrollY;
 
     // Time-driven 1.35s cinematic footer plunge & <3s lake settle (auto-sleeps WebGL to 0% GPU)
@@ -957,13 +1005,13 @@ export function HomeEarthOrchestrator({
     const offscreenEarth = lakeGl ? document.createElement('canvas') : null;
     let lastLakePointerTs = 0;
 
-    const ORB_LOGICAL = 148;
     const syncOrbCanvasDpr = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const px = Math.round(ORB_LOGICAL * dpr);
-      if (orbCanvas.width !== px || orbCanvas.height !== px) {
-        orbCanvas.width = px;
-        orbCanvas.height = px;
+      const pxW = Math.round(ORB_LOGICAL_W * dpr);
+      const pxH = Math.round(ORB_LOGICAL_H * dpr);
+      if (orbCanvas.width !== pxW || orbCanvas.height !== pxH) {
+        orbCanvas.width = pxW;
+        orbCanvas.height = pxH;
       }
     };
     syncOrbCanvasDpr();
@@ -974,7 +1022,9 @@ export function HomeEarthOrchestrator({
       if (heroRect && heroRect.bottom > 0) {
         const axisX = heroRect.width * 0.7;
         const dx = e.clientX - axisX;
-        targetSwayX = Math.max(-14, Math.min(14, dx * 0.032));
+        const dy = e.clientY - (heroRect.top + heroRect.height * 0.68);
+        targetSwayX = Math.max(-24, Math.min(24, dx * 0.052));
+        targetMouseStretch = Math.max(-0.22, Math.min(0.34, dy * 0.0009));
       }
 
       // Interactive lake ripples only while the <3s post-plunge lake window is active
@@ -1032,22 +1082,32 @@ export function HomeEarthOrchestrator({
       lastScrollY = window.scrollY;
       if (!reduced && heroVisible) {
         const scrollImpulse = Math.max(-1.6, Math.min(2.2, scrollDelta * 0.025));
-        const idleBreath = Math.sin(nowSec * 1.9) * 0.18 + Math.sin(nowSec * 3.8) * 0.05;
-        const targetStretch = idleBreath + clamp01(heroLeaveP / 0.32) * 1.15;
+        const idleBreath = Math.sin(nowSec * 1.9) * 0.16 + Math.sin(nowSec * 3.8) * 0.04;
+        const targetStretch = idleBreath + targetMouseStretch * (1 - heroLeaveP) + clamp01(heroLeaveP / 0.32) * 1.15;
         // Spring-damper integration: F = k*(target - x) - c*v
         const k = 42;
-        const c = 6.2;
+        const c = 6.0;
         springVel += ((targetStretch - springStretch) * k - springVel * c + scrollImpulse * 18) * dt;
         springStretch = Math.max(-0.5, Math.min(1.8, springStretch + springVel * dt));
 
-        // Gentle horizontal sway spring
-        swayVel += ((targetSwayX - swayX) * 26 - swayVel * 5.4) * dt;
+        // Responsive horizontal sway spring for the suspended teardrop
+        swayVel += ((targetSwayX - swayX) * 30 - swayVel * 4.8) * dt;
         swayX += swayVel * dt;
+
+        // Slower, phase-lagged capillary follow-through spring for the upper ceiling meniscus
+        const targetCuspX = swayX * 0.44;
+        cuspVelX += ((targetCuspX - cuspXOffset) * 11.5 - cuspVelX * 3.6) * dt;
+        cuspXOffset += cuspVelX * dt;
+
+        // Inject subtle surface wave energy when the droplet sways or stretches
+        const motionEnergy = Math.min(1, Math.abs(swayVel) * 0.0045 + Math.abs(springVel) * 0.16);
+        surfaceAgitation = Math.min(1, Math.max(surfaceAgitation * Math.exp(-dt * 2.2), motionEnergy));
       }
 
-      // Render Hero unified WebGL SDF pendant drop & drip (or graceful 2D fallback)
+      // Render Hero crystal-clear liquid ceiling meniscus (or graceful 2D fallback)
       let heroCenterX = vw * (isMobile ? 0.67 : 0.7);
       let heroCenterY = vh * 0.8;
+      let heroCuspX = heroCenterX;
       if (heroCanvas && heroRect && (heroVisible || themeChanged)) {
         const detachP = reduced ? 0 : clamp01(heroLeaveP / 0.34);
         const recoil = easeInOutCubic(detachP);
@@ -1056,66 +1116,43 @@ export function HomeEarthOrchestrator({
         if (heroGl) {
           const w = heroRect.width;
           const h = heroRect.height;
-          const axisX = w * (isMobile ? 0.67 : 0.7) + (reduced ? 0 : swayX * volume);
-          const ceilingY = h * 0.665;
-          const stretchFactor = 1 + (reduced ? 0 : springStretch * 0.14);
-          const dropR = (isMobile ? 54 : 68) * Math.max(0.01, volume) / Math.sqrt(Math.max(0.75, stretchFactor));
-          // Deeply fused into the 7:3 liquid boundary ("垂垂欲滴"), stretching out as scroll begins
-          const pullExtra = (1 - volume) * (isMobile ? 28 : 38);
-          const neckLen = ((isMobile ? 10 : 14) + pullExtra) * volume * stretchFactor;
-          const dropY = ceilingY + neckLen + dropR * 0.54 * stretchFactor;
-          const neckK = (isMobile ? 61 : 81) * (volume ** 0.85);
+          const baseAxisX = w * (isMobile ? 0.67 : 0.7);
+          const dropX = baseAxisX + (reduced ? 0 : swayX * volume);
+          const cuspX = baseAxisX + (reduced ? 0 : cuspXOffset * volume);
+          const ceilingY = h * 0.56;
+          const heroScale = isMobile ? 0.86 : 1.04;
+          const dropR = ORB_DROP_R * heroScale;
 
-          // Unified SDF drip cycle: emerges organically from the main drop belly via smin!
-          let dripY = dropY + dropR * 0.4;
-          let dripR = 0;
-          let dripK = 0;
-          let rippleT = 0;
-          const rippleY = Math.min(h - 14, dropY + dropR * 1.92);
+          // Decoupled vertical spring + capillary proximity attraction:
+          // When the droplet rises closer to the ceiling, the meniscus pulls down to meet it!
+          const baseCuspDepth = isMobile ? 30 : 40;
+          const baseGap = isMobile ? 13 : 17;
+          const baseDropY = ceilingY + baseCuspDepth + baseGap + dropR * 1.94;
+          const dropY = baseDropY + (reduced ? 0 : springStretch * (isMobile ? 11 : 15));
 
-          if (!reduced && volume > 0.48) {
-            const cycleDur = 3.2;
-            const ct = (nowSec % cycleDur) / cycleDur;
-            const alphaScale = clamp01((volume - 0.48) / 0.35);
-            if (ct < 0.5) {
-              const u = ct / 0.5;
-              const pinch = clamp01((u - 0.68) / 0.32);
-              dripY = dropY + dropR * (0.72 + 0.68 * (u ** 1.35));
-              dripR = (3.5 + 4.8 * easeOutCubic(Math.min(1, u * 1.4))) * alphaScale;
-              dripK = (26 * (1 - 0.78 * pinch)) * alphaScale;
-            } else if (ct < 0.8) {
-              const u = (ct - 0.5) / 0.3;
-              const startY = dropY + dropR * 1.4;
-              dripY = startY + (rippleY - startY) * (0.18 * u + 0.82 * u * u);
-              dripR = 6.8 * alphaScale * (1 - 0.18 * u);
-              dripK = Math.max(0, 5 * (1 - u * 4.5));
-            } else {
-              rippleT = (ct - 0.8) / 0.2;
-              dripR = 0;
-              dripK = 0;
-            }
-          }
+          const tipToCeiling = dropY - dropR * 1.94 - ceilingY;
+          const proximity = clamp01(1 - (tipToCeiling - (baseCuspDepth + 4)) / 42);
+          const cuspDepth = baseCuspDepth * (0.78 + 0.44 * proximity);
+          const cuspWidth = isMobile ? 96 : 138;
 
           heroGl.render({
             width: w,
             height: h,
             ceilingY,
-            dropX: axisX,
+            dropX,
             dropY,
             dropR,
-            neckK,
-            dripX: axisX,
-            dripY,
-            dripR,
-            dripK,
-            rippleY,
-            rippleT,
+            cuspX,
+            cuspDepth,
+            cuspWidth,
+            agitation: reduced ? 0 : surfaceAgitation,
             volume,
             isDark: palette.isDark,
             time: nowSec,
           });
-          heroCenterX = heroRect.left + axisX;
+          heroCenterX = heroRect.left + dropX;
           heroCenterY = heroRect.top + dropY;
+          heroCuspX = heroRect.left + cuspX;
         } else {
           const dpr = Math.min(window.devicePixelRatio || 1, 2);
           const hw = Math.max(1, Math.round(heroRect.width * dpr));
@@ -1165,9 +1202,11 @@ export function HomeEarthOrchestrator({
 
       let x = dockX;
       let y = dockY;
-      let scale = isMobile ? 0.32 : 0.37;
+      let scale = isMobile ? 0.42 : 0.48;
       let stretchX = 1;
       let stretchY = 1;
+      let teardropFactor = 0;
+      let tiltRad = 0;
       let orbOpacity = 1;
       let plungeIntensity = 0;
       let nextPhase: 'hero' | 'dock' | 'drop' | 'unfolded' = 'dock';
@@ -1195,7 +1234,8 @@ export function HomeEarthOrchestrator({
         nextPhase = 'dock';
         x = dockX;
         y = dockY;
-        scale = isMobile ? 0.32 : 0.37;
+        scale = isMobile ? 0.42 : 0.48;
+        teardropFactor = 0;
         orbOpacity = 1;
         polarUnfold = 1;
       } else if (finaleTriggered) {
@@ -1203,15 +1243,15 @@ export function HomeEarthOrchestrator({
 
         const elapsed = Math.max(0, nowSec - finaleStartSec);
         const animT = clamp01(elapsed / FINALE_ANIM_DUR);
-        const baseDockScale = isMobile ? 0.32 : 0.37;
-        const giantDropScale = isMobile ? 0.76 : 0.96;
+        const baseDockScale = isMobile ? 0.42 : 0.48;
+        const giantDropScale = isMobile ? 0.82 : 1.04;
 
         // Apex right above the center of the footer lake
         const apexX = impactX;
         const apexY = Math.max(88, Math.min(dockY - 36, (finaleRect?.top ?? vh * 0.65) - 24));
 
         if (animT < 0.28) {
-          // Stage 1 (0.00s -> 0.38s): Glide gracefully from right dock to center apex while enlarging
+          // Stage 1 (0.00s -> 0.38s): Glide gracefully from right dock to center apex while forming full teardrop
           const u = easeOutCubic(animT / 0.28);
           const ctrlX = dockX - (dockX - apexX) * 0.32;
           const ctrlY = Math.min(dockY, apexY) - 42;
@@ -1219,6 +1259,7 @@ export function HomeEarthOrchestrator({
           x = inv * inv * dockX + 2 * inv * u * ctrlX + u * u * apexX;
           y = inv * inv * dockY + 2 * inv * u * ctrlY + u * u * apexY;
           scale = baseDockScale + (giantDropScale * 0.9 - baseDockScale) * u;
+          teardropFactor = u * 0.85;
           stretchX = 1 + 0.04 * Math.sin(u * Math.PI);
           stretchY = 1 - 0.04 * Math.sin(u * Math.PI);
           nextPhase = 'drop';
@@ -1232,8 +1273,9 @@ export function HomeEarthOrchestrator({
           y = apexY + (impactY - apexY) * grav;
           scale = giantDropScale * (0.9 + 0.12 * u);
           plungeIntensity = clamp01(u * 1.15);
-          stretchX = 1 - 0.18 * plungeIntensity;
-          stretchY = 1 + 0.36 * plungeIntensity;
+          teardropFactor = 0.85 + 0.15 * u;
+          stretchX = 1 - 0.14 * plungeIntensity;
+          stretchY = 1 + 0.22 * plungeIntensity;
           nextPhase = 'drop';
           orbOpacity = u > 0.84 ? clamp01(1 - (u - 0.84) / 0.16) : 1;
           polarUnfold = 0;
@@ -1261,9 +1303,9 @@ export function HomeEarthOrchestrator({
       } else if (heroLeaveP < 0.98) {
         hasImpacted = false;
         const t = easeInOutCubic(heroLeaveP);
-        // Compact micro-globe nestled right inside the pendant drop belly
-        const heroScale = isMobile ? 0.42 : 0.52;
-        const dockScale = isMobile ? 0.32 : 0.37;
+        // Full 03 RELEASE crystal teardrop in Hero -> compact water bead on right dock
+        const heroScale = isMobile ? 0.86 : 1.04;
+        const dockScale = isMobile ? 0.42 : 0.48;
 
         const midX = Math.max(heroCenterX, dockX) - 18;
         const midY = (heroCenterY + dockY) * 0.5 + 16;
@@ -1271,10 +1313,16 @@ export function HomeEarthOrchestrator({
         x = inv * inv * heroCenterX + 2 * inv * t * midX + t * t * dockX;
         y = inv * inv * heroCenterY + 2 * inv * t * midY + t * t * dockY;
         scale = heroScale + (dockScale - heroScale) * t;
+        teardropFactor = 1 - easeInOutCubic(clamp01(heroLeaveP / 0.58));
 
         const pull = Math.sin(clamp01(heroLeaveP / 0.36) * Math.PI) * (1 - t);
-        stretchX = 1 - 0.05 * pull;
-        stretchY = 1 + 0.09 * pull;
+        const breathY = Math.sin(nowSec * 1.9) * 0.018 * (1 - t);
+        stretchX = 1 - 0.04 * pull - breathY * 0.6;
+        stretchY = 1 + 0.07 * pull + breathY;
+        // Aim the teardrop apex naturally toward the phase-lagged upper meniscus cusp
+        const aimDeltaX = heroCuspX - heroCenterX;
+        const aimTilt = Math.atan2(aimDeltaX, ORB_DROP_R * heroScale * 2.15) * 0.72;
+        tiltRad = Math.max(-0.22, Math.min(0.22, aimTilt - swayVel * 0.0012)) * (1 - t);
 
         nextPhase = heroLeaveP < 0.3 ? 'hero' : 'dock';
         orbOpacity = 1;
@@ -1284,7 +1332,8 @@ export function HomeEarthOrchestrator({
         nextPhase = 'dock';
         x = dockX;
         y = dockY;
-        scale = isMobile ? 0.32 : 0.37;
+        scale = isMobile ? 0.42 : 0.48;
+        teardropFactor = 0;
         orbOpacity = 1;
         polarUnfold = 0;
       }
@@ -1294,17 +1343,18 @@ export function HomeEarthOrchestrator({
         setPhase(nextPhase);
       }
 
-      orbWrap.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -50%) scale(${(scale * stretchX).toFixed(4)}, ${(scale * stretchY).toFixed(4)})`;
+      // Anchor (-50%, -65.74%) aligns (x, y) precisely with the Earth belly center (82, 142) of 164x216 canvas
+      orbWrap.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -65.74%) scale(${(scale * stretchX).toFixed(4)}, ${(scale * stretchY).toFixed(4)})`;
       orbWrap.style.opacity = orbOpacity.toFixed(3);
       orbWrap.style.pointerEvents = orbOpacity > 0.2 ? 'auto' : 'none';
 
       if (orbOpacity > 0.02) {
         const orbCtx = orbCanvas.getContext('2d');
         if (orbCtx) {
-          const dpr = orbCanvas.width / ORB_LOGICAL;
+          const dpr = orbCanvas.width / ORB_LOGICAL_W;
           orbCtx.save();
           orbCtx.scale(dpr, dpr);
-          drawMicroOrb(orbCtx, ORB_LOGICAL, landDots, rotLon, 0.34, plungeIntensity, palette);
+          drawMicroOrb(orbCtx, landDots, rotLon, 0.34, plungeIntensity, teardropFactor, tiltRad, palette);
           orbCtx.restore();
         }
       }

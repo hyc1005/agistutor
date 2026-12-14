@@ -69,16 +69,16 @@ html, body { overflow-x: clip; }
   inset: 0;
   z-index: 1;
   pointer-events: none;
-  background-image: radial-gradient(rgba(15, 23, 42, 0.08) 1px, transparent 1px);
+  background-image: radial-gradient(rgba(15, 23, 42, 0.06) 1px, transparent 1px);
   background-size: 28px 28px;
-  -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.42) 0%, rgba(0, 0, 0, 0.18) 64%, transparent 72%);
-  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.42) 0%, rgba(0, 0, 0, 0.18) 64%, transparent 72%);
+  -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.36) 0%, rgba(0, 0, 0, 0.14) 54%, transparent 62%);
+  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.36) 0%, rgba(0, 0, 0, 0.14) 54%, transparent 62%);
 }
 .hero-stage-inner {
   position: relative;
   z-index: 2;
   width: var(--container-w);
-  height: 70%;
+  height: 60%;
   margin: 0 auto;
   display: grid;
   align-items: center;
@@ -107,21 +107,15 @@ html, body { overflow-x: clip; }
   letter-spacing: -0.015em;
   color: var(--accent);
 }
-.hero-subtitle {
-  margin: 0;
-  max-width: 440px;
-  font-size: 15.5px;
-  line-height: 1.7;
-  color: var(--muted);
-}
 
-/* Single continuous traveling micro-globe (Hero -> Right Dock -> Heavy Footer Lake Plunge) */
+/* Single continuous traveling droplet Earth (03 RELEASE Hero -> Right Dock -> Heavy Footer Lake Plunge) */
 .earth-orb-fixed {
   position: fixed;
   top: 0;
   left: 0;
-  width: 148px;
-  height: 148px;
+  width: 164px;
+  height: 216px;
+  transform-origin: 50% 65.74%;
   z-index: 38;
   will-change: transform, opacity;
   pointer-events: auto;
@@ -131,7 +125,7 @@ html, body { overflow-x: clip; }
   height: 100%;
   padding: 0;
   border: 0;
-  border-radius: 50%;
+  border-radius: 50% 50% 50% 50% / 58% 58% 42% 42%;
   background: transparent;
   cursor: pointer;
   display: grid;
@@ -144,8 +138,8 @@ html, body { overflow-x: clip; }
   outline-offset: 4px;
 }
 .earth-orb-canvas {
-  width: 148px;
-  height: 148px;
+  width: 164px;
+  height: 216px;
   display: block;
   pointer-events: none;
 }
@@ -503,8 +497,8 @@ html, body { overflow-x: clip; }
     max-height: none;
   }
   .hero-stage-inner {
-    height: 65%;
-    padding-top: 36px;
+    height: 56%;
+    padding-top: 32px;
   }
   .earth-orb-proximity {
     top: calc(62svh - 72px);

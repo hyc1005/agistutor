@@ -62,151 +62,130 @@ void main() {
 `;
 
 // ---------------------------------------------------------------------------
-// 1. HERO UNIFIED SDF SMOOTH-MIN LIQUID PENDANT DROP & DRIP SHADER
+// 1. HERO CRYSTAL-CLEAR LIQUID MENISCUS CUSP SHADER (03 RELEASE AESTHETIC)
 // ---------------------------------------------------------------------------
 const HERO_SDF_FS = `
 precision highp float;
 varying vec2 v_uv;
 
 uniform vec2 u_res;
-uniform float u_ceilingY;      // in pixels from top
-uniform vec2 u_dropPos;        // main pendant drop center in pixels
-uniform float u_dropR;         // main pendant drop radius in pixels
-uniform float u_neckK;         // smooth-min blend radius for ceiling <-> drop
-uniform vec2 u_dripPos;        // falling micro-drop center in pixels
-uniform float u_dripR;         // falling micro-drop radius in pixels
-uniform float u_dripK;         // smooth-min blend radius for drop <-> drip
-uniform float u_rippleY;       // bottom impact ripple Y
-uniform float u_rippleT;       // 0..1 impact ripple progress (0 = inactive)
-uniform float u_volume;        // 1 = full pendant drop, 0 = recoiled ceiling
+uniform float u_ceilingY;      // base liquid horizon in pixels from top
+uniform vec2 u_dropPos;        // suspended teardrop belly center in pixels
+uniform float u_dropR;         // teardrop belly radius in pixels
+uniform float u_cuspX;         // decoupled meniscus cusp X (lags behind droplet)
+uniform float u_cuspDepth;     // downward capillary meniscus cusp depth (px)
+uniform float u_cuspWidth;     // shoulder half-width of the meniscus (px)
+uniform float u_agitation;     // 0..1 surface ripple energy driven by droplet motion
+uniform float u_volume;        // 1 = hero active, 0 = recoiled calm ceiling
 uniform float u_isDark;
 uniform float u_time;
 
-// Inigo Quilez polynomial smooth minimum (glsl-smooth-min)
-float smin(float a, float b, float k) {
-  if (k <= 0.001) return min(a, b);
-  float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
-  return mix(b, a, h) - k * h * (1.0 - h);
-}
-
-// Signed distance to a subtle pear-shaped gravity-weighted droplet
-float sdPendantDrop(vec2 p, vec2 c, float r) {
-  if (r <= 0.5) return 1e5;
-  vec2 q = p - c;
-  // Slightly taper top crown & subtly weight bottom belly (real Bond-number asymmetry)
-  float asym = clamp(q.y / max(1.0, r), -1.0, 1.0);
-  q.x /= (1.0 + 0.075 * asym);
-  q.y /= 1.05;
-  return length(q) - r;
-}
-
-// Signed distance to the falling teardrop (slight aerodynamic elongation)
-float sdMicroDrip(vec2 p, vec2 c, float r) {
-  if (r <= 0.25) return 1e5;
-  vec2 q = p - c;
-  q.y /= 1.18;
-  return length(q) - r;
-}
-
-// Unified implicit liquid field: ceiling + main pendant drop + dripping micro-drop
+// Signed distance to the crystal-clear upper liquid membrane with a capillary meniscus cusp
 float mapLiquid(vec2 p) {
-  // Subtle gentle surface wave along the 7:3 horizon
-  float wave = sin(p.x * 0.0042 + u_time * 0.65) * 2.0 + sin(p.x * 0.009 - u_time * 0.4) * 0.9;
-  float dCeiling = p.y - (u_ceilingY + wave);
+  float wave =
+    sin(p.x * 0.0038 + u_time * 0.62) * 2.0 +
+    sin(p.x * 0.0085 - u_time * 0.38) * 0.9;
 
-  if (u_volume <= 0.01) {
-    return dCeiling;
-  }
+  // Dynamic damped capillary ripple radiating outward from the cusp when agitated
+  float distCusp = abs(p.x - u_cuspX);
+  float ripple =
+    sin(distCusp * 0.036 - u_time * 5.4) *
+    exp(-distCusp / 260.0) *
+    u_agitation * 5.2;
 
-  float dMain = sdPendantDrop(p, u_dropPos, u_dropR);
-  // Smooth organic fusion between 70% liquid ceiling and main pendant drop
-  float d = smin(dCeiling, dMain, u_neckK);
+  float shoulderW = max(24.0, u_cuspWidth);
+  float tipW = max(9.0, shoulderW * 0.19);
 
-  // Smooth organic fusion between main pendant drop and dripping micro-drop!
-  float dDrip = sdMicroDrip(p, u_dripPos, u_dripR);
-  d = smin(d, dDrip, u_dripK);
+  // Broad shoulder lags at u_cuspX; fine pinched tip subtly leans toward u_dropPos.x
+  float dxShoulder = p.x - u_cuspX;
+  float tipX = mix(u_cuspX, u_dropPos.x, 0.24);
+  float dxTip = p.x - tipX;
 
-  return d;
+  float sag = u_cuspDepth * 0.38 * exp(-(dxShoulder * dxShoulder) / (2.0 * shoulderW * shoulderW));
+  float tip = u_cuspDepth * 0.62 * exp(-(dxTip * dxTip) / (2.0 * tipW * tipW));
+
+  float surfaceY = u_ceilingY + wave + ripple + (sag + tip) * u_volume;
+  return p.y - surfaceY;
 }
 
 void main() {
   // Pixel coordinates with origin at top-left
   vec2 p = vec2(v_uv.x * u_res.x, (1.0 - v_uv.y) * u_res.y);
 
-  // Lower 30% luminous studio background
-  vec3 lowerTop = u_isDark > 0.5 ? vec3(0.075, 0.110, 0.149) : vec3(0.980, 0.988, 0.992);
-  vec3 lowerBot = u_isDark > 0.5 ? vec3(0.047, 0.067, 0.086) : vec3(0.957, 0.965, 0.973);
+  // Lower luminous studio field (clean subtle warm-paper / obsidian gradient)
+  vec3 lowerTop = u_isDark > 0.5 ? vec3(0.072, 0.105, 0.142) : vec3(0.988, 0.991, 0.994);
+  vec3 lowerBot = u_isDark > 0.5 ? vec3(0.047, 0.067, 0.086) : vec3(0.968, 0.974, 0.979);
   vec3 bg = mix(lowerTop, lowerBot, clamp((p.y - u_ceilingY) / max(1.0, u_res.y - u_ceilingY), 0.0, 1.0));
 
-  // Soft ground gravity shadow beneath the hanging pendant drop
-  if (u_volume > 0.08) {
-    vec2 shCenter = vec2(u_dropPos.x, min(u_res.y - 16.0, u_dropPos.y + u_dropR * 1.72));
-    vec2 sq = (p - shCenter) / vec2(u_dropR * 0.95, u_dropR * 0.2);
-    float sh = exp(-dot(sq, sq) * 1.9) * u_volume * (u_isDark > 0.5 ? 0.34 : 0.065);
-    bg = mix(bg, vec3(0.02, 0.05, 0.08), sh);
-  }
+  // Soft suspended gravity shadow + transmitted optical caustic beneath the floating teardrop Earth
+  if (u_volume > 0.06) {
+    vec2 shCenter = vec2(u_dropPos.x, min(u_res.y - 18.0, u_dropPos.y + u_dropR * 1.62));
+    vec2 sq = (p - shCenter) / vec2(u_dropR * 0.96, u_dropR * 0.22);
+    float sh = exp(-dot(sq, sq) * 1.85) * u_volume * (u_isDark > 0.5 ? 0.38 : 0.075);
+    bg = mix(bg, vec3(0.02, 0.06, 0.10), sh);
 
-  // Soft capillary impact ripple at bottom after micro-drip lands
-  if (u_rippleT > 0.001 && u_rippleT < 0.999) {
-    vec2 rp = p - vec2(u_dropPos.x, u_rippleY);
-    float dist = length(vec2(rp.x, rp.y * 4.2));
-    float ringR = 5.0 + (1.0 - pow(1.0 - u_rippleT, 3.0)) * 34.0;
-    float ring = exp(-pow((dist - ringR) * 0.55, 2.0)) * (1.0 - u_rippleT) * u_volume;
-    vec3 rippleCol = u_isDark > 0.5 ? vec3(0.18, 0.83, 0.75) : vec3(0.06, 0.46, 0.43);
-    bg = mix(bg, rippleCol, ring * (u_isDark > 0.5 ? 0.45 : 0.28));
+    // Subtle focused caustic glow at the center of the shadow (light focused through water lens)
+    vec2 cq = (p - shCenter) / vec2(u_dropR * 0.42, u_dropR * 0.11);
+    float caustic = exp(-dot(cq, cq) * 2.4) * u_volume;
+    vec3 causticCol = u_isDark > 0.5 ? vec3(0.16, 0.78, 0.72) : vec3(0.76, 0.93, 0.98);
+    bg = mix(bg, causticCol, caustic * (u_isDark > 0.5 ? 0.18 : 0.42));
   }
 
   float d = mapLiquid(p);
 
-  // Analytical 2D screen-space gradient of the unified SDF for true 3D liquid curvature
-  float eps = 1.6;
+  // Analytical 2D gradient for true 3D curved meniscus lighting
+  float eps = 1.4;
   vec2 grad = normalize(vec2(
     mapLiquid(p + vec2(eps, 0.0)) - mapLiquid(p - vec2(eps, 0.0)),
     mapLiquid(p + vec2(0.0, eps)) - mapLiquid(p - vec2(0.0, eps))
   ) + vec2(1e-5));
 
-  // Anti-aliased liquid silhouette mask
-  float aa = 1.25;
+  float aa = 1.2;
   float mask = 1.0 - smoothstep(-aa, aa, d);
 
   if (mask > 0.001) {
-    // Upper 70% deeper cool-studio liquid base gradient
-    float gy = clamp(p.y / max(1.0, u_ceilingY + u_dropR * 2.0), 0.0, 1.0);
-    vec3 liqTop = u_isDark > 0.5 ? vec3(0.027, 0.043, 0.059) : vec3(0.848, 0.886, 0.918);
-    vec3 liqMid = u_isDark > 0.5 ? vec3(0.039, 0.059, 0.082) : vec3(0.886, 0.918, 0.945);
-    vec3 liqBot = u_isDark > 0.5 ? vec3(0.055, 0.094, 0.125) : vec3(0.914, 0.945, 0.968);
-    vec3 liq = mix(mix(liqTop, liqMid, smoothstep(0.0, 0.7, gy)), liqBot, smoothstep(0.62, 1.0, gy));
+    // Crystal-clear ice-blue / deep-teal translucent membrane gradient
+    float gy = clamp(p.y / max(1.0, u_ceilingY + u_cuspDepth), 0.0, 1.0);
+    vec3 liqTop = u_isDark > 0.5 ? vec3(0.028, 0.048, 0.068) : vec3(0.892, 0.942, 0.976);
+    vec3 liqMid = u_isDark > 0.5 ? vec3(0.040, 0.070, 0.098) : vec3(0.922, 0.962, 0.988);
+    vec3 liqBot = u_isDark > 0.5 ? vec3(0.060, 0.112, 0.148) : vec3(0.955, 0.982, 0.996);
+    vec3 liq = mix(mix(liqTop, liqMid, smoothstep(0.0, 0.68, gy)), liqBot, smoothstep(0.58, 1.0, gy));
 
-    // Only apply 3D liquid dome curvature near the drop/meniscus/drip region (below ceiling)
-    float dropRegion = smoothstep(u_ceilingY - 36.0, u_ceilingY + 26.0, p.y);
-    // Smooth 3D liquid surface normal derived from SDF interior depth (-d)
-    float edgeBand = clamp(-d / max(10.0, u_dropR * 0.58), 0.0, 1.0);
-    float slope = (1.0 - edgeBand) * (1.0 - edgeBand) * dropRegion;
-    vec3 N = normalize(vec3(grad.x * slope * 1.15, grad.y * slope * 1.15, sqrt(max(0.08, 1.0 - slope * slope * 0.85))));
+    // Proximity to the central cusp boosts optical curvature and sheen
+    float cuspFocus = exp(-pow((p.x - u_cuspX) / max(40.0, u_cuspWidth * 1.15), 2.0));
+    float edgeBand = clamp(-d / mix(26.0, 44.0, cuspFocus), 0.0, 1.0);
+    float slope = (1.0 - edgeBand) * (1.0 - edgeBand);
 
-    // Studio key light from upper-left & subtle cool rim from lower-right
-    vec3 L1 = normalize(vec3(-0.55, -0.68, 0.48));
-    vec3 L2 = normalize(vec3(0.35, 0.78, 0.52));
+    vec3 N = normalize(vec3(grad.x * slope * 1.25, grad.y * slope * 1.25, sqrt(max(0.08, 1.0 - slope * slope * 0.82))));
+    vec3 L1 = normalize(vec3(-0.48, -0.72, 0.50));
+    vec3 L2 = normalize(vec3(0.32, 0.80, 0.50));
     vec3 V = vec3(0.0, 0.0, 1.0);
 
-    float fresnel = pow(1.0 - max(dot(N, V), 0.0), 2.6) * dropRegion;
-    vec3 H1 = normalize(L1 + V);
-    float spec1 = pow(max(dot(N, H1), 0.0), 34.0) * dropRegion;
-    vec3 H2 = normalize(L2 + V);
-    float spec2 = pow(max(dot(N, H2), 0.0), 16.0) * dropRegion;
+    float fresnel = pow(1.0 - max(dot(N, V), 0.0), 2.2);
+    float spec1 = pow(max(dot(N, normalize(L1 + V)), 0.0), 28.0);
+    float spec2 = pow(max(dot(N, normalize(L2 + V)), 0.0), 14.0);
 
-    vec3 accent = u_isDark > 0.5 ? vec3(0.18, 0.83, 0.75) : vec3(0.06, 0.46, 0.43);
-    vec3 hiCol = u_isDark > 0.5 ? vec3(0.45, 0.94, 0.88) : vec3(1.0, 1.0, 1.0);
+    // Translucent bright water belly right behind the meniscus rim
+    vec3 rimTint = u_isDark > 0.5 ? vec3(0.18, 0.83, 0.75) : vec3(0.18, 0.56, 0.74);
+    vec3 hiCol = u_isDark > 0.5 ? vec3(0.52, 0.96, 0.90) : vec3(1.0, 1.0, 1.0);
 
-    // Subtle internal optical thickness & caustic bounce inside the hanging liquid
-    liq = mix(liq, accent, fresnel * (u_isDark > 0.5 ? 0.24 : 0.14));
-    liq += hiCol * spec1 * (u_isDark > 0.5 ? 0.30 : 0.72);
-    liq += hiCol * spec2 * (u_isDark > 0.5 ? 0.14 : 0.34);
+    // Soft bright inner meniscus band (gives the glassy liquid edge seen in 03 RELEASE)
+    float innerRidge = exp(-pow((d + 4.8) / 3.2, 2.0));
+    float outerDepth = exp(-pow((d + 1.2) / 1.5, 2.0));
 
-    // Ultra-crisp surface-tension meniscus rim right along d = 0
-    float rimLine = exp(-pow(d / 1.35, 2.0));
-    float rimStrength = mix(0.10, 0.38, dropRegion) * (u_isDark > 0.5 ? 1.15 : 0.9);
-    liq = mix(liq, accent, rimLine * rimStrength);
+    liq = mix(liq, rimTint, fresnel * mix(0.10, 0.24, cuspFocus) * (u_isDark > 0.5 ? 1.1 : 0.85));
+    liq += hiCol * innerRidge * mix(0.28, 0.68, cuspFocus) * (u_isDark > 0.5 ? 0.34 : 0.85);
+    liq += hiCol * spec1 * mix(0.18, 0.55, cuspFocus) * (u_isDark > 0.5 ? 0.32 : 0.78);
+    liq += hiCol * spec2 * mix(0.10, 0.28, cuspFocus) * (u_isDark > 0.5 ? 0.16 : 0.40);
+
+    // Crisp refractive dark-cyan outer edge along d = 0
+    vec3 rimEdgeCol = u_isDark > 0.5 ? vec3(0.22, 0.86, 0.78) : vec3(0.30, 0.60, 0.75);
+    liq = mix(liq, rimEdgeCol, outerDepth * mix(0.24, 0.52, cuspFocus) * (u_isDark > 0.5 ? 0.95 : 0.72));
+
+    // Tiny luminous core right inside the pinched cusp tip
+    float tipX = mix(u_cuspX, u_dropPos.x, 0.24);
+    float tipGlow = exp(-pow((p.x - tipX) / 12.0, 2.0)) * exp(-pow((d + 9.0) / 8.0, 2.0)) * u_volume;
+    liq += hiCol * tipGlow * (u_isDark > 0.5 ? 0.24 : 0.58);
 
     bg = mix(bg, liq, mask);
   }
@@ -222,13 +201,10 @@ export interface HeroSdfParams {
   dropX: number;
   dropY: number;
   dropR: number;
-  neckK: number;
-  dripX: number;
-  dripY: number;
-  dripR: number;
-  dripK: number;
-  rippleY: number;
-  rippleT: number;
+  cuspX: number;
+  cuspDepth: number;
+  cuspWidth: number;
+  agitation: number;
   volume: number;
   isDark: boolean;
   time: number;
@@ -249,12 +225,10 @@ export class HeroSdfLiquidRenderer {
       ceilingY: gl.getUniformLocation(prog, 'u_ceilingY'),
       dropPos: gl.getUniformLocation(prog, 'u_dropPos'),
       dropR: gl.getUniformLocation(prog, 'u_dropR'),
-      neckK: gl.getUniformLocation(prog, 'u_neckK'),
-      dripPos: gl.getUniformLocation(prog, 'u_dripPos'),
-      dripR: gl.getUniformLocation(prog, 'u_dripR'),
-      dripK: gl.getUniformLocation(prog, 'u_dripK'),
-      rippleY: gl.getUniformLocation(prog, 'u_rippleY'),
-      rippleT: gl.getUniformLocation(prog, 'u_rippleT'),
+      cuspX: gl.getUniformLocation(prog, 'u_cuspX'),
+      cuspDepth: gl.getUniformLocation(prog, 'u_cuspDepth'),
+      cuspWidth: gl.getUniformLocation(prog, 'u_cuspWidth'),
+      agitation: gl.getUniformLocation(prog, 'u_agitation'),
       volume: gl.getUniformLocation(prog, 'u_volume'),
       isDark: gl.getUniformLocation(prog, 'u_isDark'),
       time: gl.getUniformLocation(prog, 'u_time'),
@@ -291,12 +265,10 @@ export class HeroSdfLiquidRenderer {
     gl.uniform1f(u.ceilingY, p.ceilingY);
     gl.uniform2f(u.dropPos, p.dropX, p.dropY);
     gl.uniform1f(u.dropR, p.dropR);
-    gl.uniform1f(u.neckK, p.neckK);
-    gl.uniform2f(u.dripPos, p.dripX, p.dripY);
-    gl.uniform1f(u.dripR, p.dripR);
-    gl.uniform1f(u.dripK, p.dripK);
-    gl.uniform1f(u.rippleY, p.rippleY);
-    gl.uniform1f(u.rippleT, p.rippleT);
+    gl.uniform1f(u.cuspX, p.cuspX);
+    gl.uniform1f(u.cuspDepth, p.cuspDepth);
+    gl.uniform1f(u.cuspWidth, p.cuspWidth);
+    gl.uniform1f(u.agitation, p.agitation);
     gl.uniform1f(u.volume, p.volume);
     gl.uniform1f(u.isDark, p.isDark ? 1.0 : 0.0);
     gl.uniform1f(u.time, p.time);
