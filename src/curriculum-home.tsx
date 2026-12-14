@@ -2,8 +2,8 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { CourseIcon } from './course-icons';
 import { HomeDropletHero, HomeEarthOrchestrator, PolarEarthFooter } from './home-droplet-earth';
 import { assetUrl } from './base-url';
-import { ProjectionComparison, useWorldMap } from './projection-map';
-import { prefersReducedMotion } from './motion';
+import { useWorldMap } from './projection-map';
+import { RippleLab } from './earth-ripples';
 import { TactileTabs } from './ui/TactileTabs';
 import { RouteArchiveSummary } from './ui/ArchiveHost';
 import {
@@ -119,69 +119,6 @@ function resolveNextLearningTarget(
     href: `#/curriculum/${first.id}`,
     label: '开始第一课 →',
   };
-}
-
-function LazyProjectionCard({ map }: { map: ReturnType<typeof useWorldMap> }) {
-  const hostRef = useRef<HTMLDivElement>(null);
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    const el = hostRef.current;
-    if (!el || mounted) return;
-
-    const heroOffscreen = () => {
-      if (prefersReducedMotion() || window.innerWidth <= 860) return true;
-      const hero = document.querySelector('.hero-stage');
-      if (!hero) return true;
-      return hero.getBoundingClientRect().bottom <= window.innerHeight * 0.4;
-    };
-
-    let inView = false;
-    const tryMount = () => {
-      if (inView && heroOffscreen()) setMounted(true);
-    };
-
-    const io = typeof IntersectionObserver !== 'undefined'
-      ? new IntersectionObserver(
-          (entries) => {
-            inView = entries[0]?.isIntersecting ?? false;
-            tryMount();
-          },
-          { rootMargin: '160px 0px' },
-        )
-      : null;
-
-    if (io) io.observe(el);
-    else setMounted(true);
-
-    const onScroll = () => tryMount();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => {
-      io?.disconnect();
-      window.removeEventListener('scroll', onScroll);
-    };
-  }, [mounted]);
-
-  return (
-    <div ref={hostRef} className="hero-map play-featured-card">
-      <div className="hero-panel-bar">
-        <div className="play-featured-title">
-          <span className="starter-tag">交互对比</span>
-          <span className="hero-panel-tag">格陵兰和非洲谁更大？</span>
-        </div>
-        <a className="play-featured-link" href="#/curriculum/earth">进入第 01 课 →</a>
-      </div>
-      {mounted ? (
-        <ProjectionComparison compact data={map}>
-          <a href="#/curriculum/earth">看完整地球投影讲解 →</a>
-        </ProjectionComparison>
-      ) : (
-        <div className="play-featured-skeleton" aria-hidden="true">
-          <span>滚动至此即加载交互投影对照图…</span>
-        </div>
-      )}
-    </div>
-  );
 }
 
 function CurriculumGraph() {
@@ -460,7 +397,13 @@ export default function CurriculumHome() {
         <p>先动手拨一拨，建立核心空间概念。</p>
       </div>
       <div className="play-showcase">
-        <LazyProjectionCard map={worldMap} />
+        <div className="hero-map play-featured-card">
+          <div className="hero-panel-bar">
+            <strong>{pickText(locale, '波痕能记录水流方向吗？', 'Can ripples record current direction?')}</strong>
+            <a className="play-featured-link" href="#/curriculum/earth">{pickText(locale, '进入地球科学概论 →', 'Explore Earth Science →')}</a>
+          </div>
+          <div className="geo-lab"><RippleLab /></div>
+        </div>
         <div className="starter-grid play-card-grid">
           <a className="starter-card" href="#/curriculum/remote">
             <div className="starter-card-head"><span className="starter-tag">卷帘对比</span></div>

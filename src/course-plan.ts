@@ -1,33 +1,12 @@
+import { earthChapters } from './earth-content.ts';
+
 /** `paper` marks a no-software exercise: the reader writes an answer and compares it with the reference; nothing is auto-scored. */
 export type CourseUnit = { title: string; goal: string; explanation: string; practice: string; paper?: { task: string; reference: string } };
 
 export const courseUnits: Record<string, CourseUnit[]> = {
-  "earth": [
-    {
-      "title": "地球与地图",
-      "goal": "理解位置从球面转换到平面。",
-      "explanation": "投影是一套转换规则。",
-      "practice": "切换现有球面与平面示意，观察大陆位置。"
-    },
-    {
-      "title": "为什么变形",
-      "goal": "认识展开球面不可避免的取舍。",
-      "explanation": "面积、形状、距离和方向无法在全球范围同时保持。",
-      "practice": "切换投影比较经纬网与大陆轮廓。"
-    },
-    {
-      "title": "投影侧重",
-      "goal": "区分等面积与等角。",
-      "explanation": "等角保持局部角度，不意味着全球形状不变。",
-      "practice": "使用现有投影选择器比较显示。"
-    },
-    {
-      "title": "非洲与格陵兰",
-      "goal": "识别地图外观导致的面积误读。",
-      "explanation": "不同投影的相对视觉大小不同。",
-      "practice": "切换现有墨卡托与 Equal Earth 案例。"
-    }
-  ],
+  earth: earthChapters.map(({ zh }) => ({
+    title: zh.title, goal: zh.question, explanation: zh.topics.map(([, body]) => body).join(' '), practice: zh.instructions,
+  })),
   "survey": [
     {
       "title": "位置与坐标",

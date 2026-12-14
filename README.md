@@ -38,8 +38,8 @@
       <br /><sub><b>14 门课程路线图（4 阶段 + 4 能力维度路径）</b></sub>
     </td>
     <td width="50%" align="center">
-      <img src="docs/screenshots/curriculum-detail.png" alt="地球科学概论 3D 剖切地球与三区交互工作台" />
-      <br /><sub><b>三区固定高度工作台 · 3D 剖切地球与径向深度剖面</b></sub>
+      <img src="docs/screenshots/curriculum-detail.png" alt="地球科学概论与古水流判读" />
+      <br /><sub><b>地球科学概论 11 章与章内实验</b></sub>
     </td>
   </tr>
 </table>
@@ -51,7 +51,7 @@
 - **面向 GIS 初学者的三幕液态水滴首页**：原生零依赖 WebGL 着色器驱动首屏清透水膜弯月面与独立透明泪滴点阵地球（含相位滞后牵引、尖顶指向与水平面毛细微澜）；随滚动平滑收拢为右侧磁吸「AI 地理助教」水珠入口；滚至页尾重磅坠落北极俯视湖面并触发 2D 波动方程折射涟漪（静默后自动休眠归零 GPU 占用）。
 - **14 门系统化课程路线**：按 **基础（3）→ 核心（5）→ 拓展（4）→ 实战（2）** 零折返编排，支持关系图/列表切换、悬停双向高亮（上游先修 + 下游解锁）以及按四大 GIS 能力维度（测绘与基准 / 遥感与制图 / 数据与分析 / 算法与工程）筛选高亮。
 - **学习档案与 24 套 EPSG 双皮肤图谱导出**：内置 16 枚测绘检定印章总库（含 4 枚加密隐藏彩蛋与自定义课程客座印章）、分层落章解锁动效、自选 8 枚代表印章策展，以及基于 24 套 EPSG 双皮肤典藏底图（白昼典藏 / 暗黑铜版 × 桌面 16:9 / 手机 9:16）的中英文高清 PNG 导出。
-- **直观交互式概念舞台**：基于统一 `<CourseChapterDeck>`（固定高度单屏三区工作台：左画布 / 右结论与控件 / 底栏纯翻页）、`<TactileSlider>`（无圆点精密游标滑条）、`<StageShell>` 底座及按路由懒加载，结合 `cobe` 2.1 可展平 3D/2D 地球仪、`Three.js` 3D 剖切地球与重力土豆、`d3-geo` 全球经纬网联动与投影变形、`MapLibre GL` 矢量图层与地形水文模拟，并配备 Exercism 风格单题专注自测（`<ExercismQuiz>`），把抽象空间概念可视化。
+- **直观交互式概念舞台**：基于统一 `<CourseChapterDeck>`（固定高度单屏三区工作台：左画布 / 右结论与控件 / 底栏纯翻页）、`<TactileSlider>`（无圆点精密游标滑条）、`<StageShell>` 底座及按路由懒加载，结合 `cobe` 2.1 可展平 3D/2D 地球仪、`Three.js` 3D 剖切地球与地震波剖面、`d3-geo` 地理图形、`MapLibre GL` 矢量图层与地形水文模拟，并配备 Exercism 风格单题专注自测（`<ExercismQuiz>`），把抽象空间概念可视化。
 - **内嵌 RustGIS WASM 原生工作台**：无需安装 QGIS/ArcGIS，通过同源 `iframe` + `postMessage` 在浏览器直接完成缓冲区分析、裁剪、遥感波段组合与 SQL 属性查询，并按对象身份自动核对结果。
 - **4 步自定义建课编辑器**：教师无需写代码即可上传 WGS84 GeoJSON、配置讲解场景与属性查询检查关卡，并导出/导入 `.json` 课程包。
 - **纯前端零后端 & 双主题**：课程、工程快照与学习进度保存在浏览器 `localStorage`，支持 Light Studio 与 Precision Obsidian Dark Mode 一键切换并同步至 RustGIS。
@@ -62,7 +62,7 @@
 
 | 案例 / 实验 | 所属课程 | 形式 | 核心学习内容 |
 | --- | --- | --- | --- |
-| 地球分层、形状与投影变形 | 地球科学概论 | 3D 剖切/重力土豆 + 投影对比 + RustGIS | 3D 同心剖切地球与径向深度剖面、3D 重力土豆、115°E 全球 1° 经纬网联动、PREM 地震波速图解、6 投影 Tissot/大圆航线对比与坐标系切换 |
+| 地球科学概论 11 章 | 地球科学概论 | 章内互动与自测 | 波痕、月相、水量收支、地球剖面与地震波、同位素测年、谷地、沉降、岩石成因、板块扩张、地下水与地球演化 |
 | 两站水准外业接力与闭合差平差 | 测量学 | 单屏 5 节工作台 + 2.5D 外业仿真 | 高程/高差/楼高、斜距与水平距、望远镜调焦读数、手写手簿、4 站闭合水准环容差检核与按站均分平差 |
 | 卫星测距与误差排查 | 卫星导航定位原理与应用 | 交互舞台 + SVG 实验 | 1/2/3 星测距交会、手机钟差 Δt 滑块、卫星分布 DOP 对比与多路径/遮挡排查 |
 | 暴雨积水监测预警 | GIS 程序设计基础 | 可拖拽代码块 + 地图联动 | 积木式 Python（变量顺序排错、`for + if` 逐行高亮筛选积水/高程监测点） |
@@ -77,7 +77,7 @@
 
 - **前端**：`React 19` · `TypeScript` · `Vite 8` · `Base UI` · `Motion` · `Sonner` · 原生 `WebGL` 流体/波动方程着色器 · `d3-geo` · `MapLibre GL` · `Three.js`
 - **GIS 工作台引擎**：借用开源项目 [RustGIS](https://github.com/opengeos/RustGIS)（Rust → WebAssembly，Apache-2.0）
-- **测试与部署**：`node:test`（113 项单测，含属性不变量、手册结构、档案图谱与 RustGIS 协议校验）· `Playwright` 端到端与 12 路由双主题巡检 · GitHub Actions 自动部署至 GitHub Pages
+- **测试与部署**：`node:test`（114 项单测，含属性不变量、手册结构、档案图谱与 RustGIS 协议校验）· `Playwright` 端到端与 12 路由双主题巡检 · GitHub Actions 自动部署至 GitHub Pages
 
 > **关于工作台（RustGIS）**：AGISTutor 不自研底层 GIS 引擎，而是直接**借用并内嵌开源项目 [RustGIS](https://github.com/opengeos/RustGIS)（Apache-2.0）** 作为浏览器端原生 GIS 工作台（`public/rustgis/` 固定发行版，通过同源 `iframe` + `postMessage` 联动，离线可用；也可前往 [web.rustgis.app](https://web.rustgis.app) 体验其独立在线版）。详情见 [provenance.json](public/rustgis/provenance.json) 与 [LICENSE.txt](public/rustgis/LICENSE.txt)。
 
@@ -107,7 +107,7 @@ npm run dev -- --port 5183 --strictPort
 
 ```bash
 npm run build          # TypeScript 类型检查 + Vite 生产构建
-npm test               # 运行 113 项单元测试
+npm test               # 运行 114 项单元测试
 npm run test:theme     # 运行日/夜间双主题 Playwright 巡检（需先启动 dev server）
 npm run test:browser   # 运行完整 Playwright 浏览器回归（需先启动 :5183）
 ```

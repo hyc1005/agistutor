@@ -199,7 +199,7 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
     icon: 'compass',
     targetHref: '#/curriculum/earth',
     clue: '完成基础阶段两门互动课（地球科学概论与测量学）。',
-    description: '建立球面投影与高程基准认知',
+    description: '认识地球系统与高程基准',
     evaluate: ({ mastered }) => {
       const done = Number(mastered('earth')) + Number(mastered('survey'));
       return { unlocked: done >= 2, progress: { current: done, target: 2 } };
@@ -259,15 +259,15 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   {
     id: 'projection-breaker',
     stampCode: 'E-01',
-    title: '球面破局者',
-    shortName: '投影解构',
+    title: '地球探索者',
+    shortName: '地球探索',
     category: 'experiment',
     visibility: 'public',
     celebration: 'card',
     icon: 'conic',
     targetHref: '#/curriculum/earth',
-    clue: '在地球科学概论中走完地图投影对照全部步骤。',
-    description: '破除“格陵兰比非洲大”的平面视觉错觉',
+    clue: '浏览地球科学概论的全部 11 章。',
+    description: '从岩石与地层读懂地球历史',
     evaluate: ({ mastered }) => ({ unlocked: mastered('earth') }),
   },
   {

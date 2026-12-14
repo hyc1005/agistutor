@@ -135,7 +135,7 @@ export function EarthCutaway3D({ activeLayer }: { activeLayer: EarthLayerId }) {
     }
 
     const width = Math.max(280, host.clientWidth || 380);
-    const height = 276;
+    const height = Math.min(362, Math.max(267, width * .66));
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(width, height);
     host.innerHTML = '';
@@ -474,7 +474,7 @@ export function GeoidPotato3D({ exaggeration, showEllipsoid }: { exaggeration: n
     }
 
     const width = Math.max(280, host.clientWidth || 380);
-    const height = 276;
+    const height = Math.min(362, Math.max(267, width * .66));
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(width, height);
     host.innerHTML = '';

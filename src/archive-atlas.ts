@@ -469,7 +469,7 @@ const SEAL_SHORT_EN: Record<AchievementId, string> = {
   'core-bridge': 'Core Bridge',
   'spatial-analyst': 'Analyst',
   'full-atlas': 'Full Atlas',
-  'projection-breaker': 'Projection',
+  'projection-breaker': 'Earth',
   'leveling-zero': 'Leveling',
   'nir-eye': 'NIR Eye',
   'd8-hydrologist': 'D8 Hydro',

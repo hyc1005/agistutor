@@ -298,12 +298,14 @@ export function recordCourseStep(
     return { unlocked: [], snapshot: getCurriculumProgressSnapshot() };
   }
   const current = readCurriculumProgress(storage);
-  const prev = current.courses[courseId];
+  // A chapter number from the former projection syllabus has a different meaning.
+  const saved = current.courses[courseId];
+  const prev = courseId === 'earth' && saved?.totalSteps !== totalSteps ? undefined : saved;
   const visitedSet = new Set(prev?.visitedSteps ?? []);
   const alreadyVisited = visitedSet.has(stepIndex);
   visitedSet.add(stepIndex);
 
-  const isLastStep = stepIndex === totalSteps - 1;
+  const isLastStep = stepIndex === totalSteps - 1 && !(courseId === 'earth' && totalSteps === 11);
   const reachedAll = visitedSet.size >= totalSteps;
   const completedAt = prev?.completedAt ?? (isLastStep || reachedAll ? Date.now() : undefined);
 

@@ -27,13 +27,9 @@ export const COURSE_EN: Record<
 > = {
   earth: {
     name: 'Earth Science',
-    summary: 'Why every flat map projection distorts the spherical Earth.',
-    goals: [
-      'Explain how a spherical Earth is projected onto a flat map',
-      'Compare trade-offs between equal-area and conformal projections',
-      'Explain how projection choice shapes regional map reading',
-    ],
-    note: 'Includes an interactive map projection guide and comparison lab.',
+    summary: 'Explore Earth systems across eleven chapters, from rock evidence to planetary evolution.',
+    goals: ['Use modern processes to interpret geologic evidence', 'Identify Earth layers, rocks, minerals and ages', 'Connect geology, resources and evolution'],
+    note: 'Eleven chapters with experiments and self-checks.',
   },
   survey: {
     name: 'Surveying',
@@ -174,7 +170,7 @@ export const ACHIEVEMENT_EN: Record<
   'survey-starter': {
     title: 'Foundations Complete',
     clue: 'Complete both interactive foundation courses (Earth Science and Surveying).',
-    description: 'Built core intuition for map projections and elevation datums',
+    description: 'Built core intuition for Earth systems and elevation datums',
   },
   'core-bridge': {
     title: 'Core Connected',
@@ -192,9 +188,9 @@ export const ACHIEVEMENT_EN: Record<
     description: 'Completed every interactive backbone course in AGISTutor',
   },
   'projection-breaker': {
-    title: 'Projection Mythbuster',
-    clue: 'Finish all steps of the map projection comparison in Earth Science.',
-    description: 'Saw past the flat-map “Greenland vs. Africa” area illusion',
+    title: 'Earth Explorer',
+    clue: 'Visit all eleven chapters of Earth Science.',
+    description: 'Explored the history of our planet',
   },
   'leveling-zero': {
     title: 'Zero Closure Error',
@@ -341,7 +337,7 @@ export function localizedCourseStatus(course: CurriculumCourse, locale: Locale):
   if (item) {
     return localizedStatusLabel(course.status, locale);
   }
-  if (course.id === 'earth') return locale === 'en' ? 'Case Open' : '案例已开放';
+  if (course.id === 'earth') return locale === 'en' ? 'Interactive' : '交互课已开放';
   if (course.id === 'cartography') return locale === 'en' ? 'Try Lab' : '可试用';
   const hasInteractive = Boolean(
     ['remote', 'survey', 'gnss', 'database', 'development', 'web3d', 'software'].includes(course.id),

@@ -3,15 +3,6 @@ import { conceptLessons, networkSteps, webgisLayerSteps } from './concept-lesson
 import type { Locale } from './i18n';
 
 export const conceptLessonsEn: Record<string, { question: string; steps: Observation[] }> = {
-  earth: {
-    question: 'Is Greenland really as big as Africa?',
-    steps: [
-      ['Spot the two landmasses', 'Africa is highlighted in orange and Greenland in purple. Track their relative scale as we switch projections.'],
-      ['See how Mercator inflates the north', 'Mercator stretches east–west scale dramatically toward the poles, making Greenland appear nearly the size of Africa.', [['Map ratio', '≈ 1.6 : 1'], ['Preserved', 'Local angles']]],
-      ['Switch to an equal-area projection', 'In an equal-area projection, true area proportions return and Greenland shrinks dramatically.', [['Africa', '30.37M km²'], ['Greenland', '2.16M km²']]],
-      ['Overlay them side by side', 'Moved directly over Africa, Greenland is roughly 1/14th the area. Always use equal-area projections when comparing areas.', [['True ratio', '14 : 1'], ['Recommended', 'Equal Earth']]],
-    ],
-  },
   gis: {
     question: 'Where does a building on the map live inside the table?',
     steps: [

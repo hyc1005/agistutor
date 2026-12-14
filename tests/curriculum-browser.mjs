@@ -15,24 +15,9 @@ try {
   await expect(page.locator('.route-graph')).toBeVisible();
 
   const heroMap = page.locator('.hero-map');
-  const heroEqual = heroMap.getByRole('button', { name: '等面积投影', exact: true });
-  await expect(heroMap.getByRole('img')).toHaveAccessibleName(/墨卡托投影/);
-  const colors = () => heroMap.locator('svg path[fill="#71599c"], svg path[fill="#ba682e"]').evaluateAll(
-    paths => paths.map(path => path.getAttribute('fill'))
-  );
-  const originalColors = await colors();
-  expect(originalColors).toContain('#71599c');
-  expect(originalColors).toContain('#ba682e');
-  await heroMap.getByRole('button', { name: '墨卡托投影' }).focus();
-  await page.keyboard.press('Tab');
-  await expect(heroEqual).toBeFocused();
-  await page.keyboard.press('Space');
-  await expect(heroEqual).toHaveAttribute('aria-pressed', 'true');
-  await expect(heroMap.getByRole('img')).toHaveAccessibleName(/等面积投影/);
-  await expect(heroMap).toContainText('14 倍');
-  expect(await colors()).toEqual(originalColors);
-  await expect(page).toHaveURL(/#\/$/);
-  await heroMap.getByRole('link', { name: /看完整讲解/ }).click();
+  await heroMap.getByRole('button', {name: /向左流/}).click();
+  await expect(heroMap.locator('output')).toContainText('下游在左');
+  await heroMap.getByRole('link', {name: /进入地球科学概论/}).click();
   await expect(page).toHaveURL(/#\/curriculum\/earth$/);
   await page.goto(`${base}/#/`);
   await page.getByRole('link', { name: '查看课程路线' }).click();
@@ -57,7 +42,7 @@ try {
   expect(await related.count()).toBeGreaterThan(2);
   await page.locator('.route-node[href="#/curriculum/earth"]').focus();
   await expect(related).toHaveCount(1);
-  await expect(page.locator('.curriculum-home a[href="#/curriculum/earth"]')).toHaveCount(4);
+  await expect(page.locator('.curriculum-home a[href="#/curriculum/earth"]')).toHaveCount(3);
   await expect(page.locator('.case-card')).toHaveCount(2);
   for (const image of await page.locator('.case-card img').all()) {
     await image.scrollIntoViewIfNeeded();
@@ -119,36 +104,10 @@ try {
 
   await page.goto(`${base}/#/curriculum/earth`);
   await expect(page.locator('.detail-head h1')).toHaveText('地球科学概论');
-  await expect(page.locator('.earth-module-card')).toHaveCount(3);
-  await expect(page.locator('.illustration-pair figure')).toHaveCount(2);
-  await expect(page.locator('.projection-illustration')).toHaveClass(/distortion/);
-  await page.getByRole('tab', { name: /等面积平面/ }).click();
-  await expect(page.locator('.projection-illustration')).toHaveClass(/comparison/);
-  await expect(page.locator('.projection-demo select option')).toHaveCount(6);
-  await expect(page.locator('.projection-demo select optgroup')).toHaveCount(2);
-  await page.locator('.projection-demo select').selectOption('guyou');
-  await expect(page.locator('.projection-demo svg')).toHaveAttribute('aria-label', /居尤/);
-  await expect(page.locator('.tissot-toggle')).toHaveAttribute('aria-pressed', 'true');
-  await page.locator('.tissot-toggle').click();
-  await expect(page.locator('.tissot-toggle')).toHaveAttribute('aria-pressed', 'false');
-  await page.locator('.earth-quiz-item').nth(0).getByRole('button', { name: /Equal Earth/ }).click();
-  await expect(page.locator('.earth-quiz-feedback').first()).toContainText('对。');
-  await expect(page.locator('.projection-practice .projection-map path').first()).toBeVisible();
-  const before = await page.locator('.projection-practice .projection-map path').first().getAttribute('d');
-  await page.locator('.projection-practice').getByRole('button', { name: 'Equal Earth 等面积投影' }).click();
-  assert.notEqual(await page.locator('.projection-practice .projection-map path').first().getAttribute('d'), before);
-  await expect(page.getByRole('heading', { name: '格陵兰真的和非洲一样大吗？' })).toBeVisible();
-  await page.getByRole('button', { name: /叠到一起比大小/ }).click();
-  await expect(page.getByRole('img', { name: /等面积投影，非洲为橙色/ })).toBeVisible();
-  await page.goto(`${base}/#/projection`);
-  await expect(page.locator('.detail-head h1')).toHaveText('地球科学概论');
-  await page.getByRole('link', { name: '进入 RustGIS 实操（电脑）', exact: true }).first().click();
-  await page.getByRole('button', { name: /找到坐标系并更换投影/ }).click();
-  await expect(page.locator('.task-card h1')).toHaveText('找到坐标系并更换投影', { timeout: 120000 });
-  await expect(page.locator('.lab-loading')).toHaveCount(0, { timeout: 120000 });
-  await expect(page.locator('.task-card')).toContainText('检查这一步');
-  await page.getByRole('button', { name: '查看操作提示' }).click();
-  await expect(page.locator('.task-card')).toContainText('Equal Earth 等积投影');
+  await expect(page.locator('.geo-nav button')).toHaveCount(11);
+  await page.locator('.geo-nav button').nth(4).click();
+  await expect(page.locator('.geo-lab')).toContainText('放射性衰变');
+  await expect(page.locator('.detail-head a')).toHaveCount(0);
 
   await page.goto(`${base}/#/curriculum/survey`);
   await expect(page.getByRole('button', {name:'查看概念演示'})).toBeVisible();
@@ -469,7 +428,7 @@ try {
 
     const rustgisRequests = [];
     mobile.on('request', request => { if (request.url().includes('/rustgis/')) rustgisRequests.push(request.url()); });
-    for (const route of ['lab', 'lab/building-area', 'projection/lab', 'database/lab', 'remote/lab', 'cartography/lab', 'cartography/lab/aed', 'software/lab']) {
+    for (const route of ['lab', 'lab/building-area', 'database/lab', 'remote/lab', 'cartography/lab', 'cartography/lab/aed', 'software/lab']) {
       await mobile.goto(`${base}/#/${route}`);
       await expect(mobile.getByRole('heading', { name: '本节实操需要使用电脑' })).toBeVisible();
       await expect(mobile.getByRole('button', { name: '复制实操链接' })).toBeVisible();

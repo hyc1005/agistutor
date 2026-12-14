@@ -35,7 +35,6 @@ const CustomCoursePage = lazy(() => import('./custom-course-page'));
 const RemoteLab = lazy(() => import('./remote-lab'));
 const SoftwareLab = lazy(() => import('./software-lab'));
 const InspectionLab = lazy(() => import('./inspection-lab'));
-const ProjectionLab = lazy(() => import('./projection-lab'));
 const CartographyLab = lazy(() => import('./cartography-lab'));
 const LessonView = lazy(() => import('./lesson-view').then(module => ({ default: module.LessonView })));
 
@@ -56,8 +55,6 @@ type Route =
   | { kind: 'learn'; lesson: BuiltinLesson }
   | { kind: 'lab'; lesson: BuiltinLesson }
   | { kind: 'curriculum'; id: string }
-  | { kind: 'projection' }
-  | { kind: 'projection-lab' }
   | { kind: 'inspection-lab' }
   | { kind: 'remote-lab' }
   | { kind: 'software-lab' }
@@ -74,11 +71,9 @@ function currentRoute(): Route {
   const builtin = /^#\/(learn|lab)(\/building-area)?$/.exec(hash);
   if (builtin) return { kind: builtin[1] as 'learn' | 'lab', lesson: builtin[2] ? 'building-area' : 'aed' };
   if (hash === '#/courses') return { kind: 'courses' };
-  if (hash === '#/projection') return { kind: 'projection' };
   if (hash === '#/remote/lab') return { kind: 'remote-lab' };
   if (hash === '#/software/lab') return { kind: 'software-lab' };
   if (hash === '#/database/lab') return { kind: 'inspection-lab' };
-  if (hash === '#/projection/lab') return { kind: 'projection-lab' };
   if (hash === '#/cartography/lab' || hash === '#/cartography/lab/aed') return { kind: 'cartography-lab', fromAed: hash.endsWith('/aed') };
   const curriculum = /^#\/curriculum\/([\w-]+)$/.exec(hash);
   if (curriculum) return { kind: 'curriculum', id: curriculum[1] };
@@ -414,7 +409,7 @@ function App() {
     return () => removeEventListener('hashchange', update);
   }, []);
   const practiceReview = {
-    'inspection-lab': '#/curriculum/database', 'projection-lab': '#/curriculum/earth',
+    'inspection-lab': '#/curriculum/database',
     'cartography-lab': '#/curriculum/cartography', 'remote-lab': '#/curriculum/remote',
     'software-lab': '#/curriculum/software',
   } as const;
@@ -423,9 +418,7 @@ function App() {
   if (returnLink && isHandheldPractice()) return <><Header active="home" /><DesktopPracticeNotice key={location.hash} review={returnLink} /></>;
   if (route.kind === 'remote-lab') return <Suspense fallback={<main className="scene-placeholder">正在准备影像实操…</main>}><RemoteLab /></Suspense>;
   if (route.kind === 'software-lab') return <Suspense fallback={<main className="scene-placeholder">正在准备工程复核…</main>}><SoftwareLab /></Suspense>;
-  if (route.kind === 'projection') return <><Header active="home" /><Suspense fallback={<main className="scene-placeholder">正在加载课程…</main>}><CurriculumDetail id="earth" /></Suspense></>;
   if (route.kind === 'inspection-lab') return <Suspense fallback={<main className="scene-placeholder">正在准备练习…</main>}><InspectionLab /></Suspense>;
-  if (route.kind === 'projection-lab') return <Suspense fallback={<main className="scene-placeholder">正在准备练习…</main>}><ProjectionLab /></Suspense>;
   if (route.kind === 'cartography-lab') return <Suspense fallback={<main className="scene-placeholder">正在准备练习…</main>}><CartographyLab key={String(route.fromAed)} fromAed={route.fromAed} /></Suspense>;
   if (route.kind === 'curriculum') return <><Header active="home" /><Suspense fallback={<main className="scene-placeholder">正在加载课程…</main>}><CurriculumDetail id={route.id} /></Suspense></>;
   if (route.kind === 'courses') return <Suspense fallback={<main className="scene-placeholder">正在加载课程目录…</main>}>

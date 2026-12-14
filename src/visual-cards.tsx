@@ -127,38 +127,6 @@ function D8BinaryVisual() {
 }
 
 const cardsByCourse: Record<string, VisualCard[]> = {
-  earth: [
-    {
-      title: '把球面摊平的三种思路',
-      enTitle: 'Three Ways to Unwrap a Sphere',
-      image: assetUrl('/data/illus-proj-surfaces.jpg'),
-      alt: '淡彩手绘示意：三个地球仪分别被半透明圆柱、圆锥和极区平面包裹，展示三种地图投影面',
-      enAlt: 'Illustration of three globes wrapped in cylindrical, conic, and azimuthal projection surfaces',
-      overlay: <>
-        <text x="128" y="304" textAnchor="middle" fontSize="18" fontWeight="700" fill="#1f5c45">圆柱投影</text>
-        <text x="128" y="328" textAnchor="middle" fontSize="14" fill="#516158">保赤道附近</text>
-        <text x="320" y="304" textAnchor="middle" fontSize="18" fontWeight="700" fill="#9a5220">圆锥投影</text>
-        <text x="320" y="328" textAnchor="middle" fontSize="14" fill="#516158">保中纬度带</text>
-        <text x="510" y="304" textAnchor="middle" fontSize="18" fontWeight="700" fill="#236b8e">方位投影</text>
-        <text x="510" y="328" textAnchor="middle" fontSize="14" fill="#516158">保极区中心</text>
-      </>,
-    },
-    {
-      title: '为什么手机导航偏爱墨卡托？',
-      enTitle: 'Why Mobile Navigation Uses Mercator',
-      image: assetUrl('/data/illus-mercator-angles.jpg'),
-      alt: '淡彩手绘城市直角街区俯视图：墨绿色导航路线在十字路口呈精准 90 度右转',
-      enAlt: 'Top-down city block diagram showing a crisp 90-degree navigation turn',
-      overlay: <>
-        {/* Crisp 90-degree right-angle symbol at the green turn corner */}
-        <path d="M168 202 H190 V180" fill="none" stroke="#b3412e" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
-        <rect x="424" y="114" width="188" height="126" rx="14" fill="rgba(255,255,255,0.92)" stroke="#c8d8cc" strokeWidth="1.6" />
-        <text x="518" y="148" textAnchor="middle" fontSize="20" fontWeight="800" fill="#1f5c45">90° 等角保真</text>
-        <text x="518" y="180" textAnchor="middle" fontSize="14.5" fill="#3a4d42">十字路口永远垂直</text>
-        <text x="518" y="206" textAnchor="middle" fontSize="14.5" fill="#516158">正北朝上 · 导航不迷糊</text>
-      </>,
-    },
-  ],
   analysis: [
     {
       title: '点、线、面的缓冲区长什么样？',
