@@ -2,6 +2,20 @@
 .field-view { touch-action:pan-y; cursor:ew-resize; user-select:none; }
 .field-view > svg { display:block; width:100%; }
 .field-view:active { cursor:grabbing; }
+.geo-course .chapter-stage-viewport:has(.grain-readings, .field-settings, .geo-lab > .tactile-slider) .geo-lab { gap:6px; }
+.geo-course .geo-lab:has(.grain-readings, .field-settings, > .tactile-slider) .field-note { padding:6px 9px; line-height:1.5; }
+.geo-course .grain-readings div { padding:4px 8px; border:0; border-top:1px solid var(--line); }
+.geo-course .grain-readings b { font-size:16px; margin:2px 0; }
+.geo-course .grain-readings small { font-size:13px; }
+.geo-course .field-settings:has(.tactile-slider) { gap:3px; }
+.geo-course .field-settings small, .geo-course .geo-lab p { line-height:1.5; }
+@media (min-width:781px) {
+  .geo-course .chapter-canvas:has(.field-view) { position:sticky; top:0; align-self:start; }
+  .geo-course .field-view svg { max-height:352px; }
+}
+@media (max-width:780px) {
+  .field-view svg[data-process] text { font-size:32px; }
+}
 .field-player button { background:none; color:inherit; border:0; cursor:pointer; padding:0; }
 .field-transport { display:flex; align-items:center; gap:8px; }
 .field-transport .tactile-slider { flex:1; min-width:0; }

@@ -1,6 +1,33 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { earthChapters } from '../src/earth-content.ts';
+import { budget, timeAt, transport, valleyFloor, valleyState } from '../src/earth-processes.ts';
+
+test('流域与地下水收支按时间累积，平衡条件下储量不变',()=>{
+  for (const [well,rate,annual] of [[false,800,50],[true,100,-20],[false,750,0],[true,80,0]]) {
+    for (const p of [0,50,100]) assert.equal(budget(well,rate,p).delta,annual*p/100);
+  }
+});
+
+test('浅谷风化阶段不下切，冰川消退后保留宽谷底',()=>{
+  for (const x of [230,400,565]) {
+    assert.equal(valleyFloor(x,0,false),valleyFloor(x,30,true));
+    assert.equal(valleyFloor(x,84,true),valleyFloor(x,100,true));
+  }
+  assert.ok(valleyFloor(300,100,true)>valleyFloor(300,100,false));
+  assert.equal(valleyState(100,true).front,0);
+});
+
+test('颗粒同时入水，先后落底，已沉积颗粒停止水平运动',()=>{
+  assert.equal(timeAt(35),40);
+  assert.equal(timeAt(100),4000);
+  for (const v of [.05,.1,.3]) {
+    assert.equal(transport(20,v,true).distance,transport(20,v,false).distance);
+    assert.deepEqual(transport(40,v,true),transport(4000,v,true));
+    assert.equal(transport(40,v,false).depth,.02);
+    assert.deepEqual(transport(4000,v,false),{depth:2,distance:v*4000,settled:true});
+  }
+});
 import { courseUnits } from '../src/course-plan.ts';
 import { practiceRoutes } from '../src/curriculum.ts';
 import { evaluateAchievements, isCourseMastered } from '../src/achievements.ts';

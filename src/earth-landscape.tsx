@@ -1,7 +1,7 @@
 import { memo } from 'react';
 import { useLocale } from './i18n';
 
-const clamp=(x:number)=>Math.max(0,Math.min(1,x));
+import { ramp, transport, valleyFloor, valleyState } from './earth-processes.ts';
 const range=(n:number)=>Array.from({length:n},(_,i)=>i);
 const noise=(n:number)=>Math.abs(Math.sin(n*431.756+10.2));
 
@@ -45,69 +45,70 @@ export const Strata = memo(function Strata(){
 
 export function ValleyScene({ice,progress:p}:{ice:boolean;progress:number}) {
   const [locale]=useLocale();
-  const erosion=clamp((p-25)/(ice?60:75));
-  const frost=clamp(p/25);
-  const original=(x:number)=>102+50*Math.sin(x/800*Math.PI)**2+3*Math.sin(x*.04);
-  function surface(x:number) {
-    const r=Math.min(1,Math.abs(x-400)/248);
-    const u=1-r**4;
-    const incision=(ice ? u**1.4 : 1-r)*erosion*138;
-    return original(x)+incision+Math.sin(x*.26)*1.4;
-  }
-  const profile=(y:(x:number)=>number)=>range(201).map(i=>(i?'L':'M')+(i*4)+' '+y(i*4)).join('');
-  const line=profile(surface);
-  const depth=surface(400);
-  const iceLevel=depth-(18+erosion*95)*clamp((100-p)/16);
-  const iceLine=`M110 ${iceLevel+11} Q400 ${iceLevel-25} 690 ${iceLevel+11}V350H110Z`;
-  return <svg viewBox="0 0 800 350" role="img" aria-label={locale==='zh'?'岩石风化与谷地发育剖面':'Weathering and erosion profile'}>
+  const {floor,front,top}=valleyState(p,ice);
+  const bed=(x:number)=>valleyFloor(x,p,ice);
+  const profile=(n:number)=>range(201).map(i=>(i?'L':'M')+i*4+' '+valleyFloor(i*4,n,ice)).join('');
+  const line=profile(p);
+  const frost=ramp(p,8,30);
+  const opening=2+frost*10;
+  const waterTop=ice ? Math.min(top,floor-6) : top;
+  const zh=locale==='zh';
+  return <svg data-process="valley" viewBox="0 0 800 410" role="img" aria-label={zh?'谷地横剖面':'Cross-valley section'}>
     <Mountains/>
     <defs>
       <clipPath id="ground"><path d={line+'V350H0Z'}/></clipPath>
-      <linearGradient id="icebody" x2=".28" y2="1"><stop stopColor="#e4feff"/><stop offset="1" stopColor="#5faccb"/></linearGradient>
+      <clipPath id="trough"><path d={line+'V0H0Z'}/></clipPath>
+      <linearGradient id="glacier" x2="0" y2="1">
+        <stop stopColor="#efffff"/><stop offset="1" stopColor="#5ba5bc"/>
+      </linearGradient>
     </defs>
     <g clipPath="url(#ground)">
       <Strata/>
-      <path d={line} stroke="#704238" fill="none" strokeWidth={22+frost*22}/>
-      <path d={line} stroke="#e6b16a" fill="none" strokeWidth={18+frost*19} strokeDasharray="15 2 6 3 25 2"/>
-      {range(37).map(i=>{
-        const x=20+i*21;
-        return <path key={i} d={`M${x} ${surface(x)} l${i%2?6:-7} 13 -5 5 9 11 -5 12m5 -12 12 3`}
-          fill="none" stroke="#492f2c" strokeWidth={1+frost*2.6} pathLength="1" strokeDasharray={frost+' 1'} />;
+      <path d={line} stroke="#714837" strokeWidth="12" fill="none"/>
+      <path d={line} stroke="#e8b679" strokeWidth="7" fill="none"/>
+      {range(32).map(i=>{
+        const x=16+i*25;
+        return <path key={i} d={`M${x} ${valleyFloor(x,0,ice)-2}l${i%2?7:-8} 15 -6 9 7 13 -5 12`}
+          fill="none" stroke="#472d32" strokeWidth={1+3*frost} pathLength="1" strokeDasharray={.13+.87*frost+' 1'}/>;
       })}
-      <path d={line} stroke="#60713a" fill="none" strokeWidth="13" strokeDasharray="176 453 200"/>
     </g>
-    {ice && p<100 && <g>
-      <clipPath id="glacial-tongue"><path d={line+'V0H0Z'}/></clipPath>
-      <g clipPath="url(#glacial-tongue)">
-        <clipPath id="ice-limit"><path d={iceLine}/></clipPath>
-        <path d={iceLine} fill="url(#icebody)" stroke="#e0fffd" strokeWidth="5"/>
-        <g clipPath="url(#ice-limit)">
-          {range(5).map(i=><path key={i} d={`M140 ${iceLevel+i*16-12}q260 55 520 0`} stroke="white" strokeWidth="2" opacity=".57" fill="none"/>)}
-          {range(27).map(i=>{
-            const x=140+i*20+Math.sin(i*4)*6;
-            return <path key={i} d={`M${x} ${iceLevel-11}l-5 ${15+noise(i)*23} 9 -8 -5 16`} fill="none" stroke="#4998b7" strokeWidth="2.5" opacity=".7"/>;
-          })}
-        </g>
-      </g>
+    <g clipPath="url(#trough)">
+      <rect x="0" y={floor-6} width="800" height="15" fill="#3ebcca"/>
+      {!ice && <rect y={waterTop} width="800" height="18" fill="#40c4d8" stroke="#bff8ff" strokeWidth="3"/>}
+      {ice && front>0 && <g>
+        <rect x="0" y={top} width="800" height="220" fill="url(#glacier)"/>
+        {range(9).map(i=><path key={i} d={`M100 ${top+4+i*17}q300 29 600 0`} fill="none" stroke="white" strokeWidth="2" opacity=".74"/>)}
+        {range(18).map(i=><path key={i} d={`M${153+i*29} ${top}l-6 ${8+noise(i)*14} 5 -3 -3 12`} fill="none" stroke="#77aebe" strokeWidth="2"/> )}
+      </g>}
+      {range(22).map(i=>{
+        const start=211-12*(i%10);
+        const travel=ramp(p,30+(i*7)%26,ice?77+i%7:87+i%10);
+        const x=400+(i%2?1:-1)*start*(ice?1:1-travel);
+        const opacity=frost*(1-ramp(travel,.75,1));
+        return <path key={i} d="M-7 2L-5 -5 3 -7 8 1 3 5Z" opacity={opacity}
+          transform={`translate(${x} ${bed(x)-5}) rotate(${ice?i:travel*430+i}) scale(${.55+noise(i)*.55})`}
+          fill="#dfb376" stroke="#754735"/>;
+      })}
+    </g>
+    <path d={profile(0)} stroke="#fff8da" strokeWidth="2.6" strokeDasharray="10 7" fill="none"/>
+    {p<31 && <g transform="translate(20 189)" opacity={1-ramp(p,26,31)}>
+      <path d="M157 0L208 -50" stroke="white" strokeWidth="2" strokeDasharray="5 4"/>
+      <rect width="254" height="134" rx="8" fill="#33241d"/>
+      <path d={`M9 10H${132-opening}l-12 32 10 18 -8 24H9Z`} fill="#c48a57"/>
+      <path d={`M245 10H${132+opening}l-12 32 10 18 -8 24H245Z`} fill="#dba46c"/>
+      <path d="M132 10l-12 32 10 18 -8 24" fill="none" stroke={p>16?'#c3f0ff':'#419ed3'} strokeWidth={opening*1.5} strokeDasharray={ramp(p,1,10)+' 1'} pathLength="1"/>
+      <text x="127" y="118" fontSize="24" textAnchor="middle" fill="white">{p<16?(zh?'水进入裂隙':'Water enters'):(zh?'冻融扩隙':'Frost wedging')}</text>
     </g>}
-    {(!ice || p>94) && <path d={`M${400-(ice?55:19)} ${depth-11}q20 -5 39 0H${400+(ice?55:19)}Q400 ${depth+25} ${400-(ice?55:19)} ${depth-11}`} fill="#3fb6c0" stroke="#bff6e7" strokeWidth="3"/>}
-    {range(28).map(i=>{
-      const phase=(p*.023+i*.127)%1;
-      const x=400+(i%2?-1:1)*(26+(1-phase)*(ice?153:185));
-      return <path key={i} d="M-7 2L-4 -5 3 -7 8 1 3 5Z" opacity={clamp(erosion*8)*Math.sin(phase*Math.PI)*(ice?clamp((100-p)/15):1)}
-        transform={`translate(${x} ${surface(x)-6-5*Math.abs(Math.sin(phase*20))}) rotate(${phase*463+i}) scale(${.45+noise(i)*.58})`} fill="#deb379" stroke="#754735"/>;
-    })}
-    <path d={profile(original)} stroke="#fff7d5" strokeWidth="2" strokeDasharray="8 6" opacity=".95" fill="none"/>
-    {erosion>.24 && <path d={`M400 158V${depth-21}m-6 -9 6 9 6 -9`} stroke={ice && p<95 ? '#266187' : '#ffffdb'} fill="none" strokeWidth="2.5" strokeDasharray="6 3"/>}
+    {p>36 && <g stroke={ice&&p<91?'#285976':'#ffedc1'} strokeWidth="3" fill="none">
+      <path d={`M400 167V${floor-17}l-7 -9m7 9 7 -9`}/>
+      {ice&&p<84&&[-1,1].map(side=><path key={side} transform={`translate(400 ${floor-27}) scale(${side} 1)`} d={`M12 0H${(floor-150)*.89}l-10 -7m10 7 -10 7`}/>)}
+    </g>}
+    <rect y="350" width="800" height="60" fill="#143540"/>
+    <g fill="white" fontSize="24">
+      <text x="23" y="388">{zh?'横剖面':'Cross section'}</text>
+      <text x="775" y="388" textAnchor="end">{ice?(zh?'冰川沿谷向前流动':'Ice flows along the valley'):(zh?'河水沿谷向前流动':'River flows along the valley')}</text>
+    </g>
   </svg>;
-}
-
-// Stretch the first 40 seconds so that both settling events can be inspected.
-export const timeAt = (p:number) => p<=35 ? p*40/35 : 40*100**((p-35)/65);
-export function transport(seconds:number,flow:number,sand:boolean) {
-  const speed=sand ? .05 : .0005;
-  const landing=2/speed;
-  return {distance:flow*Math.min(seconds,landing),depth:Math.min(seconds*speed,2),settled:seconds>=landing};
 }
 
 export const Water = memo(function Water(){
@@ -128,42 +129,42 @@ export const Water = memo(function Water(){
 export function LakeScene({seconds,flow}:{seconds:number;flow:number}) {
   const [locale]=useLocale();
   const zh=locale==='zh';
-  const axis=(d:number)=>52+697*Math.log1p(d)/Math.log1p(1200);
-  const y=(depth:number)=>53+108*depth;
-  return <svg viewBox="0 0 800 350" role="img" aria-label={zh?'沉降路径与沉积位置':'Grain paths and final positions'}>
-    <Water/>
-    <path d="M0 269H800V350H0Z" fill="#123343"/>
-    {range(4).map(i=><path key={i} d={`M0 ${271+i*6}q126 ${i*4} 244 3t301 -1t260 0`} stroke={['#d6ac71','#92684b','#805843','#5a4740'][i]} strokeWidth="7" fill="none"/>)}
-    {[0,1,10,100,1000].map(d=><g key={d}>
-      <path d={`M${axis(d)} 48V303`} stroke="white" opacity=".26" strokeDasharray="4 6"/>
-      <text x={axis(d)} y="329" fill="#d3ebef" fontSize="19" textAnchor="middle">{d} m</text>
-    </g>)}
-    <path d="M322 42H458l-13 -6m13 6 -13 6" stroke="#eafff1" strokeWidth="3" fill="none"/>
-    {[true,false].map(sand=>{
-      const color=sand?'#ffbc60':'#91ffe5';
-      const pos=transport(seconds,flow,sand);
-      const end=transport(4000,flow,sand);
-      const path=(n:number)=>range(101).map(i=>{
-        const {distance,depth}=transport(n*(i/100)**2,flow,sand);
-        return (i?'L':'M')+axis(distance)+' '+y(depth);
-      }).join('');
-      const x=axis(pos.distance), cy=y(pos.depth);
-      return <g key={String(sand)}>
-        <path d={path(sand?40:4000)} stroke={color} strokeWidth="2" strokeDasharray="6 7" opacity=".55" fill="none"/>
-        <path d={path(Math.min(seconds,sand?40:4000))} stroke={color} strokeWidth="3" fill="none"/>
-        {range(28).map(i=>{
-          const age=Math.max(0,seconds-i*(sand ? .71 : 63));
-          if(!age)return null;
-          const a=transport(age,flow,sand);
-          const drift=Math.sin(i*82)*noise(i)*20;
-          return <circle key={i} cx={axis(a.distance)+drift} cy={y(a.depth)-noise(i)*9} r={sand?4:2.3} fill={color} opacity=".75"/>;
+  return <svg data-process="grains" viewBox="0 0 800 504" role="img" aria-label={zh?'近岸与全程同步剖面':'Nearshore and full sections at the same time'}>
+    <rect width="800" height="504" fill="#103746"/>
+    {[12,1200].map((span,index)=>{
+      const axis=(x:number)=>78+660*x/span;
+      const y=(depth:number)=>69+depth*58;
+      return <g key={span} transform={`translate(0 ${index*252})`}>
+        <svg y="48" width="800" height="140" viewBox="0 0 800 350" preserveAspectRatio="none">
+          <use href="#water-texture"/>
+        </svg>
+        <g fill="white" fontSize="24">
+          <text x="20" y="32" fontWeight="600">{index?(zh?'全程':'Full section'):(zh?'近岸放大':'Nearshore')}</text>
+          <text x="780" y="32" textAnchor="end">{index?'0 – 1,200 m':'0 – 12 m'}</text>
+          <text x="9" y="79">0 m</text><text x="9" y="182">2 m</text>
+          <path d="M274 25H526l-12 -6m12 6 -12 6" stroke="#b6e9e4" fill="none" strokeWidth="3"/>
+        </g>
+        <path d="M0 185H800V198H0Z" fill="#c48c56"/>
+        <path d="M0 185H800" stroke="#f4c882" strokeWidth="4"/>
+        {range(5).map(i=><g key={i} transform={`translate(${axis(i*span/4)} 0)`}>
+          <path d="M0 61V202" stroke="white" strokeDasharray="4 8" opacity=".6"/>
+          <text y="230" fontSize="24" fill="#dcf5ff" textAnchor="middle">{i*span/4} m</text>
+        </g>)}
+        {[true,false].map(sand=>{
+          const color=sand?'#ffb74e':'#8ffff0';
+          const radius=sand?10:6;
+          const point=transport(seconds,flow,sand);
+          const edge=transport(Math.min(seconds,span/flow),flow,sand);
+          const py=y(edge.depth)-radius*edge.depth/2;
+          return <g key={String(sand)}>
+            <line x1="78" y1={y(0)} x2={axis(edge.distance)} y2={py} stroke={color} strokeWidth="3" strokeDasharray={sand?'':'7 5'}/>
+            {point.distance<=span ?
+              <circle data-grain={sand?'sand':'silt'} cx={axis(point.distance)} cy={py} r={radius} stroke="#173744" strokeWidth="2" fill={color}/> :
+              <path d={`M738 ${py}h30l-9 -7m9 7 -9 7`} stroke={color} fill="none" strokeWidth="4"/>}
+          </g>;
         })}
-        <circle cx={x} cy={cy-5} r={sand?10:7} stroke="white" strokeWidth="2.5" fill={color}/>
-        <path d={`M${axis(end.distance)-32} 271q32 ${pos.settled?-29:-2} 64 0`} fill={color}/>
-        <text x={sand?x+19:Math.min(704,x+19)} y={sand?cy-21:cy+25} fontSize="20" fontWeight="700" fill="white" stroke="#123846" strokeWidth="4" paintOrder="stroke">
-          {sand?(zh?'粗砂':'Sand'):(zh?'细粉砂':'Fine silt')}
-        </text>
       </g>;
     })}
+    <defs><g id="water-texture"><Water/></g></defs>
   </svg>;
 }

@@ -65,6 +65,8 @@ try {
       await expect.poll(async()=>Number(await slider.getAttribute('aria-valuenow'))).toBeGreaterThan(51);
       await lab.getByRole('button',{name:'暂停',exact:true}).click();
       await slider.press('End');
+      if(i===2) await lab.getByLabel('年降水量').press('End');
+      if(i===9) await lab.getByLabel('年抽水量').press('End');
       if(i===0) await lab.getByRole('button',{name:/向左流/}).click();
       if(i===5) {
         await expect(lab.locator('output')).toContainText('V 形谷');

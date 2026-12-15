@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { pickText, useLocale } from './i18n';
-import { Mountains, Strata, Water } from './earth-landscape';
+import { Water } from './earth-landscape';
 import { Scrubber } from './earth-field';
 
 const range=(n:number)=>Array.from({length:n},(_,i)=>i);
@@ -42,47 +42,6 @@ function Moon({p}:{p:number}) {
       </g>
     </g>
     <g fontSize="19" textAnchor="middle" fill="#e2f1f6"><text x="179" y="331">{pickText(locale,'轨道俯视','Orbit from above')}</text><text x="621" y="331">{pickText(locale,'地球上看到的月相','View from Earth')}</text></g>
-  </svg>;
-}
-
-function WaterBudget({p,well}:{p:number;well:boolean}) {
-  const [locale]=useLocale();
-  const t=(zh:string,en:string)=>pickText(locale,zh,en);
-  const change=well ? (p-50)*1.1 : (50-p)*.85;
-  const surface=well
-    ? `M0 217 Q330 217 435 ${217+change*.56} Q533 ${217+change*1.44} 631 ${217+change*.56} Q717 217 800 217`
-    : `M0 ${217+change}H800`;
-  return <svg viewBox="0 0 800 350" role="img" aria-label={t('水量收支剖面','Water budget section')}>
-    <Mountains/>
-    <clipPath id="land-bed"><path d="M0 113Q154 121 226 164T450 151T800 130V350H0Z"/></clipPath>
-    <g clipPath="url(#land-bed)">
-      <Strata/>
-      <path d={surface+' V350H0Z'} fill="#0878a4" opacity=".78"/>
-      <path d={surface} stroke="#8ff2eb" strokeWidth="5" fill="none"/>
-      <path d="M0 217H800" stroke="#ebdeb5" strokeWidth="2" strokeDasharray="8 7"/>
-    </g>
-    {!well && <path d="M0 113Q154 121 226 164T450 151T800 130" stroke="#508955" strokeWidth="10" fill="none"/>}
-    <g fill="#eff9f5">
-      {[120,168,210,258].map((x,i)=><circle key={x} cx={x} cy={65-i%2*12} r={27+noise(i)*18}/>)}
-      <rect x="100" y="61" width="177" height="28" rx="12"/>
-    </g>
-    {range(well?28:10+Math.round(p*.7)).map(i=><path key={i} d={`M${114+i*47%164} ${98+(i*29+p*1.8)%47}l-3 8`} stroke="#abe9ff" strokeWidth="3"/>)}
-    {[128,180,232].map(x=><path key={x} d={`M${x} 161v45l-6 -9m6 9 6 -9`} stroke="#aff6ff" strokeWidth="3" fill="none"/>)}
-    {well ? <>
-      <path d="M533 292V82H669V115" stroke="#273743" strokeWidth="23" fill="none"/>
-      <path d="M533 292V82H669V115" stroke="#6ccfda" strokeWidth={p*.135} fill="none" strokeDasharray="16 5" strokeDashoffset={-p*2}/>
-      <rect x="504" y="118" width="58" height="22" rx="3" fill="#f4ac46"/>
-      <path d={`M669 114q0 15 60 23`} stroke="#76def2" strokeWidth={p*.1} fill="none"/>
-    </>:<>
-      {[485,527,570].map(x=><path key={x} d={`M${x} 129q-23 -24 0 -40t0 -35l-3 13m3 -13 12 7`} stroke="#fff4df" strokeWidth="3" fill="none"/>)}
-      <path d="M606 127Q660 124 709 125L800 130" fill="none" stroke="#8eecf3" strokeWidth="11"/>
-    </>}
-    <g fill="#fff" fontSize="20" fontWeight="600" textAnchor="middle" stroke="#113449" strokeWidth="5" paintOrder="stroke">
-      <text x="181" y="65">{well?t('自然补给','Recharge'):t('降水','Rainfall')}</text>
-      <text x="593" y="38">{well?t('开采井','Pumping'):t('蒸散','Evapotranspiration')}</text>
-      <text x="167" y="306">{well?t('含水层','Aquifer'):t('地下储水','Water storage')}</text>
-      <text x="675" y="245">{t('初始水位','Initial level')}</text>
-    </g>
   </svg>;
 }
 
@@ -168,10 +127,8 @@ function History({p}:{p:number}) {
 export function Simulation({id}:{id:string}) {
   const [locale]=useLocale();
   const t=(zh:string,en:string)=>pickText(locale,zh,en);
-  const initial:Record<string,number>={moon:33,water:400/7,aquifer:62.5,decay:25,plates:62,timeline:offsets[2]};
+  const initial:Record<string,number>={moon:33,decay:25,plates:62,timeline:offsets[2]};
   const [p,setP]=useState(initial[id]);
-  const well=id==='aquifer';
-  const rain=Math.round(400+7*p), pump=Math.round(p*1.6);
   const age=Math.round((100-p)*45.4*100)/100;
   const events=[t('地球形成','Formation'),t('大氧化','Oxygenation'),t('显生宙','Phanerozoic'),t('白垩纪末','K–Pg'),t('智人','Homo sapiens')];
   const eventIndex=offsets.findLastIndex(n=>n<=p);
@@ -191,10 +148,7 @@ export function Simulation({id}:{id:string}) {
     t('单侧','One side')+' '+Number((p*1.5).toFixed(2))+' km　·　'+t('总间距','Separation')+' '+Number((p*3).toFixed(2))+' km　'+t('跟踪两个黄点，观察新生洋壳从洋脊向两侧推移。','Follow the two yellow points as the seafloor spreads.'));
   if(id==='timeline') return player(age+t(' 百万年',' Ma'),events.map((name,i)=>[offsets[i],name]),<History p={p}/>,
     currentEvent+'　·　'+age+t(' 百万年前。地球图案为示意，刻度按时间等比例换算。',' million years ago. The globe is illustrative and the calendar is linear.'));
-  const delta=well?80-pump:rain-750;
-  const unit=well?t(' 万 m³',' ×10⁴ m³'):' mm';
-  return player((well?pump:rain)+unit,[[0,well?t('停采','No pumping'):t('少雨','Dry')],[50,t('收支平衡','Balance')],[100,well?t('高强度开采','Heavy pumping'):t('多雨','Wet')]],<WaterBudget well={well} p={p}/>,
-    (well?t('抽水量','Pumping'):t('降水量','Rainfall'))+' '+(well?pump:rain)+unit+'　·　'+t('储量变化','Storage change')+' '+(well?'120 − 40 − '+pump:rain+' − 500 − 250')+' = '+delta+unit+'。'+t('水位仅示意变化趋势。','Water level illustrates the trend only.'));
+  return null;
 }
 
 export function CurrentExperiment() {

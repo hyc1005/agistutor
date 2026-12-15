@@ -4,7 +4,8 @@ import { tween, useMotionClock } from './motion';
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { useLocale, pickText } from './i18n';
 import { assetUrl } from './base-url';
-import { ValleyScene, LakeScene, timeAt, transport } from './earth-landscape';
+import { ValleyScene, LakeScene } from './earth-landscape';
+import { timeAt, transport, valleyState } from './earth-processes.ts';
 import './styles/earth-field.css';
 
 function useText() {
@@ -70,8 +71,8 @@ export function Scrubber({ value, onChange, label, children, stops }: {
 export function ValleyLab() {
   const t=useText();
   const [ice,setIce]=useState(false);
-  const [p,setP]=useState(58);
-  const stage = p<8 ? 0 : p<30 ? 1 : p<72 ? 2 : 3;
+  const [p,setP]=useState(0);
+  const {stage}=valleyState(p,ice);
   const steps = [
     [t('初始地表','Starting surface'),t('观察浅谷两侧的岩层。虚线记录原始地表，方便比较侵蚀前后的高度。','The dashed line marks the original ground surface. Watch how far the valley floor drops.')],
     [t('原地风化','Weathering in place'),t('水进入节理，反复冻融使裂缝延伸。地表岩石逐渐破碎，碎块暂时留在原地。','Repeated freezing and thawing widens joints. The fractured blocks are still in place.')],
@@ -89,7 +90,7 @@ export function ValleyLab() {
       <small>┄┄　{t('原始地表','Original surface')}</small>
     </div>
     <Scrubber value={p} onChange={setP} label={Math.round(p)+'%'}
-      stops={[[0,t('初始','Start')],[8,t('冻融破碎','Frost')],[30,t('剥蚀','Erosion')],[72,t('成谷','Valley')]]}>
+      stops={[[0,t('初始','Start')],[18,t('冻融破碎','Frost')],[54,t('剥蚀','Erosion')],[100,t('成谷','Valley')]]}>
       <ValleyScene ice={ice} progress={p}/>
     </Scrubber>
     <output className="field-note"><strong>{steps[stage][0]}</strong>{steps[stage][1]}</output>
@@ -98,14 +99,14 @@ export function ValleyLab() {
 
 export function SedimentLab() {
   const t=useText();
-  const [p,setP]=useState(60);
+  const [p,setP]=useState(0);
   const [flow,setFlow]=useState(.1);
   const seconds=timeAt(p);
   return <>
     <div className="field-settings">
       <TactileSlider label={t('水平流速','Flow speed')} min={.05} max={.3} step={.01}
         value={flow} valueText={flow.toFixed(2)+' m/s'} onChange={setFlow} />
-      <small>{t('水深 2 m · 横轴按 log(1 + 距离) 缩放','2 m depth · log distance (1 + m)')}</small>
+      <small>{t('水深 2 m · 上图横向放大 100 倍','2 m depth · upper panel magnified 100× horizontally')}</small>
     </div>
     <Scrubber value={p} onChange={setP} label={Math.round(seconds).toLocaleString('en-US')+' s'}
       stops={[[0,t('同时入水','Release')],[35,t('粗砂落底','Sand settles')],[67.5,t('细粒搬运','Silt in transit')],[100,t('沉积分选','Settled')]]}>
@@ -118,14 +119,12 @@ export function SedimentLab() {
           <strong>{sand?t('粗砂','Sand'):t('细粉砂','Fine silt')}</strong>
           <span>{settled?t('已沉积','Settled'):t('下沉中','Sinking')}</span>
           <b>{Number(distance.toFixed(2))} m</b>
-          <small>{t('水平距离','Travel')} · {t('深度','Depth')} {depth.toFixed(2)} m</small>
+          <small>{t('水平','Travel')} · {t('深度','Depth')} {depth.toFixed(2)} m</small>
         </div>;
       })}
     </div>
     <output className="field-note">
-      {seconds<40 ? t('两粒同时随水向右移动。粗砂的沉速是细粉砂的 100 倍，先接近湖底。','Both drift right. Sand falls 100 times faster than silt.')
-        :seconds<4000 ? t('粗砂在第 40 秒落底，细粉砂还在随水移动。调节流速，比较同一时刻的水平距离。','Sand settled at 40 s. Vary the current and compare travel at this instant.')
-        :t('细粉砂在第 4,000 秒落底，水平距离是粗砂的 100 倍。','At 4,000 s the silt settles 100 times farther than sand.')}
+      {seconds<40 ? t('粗砂先落底。','Sand lands first.'):seconds<4000 ? t('细粉砂继续移动。','Silt keeps moving.'):t('两粒均已落底。','Both settled.')}
       {' '}{t('最终落点','Final positions')}　{Number((40*flow).toFixed(1))} m / {Math.round(4000*flow)} m
     </output>
   </>;
