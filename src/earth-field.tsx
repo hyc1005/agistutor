@@ -4,8 +4,8 @@ import { tween, useMotionClock } from './motion';
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { useLocale, pickText } from './i18n';
 import { assetUrl } from './base-url';
-import { ValleyScene, LakeScene } from './earth-landscape';
-import { timeAt, transport, valleyState } from './earth-processes.ts';
+import { ValleyScene } from './earth-landscape';
+import { valleyState } from './earth-processes.ts';
 import './styles/earth-field.css';
 
 function useText() {
@@ -13,12 +13,13 @@ function useText() {
   return (zh:string,en:string) => pickText(locale,zh,en);
 }
 
-export function Scrubber({ value, onChange, label, children, stops }: {
+export function Scrubber({ value, onChange, label, children, stops, stage }: {
   value: number;
   onChange: (n:number)=>void;
   label:string;
   children: ReactNode;
   stops: [number,string][];
+  stage?: number;
 }) {
   const t = useText();
   const [playing, setPlaying] = useState(false);
@@ -62,7 +63,8 @@ export function Scrubber({ value, onChange, label, children, stops }: {
       <button className="field-reset" aria-label={t('回到起点','Rewind')} onClick={()=>seek(0)}>↺</button>
     </div>
     <div className="field-stops">
-      {stops.map(([at,name],i)=><button key={at} aria-current={value>=at && (i===stops.length-1 || value<stops[i+1][0])?'step':undefined}
+      {stops.map(([at,name],i)=><button key={at} aria-current={
+        (stage === undefined ? value>=at && (i===stops.length-1 || value<stops[i+1][0]) : stage===i) ?'step':undefined}
         onClick={()=>seek(at)}>{name}</button>)}
     </div>
   </div>;
@@ -89,44 +91,11 @@ export function ValleyLab() {
       </div>
       <small>┄┄　{t('原始地表','Original surface')}</small>
     </div>
-    <Scrubber value={p} onChange={setP} label={Math.round(p)+'%'}
+    <Scrubber stage={stage} value={p} onChange={setP} label={Math.round(p)+'%'}
       stops={[[0,t('初始','Start')],[18,t('冻融破碎','Frost')],[54,t('剥蚀','Erosion')],[100,t('成谷','Valley')]]}>
       <ValleyScene ice={ice} progress={p}/>
     </Scrubber>
     <output className="field-note"><strong>{steps[stage][0]}</strong>{steps[stage][1]}</output>
-  </>;
-}
-
-export function SedimentLab() {
-  const t=useText();
-  const [p,setP]=useState(0);
-  const [flow,setFlow]=useState(.1);
-  const seconds=timeAt(p);
-  return <>
-    <div className="field-settings">
-      <TactileSlider label={t('水平流速','Flow speed')} min={.05} max={.3} step={.01}
-        value={flow} valueText={flow.toFixed(2)+' m/s'} onChange={setFlow} />
-      <small>{t('水深 2 m · 上图横向放大 100 倍','2 m depth · upper panel magnified 100× horizontally')}</small>
-    </div>
-    <Scrubber value={p} onChange={setP} label={Math.round(seconds).toLocaleString('en-US')+' s'}
-      stops={[[0,t('同时入水','Release')],[35,t('粗砂落底','Sand settles')],[67.5,t('细粒搬运','Silt in transit')],[100,t('沉积分选','Settled')]]}>
-      <LakeScene seconds={seconds} flow={flow}/>
-    </Scrubber>
-    <div className="grain-readings">
-      {[true,false].map(sand=>{
-        const {distance,depth,settled}=transport(seconds,flow,sand);
-        return <div key={String(sand)}>
-          <strong>{sand?t('粗砂','Sand'):t('细粉砂','Fine silt')}</strong>
-          <span>{settled?t('已沉积','Settled'):t('下沉中','Sinking')}</span>
-          <b>{Number(distance.toFixed(2))} m</b>
-          <small>{t('水平','Travel')} · {t('深度','Depth')} {depth.toFixed(2)} m</small>
-        </div>;
-      })}
-    </div>
-    <output className="field-note">
-      {seconds<40 ? t('粗砂先落底。','Sand lands first.'):seconds<4000 ? t('细粉砂继续移动。','Silt keeps moving.'):t('两粒均已落底。','Both settled.')}
-      {' '}{t('最终落点','Final positions')}　{Number((40*flow).toFixed(1))} m / {Math.round(4000*flow)} m
-    </output>
   </>;
 }
 

@@ -29,14 +29,23 @@ export function valleyState(p:number,ice:boolean) {
   return {stage,floor,front,top:ice ? floor-(floor-121)*front : floor-12};
 }
 
-// Two constant time scales. First follow both grains until sand reaches the bed.
-export function timeAt(p:number) {
-  return p<=35 ? 40*p/35 : 40+3960*(p-35)/65;
+// A fixed-depth settling flume. Speeds are representative, not inferred from grain diameter.
+export const flumeDepth = 1.2;
+export const runSeconds = 80;
+export const currents = [0.1, 0.2, 0.3] as const;
+
+export function transport(seconds: number, flow: number, coarse: boolean) {
+  const speed = coarse ? 0.06 : 0.015;
+  const landing = flumeDepth / speed;
+  const travel = Math.max(0, Math.min(seconds, landing));
+  return {distance: flow * travel, depth: travel * speed, settled: seconds >= landing};
 }
 
-export function transport(seconds:number,flow:number,sand:boolean) {
-  const speed=sand ? .05 : .0005;
-  const landing=2/speed;
-  const travel=Math.min(seconds,landing);
-  return {distance:flow*travel,depth:travel*speed,settled:seconds>=landing};
+export function fossilSection(p: number) {
+  const uplift = ramp(p, 47, 87);
+  const burial = ramp(p, 13, 43);
+  const exposed = ramp(p, 80, 100);
+  const crust = (x: number) => 347 - uplift * (38 + 191 * Math.exp(-(((x - 495) / 250) ** 2)));
+  const surface = (x: number) => crust(x) - 88 * burial + 49 * exposed;
+  return {burial, uplift, exposed, crust, surface};
 }

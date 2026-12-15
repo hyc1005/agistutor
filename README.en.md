@@ -38,7 +38,7 @@
       <br /><sub><b>14-Course Roadmap (4 Stages + 4 GIS Capability Domains)</b></sub>
     </td>
     <td width="50%" align="center">
-      <img src="docs/screenshots/curriculum-detail.png" alt="Earth Science and current ripples" />
+      <img src="docs/screenshots/curriculum-detail.png" alt="Earth Science and marine fossil exposure" />
       <br /><sub><b>Earth Science · 11 Chapters and Interactive Experiments</b></sub>
     </td>
   </tr>
@@ -62,7 +62,7 @@
 
 | Case / Lab | Course | Format | What Students Do |
 | --- | --- | --- | --- |
-| Earth systems | Earth Science | 11 interactive lessons | Ripples, lunar phases, water budgets, Earth cutaway, seismic waves, dating, erosion, settling, petrology, seafloor spreading and deep time |
+| Earth systems | Earth Science | 11 interactive lessons | Marine fossils, lunar phases, water budgets, Earth cutaway, seismic waves, dating, erosion, sediment transport and deposition, petrology, seafloor spreading and deep time |
 | Two-station leveling & closure adjustment | Surveying | 5-chapter single-deck + 2.5D field sim | Contrast elevation/Δh/building height, slope vs. horizontal distance, telescopic leveling & handwritten fieldbook, 4-station closed-loop tolerance check & adjustment |
 | Satellite ranging & error diagnosis | GNSS Positioning | Interactive stage + SVG lab | 1/2/3-satellite trilateration, receiver clock bias Δt slider, DOP geometry comparison & multipath/occlusion troubleshooting |
 | Storm flood monitoring | GIS Programming | Block-style Python + live map | Reorder variables, trace `for + if` loops line-by-line to flag flood/elevation stations |

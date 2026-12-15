@@ -67,14 +67,26 @@ try {
       await slider.press('End');
       if(i===2) await lab.getByLabel('年降水量').press('End');
       if(i===9) await lab.getByLabel('年抽水量').press('End');
-      if(i===0) await lab.getByRole('button',{name:/向左流/}).click();
       if(i===5) {
         await expect(lab.locator('output')).toContainText('V 形谷');
         await lab.getByRole('button',{name:/冰川侵蚀/}).click();
       }
-      if(i===6) await lab.getByLabel('水平流速').press('End');
+      if(i===6) {
+        await lab.getByRole('button',{name:'粗砂落底'}).click();
+        const coarse = lab.locator('[data-grain=coarse]');
+        const fine = lab.locator('[data-grain=fine]');
+        await expect(coarse).toHaveAttribute('data-settled','true');
+        await expect(fine).toHaveAttribute('data-settled','false');
+        const first = await coarse.getAttribute('cx');
+        await slider.press('End');
+        expect(await coarse.getAttribute('cx')).toBe(first);
+        await expect(fine).toHaveAttribute('data-settled','true');
+        const before = Number(await fine.getAttribute('cx'));
+        await lab.getByRole('button',{name:'快流'}).click();
+        expect(Number(await fine.getAttribute('cx'))).toBeGreaterThan(before);
+      }
       if(i===10) await lab.getByRole('button',{name:'智人',exact:true}).click();
-      await expect(lab.locator('output')).toContainText({0:'下游在左',1:'0.0%',2:'350',4:'6.25%',5:'U 形谷',6:'1200 m',8:'300 km',9:'-80',10:'智人'}[i]);
+      await expect(lab.locator('output')).toContainText({0:'这里曾是海底',1:'0.0%',2:'350',4:'6.25%',5:'U 形谷',6:'分选',8:'300 km',9:'-80',10:'智人'}[i]);
     }
     const quiz = page.locator('.geo-quiz');
     await quiz.locator('.ex-quiz-option').nth((ch.zh.answer+1)%3).click();

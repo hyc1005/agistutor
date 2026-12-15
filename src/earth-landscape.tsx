@@ -1,7 +1,7 @@
 import { memo } from 'react';
 import { useLocale } from './i18n';
 
-import { ramp, transport, valleyFloor, valleyState } from './earth-processes.ts';
+import { ramp, valleyFloor, valleyState } from './earth-processes.ts';
 const range=(n:number)=>Array.from({length:n},(_,i)=>i);
 const noise=(n:number)=>Math.abs(Math.sin(n*431.756+10.2));
 
@@ -125,46 +125,3 @@ export const Water = memo(function Water(){
     {range(95).map(i=><circle key={i} cx={i*91%800} cy={i*83%260} r={noise(i)*1.6} fill="#d9fff6" opacity=".4"/>)}
   </>;
 });
-
-export function LakeScene({seconds,flow}:{seconds:number;flow:number}) {
-  const [locale]=useLocale();
-  const zh=locale==='zh';
-  return <svg data-process="grains" viewBox="0 0 800 504" role="img" aria-label={zh?'近岸与全程同步剖面':'Nearshore and full sections at the same time'}>
-    <rect width="800" height="504" fill="#103746"/>
-    {[12,1200].map((span,index)=>{
-      const axis=(x:number)=>78+660*x/span;
-      const y=(depth:number)=>69+depth*58;
-      return <g key={span} transform={`translate(0 ${index*252})`}>
-        <svg y="48" width="800" height="140" viewBox="0 0 800 350" preserveAspectRatio="none">
-          <use href="#water-texture"/>
-        </svg>
-        <g fill="white" fontSize="24">
-          <text x="20" y="32" fontWeight="600">{index?(zh?'全程':'Full section'):(zh?'近岸放大':'Nearshore')}</text>
-          <text x="780" y="32" textAnchor="end">{index?'0 – 1,200 m':'0 – 12 m'}</text>
-          <text x="9" y="79">0 m</text><text x="9" y="182">2 m</text>
-          <path d="M274 25H526l-12 -6m12 6 -12 6" stroke="#b6e9e4" fill="none" strokeWidth="3"/>
-        </g>
-        <path d="M0 185H800V198H0Z" fill="#c48c56"/>
-        <path d="M0 185H800" stroke="#f4c882" strokeWidth="4"/>
-        {range(5).map(i=><g key={i} transform={`translate(${axis(i*span/4)} 0)`}>
-          <path d="M0 61V202" stroke="white" strokeDasharray="4 8" opacity=".6"/>
-          <text y="230" fontSize="24" fill="#dcf5ff" textAnchor="middle">{i*span/4} m</text>
-        </g>)}
-        {[true,false].map(sand=>{
-          const color=sand?'#ffb74e':'#8ffff0';
-          const radius=sand?10:6;
-          const point=transport(seconds,flow,sand);
-          const edge=transport(Math.min(seconds,span/flow),flow,sand);
-          const py=y(edge.depth)-radius*edge.depth/2;
-          return <g key={String(sand)}>
-            <line x1="78" y1={y(0)} x2={axis(edge.distance)} y2={py} stroke={color} strokeWidth="3" strokeDasharray={sand?'':'7 5'}/>
-            {point.distance<=span ?
-              <circle data-grain={sand?'sand':'silt'} cx={axis(point.distance)} cy={py} r={radius} stroke="#173744" strokeWidth="2" fill={color}/> :
-              <path d={`M738 ${py}h30l-9 -7m9 7 -9 7`} stroke={color} fill="none" strokeWidth="4"/>}
-          </g>;
-        })}
-      </g>;
-    })}
-    <defs><g id="water-texture"><Water/></g></defs>
-  </svg>;
-}
