@@ -135,7 +135,8 @@ export function EarthCutaway3D({ activeLayer }: { activeLayer: EarthLayerId }) {
     }
 
     const width = Math.max(280, host.clientWidth || 380);
-    const height = Math.min(362, Math.max(267, width * .66));
+    const heightFor = (w: number) => Math.min(362, Math.max(240, w * .82));
+    const height = heightFor(width);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(width, height);
     host.innerHTML = '';
@@ -316,9 +317,10 @@ export function EarthCutaway3D({ activeLayer }: { activeLayer: EarthLayerId }) {
 
     const onResize = () => {
       const w = Math.max(260, host.clientWidth || 380);
-      camera.aspect = w / height;
+      const nextHeight = heightFor(w);
+      camera.aspect = w / nextHeight;
       camera.updateProjectionMatrix();
-      renderer.setSize(w, height);
+      renderer.setSize(w, nextHeight);
     };
     window.addEventListener('resize', onResize);
 

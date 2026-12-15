@@ -77,9 +77,9 @@ export function ExercismQuiz({
               ? pickText(locale, '全部答对', 'All correct')
               : pickText(locale, `答对 ${correctCount} 题，点上方 × 回看解析`, `${correctCount} correct — click × above to review`)}
           </h3>
-          <p className="ex-quiz-summary-desc">
+          {practiceHref && <p className="ex-quiz-summary-desc">
             {pickText(locale, '可以直接进入 RustGIS 实操，或重置再做一遍。', 'Continue to the RustGIS desktop lab, or reset to try again.')}
-          </p>
+          </p>}
           <div className="ex-quiz-summary-actions">
             <button
               type="button"

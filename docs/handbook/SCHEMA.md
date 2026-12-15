@@ -27,7 +27,7 @@
 | `en_title` | string | 英文课程名 |
 | `stage` | string | `基础` / `核心` / `拓展` / `实战` |
 | `route` | string | 站内主路由，固定为 `#/curriculum/<id>` |
-| `lab_route` | string \| null | 桌面实操路由（如 `#/projection/lab`），无则写 `null` |
+| `lab_route` | string \| null | 桌面实操路由（如 `#/remote/lab`），无则写 `null` |
 | `prerequisites` | string[] | 先修课程 ID 列表，与 `src/curriculum.ts` 一致 |
 | `leads_to` | string[] | 后续承接课程 ID 列表 |
 | `keywords` | string[] | 6–15 个检索高频词，供 BM25 与标签过滤 |

@@ -71,6 +71,7 @@ function currentRoute(): Route {
   const builtin = /^#\/(learn|lab)(\/building-area)?$/.exec(hash);
   if (builtin) return { kind: builtin[1] as 'learn' | 'lab', lesson: builtin[2] ? 'building-area' : 'aed' };
   if (hash === '#/courses') return { kind: 'courses' };
+  if (hash === '#/projection') return { kind: 'curriculum', id: 'earth' };
   if (hash === '#/remote/lab') return { kind: 'remote-lab' };
   if (hash === '#/software/lab') return { kind: 'software-lab' };
   if (hash === '#/database/lab') return { kind: 'inspection-lab' };

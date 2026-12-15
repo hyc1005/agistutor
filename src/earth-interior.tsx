@@ -1,3 +1,4 @@
+import { EarthCanvas } from './earth-canvas';
 import { useState } from 'react';
 import { EarthCutaway3D, type EarthLayerId } from './earth-3d';
 import { useLocale } from './i18n';
@@ -85,7 +86,7 @@ export default function Interior() {
   const [locale] = useLocale();
   const [layer, setLayer] = useState(EARTH_LAYERS[0]);
   return <>
-    <EarthCutaway3D activeLayer={layer.id} />
+    <EarthCanvas><EarthCutaway3D activeLayer={layer.id} /></EarthCanvas>
     <div className="geo-options">{EARTH_LAYERS.map(item =>
       <button key={item.id} aria-pressed={item === layer} onClick={() => setLayer(item)}>{item.name[locale]}</button>)}</div>
     <output>{layer.depth[locale]} · {layer.state[locale]}</output>

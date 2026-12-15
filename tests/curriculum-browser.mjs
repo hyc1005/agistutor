@@ -20,8 +20,7 @@ try {
   await heroMap.getByRole('link', {name: /进入地球科学概论/}).click();
   await expect(page).toHaveURL(/#\/curriculum\/earth$/);
   await page.goto(`${base}/#/`);
-  await page.getByRole('link', { name: '查看课程路线' }).click();
-  await expect(page.locator('#course-route')).toBeFocused();
+  await expect(page.getByRole('region', {name:/14 门系统路线/})).toBeVisible();
   for (const [label, route] of [[/哪栋建筑/, /#\/learn\/building-area$/], [/离 AED/, /#\/learn$/]]) {
     await page.locator('.case-card').filter({ hasText: label }).getByRole('link').click();
     await expect(page).toHaveURL(route);
@@ -34,15 +33,18 @@ try {
   await analysis.hover();
   const related = page.locator('.route-node[data-related=true]');
   expect(await related.count()).toBeGreaterThan(2);
-  for (const title of await related.locator('strong').allTextContents()) {
+  for (const title of await page.locator('.route-node[data-relation=prereq] strong').allTextContents()) {
     expect(prerequisites).toContain(title);
   }
+  await expect(page.locator('.route-node[data-relation=next] strong')).toContainText(['GIS 软件实习','3S 综合实习']);
   await page.locator('h1').hover();
   await analysis.focus();
   expect(await related.count()).toBeGreaterThan(2);
   await page.locator('.route-node[href="#/curriculum/earth"]').focus();
-  await expect(related).toHaveCount(1);
-  await expect(page.locator('.curriculum-home a[href="#/curriculum/earth"]')).toHaveCount(3);
+  await expect(page.locator('.route-node[data-relation=prereq]')).toHaveCount(0);
+  await expect(page.locator('.route-node[data-relation=next]')).toHaveCount(3);
+  await expect(page.locator('.hero-map a[href="#/curriculum/earth"]')).toHaveCount(1);
+  await expect(page.locator('.route-node[href="#/curriculum/earth"]')).toHaveCount(1);
   await expect(page.locator('.case-card')).toHaveCount(2);
   for (const image of await page.locator('.case-card img').all()) {
     await image.scrollIntoViewIfNeeded();
@@ -86,10 +88,10 @@ try {
   assert.ok(stacking.hit.nodeIndex < 0 || stacking.hit.pathIndex < stacking.hit.nodeIndex, '关系线被课程节点遮挡');
   await page.locator('.route-graph').screenshot({ path: '.verification/curriculum-graph.png' });
 
-  await page.getByRole('button', { name: '列表', exact: true }).click();
+  await page.getByRole('tab', { name: '列表', exact: true }).click();
   await expect(page.locator('.route-item')).toHaveCount(14);
   await expect(page.locator('.route-list')).toBeVisible();
-  await page.getByRole('button', { name: '关系图', exact: true }).click();
+  await page.getByRole('tab', { name: '关系图', exact: true }).click();
   await expect(page.locator('.route-graph')).toBeVisible();
   await page.screenshot({ path: '.verification/curriculum-home.png', fullPage: true });
   console.log('desktop route graph and list toggled');
@@ -104,8 +106,8 @@ try {
 
   await page.goto(`${base}/#/curriculum/earth`);
   await expect(page.locator('.detail-head h1')).toHaveText('地球科学概论');
-  await expect(page.locator('.geo-nav button')).toHaveCount(11);
-  await page.locator('.geo-nav button').nth(4).click();
+  await expect(page.locator('.chapter-toc-btn')).toHaveCount(11);
+  await page.locator('.chapter-toc-btn').nth(4).click();
   await expect(page.locator('.geo-lab')).toContainText('放射性衰变');
   await expect(page.locator('.detail-head a')).toHaveCount(0);
 
@@ -352,21 +354,6 @@ try {
     userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148' });
   try {
     await mobile.goto(`${base}/#/`, { waitUntil: 'networkidle' });
-    const mobileMap = mobile.locator('.hero-map');
-    const mobileEqual = mobileMap.getByRole('button', { name: '等面积投影', exact: true });
-    await expect(mobileMap.getByRole('img')).toBeVisible();
-    await mobileEqual.tap();
-    await expect(mobileEqual).toHaveAttribute('aria-pressed', 'true');
-    await expect(mobileMap.locator('svg text')).toHaveText(['格陵兰', '非洲']);
-    const [titleBox, mapBox, toggleBox, linkBox] = await Promise.all([
-      mobile.locator('.hero-copy h1').boundingBox(),
-      mobileMap.getByRole('img').boundingBox(),
-      mobileEqual.boundingBox(),
-      mobileMap.getByRole('link').boundingBox(),
-    ]);
-    expect(titleBox.y).toBeLessThan(mapBox.y);
-    expect(mapBox.y + mapBox.height).toBeLessThan(toggleBox.y);
-    expect(toggleBox.y).toBeLessThan(linkBox.y);
     await expect(mobile.locator('.route-list')).toBeVisible();
     await expect(mobile.locator('.route-graph')).toHaveCount(0);
     await expect(mobile.locator('.route-item')).toHaveCount(14);
@@ -382,9 +369,9 @@ try {
     }
     await mobile.screenshot({ path: '.verification/curriculum-mobile.png', fullPage: true });
 
-    await mobile.getByRole('button', { name: '关系图', exact: true }).click();
+    await mobile.getByRole('tab', { name: '关系图', exact: true }).click();
     await expect(mobile.locator('.route-graph')).toBeVisible();
-    await mobile.getByRole('button', { name: '列表', exact: true }).click();
+    await mobile.getByRole('tab', { name: '列表', exact: true }).click();
     await expect(mobile.locator('.route-list')).toBeVisible();
 
     const filters = mobile.getByLabel('按学习形式筛选');

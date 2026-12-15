@@ -44,20 +44,25 @@ test('成就总库包含 16 枚不重复的制图印章、编码与可见度配�
   assert.equal(secrets.length, 4);
 });
 
-test('步骤推进记录进度、最后一步自动完成且不重复触发解锁通知', () => {
+function finishEarth(storage) {
+  for (let i = 0; i < 10; i++) recordCourseStep('earth', i, 11, storage, {});
+  return recordCourseStep('earth', 10, 11, storage, {});
+}
+
+test('地球课程读完全部章节后解锁且不重复通知', () => {
   const storage = createMemoryStorage();
-  const r1 = recordCourseStep('earth', 0, 4, storage, {});
+  const r1 = recordCourseStep('earth', 0, 11, storage, {});
   assert.deepEqual(r1.unlocked, []);
   assert.equal(courseVisualState('earth', r1.snapshot, {}), 'in-progress');
-  assert.equal(courseProgressRatio('earth', r1.snapshot, {}), 0.25);
+  assert.equal(courseProgressRatio('earth', r1.snapshot, {}), 1 / 11);
 
-  const r2 = recordCourseStep('earth', 3, 4, storage, {});
-  assert.deepEqual(r2.unlocked, ['projection-breaker']);
+  const r2 = finishEarth(storage);
+  assert.deepEqual(r2.unlocked, ['earth-explorer']);
   assert.equal(courseVisualState('earth', r2.snapshot, {}), 'mastered');
   assert.equal(courseProgressRatio('earth', r2.snapshot, {}), 1);
 
   // Repeating the last step must not unlock or notify again
-  const r3 = recordCourseStep('earth', 3, 4, storage, {});
+  const r3 = recordCourseStep('earth', 3, 11, storage, {});
   assert.deepEqual(r3.unlocked, []);
 });
 
@@ -67,7 +72,7 @@ test('先修课全部掌握后，下游未开始课程自动进入 recommended �
   assert.equal(courseVisualState('cartography', createEmptyProgress(), {}), 'unstarted');
 
   // Master earth -> remote (prereq: earth) becomes recommended, cartography (prereq: earth, survey) stays unstarted
-  const afterEarth = recordCourseStep('earth', 3, 4, storage, {}).snapshot;
+  const afterEarth = finishEarth(storage).snapshot;
   assert.equal(courseVisualState('remote', afterEarth, {}), 'recommended');
   assert.equal(courseVisualState('cartography', afterEarth, {}), 'unstarted');
 
@@ -100,7 +105,7 @@ test('四维能力雷达与全图鉴掌握统计准确反映 11 门互动课进�
   const storage = createMemoryStorage();
   let snapshot = createEmptyProgress();
   for (const id of INTERACTIVE_COURSE_IDS) {
-    snapshot = recordCourseStep(id, 3, 4, storage, {}).snapshot;
+    snapshot = (id === 'earth' ? finishEarth(storage) : recordCourseStep(id, 3, 4, storage, {})).snapshot;
   }
   const counts = countMasteredCourses(snapshot, {});
   assert.equal(counts.mastered, 11);
@@ -118,7 +123,7 @@ test('四维能力雷达与全图鉴掌握统计准确反映 11 门互动课进�
 
 test('进度 JSON 导出/导入往返一致，非法 JSON 被安全拒绝，重置可清空进度', () => {
   const storage = createMemoryStorage();
-  const { snapshot } = recordCourseStep('earth', 3, 4, storage, {});
+  const { snapshot } = recordCourseStep('earth', 3, 11, storage, {});
   const json = serializeProgressBackup(snapshot);
 
   const parsed = parseProgressBackup(json);
@@ -131,7 +136,7 @@ test('进度 JSON 导出/导入往返一致，非法 JSON 被安全拒绝，重�
   const storage2 = createMemoryStorage();
   const imported = importCurriculumProgress(json, storage2);
   assert.equal(imported.ok, true);
-  assert.equal(readCurriculumProgress(storage2).courses.earth.totalSteps, 4);
+  assert.equal(readCurriculumProgress(storage2).courses.earth.totalSteps, 11);
 
   resetCurriculumProgress(storage2);
   assert.deepEqual(readCurriculumProgress(storage2).courses, {});

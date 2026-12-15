@@ -3,7 +3,6 @@ import { motion, useReducedMotion } from 'motion/react';
 import { lazy, Suspense, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
-  ACHIEVEMENTS,
   computeRadarAxes,
   countMasteredCourses,
   evaluateAchievementDetails,
@@ -177,7 +176,7 @@ export function ArchiveDrawer({
     coursesDone: counts.mastered,
     coursesTotal: counts.interactiveTotal,
     stampsDone: unlockedItems.length,
-    stampsTotal: ACHIEVEMENTS.length,
+    stampsTotal: evaluated.length,
     dimensions: axes.map((axis) => ({
       id: axis.id,
       label: localizedRadarLabel(axis.id, axis.label, locale),
@@ -266,7 +265,7 @@ export function ArchiveDrawer({
                 <BrandMark size={15} />
                 <span>{pickText(locale, '学习档案', 'Archive')}</span>
                 <span className="archive-trigger-count">
-                  {unlockedItems.length}/{ACHIEVEMENTS.length}
+                  {unlockedItems.length}/{evaluated.length}
                 </span>
               </button>
             }
@@ -296,8 +295,8 @@ export function ArchiveDrawer({
                 </Dialog.Title>
                 <Dialog.Description className="archive-subtitle">
                   {locale === 'en'
-                    ? `${counts.mastered}/${counts.interactiveTotal} interactive courses · ${unlockedItems.length}/${ACHIEVEMENTS.length} seals (${secretUnlockedCount}/${secretTotalCount} secret)`
-                    : `已掌握 ${counts.mastered}/${counts.interactiveTotal} 门主干课 · 已点亮 ${unlockedItems.length}/${ACHIEVEMENTS.length} 枚印章（含隐藏 ${secretUnlockedCount}/${secretTotalCount}）`}
+                    ? `${counts.mastered}/${counts.interactiveTotal} interactive courses · ${unlockedItems.length}/${evaluated.length} seals (${secretUnlockedCount}/${secretTotalCount} secret)`
+                    : `已掌握 ${counts.mastered}/${counts.interactiveTotal} 门主干课 · 已点亮 ${unlockedItems.length}/${evaluated.length} 枚印章（含隐藏 ${secretUnlockedCount}/${secretTotalCount}）`}
                 </Dialog.Description>
               </div>
               <Dialog.Close
@@ -343,7 +342,7 @@ export function ArchiveDrawer({
                     layoutId="archive-badge-filter"
                     ariaLabel={pickText(locale, '按类别筛选印章', 'Filter seals by category')}
                     items={[
-                      { value: 'all', label: pickText(locale, `全部 ${ACHIEVEMENTS.length}`, `All ${ACHIEVEMENTS.length}`) },
+                      { value: 'all', label: pickText(locale, `全部 ${evaluated.length}`, `All ${evaluated.length}`) },
                       { value: 'milestone', label: pickText(locale, '里程碑', 'Milestones') },
                       { value: 'experiment', label: pickText(locale, '实验', 'Labs') },
                       { value: 'explore', label: pickText(locale, '扩展', 'Custom') },

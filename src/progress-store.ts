@@ -1,5 +1,6 @@
 import { CASES, COURSES, casePhase, readCaseProgress } from './curriculum.ts';
 import {
+  EARTH_STEPS,
   achievementById,
   evaluateAchievementDetails,
   evaluateAchievements,
@@ -13,7 +14,9 @@ import {
   type SealIconKind,
 } from './achievements.ts';
 
-export const CURRICULUM_PROGRESS_KEY = 'agistutor:curriculum-progress-v1';
+// Old tabs still write six-step snapshots. Bootstrap from v1, then isolate further writes.
+const LEGACY_KEY = 'agistutor:curriculum-progress-v1';
+export const CURRICULUM_PROGRESS_KEY = 'agistutor:curriculum-progress-v2';
 
 const VALID_COURSE_IDS = new Set([...COURSES.map((c) => c.id), 'custom']);
 
@@ -37,6 +40,7 @@ export function normalizeProgress(raw: unknown): CurriculumProgressSnapshot {
       const totalSteps = Number.isInteger(item.totalSteps) && (item.totalSteps as number) >= 0
         ? (item.totalSteps as number)
         : 0;
+      if (id === 'earth' && totalSteps !== EARTH_STEPS) continue;
       const visitedRaw = Array.isArray(item.visitedSteps) ? item.visitedSteps : [];
       const visitedSteps = Array.from(
         new Set(
@@ -47,6 +51,7 @@ export function normalizeProgress(raw: unknown): CurriculumProgressSnapshot {
         ),
       ).sort((a, b) => a - b);
       const completedAt =
+        (id !== 'earth' || visitedSteps.length === EARTH_STEPS) &&
         typeof item.completedAt === 'number' && Number.isFinite(item.completedAt) && item.completedAt > 0
           ? item.completedAt
           : undefined;
@@ -80,6 +85,7 @@ export function normalizeProgress(raw: unknown): CurriculumProgressSnapshot {
     }
   }
 
+  if (courses.earth?.visitedSteps.length !== EARTH_STEPS) delete unlockedAt['earth-explorer'];
   const pinnedRaw = Array.isArray(obj.pinnedSeals) ? obj.pinnedSeals : [];
   const pinnedSeals = Array.from(
     new Set(pinnedRaw.filter((s): s is string => typeof s === 'string' && s.length > 0 && s.length <= 64)),
@@ -174,7 +180,7 @@ export function parseProgressBackup(
 }
 
 export function readCaseStatusMap(): CaseStatusMap {
-  if (typeof localStorage === 'undefined') return {};
+  if (!getSafeStorage()) return {};
   const map: CaseStatusMap = {};
   for (const item of CASES) {
     map[item.id] = casePhase(readCaseProgress(item), item);
@@ -192,10 +198,30 @@ function getSafeStorage(): StorageLike | null {
   }
 }
 
+// Keep the most recent unsaved session scoped to the storage that failed.
+const pending = new WeakMap<StorageLike, CurriculumProgressSnapshot>();
+let memoryOnly = createEmptyProgress();
+
+function save(next: CurriculumProgressSnapshot, storage: StorageLike | null) {
+  if (!storage) {
+    memoryOnly = next;
+  } else {
+    try {
+      storage.setItem(CURRICULUM_PROGRESS_KEY, JSON.stringify(next));
+      pending.delete(storage);
+    } catch {
+      pending.set(storage, next);
+    }
+  }
+  emitChange(next);
+}
+
 export function readCurriculumProgress(storage: StorageLike | null = getSafeStorage()): CurriculumProgressSnapshot {
-  if (!storage) return createEmptyProgress();
+  if (!storage) return memoryOnly;
+  const unsaved = pending.get(storage);
+  if (unsaved) return unsaved;
   try {
-    const raw = storage.getItem(CURRICULUM_PROGRESS_KEY);
+    const raw = storage.getItem(CURRICULUM_PROGRESS_KEY) ?? storage.getItem(LEGACY_KEY);
     if (!raw) return createEmptyProgress();
     return normalizeProgress(JSON.parse(raw));
   } catch {
@@ -223,10 +249,22 @@ export function getCurriculumProgressSnapshot(): CurriculumProgressSnapshot {
   return cachedSnapshot;
 }
 
+function publishIfChanged(current: CurriculumProgressSnapshot) {
+  if (JSON.stringify(cachedSnapshot) !== JSON.stringify(current)) emitChange(current);
+}
+
+function onStorage(event: StorageEvent) {
+  if (event.key === CURRICULUM_PROGRESS_KEY || event.key === null) {
+    publishIfChanged(readCurriculumProgress());
+  }
+}
+
 export function subscribeCurriculumProgress(listener: () => void): () => void {
+  if (!listeners.size && typeof window !== 'undefined') window.addEventListener('storage', onStorage);
   listeners.add(listener);
   return () => {
     listeners.delete(listener);
+    if (!listeners.size && typeof window !== 'undefined') window.removeEventListener('storage', onStorage);
   };
 }
 
@@ -259,12 +297,7 @@ function persistAndNotify(
         }
       : next;
 
-  try {
-    storage?.setItem(CURRICULUM_PROGRESS_KEY, JSON.stringify(finalSnapshot));
-  } catch {
-    /* Ignore storage quota or private mode errors */
-  }
-  emitChange(finalSnapshot);
+  save(finalSnapshot, storage);
 
   if (fireToasts && unlockHandler && newlyUnlocked.length > 0) {
     // Emit ceremony-tier achievements first so major milestones/secrets take center stage.
@@ -291,6 +324,7 @@ export function recordCourseStep(
     !VALID_COURSE_IDS.has(courseId) ||
     !Number.isInteger(totalSteps) ||
     !Number.isInteger(stepIndex) ||
+    (courseId === 'earth' && totalSteps !== EARTH_STEPS) ||
     totalSteps <= 0 ||
     stepIndex < 0 ||
     stepIndex >= totalSteps
@@ -305,12 +339,13 @@ export function recordCourseStep(
   const alreadyVisited = visitedSet.has(stepIndex);
   visitedSet.add(stepIndex);
 
-  const isLastStep = stepIndex === totalSteps - 1 && !(courseId === 'earth' && totalSteps === 11);
+  const isLastStep = stepIndex === totalSteps - 1 && courseId !== 'earth';
   const reachedAll = visitedSet.size >= totalSteps;
   const completedAt = prev?.completedAt ?? (isLastStep || reachedAll ? Date.now() : undefined);
 
   // Skip redundant writes if nothing meaningfully changed
   if (alreadyVisited && prev?.totalSteps === totalSteps && prev?.completedAt === completedAt) {
+    publishIfChanged(current);
     return { unlocked: [], snapshot: current };
   }
 
@@ -420,12 +455,7 @@ export function setPinnedSeals(
     pinnedSeals: cleaned.length > 0 ? cleaned : undefined,
     updatedAt: Date.now(),
   };
-  try {
-    storage?.setItem(CURRICULUM_PROGRESS_KEY, JSON.stringify(next));
-  } catch {
-    /* Ignore storage quota or private mode errors */
-  }
-  emitChange(next);
+  save(next, storage);
   return next;
 }
 
@@ -489,12 +519,8 @@ export function importCurriculumProgress(
 export function resetCurriculumProgress(
   storage: StorageLike | null = getSafeStorage(),
 ): CurriculumProgressSnapshot {
-  try {
-    storage?.removeItem(CURRICULUM_PROGRESS_KEY);
-  } catch {
-    /* Ignore storage errors */
-  }
+  // An explicit empty snapshot prevents re-importing legacy progress on reload.
   const empty = createEmptyProgress();
-  emitChange(empty);
+  save(empty, storage);
   return empty;
 }

@@ -23,11 +23,15 @@ export function CourseChapterDeck({
   chapters,
   practiceHref,
   practiceLabel,
+  visitedSteps,
+  onChapterChange,
 }: {
   courseId?: string;
   chapters: readonly CourseChapter[];
   practiceHref?: string;
   practiceLabel?: string;
+  visitedSteps?: readonly number[];
+  onChapterChange?: (index: number) => void;
 }) {
   const [locale] = useLocale();
   const [activeIdx, setActiveIdx] = useState(0);
@@ -43,7 +47,9 @@ export function CourseChapterDeck({
 
   const goTo = (nextIdx: number) => {
     const clamped = Math.max(0, Math.min(chapters.length - 1, nextIdx));
+    if (clamped === activeIdx && courseId) recordCourseStep(courseId, clamped, chapters.length);
     setActiveIdx(clamped);
+    onChapterChange?.(clamped);
     setVisited((prev) => {
       if (prev.has(clamped)) return prev;
       const next = new Set(prev);
@@ -56,6 +62,7 @@ export function CourseChapterDeck({
     }
   };
 
+  const firstUnread = visitedSteps ? chapters.findIndex((_, i) => !visitedSteps.includes(i)) : -1;
   const current = chapters[activeIdx];
   const prevChapter = activeIdx > 0 ? chapters[activeIdx - 1] : null;
   const nextChapter = activeIdx < chapters.length - 1 ? chapters[activeIdx + 1] : null;
@@ -66,7 +73,7 @@ export function CourseChapterDeck({
         <ol className="chapter-toc-list">
           {chapters.map((chapter, idx) => {
             const isActive = idx === activeIdx;
-            const isDone = visited.has(idx) && !isActive;
+            const isDone = (visitedSteps?.includes(idx) ?? visited.has(idx)) && !isActive;
             return (
               <li key={chapter.id}>
                 <button
@@ -84,6 +91,7 @@ export function CourseChapterDeck({
             );
           })}
         </ol>
+        {visitedSteps && <span className="chapter-toc-progress">{visitedSteps.length} / {chapters.length}</span>}
       </nav>
 
       <div key={current.id} className="chapter-stage-viewport">
@@ -123,6 +131,10 @@ export function CourseChapterDeck({
               onClick={() => goTo(activeIdx + 1)}
             >
               {pickText(locale, '下一节 →', 'Next →')}
+            </button>
+          ) : firstUnread >= 0 ? (
+            <button className="button primary compact" onClick={() => goTo(firstUnread)}>
+              {pickText(locale, '继续未读章节', 'Continue reading')}
             </button>
           ) : (
             practiceHref && (

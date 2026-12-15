@@ -1,3 +1,6 @@
+import { EarthCanvas } from './earth-canvas';
+import { TactileSlider } from './ui/TactileSlider';
+import { tween, useMotionClock } from './motion';
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { useLocale, pickText } from './i18n';
 import { assetUrl } from './base-url';
@@ -19,21 +22,18 @@ export function Scrubber({ value, onChange, label, children, stops }: {
   const t = useText();
   const [playing, setPlaying] = useState(false);
   const frame = useRef(value);
+  const clock = useMotionClock();
   useEffect(() => {
     if (!playing) return;
-    let start: number | undefined;
+    const token = {cancelled:false};
     const from = frame.current;
-    let id = requestAnimationFrame(tick);
-    function tick(now: number) {
-      start ??= now;
-      const next = Math.min(100, from+(now-start)/135);
-      frame.current = next;
-      onChange(next);
-      if (next < 100) id = requestAnimationFrame(tick);
-      else setPlaying(false);
-    }
-    return () => cancelAnimationFrame(id);
-  }, [playing,onChange]);
+    void tween((100-from)*135, token, ratio => {
+      frame.current = from + (100-from)*ratio;
+      onChange(frame.current);
+      if (ratio===1) setPlaying(false);
+    },clock);
+    return () => { token.cancelled=true; };
+  }, [playing,onChange,clock]);
   function seek(n:number) {
     setPlaying(false);
     frame.current = Math.max(0,Math.min(100,n));
@@ -44,11 +44,11 @@ export function Scrubber({ value, onChange, label, children, stops }: {
     seek((e.clientX-bounds.left)/bounds.width*100);
   }
   return <div className="field-player">
-    <div className="field-view"
+    <EarthCanvas><div className="field-view"
       onPointerDown={e=>{ if(e.button===0){ e.currentTarget.setPointerCapture(e.pointerId); drag(e); } }}
       onPointerMove={e=>{ if(e.currentTarget.hasPointerCapture(e.pointerId)) drag(e); }}>
       {children}
-    </div>
+    </div></EarthCanvas>
     <div className="field-transport">
       <button type="button" className="field-play" aria-label={playing?t('暂停','Pause'):t('播放','Play')}
         onClick={()=>{ if(value===100) seek(0); setPlaying(!playing); }}>
@@ -56,9 +56,8 @@ export function Scrubber({ value, onChange, label, children, stops }: {
           <path d={playing?'M4 3h4v14H4zM12 3h4v14h-4z':'M5 2L18 10 5 18Z'}/>
         </svg>
       </button>
-      <input type="range" min="0" max="100" step=".01" value={value} aria-label={t('演示进度','Timeline')}
-        aria-valuetext={label} onChange={e=>seek(e.target.valueAsNumber)} />
-      <b>{label}</b>
+      <TactileSlider min={0} max={100} step={.01} value={value} label={t('进度','Time')}
+        ariaLabel={t('演示进度','Timeline')} valueText={label} onChange={seek} />
       <button className="field-reset" aria-label={t('回到起点','Rewind')} onClick={()=>seek(0)}>↺</button>
     </div>
     <div className="field-stops">
@@ -104,8 +103,8 @@ export function SedimentLab() {
   const seconds=timeAt(p);
   return <>
     <div className="field-settings">
-      <label>{t('流速','Flow')} <input aria-label={t('水平流速','Flow speed')} type="range" min=".05" max=".3" step=".01" value={flow} onChange={e=>setFlow(e.target.valueAsNumber)}/>
-        <b>{flow.toFixed(2)} m/s</b></label>
+      <TactileSlider label={t('水平流速','Flow speed')} min={.05} max={.3} step={.01}
+        value={flow} valueText={flow.toFixed(2)+' m/s'} onChange={setFlow} />
       <small>{t('水深 2 m · 横轴按 log(1 + 距离) 缩放','2 m depth · log distance (1 + m)')}</small>
     </div>
     <Scrubber value={p} onChange={setP} label={Math.round(seconds).toLocaleString('en-US')+' s'}
@@ -155,19 +154,20 @@ export function RockGallery() {
     return <img src={assetUrl('/data/rocks/'+rock.id+'.webp')} alt={rock.name[lang]+' · '+rock.detail[lang]} className={large?'rock-large':''}/>;
   };
   return <>
-    <div className="rock-gallery">
+    <EarthCanvas><div className="rock-gallery">
       {specimens.map((rock,i)=><figure key={rock.id}>
         <button aria-label={t('放大','Enlarge ')+rock.name[lang]} onClick={()=>{setIndex(i);dialog.current?.showModal();}}>
           {photo(i)}<span>⤢</span>
         </button>
         <figcaption>
           <strong>{rock.name[lang]}</strong>
-          <p>{rock.detail[lang]}</p>
+
           <small><a href={'https://commons.wikimedia.org/wiki/File:'+rock.source} target="_blank" rel="noreferrer">{rock.author}</a> · <a href={rock.url} target="_blank" rel="noreferrer">{rock.license}</a></small>
         </figcaption>
       </figure>)}
-    </div>
+    </div></EarthCanvas>
     <output className="field-note">{t('照片来自 Wikimedia Commons，已缩放并转为 WebP。四张照片的比例不同，石灰岩与大理岩为两件独立标本。','Wikimedia Commons photographs resized and converted to WebP. Scales differ. Limestone and marble are separate samples.')}</output>
+    {specimens.map(rock=><p key={rock.id}><strong>{rock.name[lang]}　</strong>{rock.detail[lang]}</p>)}
     <dialog className="rock-dialog" ref={dialog} aria-label={specimens[index].name[lang]} onClick={e=>{if(e.target===e.currentTarget) dialog.current?.close();}}>
       {photo(index,true)}
       <div><b>{specimens[index].name[lang]}</b>

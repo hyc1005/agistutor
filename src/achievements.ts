@@ -79,12 +79,18 @@ export function isInteractiveCourse(courseId: string): boolean {
   return INTERACTIVE_SET.has(courseId);
 }
 
+export const EARTH_STEPS = 11;
+
 export function isCourseMastered(
   courseId: string,
   snapshot: CurriculumProgressSnapshot,
   caseStatus: CaseStatusMap = {},
 ): boolean {
   const entry = snapshot.courses[courseId];
+  if (courseId === 'earth') {
+    return entry?.totalSteps === EARTH_STEPS &&
+      Array.from({length: EARTH_STEPS}, (_, i) => i).every(i => entry.visitedSteps.includes(i));
+  }
   if (entry && (entry.completedAt != null || (entry.totalSteps > 0 && entry.visitedSteps.length >= entry.totalSteps))) {
     return true;
   }
@@ -100,6 +106,7 @@ export function courseProgressRatio(
 ): number {
   if (isCourseMastered(courseId, snapshot, caseStatus)) return 1;
   const entry = snapshot.courses[courseId];
+  if (courseId === 'earth' && entry?.totalSteps !== EARTH_STEPS) return 0;
   if (entry && entry.totalSteps > 0 && entry.visitedSteps.length > 0) {
     return Math.min(0.95, entry.visitedSteps.length / entry.totalSteps);
   }
@@ -137,6 +144,7 @@ export type AchievementId =
   | 'spatial-analyst'
   | 'full-atlas'
   | 'projection-breaker'
+  | 'earth-explorer'
   | 'leveling-zero'
   | 'nir-eye'
   | 'd8-hydrologist'
@@ -177,6 +185,13 @@ export type AchievementDef = {
   clue: string;
   description: string;
   evaluate: (ctx: EvalContext) => { unlocked: boolean; progress?: AchievementProgress };
+};
+
+export const legacyProjection: AchievementDef = {
+  id: 'projection-breaker', stampCode: 'E-01', title: '球面破局者', shortName: '投影解构',
+  category: 'experiment', visibility: 'public', celebration: 'card', icon: 'conic',
+  clue: '旧版地球科学概论纪念印章', description: '已完成旧版地图投影对照',
+  evaluate: ({snapshot}) => ({unlocked: snapshot.notifiedAchievements.includes('projection-breaker')}),
 };
 
 const CORE_INTERACTIVE_IDS = COURSES.filter((c) => c.stage === '核心' && c.interactive).map((c) => c.id);
@@ -257,8 +272,8 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
 
   // ── Experiments (E-01..E-06) ───────────────────────────────────────────────
   {
-    id: 'projection-breaker',
-    stampCode: 'E-01',
+    id: 'earth-explorer',
+    stampCode: 'E-07',
     title: '地球探索者',
     shortName: '地球探索',
     category: 'experiment',
@@ -475,10 +490,12 @@ export function evaluateAchievementDetails(
 ): EvaluatedAchievement[] {
   const ctx = buildEvalContext(snapshot, caseStatus);
   const stickyMap = snapshot.unlockedAt ?? {};
-  return ACHIEVEMENTS.map((def) => {
+  const defs = stickyMap[legacyProjection.id] || snapshot.notifiedAchievements.includes(legacyProjection.id)
+    ? [...ACHIEVEMENTS, legacyProjection] : ACHIEVEMENTS;
+  return defs.map((def) => {
     const res = def.evaluate(ctx);
     const stickyTime = stickyMap[def.id];
-    const unlocked = res.unlocked || stickyTime != null;
+    const unlocked = res.unlocked || (def.id !== 'earth-explorer' && stickyTime != null);
     return {
       def,
       unlocked,
@@ -498,6 +515,7 @@ export function evaluateAchievements(
 }
 
 export function achievementById(id: string): AchievementDef | undefined {
+  if (id === legacyProjection.id) return legacyProjection;
   return ACHIEVEMENTS.find((item) => item.id === id);
 }
 

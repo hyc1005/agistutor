@@ -1,5 +1,6 @@
 import {
   ACHIEVEMENTS,
+  legacyProjection,
   type AchievementId,
   type CustomCourseCompletion,
   type SealIconKind,
@@ -469,7 +470,8 @@ const SEAL_SHORT_EN: Record<AchievementId, string> = {
   'core-bridge': 'Core Bridge',
   'spatial-analyst': 'Analyst',
   'full-atlas': 'Full Atlas',
-  'projection-breaker': 'Earth',
+  'projection-breaker': 'Projection',
+  'earth-explorer': 'Earth',
   'leveling-zero': 'Leveling',
   'nir-eye': 'NIR Eye',
   'd8-hydrologist': 'D8 Hydro',
@@ -489,7 +491,8 @@ export function buildAllDisplaySeals(
   customCompleted?: Record<string, CustomCourseCompletion>,
   locale: Locale = 'zh',
 ): ArchiveSealItem[] {
-  const official: ArchiveSealItem[] = ACHIEVEMENTS
+  const defs = unlockedIds.has(legacyProjection.id) ? [...ACHIEVEMENTS, legacyProjection] : ACHIEVEMENTS;
+  const official: ArchiveSealItem[] = defs
     .filter((a) => a.visibility === 'public' || unlockedIds.has(a.id))
     .map((a) => ({
       id: a.id,

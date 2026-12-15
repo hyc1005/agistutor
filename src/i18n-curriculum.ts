@@ -188,6 +188,11 @@ export const ACHIEVEMENT_EN: Record<
     description: 'Completed every interactive backbone course in AGISTutor',
   },
   'projection-breaker': {
+    title: 'Projection Mythbuster',
+    clue: 'Legacy Earth Science seal',
+    description: 'Completed the former map projection lesson',
+  },
+  'earth-explorer': {
     title: 'Earth Explorer',
     clue: 'Visit all eleven chapters of Earth Science.',
     description: 'Explored the history of our planet',
