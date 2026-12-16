@@ -16,7 +16,7 @@ export const CAPABILITY_DOMAINS: readonly {
   enLabel: string;
   summary: string;
 }[] = [
-  { id: 'geodesy', label: '测绘与基准', enLabel: 'Geodesy & Reference', summary: '球面投影、高程测量与卫星空间基准' },
+  { id: 'geodesy', label: '测绘与基准', enLabel: 'Geodesy & Reference', summary: '地球结构、高程测量与卫星空间基准' },
   { id: 'sensing', label: '遥感与制图', enLabel: 'Sensing & Cartography', summary: '多光谱判读、地图符号表达与三维地形' },
   { id: 'analysis', label: '数据与分析', enLabel: 'Data & Analysis', summary: '空间数据模型、空间数据库与定量分析' },
   { id: 'engineering', label: '算法与工程', enLabel: 'Algorithms & Engineering', summary: '程序结构、WebGIS 开发与综合工程实践' },
@@ -97,13 +97,13 @@ export const COURSES: readonly CurriculumCourse[] = [
     stage: '基础',
     domain: 'geodesy',
     interactive: true,
-    summary: '地图投影为什么会变形',
-    goals: ['说明球面地球与平面地图之间的投影关系', '比较等面积与等角投影在面积、形状上的取舍', '结合具体地区解释投影选择对读图的影响'],
+    summary: '从外部圈层、内部结构到岩浆变质、板块俯冲与 46 亿年地质年代',
+    goals: ['说明大气、水、生物与岩石圈的能量与水循环耦合', '用地震波界面解释地壳、地幔、液态外核与固态内核', '区分岩浆岩与变质岩成因，理解俯冲带贝尼奥夫地震与地质年代尺度'],
     prerequisites: [],
-    status: 'open',
+    status: 'interactive',
     maturity: 'benchmark',
     caseIds: [],
-    note: '提供地图投影讲解与互动案例。',
+    note: '6 节互动课程，覆盖外部圈层、3D 内部剖切、真实岩石标本、3D 全球地震带与 24 小时地质时钟。',
   },
   {
     id: 'survey',
@@ -419,7 +419,7 @@ export function prerequisiteProblems(courses: readonly CurriculumCourse[] = COUR
 }
 
 export const practiceRoutes: Readonly<Record<string, string>> = {
-  earth: '#/projection/lab', gis: '#/lab/building-area', analysis: '#/lab',
+  gis: '#/lab/building-area', analysis: '#/lab',
   database: '#/database/lab', remote: '#/remote/lab', cartography: '#/cartography/lab', software: '#/software/lab',
 };
 
@@ -430,7 +430,7 @@ export function courseAction(course: CurriculumCourse) {
     const progress = readCaseProgress(item);
     return {label:caseActionLabel(progress,item), href:caseHref(progress,item), device:'概念讲解 · 电脑实操', status:statusLabel(course.status)};
   }
-  if (course.id === 'earth') return {label:'开始学习',href:'#/curriculum/earth',device:'概念讲解 · 电脑实操',status:'案例已开放'};
+  if (course.id === 'earth') return {label:'开始学习',href:'#/curriculum/earth',device:'6 节 · 交互实验',status:'交互课已开放'};
   if (course.id === 'cartography') return {label:'进入试用练习',href:'#/cartography/lab',device:'校园符号与布局 · 电脑实操',status:'可试用'};
   return {label:tasks[course.id] || '阅读课程目标',href:'',device:practiceRoutes[course.id] ? '概念讲解 · 电脑实操' : '概念讲解',status:tasks[course.id] ? '可自练' : '课程介绍'};
 }

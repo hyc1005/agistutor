@@ -101,7 +101,7 @@ function buildRhumbLine(): Feature<Geometry> {
 
 const RHUMB_ROUTE = buildRhumbLine();
 
-export function WorldMap({ world, projection, highlight = false, centerY = 240, label, overlayGreenland = false, showTissot = false, showFlightRoute = false, probeLat }: {
+export function WorldMap({ world, projection, highlight = false, centerY = 240, label, overlayGreenland = false, showTissot = false, showFlightRoute = false, probeLat, rotation, draggable = false, onRotateChange }: {
   world: FeatureCollection<Geometry>;
   projection: GeoProjection;
   highlight?: boolean;
@@ -111,8 +111,16 @@ export function WorldMap({ world, projection, highlight = false, centerY = 240, 
   showTissot?: boolean;
   showFlightRoute?: boolean;
   probeLat?: number;
+  rotation?: readonly [number, number];
+  draggable?: boolean;
+  onRotateChange?: (next: [number, number]) => void;
 }) {
   const [locale] = useLocale();
+  const [dragging, setDragging] = useState(false);
+  const dragRef = useRef<{ x: number; y: number; lon: number; lat: number } | null>(null);
+  if (rotation && typeof projection.rotate === 'function') {
+    projection.rotate([rotation[0], rotation[1], 0]);
+  }
   const configured = centerY === 0
     ? projection.clipExtent([[2, 2], [718, 478]])
     : projection.translate([360, centerY]).clipExtent([[2, 2], [718, 478]]);
@@ -187,7 +195,42 @@ export function WorldMap({ world, projection, highlight = false, centerY = 240, 
   const beijingPt = showFlightRoute ? configured(BEIJING) : null;
   const nyPt = showFlightRoute ? configured(NEW_YORK) : null;
 
-  return <svg className="projection-map" viewBox="0 0 720 480" role="img" aria-label={label}>
+  const onPointerDown = draggable && onRotateChange ? (e: React.PointerEvent<SVGSVGElement>) => {
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    setDragging(true);
+    dragRef.current = {
+      x: e.clientX,
+      y: e.clientY,
+      lon: rotation?.[0] ?? 0,
+      lat: rotation?.[1] ?? 0,
+    };
+  } : undefined;
+
+  const onPointerMove = draggable && onRotateChange ? (e: React.PointerEvent<SVGSVGElement>) => {
+    const start = dragRef.current;
+    if (!start) return;
+    const dx = e.clientX - start.x;
+    const dy = e.clientY - start.y;
+    const rawLon = ((start.lon + dx * 0.42 + 540) % 360) - 180;
+    const rawLat = Math.max(-68, Math.min(68, start.lat - dy * 0.34));
+    onRotateChange([Math.round(rawLon), Math.round(rawLat)]);
+  } : undefined;
+
+  const onPointerUp = draggable && onRotateChange ? () => {
+    dragRef.current = null;
+    setDragging(false);
+  } : undefined;
+
+  return <svg
+    className={`projection-map${draggable ? ' is-draggable' : ''}${dragging ? ' is-dragging' : ''}`}
+    viewBox="0 0 720 480"
+    role="img"
+    aria-label={label}
+    onPointerDown={onPointerDown}
+    onPointerMove={onPointerMove}
+    onPointerUp={onPointerUp}
+    onPointerCancel={onPointerUp}
+  >
     <path d={path(geoGraticule10()) ?? ''} className="projection-map-graticule" />
     {world.features.map((item, index) => {
       const idNum = Number(item.id);

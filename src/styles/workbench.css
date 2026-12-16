@@ -216,6 +216,9 @@
 .visual-card { border: 1px solid var(--line); border-radius: 16px; background: var(--panel); padding: 12px; overflow: hidden; display: grid; grid-template-rows: auto 1fr; gap: 12px; }
 .visual-card-media { position: relative; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); }
 .visual-card-media .visual-card-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border: 0; border-radius: 0; }
+.visual-card-media--transparent { background: transparent; border: 0; overflow: visible; }
+.visual-card-media--transparent .visual-card-img { object-fit: contain; background: transparent; filter: drop-shadow(0 10px 22px rgba(15, 23, 42, 0.12)); }
+html[data-theme="dark"] .visual-card-media--transparent .visual-card-img { filter: drop-shadow(0 10px 26px rgba(0, 0, 0, 0.48)); }
 .visual-card-overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .visual-card-svg, .visual-card-img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); }
 .visual-card-body { padding: 0 4px 4px; }
