@@ -1,3 +1,4 @@
+import { COURSES } from '../src/curriculum.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -105,7 +106,7 @@ test('四维能力雷达与全图鉴掌握统计准确反映 11 门互动课进�
   const counts = countMasteredCourses(snapshot, {});
   assert.equal(counts.mastered, 11);
   assert.equal(counts.interactiveTotal, 11);
-  assert.equal(counts.totalCourses, 14);
+  assert.equal(counts.totalCourses, COURSES.length);
 
   const axes = computeRadarAxes(snapshot, {});
   assert.equal(axes.length, 4);

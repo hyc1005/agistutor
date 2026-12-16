@@ -19,6 +19,7 @@
     "test:custom-query": "node tests/custom-query-browser.mjs",
     "test:curriculum": "node tests/curriculum-browser.mjs",
     "test:cartography": "node tests/cartography-browser.mjs",
+    "test:geography": "node tests/geography-browser.mjs",
     "test:theme": "node tests/theme-smoke-browser.mjs"
   },
   "dependencies": {

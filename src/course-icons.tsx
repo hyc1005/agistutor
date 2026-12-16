@@ -17,6 +17,10 @@ import type { CourseStage } from './curriculum';
 
 const ICON_BY_COURSE: Record<string, KubaiIconComponent> = {
   earth: Globe,
+  // 自然环境
+
+  // 人类活动
+
   survey: Ruler,
   gnss: Satellite,
   programming: Terminal,
@@ -58,6 +62,6 @@ const COLOR_BY_COURSE: Record<string, string> = {
 
 export function CourseIcon({ courseId, size = 22 }: { courseId: string; size?: number }) {
   const Icon = ICON_BY_COURSE[courseId] ?? Globe;
-  const color = COLOR_BY_COURSE[courseId] ?? '#1f5c45';
+  const color = COLOR_BY_COURSE[courseId] ?? 'currentColor';
   return <Icon size={size} color={color} variant="outline" strokeWidth={1.6} trigger="parent" />;
 }

@@ -7,12 +7,14 @@ import {
 
 const IDS = ['earth', 'survey', 'gnss', 'programming', 'structures', 'cartography', 'gis', 'database', 'remote', 'analysis', 'development', 'web3d', 'software', '3s'];
 
-test('14 门课程、四个阶段、ID 与阶段顺序符合路线', () => {
+const outlines = COURSES.filter(course => course.outline);
+
+test('主干课程与大纲、四个阶段、ID 与阶段顺序符合路线', () => {
   assert.deepEqual(STAGES, ['基础', '核心', '拓展', '实战']);
-  assert.deepEqual(COURSES.map((course) => course.id), IDS);
-  assert.equal(COURSES.length, 14);
-  assert.equal(new Set(COURSES.map((course) => course.id)).size, 14);
-  assert.deepEqual(STAGES.map((stage) => coursesInStage(stage).length), [3, 5, 4, 2]);
+  assert.deepEqual(COURSES.filter(course => !course.outline).map((course) => course.id), IDS);
+  assert.equal(COURSES.length, 14 + outlines.length);
+  assert.equal(new Set(COURSES.map((course) => course.id)).size, 14 + outlines.length);
+  assert.deepEqual(STAGES.map((stage) => coursesInStage(stage).length), [3 + outlines.length, 5, 4, 2]);
 });
 
 test('每门课程具备名称、简介、目标与英文名', () => {
@@ -47,7 +49,7 @@ test('课程状态、成熟度与实操路由口径一致', () => {
   }
   assert.equal(COURSES.filter((course) => course.status === 'interactive').length, 7);
   assert.equal(COURSES.filter((course) => course.status === 'planned').length, 0);
-  assert.equal(COURSES.filter((course) => course.status === 'intro').length, 0);
+  assert.equal(COURSES.filter((course) => course.status === 'intro').length, outlines.length);
   for (const course of COURSES) {
     assert.ok(['benchmark', 'complete', 'draft'].includes(course.maturity), `${course.id} 缺少合法 maturity`);
   }
@@ -134,3 +136,24 @@ test('先修检查能发现缺失引用和循环', () => {
   ]);
   assert.match(cycle.join('、'), /循环/);
 });
+
+for (const course of outlines) {
+  test(course.name + '基础课大纲与专题先修顺序', () => {
+    assert.equal(course.stage, '基础');
+    assert.equal(course.status, 'intro');
+    assert.ok(!course.interactive && !practiceRoutes[course.id]);
+    assert.deepEqual(course.prerequisites, []);
+    assert.equal(course.outline.id, course.id);
+    assert.equal(course.outline.title, course.name);
+    const seen = new Set();
+    for (const topic of course.outline.topics) {
+      assert.equal(topic.subject, course.id);
+      assert.ok(topic.prerequisites.every(id => seen.has(id)));
+      seen.add(topic.id);
+      assert.equal(topic.units.length, 4);
+      assert.ok(topic.units.every(unit => unit.title && unit.outcome && unit.hours > 0));
+      assert.ok(topic.materials && topic.deliverable && topic.goals.length);
+    }
+    assert.equal(seen.size, 8);
+  });
+}

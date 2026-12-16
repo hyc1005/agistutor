@@ -1,3 +1,5 @@
+import type { Outline } from './geography-curriculum.ts';
+
 /**
  * The professional curriculum shown on the learning home. This registry is
  * independent from the retired prototype: it borrows course names, categories
@@ -79,6 +81,7 @@ export type CurriculumCourse = {
   domain: CapabilityDomain;
   /** Whether this course currently ships an interactive concept stage counted in mastery. */
   interactive?: boolean;
+  outline?: Outline;
   summary: string;
   goals: readonly string[];
   prerequisites: readonly string[];
@@ -105,6 +108,11 @@ export const COURSES: readonly CurriculumCourse[] = [
     caseIds: [],
     note: '提供地图投影讲解与互动案例。',
   },
+  // 自然环境与地表过程
+
+  // 人类活动与空间组织
+
+  // 测量与编程基础
   {
     id: 'survey',
     name: '测量学',

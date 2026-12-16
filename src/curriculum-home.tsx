@@ -44,7 +44,7 @@ const GRAPH_HEIGHT = GRAPH_TOP + MAX_ROWS * ROW + 16;
 
 type TrackId = 'all' | CapabilityDomain;
 const TRACKS: { id: TrackId; label: string; enLabel: string; courseIds: readonly string[] }[] = [
-  { id: 'all', label: '全部 14 门', enLabel: 'All 14 Courses', courseIds: [] },
+  { id: 'all', label: `全部 ${COURSES.length} 门`, enLabel: `All ${COURSES.length} Courses`, courseIds: [] },
   ...CAPABILITY_DOMAINS.map((domain) => ({
     id: domain.id,
     label: domain.label,
@@ -301,7 +301,7 @@ function CurriculumGraph() {
             onFocus={() => setFocus(course.id)} onBlur={() => setFocus(null)}
             style={{ left: position.left, top: position.top, width: NODE_WIDTH, height: NODE_HEIGHT }}
             title={`${copy.summary} ${prerequisites}`}
-            aria-label={`${copy.name}，${localizedHasPracticeText(course.id, locale)}，${prerequisites}${masteryLabel}`}>
+            aria-label={`${copy.name}，${course.outline ? '课程大纲' : localizedHasPracticeText(course.id, locale)}，${prerequisites}${masteryLabel}`}>
             {course.prerequisites.length > 0 && <span className="route-node-handle is-in" aria-hidden="true" />}
             {hasDependents.has(course.id) && <span className="route-node-handle is-out" aria-hidden="true" />}
             {mastery === 'mastered' && <span className="route-node-badge" aria-hidden="true">✓</span>}
@@ -310,7 +310,7 @@ function CurriculumGraph() {
             <span className="route-node-text">
               <strong>{copy.name}</strong>
               <span className={hasPractice ? 'has-practice' : undefined}>
-                {localizedHasPracticeText(course.id, locale)}
+                {course.outline ? '课程大纲' : localizedHasPracticeText(course.id, locale)}
               </span>
             </span>
             {mastery === 'in-progress' && ratio > 0 && (
@@ -370,7 +370,7 @@ function CurriculumList({ filter }: { filter: DeviceFilter }) {
                 <a className="route-item-title" href={`#/curriculum/${course.id}`}>
                   <strong>{copy.name}</strong>
                 </a>
-                <span className={`status-chip status-${course.status}`}>{localizedHasPracticeText(course.id, locale)}</span>
+                <span className={`status-chip status-${course.status}`}>{course.outline ? '课程大纲' : localizedHasPracticeText(course.id, locale)}</span>
               </div>
               <p className="route-item-summary">{copy.summary}</p>
               <div className="route-item-foot">
@@ -420,7 +420,13 @@ function CaseCard({ item }: { item: CurriculumCase }) {
   </article>;
 }
 
-export default function CurriculumHome() {
+export default function CurriculumHome({ focusRoute = false }: { focusRoute?: boolean }) {
+  useEffect(() => {
+    if (!focusRoute) return;
+    const section = document.getElementById('course-route');
+    section?.scrollIntoView();
+    section?.focus({ preventScroll: true });
+  }, [focusRoute]);
   const [locale] = useLocale();
   const [view, setView] = useState<'graph' | 'list'>(() => (window.matchMedia('(max-width: 860px)').matches ? 'list' : 'graph'));
   const [filter, setFilter] = useState<DeviceFilter>('all');
@@ -489,9 +495,9 @@ export default function CurriculumHome() {
       <div className="case-grid">{orderedCases.map(item => <CaseCard key={item.id} item={item} />)}</div>
     </section>
 
-    <section id="course-route" tabIndex={-1} className="curriculum-route" aria-label="学：14 门系统路线">
+    <section id="course-route" tabIndex={-1} className="curriculum-route" aria-label={`学：${COURSES.length} 门系统路线`}>
       <div className="route-toolbar">
-        <h2>学 · 14 门系统路线</h2>
+        <h2>学 · 地理信息科学</h2>
         <TactileTabs
           value={view}
           onValueChange={setView}

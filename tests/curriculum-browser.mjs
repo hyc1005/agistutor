@@ -1,3 +1,4 @@
+import { COURSES } from '../src/curriculum.ts';
 import assert from 'node:assert/strict';
 import { expect } from '@playwright/test';
 import { base, launch, report } from './helpers.mjs';
@@ -11,7 +12,7 @@ try {
   const nav = page.locator('nav a');
   await expect(nav).toHaveText(['学习首页', '自定义课程']);
   await expect(nav.first()).toHaveAttribute('aria-current', 'page');
-  await expect(page.locator('.route-node')).toHaveCount(14);
+  await expect(page.locator('.route-node')).toHaveCount(COURSES.length);
   await expect(page.locator('.route-graph')).toBeVisible();
 
   const heroMap = page.locator('.hero-map');
@@ -102,7 +103,7 @@ try {
   await page.locator('.route-graph').screenshot({ path: '.verification/curriculum-graph.png' });
 
   await page.getByRole('button', { name: '列表', exact: true }).click();
-  await expect(page.locator('.route-item')).toHaveCount(14);
+  await expect(page.locator('.route-item')).toHaveCount(COURSES.length);
   await expect(page.locator('.route-list')).toBeVisible();
   await page.getByRole('button', { name: '关系图', exact: true }).click();
   await expect(page.locator('.route-graph')).toBeVisible();
@@ -410,7 +411,7 @@ try {
     expect(toggleBox.y).toBeLessThan(linkBox.y);
     await expect(mobile.locator('.route-list')).toBeVisible();
     await expect(mobile.locator('.route-graph')).toHaveCount(0);
-    await expect(mobile.locator('.route-item')).toHaveCount(14);
+    await expect(mobile.locator('.route-item')).toHaveCount(COURSES.length);
     const boxes = await mobile.locator('nav a').evaluateAll((nodes) => nodes.map((node) => {
       const box = node.getBoundingClientRect();
       return { text: node.textContent, left: box.left, right: box.right, width: box.width };

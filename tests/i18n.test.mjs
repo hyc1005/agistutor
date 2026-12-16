@@ -41,6 +41,10 @@ test('14 门课程、4 个阶段、2 个案例、16 枚印章均具备完整英�
     assert.equal(localizedStage(stage, 'en'), STAGE_EN[stage]);
   }
   for (const course of COURSES) {
+    if (course.outline) {
+      assert.equal(localizedCourse(course, 'en').summary, course.summary);
+      continue;
+    }
     assert.ok(COURSE_EN[course.id], `缺少课程英文：${course.id}`);
     const en = localizedCourse(course, 'en');
     assert.ok(en.name.length > 0);
