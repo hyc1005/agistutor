@@ -452,7 +452,7 @@ export default function CurriculumDetail({ id }: { id: string }) {
     structures: 'Compare shortest routes in 3D GIS & Terrain',
     '3s': 'Inspect multispectral imagery in Remote Sensing',
   };
-  return <main className="layout course-detail">
+  return <main className={course.chapterCount ? 'layout course-detail geography-course' : 'layout course-detail'}>
     <a className="back" href="#/">{pickText(locale, '← 课程路线', '← Curriculum')}</a>
     <header className="detail-head">
       <div className="detail-head-main">
@@ -544,7 +544,7 @@ export default function CurriculumDetail({ id }: { id: string }) {
           <p>请同学独立指出 AED，再根据图例辨认一段步道。记下对方停顿的位置，改图后请对方再找一次。</p>
         </section>}
         {id === 'cartography' && <p><a href="#/cartography/lab/aed">用本机 AED 分析成果制图</a> · <a href="#/curriculum/software">进入工程复核</a></p>}
-        {!conceptLessons[id] && <>
+        {!course.chapterCount && !conceptLessons[id] && <>
           <h2 id={action.status === "课程介绍" ? "course-task" : undefined} tabIndex={-1}>{pickText(locale, '学习目标', 'Learning Objectives')}</h2>
           <ul className="goal-list">{copy.goals.slice(0, 3).map((goal) => <li key={goal}>{goal}</li>)}</ul>
         </>}
@@ -555,7 +555,7 @@ export default function CurriculumDetail({ id }: { id: string }) {
             {pickText(locale, relatedPractice[id][1], relatedEn[id] ?? relatedPractice[id][1])} →
           </a>
         </p>}
-        <div className="prereq-inline-bar">
+        {!course.chapterCount && <div className="prereq-inline-bar">
           <strong className="prereq-inline-label">{pickText(locale, '建议先修', 'Prerequisites')}</strong>
           {prerequisites.length ? (
             <ul className="prereq-inline-list">
@@ -569,7 +569,7 @@ export default function CurriculumDetail({ id }: { id: string }) {
           ) : (
             <span className="prereq-inline-none">{pickText(locale, '零先修门槛 · 课程路线起点，可直接开始', 'None · Starting point of the curriculum')}</span>
           )}
-        </div>
+        </div>}
         </div>
       </section>
 

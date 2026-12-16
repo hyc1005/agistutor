@@ -79,6 +79,9 @@ export type CurriculumCourse = {
   domain: CapabilityDomain;
   /** Whether this course currently ships an interactive concept stage counted in mastery. */
   interactive?: boolean;
+  /** 中文课程审阅通过后再启用英文内容。 */
+  chineseOnly?: boolean;
+  chapterCount?: number;
   summary: string;
   goals: readonly string[];
   prerequisites: readonly string[];
@@ -430,6 +433,10 @@ export function courseAction(course: CurriculumCourse) {
     const progress = readCaseProgress(item);
     return {label:caseActionLabel(progress,item), href:caseHref(progress,item), device:'概念讲解 · 电脑实操', status:statusLabel(course.status)};
   }
+  if (course.chapterCount) return {
+    label: '开始学习', href: '#/curriculum/' + course.id,
+    device: course.chapterCount + ' 节 · 交互课', status: '交互课已开放',
+  };
   if (course.id === 'earth') return {label:'开始学习',href:'#/curriculum/earth',device:'6 节 · 交互实验',status:'交互课已开放'};
   if (course.id === 'cartography') return {label:'进入试用练习',href:'#/cartography/lab',device:'校园符号与布局 · 电脑实操',status:'可试用'};
   return {label:tasks[course.id] || '阅读课程目标',href:'',device:practiceRoutes[course.id] ? '概念讲解 · 电脑实操' : '概念讲解',status:tasks[course.id] ? '可自练' : '课程介绍'};
