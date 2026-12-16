@@ -6,7 +6,6 @@ import { ClipReview, CourseTask } from './course-task';
 import { courseAction, courseById, practiceRoutes } from './curriculum';
 import { pickText, useLocale, type Locale } from './i18n';
 import { localizedCourse, localizedCourseStatus } from './i18n-curriculum';
-import { useWorldMap } from './projection-map';
 import { assetUrl } from './base-url';
 import { StageShell } from './ui/StageShell';
 import { TactileTabs } from './ui/TactileTabs';
@@ -165,103 +164,39 @@ const explanations: Record<string, ExplanationItem[]> = {
       ],
     },
     {
-      title: '大地水准面 vs 参考椭球体',
-      enTitle: 'Geoid vs. Reference Ellipsoid',
-      body: '两者在各地相差几米到近百米，决定海拔与 GPS 高度口径：',
-      enBody: 'They differ by meters up to ~100 m globally, separating sea-level elevation from GPS ellipsoidal height:',
-      diagram: (locale) => (
-        <>
-          <svg
-            className="concept-glossary-diagram"
-            viewBox="0 0 420 76"
-            role="img"
-            aria-label={pickText(locale, '大地水准面起伏与光滑参考椭球体对照示意', 'Wavy geoid surface compared with smooth reference ellipsoid')}
-          >
-            <path d="M 16 54 Q 210 18 404 54" fill="none" stroke="var(--accent)" strokeWidth="2.2" strokeDasharray="6 4" />
-            <path d="M 16 50 C 86 24, 146 66, 210 38 C 274 10, 332 62, 404 42" fill="none" stroke="var(--earth-geoid-line)" strokeWidth="2.5" />
-            <line x1="266" y1="24" x2="266" y2="38" stroke="var(--earth-amber)" strokeWidth="2.2" />
-            <text x="274" y="34" fontSize="13.5" fontFamily="var(--mono)" fontWeight="700" fill="var(--earth-amber)">±100 m</text>
-          </svg>
-          <div className="concept-glossary-legend">
-            <span><i className="concept-legend-swatch is-geoid" aria-hidden="true" />{pickText(locale, '大地水准面（海拔 0 m）', 'Geoid (0 m elevation)')}</span>
-            <span><i className="concept-legend-swatch is-ellipsoid" aria-hidden="true" />{pickText(locale, '参考椭球体（WGS84 / CGCS2000）', 'Reference ellipsoid (WGS84 / CGCS2000)')}</span>
-          </div>
-        </>
-      ),
+      title: '地球外部四大圈层与能量驱动',
+      body: '太阳辐射与重力共同驱动大气、水、生物与岩石圈表层的物质和能量交换：',
       points: [
-        '海拔从重力等位面（大地水准面）起算。',
-        'GPS 原始椭球高从光滑旋转椭球起算。',
-      ],
-      enPoints: [
-        'Orthometric elevation is measured from the gravity equipotential surface (geoid).',
-        'Raw GPS height is measured from the smooth reference ellipsoid.',
+        '大气圈对流层（0–12 km）集中了几乎全部云、雨、风与水汽输送。',
+        '水圈中海洋占 96.5%，蒸发—输送—降水—径流是地表外动力侵蚀与沉积的主线。',
+        '生物圈横跨海下 ~10 km 至高空 ~10 km，持续改造大气氧含量与地表风化速度。',
       ],
     },
     {
-      title: '地理坐标系（°）vs 投影坐标系（m）',
-      enTitle: 'Geographic CRS (°) vs. Projected CRS (m)',
-      body: '量算距离与面积前，必须先从角度单位转到米制平面：',
-      enBody: 'Always reproject from angular degrees to a metric planar CRS before computing distance or area:',
-      diagram: (locale) => (
-        <svg
-          className="concept-glossary-diagram"
-          viewBox="0 0 430 112"
-          role="img"
-          aria-label={pickText(locale, '经纬网随纬度收窄与平面米制格网对照', 'Converging geographic meridians projected to a uniform metric grid')}
-        >
-          <path d="M 48 82 Q 62 46 78 16 M 92 82 Q 92 46 92 16 M 136 82 Q 122 46 106 16" fill="none" stroke="var(--line-strong)" strokeWidth="1.5" />
-          <path d="M 54 70 L 130 70 M 66 44 L 118 44 M 75 22 L 109 22" fill="none" stroke="var(--line-strong)" strokeWidth="1.5" />
-          <text x="92" y="104" textAnchor="middle" fontSize="13.5" fill="var(--muted)">
-            {pickText(locale, '地理坐标（°）越北越窄', 'Geographic (°) narrows')}
-          </text>
-          <path d="M 164 50 L 222 50" stroke="var(--accent)" strokeWidth="2.2" />
-          <polygon points="226,50 216,45 216,55" fill="var(--accent)" />
-          <text x="194" y="40" textAnchor="middle" fontSize="13.5" fontWeight="600" fill="var(--accent)">
-            {pickText(locale, '投影', 'Project')}
-          </text>
-          <rect x="252" y="16" width="120" height="66" fill="none" stroke="var(--accent)" strokeWidth="1.6" />
-          <path d="M 292 16 L 292 82 M 332 16 L 332 82 M 252 38 L 372 38 M 252 60 L 372 60" stroke="var(--accent)" strokeWidth="1.1" opacity="0.65" />
-          <text x="312" y="104" textAnchor="middle" fontSize="13.5" fill="var(--ink)">
-            {pickText(locale, '投影坐标（m）等距量算', 'Projected (m) metric')}
-          </text>
-        </svg>
-      ),
-      points: [
-        '1° 经度随纬度按 cos(φ) 缩短，不能直接拿度算米制缓冲或面积。',
-      ],
-      enPoints: [
-        '1° of longitude shrinks by cos(φ) toward the poles—never run metric buffers or area stats in degrees.',
-      ],
-    },
-    {
-      title: '面积、角度、距离无法同时保真',
-      enTitle: 'Area, Angles & Distance Trade-offs',
-      body: '按任务核心需求做取舍：',
-      enBody: 'Choose a projection based on the property your task must preserve:',
+      title: '板块三类边界与三大岩类判别',
+      body: '构造动力学环境直接决定地震深度与岩石类型：',
       more: {
-        summary: '常见投影选型对照表',
+        summary: '板块边界与三大岩类速查表',
         paragraphs: [],
         table: {
-          headers: ['投影类型', '保真特征', '典型代价', '适用场景'],
+          headers: ['类型', '核心动力过程', '典型地貌 / 结构', '代表实例'],
           rows: [
-            ['Equal Earth 等面积', '全球面积比例一致', '高纬边缘轻微斜拉', '全球专题统计、面积对比'],
-            ['Albers 等面积圆锥', '中纬度面积保真', '远离标准纬线变形增大', '中国/美国等中纬东西向区域'],
-            ['Web 墨卡托（等角）', '90° 路口与正北方向', '高纬度面积急剧膨胀', '在线瓦片地图、城市导航'],
-            ['极地立体（等角）', '极点周边形状与局部圆', '远离极区尺度放大', '南北极科考与极地航线'],
-            ['方位等距', '中心出发的距离与方位', '外圈大陆拉宽变形', '航程圈、信号与地震波距离'],
-          ],
-        },
-        enTable: {
-          headers: ['Projection', 'Preserves', 'Trade-off', 'Best For'],
-          rows: [
-            ['Equal Earth', 'Global area proportions', 'Mild oblique shear near poles', 'Global thematic & area comparisons'],
-            ['Albers Equal-Area', 'Mid-latitude area', 'Shape flattens off standard parallels', 'East–west countries (China, US)'],
-            ['Web Mercator', '90° corners & true north', 'Extreme high-latitude inflation', 'Web map tiles & city navigation'],
-            ['Polar Stereographic', 'Local polar shapes', 'Scale grows away from the pole', 'Arctic/Antarctic mapping'],
-            ['Azimuthal Equidistant', 'Distance & bearing from center', 'Outer rim stretches tangentially', 'Flight range & seismic rings'],
+            ['离散边界（洋中脊）', '地幔上涌拉张造新洋壳', '裂谷、玄武岩洋壳、仅浅源地震', '大西洋中脊、东非裂谷'],
+            ['汇聚边界（俯冲带）', '冷硬大洋板片斜插软流圈', '海沟、火山弧、浅/中/深源贝尼奥夫带', '环太平洋火环、安第斯'],
+            ['转换边界（走滑断层）', '两板块水平错动无造壳/吞壳', '线状断层谷、浅源强震', '圣安德烈斯断层'],
+            ['岩浆岩（喷出 vs 侵入）', '地表快冷 vs 深部慢冷', '玄武岩细粒气孔 vs 辉长岩粗粒结晶', '洋壳玄武岩 / 深成辉长岩'],
+            ['变质岩（固态重结晶）', '高温高压下不熔融重构矿物', '原化石与层理消失，呈变晶结构', '石灰岩 → 大理岩'],
           ],
         },
       },
+    },
+    {
+      title: '地质年代骨架与地层判读原则',
+      body: '用 24 小时时钟理解 45.6 亿年，用层序律与切割律读出野外岩层先后：',
+      points: [
+        '前寒武纪（冥古/太古/元古宙）占地球历史 88%；寒武纪大爆发（539 Ma）在 24 小时时钟上已到 21:09，智人出现在 23:59:54。',
+        '层序律：未倒转沉积岩层“下老上新”；切割律：侵入岩脉或断层永远比被它切穿的岩层年轻。',
+      ],
     },
   ],
   programming: [
@@ -494,16 +429,6 @@ function SymbolComparison({ step }: { step: number }) {
   </figure>;
 }
 
-function EarthCourseFlow({ practice }: { practice?: string }) {
-  const [locale] = useLocale();
-  const data = useWorldMap();
-  return (
-    <Suspense fallback={<div className="stage-loading">{pickText(locale, '正在准备地球科学工作台…', 'Loading Earth Science workbench…')}</div>}>
-      <EarthWorkbench data={data} practice={practice} />
-    </Suspense>
-  );
-}
-
 export default function CurriculumDetail({ id }: { id: string }) {
   const [locale] = useLocale();
   const course = courseById(id);
@@ -543,7 +468,11 @@ export default function CurriculumDetail({ id }: { id: string }) {
 
     <div className={conceptLessons[id] ? 'lesson-reading guided-reading' : 'lesson-reading'}>
       <section className="detail-main">
-        {id === 'earth' && <EarthCourseFlow practice={practice} />}
+        {id === 'earth' && (
+          <Suspense fallback={<div className="stage-loading">{pickText(locale, '正在加载地球科学概论…', 'Loading Earth Science…')}</div>}>
+            <EarthWorkbench />
+          </Suspense>
+        )}
         {id === 'survey' && (
           <section id="course-task" tabIndex={-1}>
             <Suspense fallback={<div className="stage-loading">正在准备测量学工作台…</div>}>
@@ -569,7 +498,7 @@ export default function CurriculumDetail({ id }: { id: string }) {
         <div className="course-reference">
         <Suspense fallback={null}><VisualCards id={id} /></Suspense>
         {explanations[id] && <details className="course-topics course-unit-details">
-          <summary>{pickText(locale, '更多概念速查', id === 'earth' ? 'Quick Concept Reference' : 'Quick Concept Reference (ZH)')}</summary>
+          <summary>{pickText(locale, '更多概念速查', 'Quick Concept Reference (ZH)')}</summary>
           {explanations[id].map(section => {
             const pts = locale === 'en' && section.enPoints ? section.enPoints : section.points;
             const tbl = locale === 'en' && section.more?.enTable ? section.more.enTable : section.more?.table;

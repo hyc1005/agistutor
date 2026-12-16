@@ -12,6 +12,10 @@ export type QuizQuestion = {
   choices: readonly QuizChoice[];
   answer: string;
   explain: string;
+  /** Optional linked chapter label shown above the prompt for chapter continuity. */
+  chapterTag?: string;
+  /** Optional callback to jump directly back to the linked chapter canvas. */
+  onReviewChapter?: () => void;
 };
 
 const KEYCAPS = ['A', 'B', 'C', 'D', 'E'] as const;
@@ -138,6 +142,23 @@ export function ExercismQuiz({
           {String(index + 1).padStart(2, '0')} / {String(items.length).padStart(2, '0')}
         </span>
       </div>
+
+      {current.chapterTag && (
+        <div className="ex-quiz-chapter-row">
+          {current.onReviewChapter ? (
+            <button
+              type="button"
+              className="ex-quiz-chapter-link"
+              onClick={current.onReviewChapter}
+            >
+              <span>回看 {current.chapterTag}</span>
+              <span aria-hidden="true">↗</span>
+            </button>
+          ) : (
+            <span className="ex-quiz-chapter-tag">{current.chapterTag}</span>
+          )}
+        </div>
+      )}
 
       <p className="ex-quiz-prompt">{current.prompt}</p>
 

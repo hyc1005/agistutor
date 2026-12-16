@@ -18,6 +18,7 @@ html[data-theme="dark"] {
   --subtle: #64748b;
   --accent: #14b8a6;
   --accent-hover: #0d9488;
+  --on-accent: #072926;
   --mint: #122d2c;
   --ink-border: #2dd4bf;
   --line: #212c38;

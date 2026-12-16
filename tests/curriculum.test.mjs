@@ -45,7 +45,7 @@ test('课程状态、成熟度与实操路由口径一致', () => {
     assert.ok(course.caseIds.includes(item.id), `课程 ${course.id} 未登记案例 ${item.id}`);
     assert.ok(course.status === 'open', `案例课程 ${course.id} 应为 open`);
   }
-  assert.equal(COURSES.filter((course) => course.status === 'interactive').length, 7);
+  assert.equal(COURSES.filter((course) => course.status === 'interactive').length, 8);
   assert.equal(COURSES.filter((course) => course.status === 'planned').length, 0);
   assert.equal(COURSES.filter((course) => course.status === 'intro').length, 0);
   for (const course of COURSES) {

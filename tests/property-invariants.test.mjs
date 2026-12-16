@@ -1,3 +1,4 @@
+import { seismicRay, tectonics, waterCycle, ridge } from '../src/earth-model.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { computeD8 } from '../src/d8-math.ts';
@@ -512,5 +513,36 @@ test('Property [Geostatistics]: IDW exactness & convex bounds, Kriging unbiasedn
       assert.ok(Math.abs(okW - 1) < 1e-6, `trial ${trial}: Kriging weights must sum to 1 (got ${okW})`);
       assert.ok(pred.variance >= 0, `trial ${trial}: Kriging variance must be non-negative`);
     }
+  }
+});
+
+
+test('Earth exhibits share reversible climate and collision endpoints', () => {
+  assert.equal(waterCycle(20).snowlineM, 3100);
+  assert.equal(waterCycle(100).snowlineM, 5100);
+  assert.equal(tectonics(10).himalayaMa, 70);
+  assert.equal(tectonics(100).himalayaMa, 0);
+  assert.equal(tectonics(10).fossilElevM, -2400);
+  assert.equal(tectonics(100).fossilElevM, 5400);
+  for (let i = 11; i <= 100; i++) {
+    const before = tectonics(i - 1), now = tectonics(i);
+    assert.ok(now.fossilElevM >= before.fossilElevM);
+    assert.ok(now.crustRootKm >= before.crustRootKm);
+    assert.ok(now.himalayaMa <= before.himalayaMa);
+    assert.ok(now.slabDepthKm > before.slabDepthKm);
+    assert.ok(ridge(i / 7, -1) >= 0 && ridge(i / 7, -1) < 1.12);
+  }
+});
+
+test('Liquid outer core stops S at the boundary while P and hypothetical S emerge', () => {
+  const radius = point => Math.hypot(...point);
+  const stopped = seismicRay(.078, true, true);
+  const solid = seismicRay(.078, true, false);
+  assert.deepEqual(stopped, solid.slice(0, stopped.length));
+  assert.ok(Math.abs(radius(stopped.at(-1)) - .545) < 1e-6);
+  for (const ray of [solid, seismicRay(.009, false, true), seismicRay(.028, false, true)]) {
+    assert.ok(ray.some(point => radius(point) < .545));
+    assert.ok(Math.abs(radius(ray.at(-1)) - 1) < 1e-6);
+    assert.ok(ray.every(point => radius(point) <= 1.000001));
   }
 });
