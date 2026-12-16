@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { assetUrl } from './base-url';
+import { SeismicCtPlate, StrataLawsPlate } from './earth-visual-plates';
 import { pickText, useLocale } from './i18n';
 
 type VisualCard = {
@@ -10,6 +11,7 @@ type VisualCard = {
   svg?: ReactNode;
   viewBox?: string;
   image?: string;
+  transparent?: boolean;
   overlay?: ReactNode;
   alt?: string;
   enAlt?: string;
@@ -129,34 +131,56 @@ function D8BinaryVisual() {
 const cardsByCourse: Record<string, VisualCard[]> = {
   earth: [
     {
-      title: '把球面摊平的三种思路',
-      enTitle: 'Three Ways to Unwrap a Sphere',
-      image: assetUrl('/data/illus-proj-surfaces.jpg'),
-      alt: '淡彩手绘示意：三个地球仪分别被半透明圆柱、圆锥和极区平面包裹，展示三种地图投影面',
-      enAlt: 'Illustration of three globes wrapped in cylindrical, conic, and azimuthal projection surfaces',
-      overlay: <>
-        <text x="128" y="304" textAnchor="middle" fontSize="18" fontWeight="700" fill="#1f5c45">圆柱投影</text>
-        <text x="128" y="328" textAnchor="middle" fontSize="14" fill="#516158">保赤道附近</text>
-        <text x="320" y="304" textAnchor="middle" fontSize="18" fontWeight="700" fill="#9a5220">圆锥投影</text>
-        <text x="320" y="328" textAnchor="middle" fontSize="14" fill="#516158">保中纬度带</text>
-        <text x="510" y="304" textAnchor="middle" fontSize="18" fontWeight="700" fill="#236b8e">方位投影</text>
-        <text x="510" y="328" textAnchor="middle" fontSize="14" fill="#516158">保极区中心</text>
-      </>,
+      title: '地震波如何给地球做“CT”？',
+      enTitle: 'How Seismic Waves CT-Scan Earth’s Interior',
+      body: '顶部震源同时发出纵波（青蓝实线 P 波）与横波（橙红虚线 S 波）：液态外核折射 P 波形成 103°–142° 影区，并彻底阻断 S 波形成 103°–180° 盲区。',
+      enBody: 'An earthquake radiates compressional P-waves (solid blue) and shear S-waves (dashed orange): the liquid outer core refracts P-waves into a 103°–142° shadow zone and blocks S-waves completely across 103°–180°.',
+      custom: <SeismicCtPlate />,
     },
     {
-      title: '为什么手机导航偏爱墨卡托？',
-      enTitle: 'Why Mobile Navigation Uses Mercator',
-      image: assetUrl('/data/illus-mercator-angles.jpg'),
-      alt: '淡彩手绘城市直角街区俯视图：墨绿色导航路线在十字路口呈精准 90 度右转',
-      enAlt: 'Top-down city block diagram showing a crisp 90-degree navigation turn',
-      overlay: <>
-        {/* Crisp 90-degree right-angle symbol at the green turn corner */}
-        <path d="M168 202 H190 V180" fill="none" stroke="#b3412e" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
-        <rect x="424" y="114" width="188" height="126" rx="14" fill="rgba(255,255,255,0.92)" stroke="#c8d8cc" strokeWidth="1.6" />
-        <text x="518" y="148" textAnchor="middle" fontSize="20" fontWeight="800" fill="#1f5c45">90° 等角保真</text>
-        <text x="518" y="180" textAnchor="middle" fontSize="14.5" fill="#3a4d42">十字路口永远垂直</text>
-        <text x="518" y="206" textAnchor="middle" fontSize="14.5" fill="#516158">正北朝上 · 导航不迷糊</text>
-      </>,
+      title: '像侦探一样读地层：层序律与切割律',
+      enTitle: 'Reading Strata Like a Detective: Superposition & Cross-Cutting',
+      body: '未倒转岩层“下老上新”；后侵入的深色岩浆岩脉切穿老岩层；顶部波状不整合面记录了一段地层缺失与侵蚀时间。',
+      enBody: 'Undisturbed beds are oldest at the bottom; a younger dark basalt dike cuts across older tilted layers; the wavy unconformity records uplift and missing erosional time.',
+      custom: <StrataLawsPlate />,
+    },
+  ],
+  human: [
+    {
+      title: '人口迁移 · 流入与流出要一起看',
+      body: '每条线的长度对应人数。老城迁入最多，但净增仅 50 人。新区迁入 700 人、迁出 300 人，净增 400 人。',
+      custom: (
+        <svg className="geo-plate" viewBox="0 0 320 180" role="img" aria-label="老城、新区、近郊迁入与迁出人数的对比">
+          <text x="24" y="25">迁出</text><text x="251" y="25">迁入</text>
+          {([['老城', 850, 900], ['新区', 300, 700], ['近郊', 350, 500]] as const).map(([label, out, into], i) =>
+            <g key={label} transform={'translate(160 ' + (53 + i * 49) + ')'}>
+              <text textAnchor="middle" y="5">{label}</text>
+              <path d={'M-25 0h-' + out / 8} stroke="var(--earth-amber)" strokeWidth="8" />
+              <path d={'M25 0h' + into / 8} stroke="var(--earth-moho)" strokeWidth="8" />
+              <text x="-25" textAnchor="end" y="22">{out}</text>
+              <text x="25" y="22">{into}</text>
+            </g>)}
+        </svg>
+      ),
+    },
+    {
+      title: '步行可达 · 一座桥改变了路径',
+      body: '两岸直线相距 800 米。桥位向北偏移 200 米，过桥前后各多走 200 米。按每分钟 80 米计算，全程需要 15 分钟。',
+      custom: (
+        <svg className="geo-plate" viewBox="0 0 320 180" role="img" aria-label="住宅至诊所的过桥路线比直线多出 400 米">
+          <path d="M158 -5C182 50 137 104 165 185" fill="none" stroke="var(--earth-gutenberg)" strokeWidth="32" opacity=".45" />
+          <path d="M56 111H264" strokeDasharray="6 5" stroke="currentColor" />
+          <path d="M56 111V59H264V111" fill="none" stroke="var(--earth-moho)" strokeWidth="5" />
+          <path d="M135 51H187M135 67H187" stroke="currentColor" strokeWidth="2" />
+          <g textAnchor="middle">
+            <circle cx="56" cy="111" r="6" fill="var(--earth-amber)" />
+            <circle cx="264" cy="111" r="6" fill="var(--earth-amber)" />
+            <text x="160" y="38">过桥步行 1200 米</text>
+            <text x="56" y="137">住宅</text><text x="264" y="137">诊所</text>
+            <text x="160" y="101">直线 800 米</text>
+          </g>
+        </svg>
+      ),
     },
   ],
   analysis: [
@@ -557,6 +581,35 @@ const cardsByCourse: Record<string, VisualCard[]> = {
         <text x="82" y="99" fontSize="9.5" fontWeight="700" fill="#46594f">④ 比例尺 0—500 m</text>
       </>,
     },
+    {
+      title: '把球面摊平的三种思路',
+      enTitle: 'Three Ways to Unwrap a Sphere',
+      image: assetUrl('/data/illus-proj-surfaces.jpg'),
+      alt: '淡彩手绘示意：三个地球仪分别被半透明圆柱、圆锥和极区平面包裹，展示三种地图投影面',
+      enAlt: 'Illustration of three globes wrapped in cylindrical, conic, and azimuthal projection surfaces',
+      overlay: <>
+        <text x="128" y="304" textAnchor="middle" fontSize="18" fontWeight="700" fill="#1f5c45">圆柱投影</text>
+        <text x="128" y="328" textAnchor="middle" fontSize="14" fill="#516158">保赤道附近</text>
+        <text x="320" y="304" textAnchor="middle" fontSize="18" fontWeight="700" fill="#9a5220">圆锥投影</text>
+        <text x="320" y="328" textAnchor="middle" fontSize="14" fill="#516158">保中纬度带</text>
+        <text x="510" y="304" textAnchor="middle" fontSize="18" fontWeight="700" fill="#236b8e">方位投影</text>
+        <text x="510" y="328" textAnchor="middle" fontSize="14" fill="#516158">保极区中心</text>
+      </>,
+    },
+    {
+      title: '为什么手机导航偏爱墨卡托？',
+      enTitle: 'Why Mobile Navigation Uses Mercator',
+      image: assetUrl('/data/illus-mercator-angles.jpg'),
+      alt: '淡彩手绘城市直角街区俯视图：墨绿色导航路线在十字路口呈精准 90 度右转',
+      enAlt: 'Top-down city block diagram showing a crisp 90-degree navigation turn',
+      overlay: <>
+        <path d="M168 202 H190 V180" fill="none" stroke="#b3412e" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
+        <rect x="424" y="114" width="188" height="126" rx="14" fill="rgba(255,255,255,0.92)" stroke="#c8d8cc" strokeWidth="1.6" />
+        <text x="518" y="148" textAnchor="middle" fontSize="20" fontWeight="800" fill="#1f5c45">90° 等角保真</text>
+        <text x="518" y="180" textAnchor="middle" fontSize="14.5" fill="#3a4d42">十字路口永远垂直</text>
+        <text x="518" y="206" textAnchor="middle" fontSize="14.5" fill="#516158">正北朝上 · 导航不迷糊</text>
+      </>,
+    },
   ],
 };
 
@@ -572,7 +625,7 @@ export function VisualCards({ id }: { id: string }) {
           {card.custom ? (
             card.custom
           ) : card.image ? (
-            <div className="visual-card-media">
+            <div className={`visual-card-media${card.transparent ? ' visual-card-media--transparent' : ''}`}>
               <img className="visual-card-img" src={card.image} width="640" height="360" loading="lazy"
                 alt={pickText(locale, card.alt ?? card.title, card.enAlt ?? card.enTitle ?? card.alt ?? card.title)} />
               {card.overlay && (

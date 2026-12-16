@@ -1,4 +1,3 @@
-import { courseById } from './curriculum';
 import { DesktopPracticeNotice, isHandheldPractice } from './desktop-practice';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -31,7 +30,6 @@ function requestLabFullscreen() {
 const Lab = lazy(() => import('./Lab'));
 const CurriculumDetail = lazy(() => import('./curriculum-detail'));
 
-const GeographyPage = lazy(() => import('./geography-pages'));
 const CustomCourses = lazy(() => import('./CustomCourses'));
 const CustomCoursePage = lazy(() => import('./custom-course-page'));
 const RemoteLab = lazy(() => import('./remote-lab'));
@@ -64,8 +62,6 @@ type Route =
   | { kind: 'remote-lab' }
   | { kind: 'software-lab' }
   | { kind: 'cartography-lab'; fromAed: boolean }
-  | { kind: 'geography'; subjectId: string; courseId?: string }
-  | { kind: 'gis-curriculum' }
   | { kind: 'courses' }
   | { kind: 'custom'; id: string; mode: 'auto' | 'learn' | 'lab' };
 
@@ -75,9 +71,6 @@ const DESKTOP_HINT_KEY = 'agistutor:desktop-hint-dismissed';
 function currentRoute(): Route {
   const hash = location.hash || '#/';
   if (hash === '#/') return { kind: 'home' };
-  if (hash === '#/geography/gis') return { kind: 'gis-curriculum' };
-  const geography = /^#\/geography\/([\w-]+)(?:\/([\w-]+))?$/.exec(hash);
-  if (geography) return { kind: 'geography', subjectId: geography[1], courseId: geography[2] };
   const builtin = /^#\/(learn|lab)(\/building-area)?$/.exec(hash);
   if (builtin) return { kind: builtin[1] as 'learn' | 'lab', lesson: builtin[2] ? 'building-area' : 'aed' };
   if (hash === '#/courses') return { kind: 'courses' };
@@ -88,7 +81,6 @@ function currentRoute(): Route {
   if (hash === '#/projection/lab') return { kind: 'projection-lab' };
   if (hash === '#/cartography/lab' || hash === '#/cartography/lab/aed') return { kind: 'cartography-lab', fromAed: hash.endsWith('/aed') };
   const curriculum = /^#\/curriculum\/([\w-]+)$/.exec(hash);
-  if (curriculum && courseById(curriculum[1])?.outline) return { kind: 'geography', subjectId: curriculum[1] };
   if (curriculum) return { kind: 'curriculum', id: curriculum[1] };
   const custom = /^#\/course\/([\w-]+)(?:\/(learn|lab))?$/.exec(hash);
   if (custom) return { kind: 'custom', id: custom[1], mode: (custom[2] as 'learn' | 'lab' | undefined) ?? 'auto' };
@@ -143,7 +135,7 @@ function useTheme() {
   return [dark, () => setDark(v => !v)] as const;
 }
 
-function Header({ active, gateOnHero = false, className = '' }: { active: 'home' | 'courses'; gateOnHero?: boolean; className?: string }) {
+function Header({ active, gateOnHero = false }: { active: 'home' | 'courses'; gateOnHero?: boolean }) {
   const [dark, toggleTheme] = useTheme();
   const [locale] = useLocale();
   const [visible, setVisible] = useState(false);
@@ -260,7 +252,7 @@ function Header({ active, gateOnHero = false, className = '' }: { active: 'home'
       </div>
     )}
     <header
-      className={`site-header is-auto-hide${visible ? '' : ' is-hidden'} ${className}`.trim()}
+      className={`site-header is-auto-hide${visible ? '' : ' is-hidden'}`}
       onMouseEnter={() => {
         hoveredRef.current = true;
         if (hideTimerRef.current !== null) {
@@ -436,8 +428,6 @@ function App() {
   if (route.kind === 'projection-lab') return <Suspense fallback={<main className="scene-placeholder">正在准备练习…</main>}><ProjectionLab /></Suspense>;
   if (route.kind === 'cartography-lab') return <Suspense fallback={<main className="scene-placeholder">正在准备练习…</main>}><CartographyLab key={String(route.fromAed)} fromAed={route.fromAed} /></Suspense>;
   if (route.kind === 'curriculum') return <><Header active="home" /><Suspense fallback={<main className="scene-placeholder">正在加载课程…</main>}><CurriculumDetail id={route.id} /></Suspense></>;
-  if (route.kind === 'geography') return <><Header active="home" className="geography-header" /><Suspense fallback={<main className="scene-placeholder">正在加载课程大纲…</main>}><GeographyPage subjectId={route.subjectId} courseId={route.courseId} /></Suspense></>;
-  if (route.kind === 'gis-curriculum') return <><Header active="home" gateOnHero className="geography-header" /><CurriculumHome focusRoute /></>;
   if (route.kind === 'courses') return <Suspense fallback={<main className="scene-placeholder">正在加载课程目录…</main>}>
     <CustomCourses header={<Header active="courses" />} />
   </Suspense>;
