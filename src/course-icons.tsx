@@ -19,7 +19,7 @@ const ICON_BY_COURSE: Record<string, KubaiIconComponent> = {
   earth: Globe,
   // 自然环境
 
-  // 人类活动
+  human: Network,
 
   survey: Ruler,
   gnss: Satellite,

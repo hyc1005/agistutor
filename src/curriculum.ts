@@ -1,5 +1,6 @@
 import type { Outline } from './geography-curriculum.ts';
 
+import { humanOutline } from './human-geography.ts';
 /**
  * The professional curriculum shown on the learning home. This registry is
  * independent from the retired prototype: it borrows course names, categories
@@ -110,7 +111,20 @@ export const COURSES: readonly CurriculumCourse[] = [
   },
   // 自然环境与地表过程
 
-  // 人类活动与空间组织
+  {
+    id: 'human',
+    name: '人文地理',
+    en: 'Human Geography',
+    stage: '基础',
+    domain: 'analysis',
+    summary: '从城市及周边地区出发，分析人口、聚落、产业和公共服务的空间分布。',
+    goals: ['比较人口与聚落的空间格局', '解释区位与交通对服务可达性的影响', '设计人文地理调查方案'],
+    prerequisites: [],
+    status: 'intro',
+    maturity: 'draft',
+    caseIds: [],
+    outline: humanOutline,
+  },
 
   // 测量与编程基础
   {
