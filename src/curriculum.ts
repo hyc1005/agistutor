@@ -108,6 +108,7 @@ export const COURSES: readonly CurriculumCourse[] = [
     caseIds: [],
     note: '6 节互动课程，覆盖外部圈层、3D 内部剖切、真实岩石标本、3D 全球地震带与 24 小时地质时钟。',
   },
+  // 基础地理课程与测量、编程课程同属基础阶段。
   {
     id: 'survey',
     name: '测量学',

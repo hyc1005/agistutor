@@ -1,3 +1,4 @@
+import { GeographyWorkbench } from './geography-workbench';
 import { lazy, Suspense, useState, type ReactNode } from 'react';
 import { ConceptGuide, useObservationChoice } from './concept-guide';
 import { conceptLessons } from './concept-lessons';
