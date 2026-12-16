@@ -17,7 +17,7 @@ import type { CourseStage } from './curriculum';
 
 const ICON_BY_COURSE: Record<string, KubaiIconComponent> = {
   earth: Globe,
-  // 自然环境
+  physical: Mountain,
 
   // 人类活动
 

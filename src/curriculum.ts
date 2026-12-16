@@ -1,3 +1,4 @@
+import { physicalOutline } from './physical-geography.ts';
 import type { Outline } from './geography-curriculum.ts';
 
 /**
@@ -108,7 +109,20 @@ export const COURSES: readonly CurriculumCourse[] = [
     caseIds: [],
     note: '提供地图投影讲解与互动案例。',
   },
-  // 自然环境与地表过程
+  {
+    id: 'physical',
+    name: '自然地理',
+    en: 'Physical Geography',
+    stage: '基础',
+    domain: 'geodesy',
+    summary: '以流域为例，解释地貌、气候、水、土壤和生物之间的联系。',
+    goals: ['识别流域的主要自然要素', '用水量和物质收支解释景观差异', '设计流域综合调查方案'],
+    prerequisites: [],
+    status: 'intro',
+    maturity: 'draft',
+    caseIds: [],
+    outline: physicalOutline,
+  },
 
   // 人类活动与空间组织
 
