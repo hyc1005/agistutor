@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { CourseChapterDeck, type CourseChapter } from './ui/CourseChapterDeck';
 import { ExhibitFrame } from './ui/ExhibitFrame';
 import { ExercismQuiz } from './ui/ExercismQuiz';
+import './styles/stage-earth.css';
 import './styles/geography.css';
 
 type Sample = readonly [label: string, first: number, second: number, result: number];

@@ -13,6 +13,8 @@ export async function checkCourse(id, title) {
       const tabs = page.locator('.studio-pill');
       await expect(tabs).toHaveCount(9);
       await expect(page.locator('.visual-card .geo-plate')).toHaveCount(2);
+      expect(await page.locator('.geo-plate').first().evaluate(el =>
+        getComputedStyle(el).getPropertyValue('--earth-gutenberg').trim())).toBeTruthy();
       await page.locator('.course-topics summary').first().click();
       await expect(page.locator('.concept-glossary-more')).toHaveCount(8);
       let baseline;
