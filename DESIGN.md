@@ -57,3 +57,21 @@
 > 1. **只先准备中文版**：开发阶段仅实现完整、准确的中文文案与交互体验，**不要**提前自行编写未经用户审阅的英文版。
 > 2. **经用户确认后再补英文版**：待用户亲自验收中文版、确认逻辑与教学文案无误并明确批准后，再统一补齐对应英文版并接入 `src/i18n.ts`。
 > 3. **双语一致性底线**：英文版必须使用标准 GIS 学术与工程术语（如 *Semivariogram / Nugget / Sill / Range*、*Spatial Autocorrelation*、*Coordinate Reference System*），并同步通过日/夜间双主题及中/英文布局巡检（防英文长词撑破按钮或节点）。
+
+---
+
+## 8. Editorial Diorama Visual Language（全站 14 门课动态科学可视化视觉母语）
+> 以「**正交锁镜 Three.js + 程序化 GLSL 矿物颜料着色器**」为核心，融合自然史博物图鉴的材质层次与精密科学展品的可交互深度，在**零专有格式依赖（不使用 `.riv`）、零大体积外部贴图**的前提下，打造日/夜双主题均具艺术品感的动态科学可视化。
+
+### 8.1 渲染引擎分工（标杆底座 + 按需协同）
+- **L1 · 正交锁镜 3D 立体切块与标本沙盘（Three.js + `src/ui/diorama-studio.ts`）**：全站地貌、剖面、地形切割、岩石标本与内部圈层剖切的首选标准（参考 `01-earth` 的 `earth-landscape.ts`、`earth-cutaway.ts`、`earth-specimen.ts`）。统一复用 `useStudio`（`OrthographicCamera` 等轴锁镜 + 三点柔光 + `night` uniform 日夜平滑切光 + `ResizeObserver` / `IntersectionObserver` 视口外自动休眠 + `prefers-reduced-motion` 静帧保护 + 射线拾取）与 `pigment()` 着色器原语（GLSL `fbm` 分形噪点 + `grain()` 细纸颗粒 + 法线坡度光照），并配 WebGL 不可用时的静态图降级（如 `StaticPlate`）。**严禁用简陋 Canvas 2D 几何多边形（大三角/纯色梯形）拼贴地貌。**
+- **L2 · 球面与大尺度空间 3D（Three.js `PerspectiveCamera`）**：用于全球地震带与板块边界、大地水准面重力土豆、GNSS 星座、Web3D 漫游等需要 360° 自由旋转观察的真三维场景。
+- **L3 · 极简状态机 / 真实地图引擎（SVG / `d3-geo` / `MapLibre` / RustGIS WASM）**：用于非线性过程状态机（如岩石圈 5 储库横向弧线状态机）、地图投影、GIS 空间分析、数据库与编程类课程。
+
+### 8.2 五条美术与交互底线
+1. **锁镜零遮挡构图**：严格依托 `<CourseChapterDeck>` 60:40 双栏，左 60% 展品舞台严禁叠加长段说明文字，避免窄屏文字压画布或标签堆叠。
+2. **自然史矿物双主题着色**：亮色呈「暖宣纸自然史图鉴」，暗色呈「深曜石博物展柜」；在 GLSL 着色器中通过 `night` uniform 与边缘光色阶平滑过渡，拒绝塑料高光与荧光刺眼色。
+3. **零杂乱内嵌标注 + 极简数字仪表**：舞台内不堆砌密密麻麻的气泡标签，仅保留左上/右上角极简衬线大号读数（如 `4,225 m`、`0 Ma`、`660 km`）与直接点击拾取反馈。
+4. **指数阻尼物理过渡**：拖动 `<TactileSlider>` 或切换岩石/构造状态时，3D 网格形变、材质权重与雪线必须经指数阻尼插值过渡，消除硬跳。
+5. **可验证探究机制**：每节至少提供 1 项直接操纵、假设对照（如真实液态外核 vs 假设全固态地核）或非线性分支状态机，并配可自动化回归的浏览器端到端校验脚本（参考 `tests/earth-browser.mjs`）。
+6. **标准课程硬约束模板**：后续 13 门课（`02-survey` … `14-3s`）的页面骨架、`<ExhibitFrame>` 左栏外壳、切节零跳动（`<= 2px`）验收指标与代码范式统一以 [docs/COURSE_TEMPLATE.md](docs/COURSE_TEMPLATE.md) 为准。

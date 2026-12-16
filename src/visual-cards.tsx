@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { assetUrl } from './base-url';
+import { SeismicCtPlate, StrataLawsPlate } from './earth-visual-plates';
 import { pickText, useLocale } from './i18n';
 
 type VisualCard = {
@@ -10,6 +11,7 @@ type VisualCard = {
   svg?: ReactNode;
   viewBox?: string;
   image?: string;
+  transparent?: boolean;
   overlay?: ReactNode;
   alt?: string;
   enAlt?: string;
@@ -127,36 +129,55 @@ function D8BinaryVisual() {
 }
 
 const cardsByCourse: Record<string, VisualCard[]> = {
-  earth: [
+  physical: [
     {
-      title: '把球面摊平的三种思路',
-      enTitle: 'Three Ways to Unwrap a Sphere',
-      image: assetUrl('/data/illus-proj-surfaces.jpg'),
-      alt: '淡彩手绘示意：三个地球仪分别被半透明圆柱、圆锥和极区平面包裹，展示三种地图投影面',
-      enAlt: 'Illustration of three globes wrapped in cylindrical, conic, and azimuthal projection surfaces',
-      overlay: <>
-        <text x="128" y="304" textAnchor="middle" fontSize="18" fontWeight="700" fill="#1f5c45">圆柱投影</text>
-        <text x="128" y="328" textAnchor="middle" fontSize="14" fill="#516158">保赤道附近</text>
-        <text x="320" y="304" textAnchor="middle" fontSize="18" fontWeight="700" fill="#9a5220">圆锥投影</text>
-        <text x="320" y="328" textAnchor="middle" fontSize="14" fill="#516158">保中纬度带</text>
-        <text x="510" y="304" textAnchor="middle" fontSize="18" fontWeight="700" fill="#236b8e">方位投影</text>
-        <text x="510" y="328" textAnchor="middle" fontSize="14" fill="#516158">保极区中心</text>
-      </>,
+      title: '流域水账 · 900 毫米降水的去向',
+      body: '以林坡为例，蓝带宽度表示年水深。储量不变时，600 毫米回到大气，300 毫米从出口流走。',
+      custom: (
+        <svg className="geo-plate" viewBox="0 0 320 180" role="img" aria-label="林坡年降水按二比一分配给蒸散和径流">
+          <g fill="none" stroke="var(--earth-gutenberg)" opacity=".7">
+            <path d="M18 90H104" strokeWidth="72" />
+            <path d="M104 78C181 78 153 55 232 55H302" strokeWidth="48" />
+            <path d="M104 114C185 114 159 142 232 142H302" strokeWidth="24" />
+          </g>
+          <path d="M18 90H102M228 55H298M228 142H298" stroke="var(--panel)" strokeDasharray="5 4" />
+          <text x="16" y="43">降水 900</text>
+          <text x="219" y="23">蒸散 600</text>
+          <text x="219" y="120">径流 300</text>
+        </svg>
+      ),
     },
     {
-      title: '为什么手机导航偏爱墨卡托？',
-      enTitle: 'Why Mobile Navigation Uses Mercator',
-      image: assetUrl('/data/illus-mercator-angles.jpg'),
-      alt: '淡彩手绘城市直角街区俯视图：墨绿色导航路线在十字路口呈精准 90 度右转',
-      enAlt: 'Top-down city block diagram showing a crisp 90-degree navigation turn',
-      overlay: <>
-        {/* Crisp 90-degree right-angle symbol at the green turn corner */}
-        <path d="M168 202 H190 V180" fill="none" stroke="#b3412e" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
-        <rect x="424" y="114" width="188" height="126" rx="14" fill="rgba(255,255,255,0.92)" stroke="#c8d8cc" strokeWidth="1.6" />
-        <text x="518" y="148" textAnchor="middle" fontSize="20" fontWeight="800" fill="#1f5c45">90° 等角保真</text>
-        <text x="518" y="180" textAnchor="middle" fontSize="14.5" fill="#3a4d42">十字路口永远垂直</text>
-        <text x="518" y="206" textAnchor="middle" fontSize="14.5" fill="#516158">正北朝上 · 导航不迷糊</text>
-      </>,
+      title: '土层剖面 · 哪部分水可供根系吸收？',
+      body: '每米土层中，绿色段为田间持水量与永久萎蔫点之差。黏土持水多，壤土的有效水反而更多。',
+      custom: (
+        <svg className="geo-plate" viewBox="0 0 320 180" role="img" aria-label="砂土、壤土、黏土每米有效水深分别为 70、180、130 毫米">
+          <text x="18" y="24">萎蔫点以下</text><text x="199" y="24">有效水深</text>
+          {[['砂土', 50, 70], ['壤土', 120, 180], ['黏土', 270, 130]].map(([name, dry, water], i) =>
+            <g key={name} transform={'translate(16 ' + (50 + i * 44) + ')'}>
+              <text y="6">{name}</text>
+              <rect x="42" y="-9" width={Number(dry) / 2} height="18" fill="var(--earth-amber)" opacity=".55" />
+              <rect x={42 + Number(dry) / 2} y="-9" width={Number(water) / 2} height="18" fill="var(--earth-moho)" />
+              <text x="250" y="6">{water}</text>
+            </g>)}
+        </svg>
+      ),
+    },
+  ],
+  earth: [
+    {
+      title: '地震波如何给地球做“CT”？',
+      enTitle: 'How Seismic Waves CT-Scan Earth’s Interior',
+      body: '顶部震源同时发出纵波（青蓝实线 P 波）与横波（橙红虚线 S 波）：液态外核折射 P 波形成 103°–142° 影区，并彻底阻断 S 波形成 103°–180° 盲区。',
+      enBody: 'An earthquake radiates compressional P-waves (solid blue) and shear S-waves (dashed orange): the liquid outer core refracts P-waves into a 103°–142° shadow zone and blocks S-waves completely across 103°–180°.',
+      custom: <SeismicCtPlate />,
+    },
+    {
+      title: '像侦探一样读地层：层序律与切割律',
+      enTitle: 'Reading Strata Like a Detective: Superposition & Cross-Cutting',
+      body: '未倒转岩层“下老上新”；后侵入的深色岩浆岩脉切穿老岩层；顶部波状不整合面记录了一段地层缺失与侵蚀时间。',
+      enBody: 'Undisturbed beds are oldest at the bottom; a younger dark basalt dike cuts across older tilted layers; the wavy unconformity records uplift and missing erosional time.',
+      custom: <StrataLawsPlate />,
     },
   ],
   analysis: [
@@ -557,6 +578,35 @@ const cardsByCourse: Record<string, VisualCard[]> = {
         <text x="82" y="99" fontSize="9.5" fontWeight="700" fill="#46594f">④ 比例尺 0—500 m</text>
       </>,
     },
+    {
+      title: '把球面摊平的三种思路',
+      enTitle: 'Three Ways to Unwrap a Sphere',
+      image: assetUrl('/data/illus-proj-surfaces.jpg'),
+      alt: '淡彩手绘示意：三个地球仪分别被半透明圆柱、圆锥和极区平面包裹，展示三种地图投影面',
+      enAlt: 'Illustration of three globes wrapped in cylindrical, conic, and azimuthal projection surfaces',
+      overlay: <>
+        <text x="128" y="304" textAnchor="middle" fontSize="18" fontWeight="700" fill="#1f5c45">圆柱投影</text>
+        <text x="128" y="328" textAnchor="middle" fontSize="14" fill="#516158">保赤道附近</text>
+        <text x="320" y="304" textAnchor="middle" fontSize="18" fontWeight="700" fill="#9a5220">圆锥投影</text>
+        <text x="320" y="328" textAnchor="middle" fontSize="14" fill="#516158">保中纬度带</text>
+        <text x="510" y="304" textAnchor="middle" fontSize="18" fontWeight="700" fill="#236b8e">方位投影</text>
+        <text x="510" y="328" textAnchor="middle" fontSize="14" fill="#516158">保极区中心</text>
+      </>,
+    },
+    {
+      title: '为什么手机导航偏爱墨卡托？',
+      enTitle: 'Why Mobile Navigation Uses Mercator',
+      image: assetUrl('/data/illus-mercator-angles.jpg'),
+      alt: '淡彩手绘城市直角街区俯视图：墨绿色导航路线在十字路口呈精准 90 度右转',
+      enAlt: 'Top-down city block diagram showing a crisp 90-degree navigation turn',
+      overlay: <>
+        <path d="M168 202 H190 V180" fill="none" stroke="#b3412e" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
+        <rect x="424" y="114" width="188" height="126" rx="14" fill="rgba(255,255,255,0.92)" stroke="#c8d8cc" strokeWidth="1.6" />
+        <text x="518" y="148" textAnchor="middle" fontSize="20" fontWeight="800" fill="#1f5c45">90° 等角保真</text>
+        <text x="518" y="180" textAnchor="middle" fontSize="14.5" fill="#3a4d42">十字路口永远垂直</text>
+        <text x="518" y="206" textAnchor="middle" fontSize="14.5" fill="#516158">正北朝上 · 导航不迷糊</text>
+      </>,
+    },
   ],
 };
 
@@ -572,7 +622,7 @@ export function VisualCards({ id }: { id: string }) {
           {card.custom ? (
             card.custom
           ) : card.image ? (
-            <div className="visual-card-media">
+            <div className={`visual-card-media${card.transparent ? ' visual-card-media--transparent' : ''}`}>
               <img className="visual-card-img" src={card.image} width="640" height="360" loading="lazy"
                 alt={pickText(locale, card.alt ?? card.title, card.enAlt ?? card.enTitle ?? card.alt ?? card.title)} />
               {card.overlay && (

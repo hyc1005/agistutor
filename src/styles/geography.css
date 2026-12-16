@@ -1,36 +1,57 @@
-/* Additions to the existing curriculum and reading layouts (DESIGN.md). */
-.curriculum-home .curriculum-route { scroll-margin-top: 88px; }
-.geography-availability { color: var(--muted); font-size: 13px; margin-top: 18px; line-height: 1.65; }
-.geography-page { padding-top: 96px; }
-.geography-page .detail-head { display: flex; justify-content: space-between; align-items: start; flex-wrap: wrap; gap: 18px; max-width: none; margin-top: 18px; }
-.geography-page .detail-head h1 { margin-bottom: 14px; }
-.geography-page .detail-meta { flex-wrap: wrap; gap: 8px 16px; font-size: 13px; }
-.geography-reading { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, .48fr); gap: 56px; margin-top: 30px; align-items: start; }
-.geography-reading .detail-main { min-width: 0; }
-.geography-reading section + section { margin-top: 28px; }
-.geography-reading h2 { font-size: 16px; margin-bottom: 14px; }
-.geography-reading p { color: var(--muted); font-size: 14.5px; }
-.geography-section-heading { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; }
-.geography-section-heading > span { color: var(--muted); font-size: 13px; }
-.geography-chapter-list { list-style: none; padding: 0; margin: 0; }
-.geography-chapter-list > li { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 14px; padding: 20px 0; border-top: 1px solid var(--line); }
-.geography-chapter-number { font-family: var(--font-mono); font-variant-numeric: tabular-nums; color: var(--accent); font-size: 13px; padding-top: 3px; }
-.geography-chapter-list h3 { font-size: 16px; line-height: 1.5; }
-.geography-chapter-list p { margin-top: 7px; }
-.geography-sidebar { min-width: 0; border-left: 1px solid var(--line); padding-left: 28px; }
-.geography-sidebar .goal-list { line-height: 1.7; color: var(--muted); }
-.geography-course-links { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; font-size: 14px; }
-.geography-criteria { border-top: 1px solid var(--line); margin-top: 28px; padding-top: 10px; }
-.geography-criteria ul { padding-left: 20px; color: var(--muted); font-size: 14.5px; line-height: 1.8; }
-.geography-page p, .geography-page li { overflow-wrap: anywhere; }
-.geography-related { margin-top: 36px; }
-@media (max-width: 860px) {
-  .curriculum-home .curriculum-route { scroll-margin-top: 128px; }
-  .geography-reading { grid-template-columns: minmax(0, 1fr); gap: 32px; }
-  .geography-sidebar { padding-left: 0; border-left: 0; border-top: 1px solid var(--line); padding-top: 24px; }
-  .geography-header .header-inner { width: calc(100% - 32px); padding: 10px 0; gap: 10px; flex-wrap: wrap; }
-  .geography-header .brand > span { display: none; }
-  .geography-header nav { order: 2; flex-basis: 100%; justify-content: center; }
-  .geography-header nav a { white-space: nowrap; }
-  .geography-page { padding-top: 136px; }
+.geography-course .studio-split:not(.studio-split--solo) {
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+}
+.geography-course .earth-facts-inline {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.geography-course .earth-facts-inline strong { font-size: 19px; }
+.geography-course .earth-side-controls { min-height: 104px; }
+.geography-course .earth-prose-head { flex-wrap: wrap; }
+.geo-formula { color: var(--muted); font-size: 14px; margin-top: 12px; }
+.geo-key {
+  font-size: 13px;
+  line-height: 24px;
+  height: 24px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  color: var(--muted);
+}
+.geo-comparison {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  align-content: space-evenly;
+  gap: 6px;
+  font-size: 14px;
+}
+.geo-series { color: var(--earth-gutenberg); }
+.geo-series:nth-child(2) { color: var(--earth-amber); }
+.geo-series:last-child { color: var(--earth-moho); }
+.geo-sample {
+  display: grid;
+  grid-template-columns: 5em 1fr 4em;
+  align-items: center;
+  line-height: 1.45;
+}
+.geo-sample svg { width: 100%; height: 18px; }
+.geo-sample span, .geo-sample b { color: var(--ink); }
+.geo-sample b { text-align: right; font-family: var(--mono); }
+.geo-sample[data-selected="false"] rect { opacity: .32; }
+.geo-sample[data-selected="true"] span { font-weight: 700; text-decoration: underline; }
+.geography-course .geo-plate { display: block; width: 100%; color: var(--ink); }
+.geo-plate text { fill: currentColor; font-size: 16px; }
+@media (min-width: 960px) {
+  .geography-course .studio-split:not(.studio-split--solo) :is(.studio-side, .studio-canvas) {
+    height: var(--stage-h);
+    min-height: var(--stage-h);
+  }
+}
+@media (max-width: 959.98px) {
+  .geography-course .studio-split:not(.studio-split--solo) { grid-template-columns: minmax(0, 1fr); }
+  .geography-course :is(.studio-canvas, .studio-side) { height: auto; min-height: 0; }
+  .geography-course .exhibit-frame-viewport { min-height: 332px; }
+  .geography-course .exhibit-frame-meta { white-space: normal; }
 }

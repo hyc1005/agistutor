@@ -16,11 +16,8 @@ import type { KubaiIconComponent } from 'kubai-icons-react';
 import type { CourseStage } from './curriculum';
 
 const ICON_BY_COURSE: Record<string, KubaiIconComponent> = {
-  earth: Globe,
   physical: Mountain,
-
-  // 人类活动
-
+  earth: Globe,
   survey: Ruler,
   gnss: Satellite,
   programming: Terminal,
@@ -44,6 +41,7 @@ export const STAGE_COLOR: Record<CourseStage, string> = {
 };
 
 const COLOR_BY_COURSE: Record<string, string> = {
+  physical: STAGE_COLOR['基础'],
   earth: STAGE_COLOR['基础'],
   survey: STAGE_COLOR['基础'],
   gnss: STAGE_COLOR['基础'],
@@ -62,6 +60,6 @@ const COLOR_BY_COURSE: Record<string, string> = {
 
 export function CourseIcon({ courseId, size = 22 }: { courseId: string; size?: number }) {
   const Icon = ICON_BY_COURSE[courseId] ?? Globe;
-  const color = COLOR_BY_COURSE[courseId] ?? 'currentColor';
+  const color = COLOR_BY_COURSE[courseId] ?? '#1f5c45';
   return <Icon size={size} color={color} variant="outline" strokeWidth={1.6} trigger="parent" />;
 }

@@ -1,6 +1,6 @@
 # AGISTutor 课程手册编写与校验规范（SCHEMA）
 
-本规范确保 14 门课程手册结构完全一致，既便于直接阅读，也能在全部定稿后零手工清洗地导出为 `rag_chunks.jsonl` 与 `sft_seed.jsonl`。所有规则均由 `tests/handbook.test.mjs` 自动校验。
+本规范确保 各课程手册结构完全一致，既便于直接阅读，也能在全部定稿后零手工清洗地导出为 `rag_chunks.jsonl` 与 `sft_seed.jsonl`。所有规则均由 `tests/handbook.test.mjs` 自动校验。
 
 > **两阶段编写节奏**：
 > - **阶段一（随课轻记底稿）**：每打磨完一门交互课，同步落一份结构完整、路由准确的轻量底稿，并在第 3 节末尾挂出「待深写详细参数清单」，不拖慢交互课开发节奏。
@@ -11,7 +11,7 @@
 ## 1. 文件命名
 
 - 路径：`docs/handbook/NN-<courseId>.md`
-- `NN` 为两位序号 `01`–`14`，`<courseId>` 必须与 `src/curriculum.ts` 中 `COURSES[i].id` 完全一致。
+- `NN` 为两位序号 （既有课程保留 `01`–`14`，新增课程按登记顺序续编，独立于页面排序），`<courseId>` 必须与 `src/curriculum.ts` 中 `COURSES[i].id` 完全一致。
 
 ---
 
@@ -22,7 +22,7 @@
 | 字段 | 类型 | 说明 |
 | :--- | :--- | :--- |
 | `id` | string | 课程 ID，须存在于 `src/curriculum.ts` |
-| `order` | number | 1 到 14 的整数 |
+| `order` | number | 与文件名前缀一致的正整数 |
 | `title` | string | 中文课程名 |
 | `en_title` | string | 英文课程名 |
 | `stage` | string | `基础` / `核心` / `拓展` / `实战` |

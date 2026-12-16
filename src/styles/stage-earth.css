@@ -50,6 +50,7 @@ html[data-theme="dark"] {
 
 .earth-canvas-pane {
   width: 100%;
+  height: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -145,10 +146,35 @@ html[data-theme="dark"] {
 .earth-3d-wrap {
   position: relative;
   width: 100%;
+  height: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
 }
+
+.earth-3d-wrap--tectonics, .geo-cut {
+  min-height: 410px;
+  border-radius: 10px;
+  background: radial-gradient(ellipse at 44% 40%, #f7f4eb 20%, #d9e4e4 100%);
+  overflow: hidden;
+}
+html[data-theme="dark"] :is(.earth-3d-wrap--tectonics,.geo-cut) {
+  background: radial-gradient(ellipse at 44% 40%, #304354, #111820);
+}
+.geo-cut { flex-direction:column; }
+.geo-sphere {width:100%; height:clamp(290px,29vw,385px); cursor:grab; touch-action:none;}
+.geo-sphere:active {cursor:grabbing}
+.geo-cut .earth-wave-legend {
+  position:static;
+  flex-flow:row wrap;
+  justify-content:center;
+  padding:8px 4px 14px;
+  background:none;
+  border:0;
+  gap:4px 16px;
+  font-size:13px;
+}
+.geo-cut .earth-3d-drag-badge {bottom:auto;top:10px}
 
 .earth-3d-drag-badge {
   position: absolute;
@@ -175,7 +201,7 @@ html[data-theme="dark"] {
 
 .earth-3d-canvas {
   width: 100%;
-  min-height: 290px;
+  height: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -229,6 +255,7 @@ html[data-theme="dark"] {
   font-size: 14px;
   line-height: 1.58;
   color: var(--muted);
+  text-wrap: pretty;
 }
 
 .earth-conclusion--fixed {
@@ -238,10 +265,8 @@ html[data-theme="dark"] {
 .earth-facts-inline {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 18px;
-  padding: 8px 0;
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
+  gap: 8px 20px;
+  padding: 4px 0;
 }
 
 .earth-facts-inline--fixed {
@@ -350,6 +375,7 @@ html[data-theme="dark"] {
 /* Map panel & right-rail controls */
 .earth-map-pane {
   width: 100%;
+  height: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -357,10 +383,13 @@ html[data-theme="dark"] {
 
 .earth-map-pane .projection-map {
   width: 100%;
-  max-width: 560px;
-  max-height: 344px;
+  max-width: none;
+  max-height: 100%;
   height: auto;
   display: block;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
 }
 
 .earth-side-controls {
@@ -484,4 +513,905 @@ html[data-theme="dark"] .earth-proj-chips .button[aria-pressed="true"] {
   .earth-route-inline {
     transition: none;
   }
+}
+
+
+/* Stage 0.0 Pilot Upgrades: Tectonics switcher, Three-Surfaces profile, draggable projection & reference disclosure */
+.earth-view-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 2px;
+}
+
+.earth-quake-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.earth-quake-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.earth-quake-legend i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+}
+
+.earth-quake-legend i.is-shallow { background: #ef4444; }
+.earth-quake-legend i.is-mid { background: #f59e0b; }
+.earth-quake-legend i.is-deep { background: #38bdf8; }
+.earth-quake-legend i.is-plate {
+  width: 14px;
+  height: 2.5px;
+  border-radius: 2px;
+  background: #f97316;
+}
+
+/* 02 Three-Surfaces interactive cross-section (Terrain / Geoid / Ellipsoid) */
+.earth-surfaces-svg {
+  max-width: 480px;
+  cursor: ew-resize;
+  touch-action: none;
+  user-select: none;
+}
+
+.earth-surf-terrain-fill {
+  fill: var(--earth-prem-crust-bg);
+}
+
+.earth-surf-terrain {
+  fill: none;
+  stroke: var(--earth-crust);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.earth-surf-geoid {
+  fill: none;
+  stroke: var(--earth-geoid-line);
+  stroke-width: 2.1;
+  stroke-dasharray: 5 3;
+}
+
+.earth-surf-ellipsoid {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+.earth-surf-plumb {
+  stroke: var(--muted);
+  stroke-width: 1.2;
+  stroke-dasharray: 3 3;
+}
+
+.earth-surf-seg-H {
+  stroke: var(--earth-crust);
+  stroke-width: 2.6;
+}
+
+.earth-surf-seg-N {
+  stroke: var(--earth-geoid-line);
+  stroke-width: 2.6;
+}
+
+.earth-surf-dot-terrain {
+  fill: var(--earth-crust);
+  stroke: var(--panel);
+  stroke-width: 1.5;
+}
+
+.earth-surf-dot-geoid {
+  fill: var(--earth-geoid-line);
+  stroke: var(--panel);
+  stroke-width: 1.5;
+}
+
+.earth-surf-dot-ellip {
+  fill: var(--accent);
+  stroke: var(--panel);
+  stroke-width: 1.5;
+}
+
+.earth-surf-pill-bg {
+  fill: var(--panel);
+  stroke: var(--line-strong);
+  stroke-width: 1.2;
+}
+
+.earth-surf-pill-text {
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 700;
+  fill: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.earth-surf-legend text {
+  font-size: 13px;
+  fill: var(--muted);
+  font-weight: 500;
+}
+
+/* 05 Draggable projection canvas & hint badge */
+.earth-map-pane--interactive {
+  position: relative;
+}
+
+.projection-map.is-draggable {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.projection-map.is-dragging {
+  cursor: grabbing;
+}
+
+.earth-map-drag-badge {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--panel-translucent);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  pointer-events: none;
+  transition: opacity 220ms var(--ease-emil);
+}
+
+.earth-map-drag-badge.is-dismissed {
+  opacity: 0;
+}
+
+.earth-map-reset-btn {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  z-index: 2;
+  background: var(--panel-translucent);
+  backdrop-filter: blur(6px);
+}
+
+/* Compact parameter quick-reference disclosure inside readout */
+.earth-param-disclosure {
+  margin-top: 2px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.earth-param-disclosure .ui-collapsible-trigger {
+  width: 100%;
+  padding: 6px 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+}
+
+.earth-param-disclosure .ui-collapsible-trigger:hover {
+  color: var(--ink);
+}
+
+.earth-param-grid {
+  margin: 0;
+  padding: 6px 10px 8px;
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 4px;
+}
+
+.earth-param-grid > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.earth-param-grid dt {
+  color: var(--muted);
+  font-weight: 600;
+  flex: none;
+}
+
+.earth-param-grid dd {
+  margin: 0;
+  font-family: var(--mono);
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* Redesigned Earth Science visual stages (01 Outer, 03 Rocks, 04 Subduction, 05 GeoTime) */
+.earth-outer-svg,
+.earth-subduction-svg,
+.earth-clock-svg {
+  width: 100%;
+  max-width: 540px;
+  height: auto;
+  display: block;
+}
+
+.earth-sphere-zone {
+  cursor: pointer;
+  transition: opacity 160ms var(--ease-emil);
+}
+
+.earth-svg-label {
+  font-size: 13.5px;
+  font-weight: 700;
+  fill: var(--ink);
+}
+
+.earth-svg-light {
+  font-size: 13px;
+  font-weight: 700;
+  fill: #ffffff;
+}
+
+.earth-svg-tag {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.earth-svg-muted {
+  font-size: 13px;
+  fill: var(--muted);
+}
+
+.earth-svg-mono {
+  font-family: var(--mono);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.earth-rock-stage {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.earth-rock-figure {
+  position: relative;
+  margin: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  aspect-ratio: 16 / 9;
+}
+
+.earth-rock-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.earth-rock-badge {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: rgba(12, 17, 22, 0.72);
+  backdrop-filter: blur(8px);
+  color: #f8fafc;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.earth-rock-badge span:last-child {
+  font-family: var(--mono);
+  font-weight: 500;
+  opacity: 0.78;
+}
+
+.earth-tp-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.visual-card-svg--transparent {
+  width: 100%;
+  height: auto;
+  display: block;
+  background: transparent !important;
+  border: 0 !important;
+  padding: 10px 10px 0;
+}
+
+/* Museum-grade illustrated stage (01 Outer Spheres & 04 Subduction) */
+.earth-illus-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: #f7f5f0;
+}
+
+.earth-illus-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.earth-illus-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.earth-pin-hit {
+  cursor: pointer;
+  outline: none;
+}
+
+/* 03 Full uncropped rock specimen + 4-photo thumbnail strip + comparison callout */
+.earth-rock-figure--full {
+  aspect-ratio: 16 / 10;
+  background: #14181e;
+}
+
+.earth-rock-img--contain {
+  object-fit: contain;
+  padding: 6px;
+}
+
+.earth-thumb-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.earth-thumb-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  border-radius: 9px;
+  overflow: hidden;
+  border: 1.5px solid var(--line);
+  background: var(--surface);
+  cursor: pointer;
+  transition: border-color 140ms var(--ease-emil), transform 120ms var(--ease-emil);
+}
+
+.earth-thumb-card:hover {
+  border-color: var(--line-strong);
+  transform: translateY(-1px);
+}
+
+.earth-thumb-card.is-active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--tint);
+}
+
+.earth-thumb-card img {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  display: block;
+}
+
+.earth-thumb-label {
+  padding: 5px 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  text-align: center;
+  background: var(--panel);
+}
+
+.earth-compare-callout {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.earth-compare-callout strong {
+  font-size: 13.5px;
+  color: var(--accent);
+}
+
+.earth-compare-callout p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+/* 05 Card-based Geologic Time Scale */
+.earth-era-stage {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.earth-era-hero {
+  position: relative;
+  margin: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  border: 1px solid var(--line);
+  background: #0e1620;
+}
+
+.earth-era-hero-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.earth-era-hero-caption {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 24px 14px 10px;
+  background: linear-gradient(180deg, transparent 0%, rgba(7, 13, 20, 0.84) 100%);
+  color: #f8fafc;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.earth-era-hero-caption > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.earth-era-span {
+  font-family: var(--mono);
+  font-size: 13px;
+  color: #5eead4;
+  font-weight: 600;
+}
+
+.earth-era-hero-caption strong {
+  font-size: 16px;
+  line-height: 1.25;
+}
+
+.earth-era-en {
+  font-family: var(--mono);
+  font-size: 13px;
+  opacity: 0.78;
+  white-space: nowrap;
+}
+
+.earth-era-strip {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.earth-era-thumb {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  border-radius: 9px;
+  overflow: hidden;
+  border: 1.5px solid var(--line);
+  background: var(--panel);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 140ms var(--ease-emil), transform 120ms var(--ease-emil);
+}
+
+.earth-era-thumb:hover {
+  border-color: var(--line-strong);
+  transform: translateY(-1px);
+}
+
+.earth-era-thumb.is-active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--tint);
+}
+
+.earth-era-thumb img {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  display: block;
+}
+
+.earth-era-thumb-meta {
+  display: flex;
+  flex-direction: column;
+  padding: 4px 6px 5px;
+  min-width: 0;
+}
+
+.earth-era-thumb-meta strong {
+  font-size: 13px;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.earth-era-thumb-meta em {
+  font-style: normal;
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.detail-head h1,
+.visual-cards-section h2,
+.earth-prose-head h3 {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+}
+
+.earth-specimen-card {
+  margin: 4px 0 0;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.earth-specimen-card img {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  display: block;
+}
+
+.earth-specimen-card figcaption {
+  padding: 8px 12px;
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+/* Ch.01 Global water storage micro-bar */
+.earth-water-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-top: 2px;
+}
+
+.earth-water-bar-track {
+  height: 7px;
+  border-radius: 999px;
+  overflow: hidden;
+  display: flex;
+  background: var(--line);
+}
+
+.earth-water-bar-track .is-ocean {
+  background: var(--earth-gutenberg);
+}
+
+.earth-water-bar-track .is-fresh {
+  background: var(--accent);
+}
+
+.earth-water-bar-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  font-family: var(--mono);
+  color: var(--muted);
+}
+
+/* Ch.02 Seismic P/S wave contrast legend */
+.earth-wave-legend {
+  position: absolute;
+  right: 8px;
+  bottom: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--panel-translucent);
+  backdrop-filter: blur(8px);
+  font-size: 13px;
+  color: var(--ink);
+  pointer-events: none;
+}
+
+.earth-wave-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.earth-wave-legend i {
+  display: inline-block;
+  width: 16px;
+  height: 2.5px;
+  border-radius: 2px;
+}
+
+.earth-wave-legend i.is-pwave {
+  background: #38bdf8;
+}
+
+.earth-wave-legend i.is-swave {
+  background: repeating-linear-gradient(90deg, #f97316 0 5px, transparent 5px 8px);
+}
+
+/* Ch.03 Micro-inquiry checklist */
+.earth-inquiry-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.earth-inquiry-list li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.earth-inquiry-list li.is-done {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* Geoscience plates share one continuous, unframed exhibition space. */
+.geo-exhibit {
+  margin: 0;
+  color: var(--ink);
+  container-type: inline-size;
+  --paper: #f5f2ea;
+  --sky: #c2d8df;
+  --shade: #46332742;
+  --accent: #196861;
+}
+html[data-theme="dark"] .geo-exhibit {
+  --paper: #151e27;
+  --sky: #304658;
+  --shade: #05090fcc;
+  --accent: #8cd8cf;
+}
+.geo-exhibit figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 0 13px;
+  font-size: 13px;
+  letter-spacing: .05em;
+  font-weight: 600;
+}
+.geo-exhibit figcaption span + span {color:var(--muted);font-weight:400}
+.geo-window {
+  position: relative;
+  background: radial-gradient(ellipse 46% 8% at 50% 88%,var(--shade),transparent),
+    linear-gradient(172deg,var(--sky),var(--paper) 48%);
+  overflow:hidden;
+  border-radius: 10px;
+}
+.geo-window canvas {width:100%; display:block; aspect-ratio:1.49}
+.geo-meter {position:absolute;top:5%;left:4%;pointer-events:none;display:grid;gap:3px;font-size:13px;letter-spacing:.08em}
+.geo-meter strong {font:normal clamp(23px,5.8cqw,44px)/1.1 Georgia,serif;letter-spacing:-.03em}
+.geo-meter small {font-size:max(.58em,13px)}
+.geo-window p {padding:100px 22px 32px}
+
+
+.geo-window--fill {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.geo-window--fill canvas {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  display: block;
+}
+
+.geo-exhibit--rock .geo-sample {
+  min-height: 220px;
+}
+
+.geo-rock-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.geo-sample {background:radial-gradient(ellipse 30% 5% at 50% 86%,var(--shade),transparent),radial-gradient(ellipse at 50% 78%,var(--paper) 30%,var(--sky) 140%)}
+.geo-flow {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));place-items:center;position:relative;height:112px}
+.geo-flow svg {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.geo-flow .button {position:relative;font-size:13px;padding:6px;min-width:0}
+.geo-flow .button[data-next="true"] {border-color:var(--accent);color:var(--accent)}
+.geo-exhibit .geo-flow button.button[aria-pressed="true"], .geo-exhibit .geo-flow button.button[aria-pressed="true"]:hover {background:var(--accent);color:var(--paper)}
+.geo-history {color:var(--muted);font-size:13px;text-align:center;height:20px;line-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* Ch.03 steady right-panel controls & fixed specimen card height */
+.earth-side-controls--rock {
+  gap: 8px;
+}
+
+.earth-rock-actions {
+  min-height: 36px;
+  align-items: center;
+}
+
+.earth-specimen-card--fixed {
+  margin: 0;
+  overflow: hidden;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.earth-specimen-card--fixed img {
+  width: 100%;
+  height: 112px;
+  object-fit: cover;
+  display: block;
+}
+
+.earth-specimen-card--fixed figcaption {
+  padding: 6px 10px;
+  font-size: 13px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Ch.05 hero image fill inside ExhibitFrame */
+.earth-era-hero--fill {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  position: relative;
+}
+
+.earth-era-hero--fill .earth-era-hero-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+@container (max-width:370px) {
+  .geo-flow .button {padding:4px 1px;white-space:normal;line-height:1.1}
+  .geo-exhibit--rock .geo-sample {min-height:190px}
+  .geo-meter {position:relative;display:flex;align-items:baseline;gap:8px;padding:10px 0 14px}
+}
+
+
+.geo-flow g[role="button"] {cursor:pointer}
+.geo-flow g:focus-visible path:first-child {stroke-width:4}
+.geo-static {margin:0;text-align:center;}
+.geo-static img {display:block;width:100%}
+.geo-static figcaption {display:block;padding:10px;font-size:13px}
+.geo-cut .earth-wave-legend i.is-pwave {background:#12556d}
+.geo-cut .earth-wave-legend i.is-swave {background:repeating-linear-gradient(90deg,#691e3d 0 5px,transparent 5px 8px)}
+html[data-theme="dark"] .geo-cut .earth-wave-legend i.is-pwave {background:#8adce8}
+html[data-theme="dark"] .geo-cut .earth-wave-legend i.is-swave {background:repeating-linear-gradient(90deg,#ffb496 0 5px,transparent 5px 8px)}
+@media (max-width: 460px) {
+  .earth-depth-profile text {font-size:15.5px}
+}
+
+/* Extension visual plates (SeismicCtPlate & StrataLawsPlate) */
+.earth-ext-plate {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.earth-ext-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  padding: 6px;
+  box-sizing: border-box;
+}
+
+.earth-ext-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.earth-ext-figure {
+  margin: 0;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: #f6f4ee;
+}
+
+html[data-theme="dark"] .earth-ext-figure {
+  border-color: var(--line-strong);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+
+html[data-theme="dark"] .earth-ext-figure img {
+  filter: brightness(0.92) contrast(1.04);
+}
+
+.earth-ext-figure img {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  display: block;
+}
+
+.earth-ext-order {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 12px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.earth-ext-order li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.earth-ext-order em {
+  font-style: normal;
+  font-weight: 700;
+  color: var(--accent);
 }
