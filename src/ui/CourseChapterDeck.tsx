@@ -136,6 +136,7 @@ export function CourseChapterDeck({
       chapterId: current.id,
       chapterCode: current.code,
       chapterTitle: current.title,
+      activeMedia: null,
     });
   }, [courseId, current.id, current.code, current.title]);
   const prevChapter = activeIdx > 0 ? chapters[activeIdx - 1] : null;

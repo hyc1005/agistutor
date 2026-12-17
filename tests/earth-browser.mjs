@@ -30,12 +30,19 @@ try {
     await slider.press('End');
     await expect(rail).toContainText('5,100');
     await snap('high');
+    await click('生物圈');
+    await expect(rail.locator('.earth-process')).toContainText('叶片蒸腾');
+    await click('大气圈');
+    await expect(rail.locator('.earth-process')).toContainText('抬升降水');
+    await click('水圈');
+    await expect(page.locator('.earth-water-bar')).toContainText('淡水 2.5%');
     await click('岩石圈表层');
+    await expect(rail.locator('.earth-process')).toContainText('地下水补给');
     await snap('ground');
     await click('地球内部圈层');
     await snap('core');
     await click('古登堡面');
-    await expect(page.locator('.earth-prem-strip')).toContainText('13.7 → 8.1');
+    await expect(page.locator('.earth-evidence')).toContainText('横波无法穿过液态外核');
     await snap('boundary');
     await click('岩浆与三大岩转化');
     await snap('magma');
@@ -43,6 +50,7 @@ try {
     await page.locator('.geo-flow g[role=button]').first().press('Enter');
     await expect(page.locator('.geo-history')).toHaveText('岩浆 → 岩浆岩');
     await snap('igneous');
+    await expect(page.locator('.specimen-preview-thumb img')).toHaveAttribute('src', /basalt-320\.webp$/);
     // Verify SpecimenPreview lightbox opens, reports Agent context, toggles 2x zoom, and clears on Escape
     await page.locator('.specimen-preview-card').click();
     await expect(page.locator('.specimen-lightbox-panel')).toBeVisible();
@@ -60,6 +68,7 @@ try {
     const ctxClosed = await page.evaluate(() => window.__AGIS_AGENT_CONTEXT__);
     expect(ctxClosed?.activeMedia).toBeNull();
     await sample(4);
+    await expect(rail.locator('.studio-mission')).toHaveClass(/is-done/);
     await snap('direct');
     await sample(0);
     await expect(page.locator('.geo-history')).toContainText('变质岩 → 岩浆');
@@ -72,9 +81,15 @@ try {
     await snap('marble');
     await click('板块俯冲与动力');
     await snap('globe');
+    const filters = page.locator('.earth-filters summary');
+    await expect(page.getByText('汇聚俯冲带', { exact: true })).toBeHidden();
+    await filters.click();
     await click('汇聚俯冲带');
+    await expect(filters).toContainText('已调整');
+    await expect(rail.locator('.studio-mission')).not.toHaveClass(/is-done/);
     await snap('convergent');
-    await click('板块边界线：显');
+    await click('隐藏边界线');
+    await expect(page.getByText('显示边界线')).toBeVisible();
     await snap('noborders');
     await click('安第斯俯冲');
     await snap('arc');
@@ -160,8 +175,72 @@ try {
   await expect(page.locator('.visual-cards-section')).toContainText('水平新覆层');
 
   await click('地质年代');
-  await page.locator('.earth-ics-row').nth(3).click();
+  // Exercise the fallback before a group gallery or a hover warms the image cache.
+  await page.route('**/geo-time/03b-permian-768.webp', route => route.abort());
+  await page.reload();
+  await click('地质年代');
+  const periods = page.locator('.earth-ics-row');
+  const painting = page.locator('.earth-era-hero img');
+  await expect(periods).toHaveCount(13);
+  await periods.filter({ hasText: '二叠纪' }).click();
+  await expect(painting).toHaveAttribute('src', /03b-permian\.jpg$/);
+  await page.unroute('**/geo-time/03b-permian-768.webp');
+  const pictures = new Set();
+  for (const row of await periods.all()) {
+    await row.click();
+    const period = await row.locator('strong').innerText();
+    await expect(painting).toHaveAttribute('alt', new RegExp('^' + period));
+    await painting.evaluate(img => img.decode());
+    await expect(painting).toHaveCSS('object-fit', 'contain');
+    pictures.add(await painting.getAttribute('src'));
+  }
+  expect(pictures.size).toBe(13);
+  const scale = page.locator('.earth-era-scale-bar');
+  const fraction = await scale.evaluate(bar => bar.querySelector('i:last-of-type').getBoundingClientRect().width / bar.getBoundingClientRect().width);
+  expect(fraction).toBeCloseTo(66 / 4567, 3);
+  await page.locator('.earth-enlarge').click();
+  const gallery = page.locator('.earth-time-dialog');
+  await expect(gallery.locator('img')).toHaveAttribute('src', /01-stromatolite\.jpg$/);
+  await gallery.getByText('问助教').click();
+  await expect(gallery.getByRole('status')).toContainText('前寒武');
+  await page.keyboard.press('ArrowRight');
+  await expect(gallery.locator('img')).toHaveAttribute('src', /02-trilobite\.jpg$/);
+  await page.keyboard.press('Escape');
+  await expect(gallery).toBeHidden();
+  await expect.poll(() => page.evaluate(() => window.__AGIS_AGENT_CONTEXT__.activeMedia)).toBeNull();
+  for (const [label, count] of [['古生代', 6], ['中生代', 3], ['新生代', 3]]) {
+    await page.locator('.earth-era-jumps button').filter({ hasText: label }).click();
+    await expect(page.locator('.earth-ics-row[aria-pressed=true]')).toHaveCount(0);
+    await expect(page.locator('.earth-ics-row[data-in-group=true]')).toHaveCount(count);
+    await expect(page.locator('.earth-era-overview button')).toHaveCount(count);
+    await page.locator('.earth-era-overview button').first().click();
+    await expect(page.locator('.earth-up')).toContainText(label);
+    await page.locator('.earth-up').click();
+    await expect(page.locator('.earth-era-overview button')).toHaveCount(count);
+  }
+  await page.locator('.earth-era-jumps button').filter({ hasText: '前寒武纪' }).click();
+  await periods.evaluateAll(rows => [3, 5, 8, 1].forEach(i => rows[i].click()));
+  await expect(painting).toHaveAttribute('src', /neogene-768\.webp$/);
+  for (const width of [1440, 1024, 980, 960, 778, 768, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect.poll(() => page.evaluate(() => {
+      const viewport = document.querySelector('.earth-time .exhibit-frame-viewport').getBoundingClientRect();
+      const contents = document.querySelector('.earth-ics-split').getBoundingClientRect();
+      return Math.max(viewport.top - contents.top, contents.bottom - viewport.bottom,
+        document.documentElement.scrollWidth - innerWidth);
+    })).toBeLessThanOrEqual(2);
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.locator('.earth-ics-row').filter({ hasText: '二叠纪' }).click();
   await expect(page.locator('.earth-era-hero-caption')).toContainText('异齿龙');
+  await expect(page.locator('.chapter-readout-metrics')).toContainText('占地球历史');
+  await click('章节自测');
+  for (const answer of ['太阳辐射', '地震横波', '变质岩由固态', '板块汇聚', '下部沉积并倾斜']) {
+    await page.locator('.ex-quiz-option').filter({ hasText: answer }).click();
+    await expect(page.locator('.ex-quiz-feedback')).toHaveClass(/is-correct/);
+    await page.locator('.ex-quiz-feedback button.primary').click();
+  }
+  await expect(page.locator('.ex-quiz-score')).toHaveText('5 / 5');
   await click('地球外部圈层');
 
   await page.setViewportSize({ width: 390, height: 844 });

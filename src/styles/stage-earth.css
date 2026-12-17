@@ -961,62 +961,6 @@ html[data-theme="dark"] .earth-proj-chips .button[aria-pressed="true"] {
   gap: 10px;
 }
 
-.earth-era-hero {
-  position: relative;
-  margin: 0;
-  border-radius: 12px;
-  overflow: hidden;
-  aspect-ratio: 16 / 9;
-  border: 1px solid var(--line);
-  background: #0e1620;
-}
-
-.earth-era-hero-img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
-.earth-era-hero-caption {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  padding: 24px 14px 10px;
-  background: linear-gradient(180deg, transparent 0%, rgba(7, 13, 20, 0.84) 100%);
-  color: #f8fafc;
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.earth-era-hero-caption > div {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.earth-era-span {
-  font-family: var(--mono);
-  font-size: 13px;
-  color: #5eead4;
-  font-weight: 600;
-}
-
-.earth-era-hero-caption strong {
-  font-size: 16px;
-  line-height: 1.25;
-}
-
-.earth-era-en {
-  font-family: var(--mono);
-  font-size: 13px;
-  opacity: 0.78;
-  white-space: nowrap;
-}
-
 .earth-era-strip {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -1179,39 +1123,16 @@ html[data-theme="dark"] .earth-proj-chips .button[aria-pressed="true"] {
   background: repeating-linear-gradient(90deg, #f97316 0 5px, transparent 5px 8px);
 }
 
-/* Ch.02 Synchronized PREM P/S velocity readout strip */
-.earth-prem-strip {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  padding: 9px 11px;
-  border-radius: 10px;
-  border: 1px solid var(--line);
-  background: var(--surface);
+.earth-evidence {
+  margin: 0;
+  padding: 8px 12px;
+  border-left: 3px solid var(--accent);
+  font-size: 14px;
+  line-height: 1.55;
 }
-
-.earth-prem-cell {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.earth-prem-k {
-  font-family: var(--mono);
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.earth-prem-k.is-p { color: var(--earth-gutenberg); }
-.earth-prem-k.is-s { color: var(--earth-amber); }
-
-.earth-prem-cell strong {
-  font-family: var(--mono);
-  font-size: 13.5px;
-  color: var(--ink);
-  font-variant-numeric: tabular-nums;
-}
+.earth-evidence strong { display: block; color: var(--accent); }
+.earth-water-bar-meta { flex-wrap: wrap; }
+.earth-water-bar-track .is-saline { background: #cb8937; }
 
 /* Ch.03 Protolith & cooling-rate lineage box */
 .earth-rock-lineage {
@@ -1243,249 +1164,6 @@ html[data-theme="dark"] .earth-rock-subtabs .button[aria-pressed="true"] {
   border-color: var(--ink-border);
   color: #e6fffa;
   box-shadow: 0 2px 0 #092b28;
-}
-
-.earth-rock-note {
-  padding: 10px 12px;
-  border-radius: 10px;
-  border: 1px solid var(--line);
-  background: var(--surface);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.earth-rock-note strong {
-  font-size: 13.5px;
-  color: var(--ink);
-}
-
-.earth-rock-note p {
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.5;
-  color: var(--muted);
-}
-
-/* Ch.05 Vertical ICS v2024/12 Chronostratigraphic Chart (oldest at bottom) */
-.earth-ics-split {
-  width: 100%;
-  height: 100%;
-  display: grid;
-  grid-template-columns: 204px minmax(0, 1fr);
-  gap: 10px;
-  min-height: 0;
-}
-
-.earth-ics-column {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-height: 0;
-  padding: 6px;
-  border-radius: 10px;
-  border: 1px solid var(--line);
-  background: var(--surface);
-}
-
-.earth-ics-col-head {
-  display: grid;
-  grid-template-columns: 32px minmax(0, 1fr) 54px;
-  gap: 4px;
-  padding: 0 2px 3px;
-  border-bottom: 1px solid var(--line);
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--muted);
-}
-
-.earth-ics-col-head span:last-child {
-  text-align: right;
-}
-
-.earth-ics-grid {
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: 32px minmax(0, 1fr);
-  grid-template-rows: repeat(8, minmax(0, 1fr));
-  gap: 3px 4px;
-}
-
-.earth-ics-era-bar {
-  grid-column: 1 / 2;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  writing-mode: vertical-rl;
-  text-orientation: upright;
-  letter-spacing: 0.08em;
-  font-size: 13px;
-  font-weight: 700;
-  border-radius: 5px;
-  border: 1px solid rgba(15, 23, 42, 0.14);
-  user-select: none;
-}
-
-.earth-ics-era-bar.is-cenozoic { background: #f2f91d; color: #111827; }
-.earth-ics-era-bar.is-mesozoic { background: #67c5ca; color: #0f172a; }
-.earth-ics-era-bar.is-paleozoic { background: #99c08d; color: #0f172a; }
-.earth-ics-era-bar.is-precambrian { background: #f74370; color: #ffffff; }
-
-.earth-ics-row {
-  grid-column: 2 / 3;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  padding: 0 8px;
-  border-radius: 6px;
-  border: 1.5px solid rgba(15, 23, 42, 0.14);
-  background: var(--ics-bg);
-  color: #ffffff;
-  cursor: pointer;
-  min-width: 0;
-  transition: filter 130ms ease, box-shadow 130ms var(--ease-emil), transform 110ms var(--ease-emil);
-}
-
-.earth-ics-row.is-dark-ink {
-  color: #111827;
-}
-
-.earth-ics-row-name {
-  font-size: 13.5px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.earth-ics-row-age {
-  font-style: normal;
-  font-family: var(--mono);
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-  opacity: 0.92;
-  white-space: nowrap;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .earth-ics-row:hover {
-    filter: brightness(1.06);
-  }
-}
-
-.earth-ics-row.is-active {
-  border-color: var(--ink);
-  box-shadow: 0 0 0 2px var(--panel), 0 0 0 3.5px var(--accent);
-}
-
-html[data-theme="dark"] .earth-ics-era-bar,
-html[data-theme="dark"] .earth-ics-row {
-  border-color: rgba(255, 255, 255, 0.16);
-  filter: saturate(0.84) brightness(0.92);
-}
-
-html[data-theme="dark"] .earth-ics-row.is-active {
-  filter: saturate(1) brightness(1);
-  border-color: #ffffff;
-}
-
-@container (max-width: 480px) {
-  .earth-ics-split {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: 220px auto;
-  }
-  .earth-ics-column {
-    order: 2;
-  }
-  .earth-era-hero--fill {
-    order: 1;
-  }
-  .earth-ics-grid {
-    grid-template-rows: repeat(8, 34px);
-  }
-}
-
-/* Ch.03 Compact inline inquiry progress */
-.earth-inquiry-inline {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 14px;
-  font-size: 13px;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
-
-.earth-inquiry-inline span.is-done {
-  color: var(--accent);
-  font-weight: 600;
-}
-
-/* Ch.05 True 4.56 Ga proportional geologic timeline */
-.earth-era-scale {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding-top: 4px;
-}
-
-.earth-era-scale-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 8px;
-  font-size: 13px;
-  color: var(--muted);
-}
-
-.earth-era-scale-head strong {
-  font-family: var(--mono);
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--ink);
-  font-variant-numeric: tabular-nums;
-}
-
-.earth-era-scale-bar {
-  display: flex;
-  gap: 2px;
-  height: 14px;
-  border-radius: 7px;
-  overflow: hidden;
-  background: var(--line);
-}
-
-.earth-era-seg {
-  border: 0;
-  padding: 0;
-  min-width: 12px;
-  cursor: pointer;
-  opacity: 0.45;
-  transition: opacity 150ms var(--ease-emil);
-}
-
-.earth-era-seg.is-precambrian { background: var(--earth-crust); }
-.earth-era-seg.is-paleozoic { background: var(--earth-gutenberg); }
-.earth-era-seg.is-mesozoic { background: var(--earth-mantle); }
-.earth-era-seg.is-cenozoic { background: var(--earth-outer-core); }
-
-.earth-era-seg.is-active {
-  opacity: 1;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .earth-era-seg:hover {
-    opacity: 1;
-  }
-}
-
-.earth-era-scale-ticks {
-  display: flex;
-  justify-content: space-between;
-  font-family: var(--mono);
-  font-size: 13px;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
 }
 
 /* Geoscience plates share one continuous, unframed exhibition space. */
@@ -1601,24 +1279,11 @@ html[data-theme="dark"] .geo-exhibit {
   text-overflow: ellipsis;
 }
 
-/* Ch.05 hero image fill inside ExhibitFrame */
-.earth-era-hero--fill {
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  position: relative;
-}
-
-.earth-era-hero--fill .earth-era-hero-img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
 @container (max-width:370px) {
   .geo-flow .button {padding:4px 1px;white-space:normal;line-height:1.1}
   .geo-exhibit--rock .geo-sample {min-height:190px}
-  .geo-meter {position:relative;display:flex;align-items:baseline;gap:8px;padding:10px 0 14px}
+  .geo-meter {top: 6px; left: 8px; gap: 1px;}
+  .geo-meter strong {font-size: 20px;}
 }
 
 
@@ -1663,6 +1328,23 @@ html[data-theme="dark"] .geo-cut .earth-wave-legend i.is-swave {background:repea
     animation: none;
     opacity: 0;
   }
+}
+
+.earth-ext-strata-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.earth-ext-strata-acts {
+  gap: 6px;
+}
+
+.earth-ext-strata-acts .button.compact {
+  flex: 1 1 auto;
+  justify-content: center;
+  padding-inline: 8px;
 }
 
 .earth-ext-slider {
@@ -1737,4 +1419,239 @@ html[data-theme="dark"] .earth-ext-litho {
   font-style: normal;
   font-weight: 700;
   color: var(--accent);
+}
+
+.chapter-explanation { display: contents; }
+
+/* Watershed mode selectors stay next to the model at every width. */
+.earth-modes {
+  justify-content: center;
+  gap: 5px;
+}
+.earth-modes .button.compact { padding-inline: clamp(4px, 1.4cqw, 10px); }
+.earth-process {
+  position: absolute;
+  bottom: 8px;
+  inset-inline: 0;
+  text-align: center;
+  pointer-events: none;
+}
+.earth-process span {
+  display: inline-block;
+  padding: 4px 10px;
+  background: color-mix(in srgb, var(--panel) 92%, transparent);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .earth-process span { animation: earth-process-in .3s ease-out; }
+}
+@keyframes earth-process-in {
+  from { opacity: 0; transform: translateY(4px); }
+}
+
+/* Keep the studio's existing single-column breakpoint. */
+@container deck (max-width: 820px) {
+  [data-agent-course="earth"] .chapter-readout-conclusion.is-steady,
+  [data-agent-course="earth"] .chapter-readout-metrics.is-steady { min-height: 0; }
+  [data-agent-course="earth"] .studio-side { gap: 14px; }
+  [data-agent-course="earth"]:is([data-agent-chapter="outer-spheres"], [data-agent-chapter="plates"], [data-agent-chapter="interior"]) .studio-canvas-body {
+    height: clamp(300px, 50vh, 405px);
+    flex: none;
+  }
+  [data-agent-course="earth"] .earth-depth-profile { margin-inline: auto; }
+  [data-agent-course="earth"] .earth-3d-wrap { min-height: 0; }
+}
+@container deck (min-width: 520px) and (max-width: 820px) {
+  [data-agent-course="earth"] .chapter-readout-stack {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(240px, 1.12fr);
+    column-gap: 22px;
+    align-items: start;
+    grid-auto-flow: dense;
+    row-gap: 8px;
+  }
+  [data-agent-course="earth"] .chapter-readout-stack > * {
+    grid-column: 2;
+    min-width: 0;
+  }
+  [data-agent-course="earth"] .chapter-readout-stack > .chapter-explanation {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    grid-column: 1;
+    grid-row: 1 / span 3;
+  }
+  [data-agent-course="earth"] .earth-depth-profile text { font-size: 14px; }
+  [data-agent-course="earth"] .chapter-readout-stack .chapter-readout-metrics { gap: 8px 14px; }
+  [data-agent-course="earth"] .chapter-readout-stack .earth-rock-preview { grid-column: 1 / -1; grid-row: 4; }
+  [data-agent-course="earth"] .chapter-readout-stack .earth-era-scale { grid-row: 2 / span 2; }
+  [data-agent-course="earth"] .chapter-readout-stack .earth-water-bar-meta { gap: 4px; font-family: inherit; }
+}
+.earth-rock-preview .specimen-preview-card { grid-template-columns: 100px minmax(0, 1fr); }
+.earth-rock-preview .specimen-preview-thumb {
+  width: 100px;
+  height: 75px;
+}
+.earth-rock-preview .specimen-preview-thumb img,
+.earth-rock-preview .specimen-preview-card:hover .specimen-preview-thumb img {
+  object-fit: contain;
+  transform: none;
+}
+
+.earth-quake-callout {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 10px;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--line-strong);
+  background: color-mix(in srgb, var(--panel) 94%, transparent);
+  color: var(--ink);
+  font-size: 13px;
+  box-shadow: var(--shadow-card);
+}
+
+.earth-quake-callout strong {
+  font-weight: 700;
+}
+
+.earth-quake-callout span {
+  color: var(--muted);
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.earth-quake-callout button {
+  margin-left: auto;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1;
+  padding: 2px 6px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.earth-quake-callout button:hover {
+  background: var(--surface);
+  color: var(--ink);
+}
+@media (max-width: 1000px) {
+  .detail-main:has([data-agent-course="earth"]) .visual-cards-grid { grid-template-columns: minmax(0,1fr); }
+}
+
+/* The course owns these rules. Other decks retain the shared defaults. */
+.course-detail:has([data-agent-course="earth"]) .detail-head {
+  padding-bottom: 0;
+  border: 0;
+  margin-bottom: 12px;
+}
+
+.studio-deck[data-agent-course="earth"] {
+  & .earth-3d-canvas { contain: size; }
+  /* Keep the WebGL drawing buffer out of the specimen's intrinsic sizing. */
+  & .geo-sample canvas { position: absolute; inset: 0; }
+  & .studio-nav-bar {
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 0;
+  }
+  & .studio-nav-meta,
+  & .studio-pager [aria-disabled="true"],
+  & .exhibit-frame-title em { display: none; }
+
+  & .studio-pill,
+  & .studio-pill.is-active {
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    padding: 10px 9px;
+    min-height: 42px;
+    font-size: 14px;
+    transform: none;
+  }
+  & .studio-pill.is-active {
+    color: var(--accent);
+    box-shadow: inset 0 -2px var(--accent);
+  }
+  & :is(.studio-canvas, .studio-solo) {
+    background: transparent;
+    border: 0;
+    padding: 0;
+    box-shadow: none;
+    border-radius: 0;
+  }
+  & .studio-mission {
+    padding: 4px 0;
+    background: transparent;
+    font-size: 14px;
+  }
+  & .studio-mission.is-done { color: var(--accent); }
+  & .exhibit-frame-head { min-height: 0; }
+  &:is([data-agent-chapter="interior"], [data-agent-chapter="rocks"]) .exhibit-frame-head,
+  &[data-agent-chapter="outer-spheres"] .exhibit-frame-meta { display: none; }
+  & .exhibit-frame-title strong { font-size: 16px; }
+  & .chapter-readout-question { font-size: 15px; }
+  & .chapter-readout-head h3 { font-size: 22px; line-height: 1.35; }
+  & .chapter-readout-tag { color: var(--muted); font-family: inherit; }
+  & .chapter-readout-conclusion { font-size: 15px; line-height: 1.75; color: var(--ink); }
+  & .chapter-readout-metrics {
+    gap: 12px 22px;
+    padding-block: 8px;
+    font-variant-numeric: tabular-nums;
+  }
+  & .chapter-readout-metrics strong { font-size: 16px; }
+  & .button.compact { box-shadow: none; min-height: 36px; }
+  & .button.compact:active { transform: translateY(1px); }
+  & .studio-pager { border-top: 1px solid var(--line); padding-top: 14px; }
+  & .earth-filters summary {
+    cursor: pointer;
+    color: var(--accent);
+    padding-block: 10px;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  & .earth-filters .chapter-readout-buttons { margin-bottom: 8px; }
+  & .ex-quiz-prompt { font-size: 20px; }
+  & .studio-split:has(.ex-quiz-summary) .studio-pager a { display: none; }
+}
+
+@container deck (min-width: 821px) {
+  [data-agent-course="earth"] .chapter-readout-stack { gap: 16px; }
+  [data-agent-course="earth"][data-agent-chapter="plates"] .chapter-readout-stack { gap: 10px; }
+}
+@media (max-width: 820px) {
+  .course-detail:has([data-agent-course="earth"]) {
+    padding-top: 16px;
+  }
+  .course-detail:has([data-agent-course="earth"]) .detail-head {
+    margin-block: 6px;
+    padding-top: 0;
+  }
+  .studio-deck[data-agent-course="earth"] .studio-pill { padding-inline: 5px; }
+  .studio-deck[data-agent-course="earth"] .studio-rail-list { gap: 2px; padding-right: 8px; }
+}
+@media (min-width: 680px) and (max-width: 820px) {
+  .course-detail:has([data-agent-course="earth"]) { width: calc(100% - 48px); }
+}
+@container deck (max-width: 820px) {
+  [data-agent-course="earth"][data-agent-chapter="outer-spheres"] .studio-canvas { min-height: 0; }
+  [data-agent-course="earth"][data-agent-chapter="outer-spheres"] .exhibit-frame-head { display: none; }
+  [data-agent-course="earth"][data-agent-chapter="outer-spheres"] .studio-canvas-body {
+    height: clamp(272px, 44vh, 380px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-agent-course="earth"] :is(.studio-slide-next, .studio-slide-prev) { animation: none; }
 }

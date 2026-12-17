@@ -12,6 +12,7 @@ export type SpecimenPreviewProps = {
   /** Stable semantic identifier exposed to Agent context (e.g. 'rock-limestone'). */
   id?: string;
   src: string;
+  thumbnail?: string;
   title: string;
   subtitle?: string;
   tag?: string;
@@ -27,6 +28,7 @@ export type SpecimenPreviewProps = {
 export function SpecimenPreview({
   id,
   src,
+  thumbnail,
   title,
   subtitle,
   tag,
@@ -95,7 +97,16 @@ export function SpecimenPreview({
         aria-label={pickText(locale, `放大查看标本：${title}`, `Inspect specimen: ${title}`)}
       >
         <span className="specimen-preview-thumb">
-          <img src={src} alt={title} loading="lazy" />
+          <img
+            src={thumbnail ?? src}
+            alt={title}
+            loading="lazy"
+            decoding={thumbnail ? 'async' : undefined}
+            onError={thumbnail ? event => {
+              const image = event.currentTarget;
+              if (image.getAttribute('src') !== src) image.src = src;
+            } : undefined}
+          />
           <span className="specimen-preview-loupe" aria-hidden="true">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
               <circle cx="11" cy="11" r="7" />

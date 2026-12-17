@@ -24,6 +24,8 @@ export type ChapterReadoutProps = {
   controls?: ReactNode;
   /** Optional compact supplementary element (e.g., specimen card or micro-scale bar). */
   extra?: ReactNode;
+  /** Keep the question, title and conclusion together in a split layout. */
+  groupExplanation?: boolean;
   className?: string;
 };
 
@@ -37,10 +39,11 @@ export function ChapterReadout({
   steadyMetrics,
   controls,
   extra,
+  groupExplanation,
   className,
 }: ChapterReadoutProps) {
-  return (
-    <div className={`chapter-readout-stack${className ? ` ${className}` : ''}`}>
+  const explanation = (
+    <>
       <p className="chapter-readout-question">{question}</p>
       <div className="chapter-readout-head">
         <h3>{title}</h3>
@@ -49,6 +52,11 @@ export function ChapterReadout({
       <p className={`chapter-readout-conclusion${steadyConclusion ? ' is-steady' : ''}`}>
         {conclusion}
       </p>
+    </>
+  );
+  return (
+    <div className={`chapter-readout-stack${className ? ` ${className}` : ''}`}>
+      {groupExplanation ? <div className="chapter-explanation">{explanation}</div> : explanation}
       {metrics && metrics.length > 0 ? (
         <div className={`chapter-readout-metrics${steadyMetrics ? ' is-steady' : ''}`}>
           {metrics.slice(0, 3).map((item) => (
