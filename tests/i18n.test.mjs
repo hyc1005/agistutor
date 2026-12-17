@@ -35,12 +35,16 @@ test('语言状态默认中文，可切换并持久化到 storage', () => {
   assert.equal(pickText('zh', '中文', 'English'), '中文');
 });
 
-test('14 门课程、4 个阶段、2 个案例、16 枚印章均具备完整英文翻译', () => {
+test('已审阅课程、4 个阶段、2 个案例、16 枚印章均具备完整英文翻译', () => {
   for (const stage of STAGES) {
     assert.ok(STAGE_EN[stage], `缺少阶段英文：${stage}`);
     assert.equal(localizedStage(stage, 'en'), STAGE_EN[stage]);
   }
   for (const course of COURSES) {
+    if (course.chineseOnly) {
+      assert.equal(localizedCourse(course, 'en').summary, course.summary);
+      continue;
+    }
     assert.ok(COURSE_EN[course.id], `缺少课程英文：${course.id}`);
     const en = localizedCourse(course, 'en');
     assert.ok(en.name.length > 0);

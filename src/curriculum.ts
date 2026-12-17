@@ -79,6 +79,9 @@ export type CurriculumCourse = {
   domain: CapabilityDomain;
   /** Whether this course currently ships an interactive concept stage counted in mastery. */
   interactive?: boolean;
+  /** 中文课程审阅通过后再启用英文内容。 */
+  chineseOnly?: boolean;
+  chapterCount?: number;
   summary: string;
   goals: readonly string[];
   prerequisites: readonly string[];
@@ -105,6 +108,23 @@ export const COURSES: readonly CurriculumCourse[] = [
     caseIds: [],
     note: '6 节互动课程，覆盖外部圈层、3D 内部剖切、真实岩石标本、3D 全球地震带与 24 小时地质时钟。',
   },
+  {
+    id: 'physical',
+    name: '自然地理',
+    en: 'Physical Geography',
+    stage: '基础',
+    domain: 'geodesy',
+    summary: '以流域为例，解释地貌、气候、水、土壤和生物之间的联系。',
+    goals: ['识别流域的主要自然要素', '用水量和物质收支解释景观差异', '设计流域综合调查方案'],
+    prerequisites: [],
+    status: 'interactive',
+    interactive: true,
+    chapterCount: 9,
+    chineseOnly: true,
+    maturity: 'draft',
+    caseIds: [],
+  },
+  // 基础地理课程与测量、编程课程同属基础阶段。
   {
     id: 'survey',
     name: '测量学',
@@ -430,6 +450,10 @@ export function courseAction(course: CurriculumCourse) {
     const progress = readCaseProgress(item);
     return {label:caseActionLabel(progress,item), href:caseHref(progress,item), device:'概念讲解 · 电脑实操', status:statusLabel(course.status)};
   }
+  if (course.chapterCount) return {
+    label: '开始学习', href: '#/curriculum/' + course.id,
+    device: course.chapterCount + ' 节 · 交互课', status: '交互课已开放',
+  };
   if (course.id === 'earth') return {label:'开始学习',href:'#/curriculum/earth',device:'6 节 · 交互实验',status:'交互课已开放'};
   if (course.id === 'cartography') return {label:'进入试用练习',href:'#/cartography/lab',device:'校园符号与布局 · 电脑实操',status:'可试用'};
   return {label:tasks[course.id] || '阅读课程目标',href:'',device:practiceRoutes[course.id] ? '概念讲解 · 电脑实操' : '概念讲解',status:tasks[course.id] ? '可自练' : '课程介绍'};

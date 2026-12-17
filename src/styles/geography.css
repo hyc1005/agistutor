@@ -1,0 +1,57 @@
+.geography-course .studio-split:not(.studio-split--solo) {
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+}
+.geography-course .earth-facts-inline {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.geography-course .earth-facts-inline strong { font-size: 19px; }
+.geography-course .earth-side-controls { min-height: 104px; }
+.geography-course .earth-prose-head { flex-wrap: wrap; }
+.geo-formula { color: var(--muted); font-size: 14px; margin-top: 12px; }
+.geo-key {
+  font-size: 13px;
+  line-height: 24px;
+  height: 24px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  color: var(--muted);
+}
+.geo-comparison {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  align-content: space-evenly;
+  gap: 6px;
+  font-size: 14px;
+}
+.geo-series { color: var(--earth-gutenberg); }
+.geo-series:nth-child(2) { color: var(--earth-amber); }
+.geo-series:last-child { color: var(--earth-moho); }
+.geo-sample {
+  display: grid;
+  grid-template-columns: 5em 1fr 4em;
+  align-items: center;
+  line-height: 1.45;
+}
+.geo-sample svg { width: 100%; height: 18px; }
+.geo-sample span, .geo-sample b { color: var(--ink); }
+.geo-sample b { text-align: right; font-family: var(--mono); }
+.geo-sample[data-selected="false"] rect { opacity: .32; }
+.geo-sample[data-selected="true"] span { font-weight: 700; text-decoration: underline; }
+.geography-course .geo-plate { display: block; width: 100%; color: var(--ink); }
+.geo-plate text { fill: currentColor; font-size: 16px; }
+@media (min-width: 960px) {
+  .geography-course .studio-split:not(.studio-split--solo) :is(.studio-side, .studio-canvas) {
+    height: var(--stage-h);
+    min-height: var(--stage-h);
+  }
+}
+@media (max-width: 959.98px) {
+  .geography-course .studio-split:not(.studio-split--solo) { grid-template-columns: minmax(0, 1fr); }
+  .geography-course :is(.studio-canvas, .studio-side) { height: auto; min-height: 0; }
+  .geography-course .exhibit-frame-viewport { min-height: 332px; }
+  .geography-course .exhibit-frame-meta { white-space: normal; }
+}

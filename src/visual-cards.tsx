@@ -131,6 +131,41 @@ function D8BinaryVisual() {
 }
 
 const cardsByCourse: Record<string, VisualCard[]> = {
+  physical: [
+    {
+      title: '流域水账 · 900 毫米降水的去向',
+      body: '以林坡为例，蓝带宽度表示年水深。储量不变时，600 毫米回到大气，300 毫米从出口流走。',
+      custom: (
+        <svg className="geo-plate" viewBox="0 0 320 180" role="img" aria-label="林坡年降水按二比一分配给蒸散和径流">
+          <g fill="none" stroke="var(--earth-gutenberg)" opacity=".7">
+            <path d="M18 90H104" strokeWidth="72" />
+            <path d="M104 78C181 78 153 55 232 55H302" strokeWidth="48" />
+            <path d="M104 114C185 114 159 142 232 142H302" strokeWidth="24" />
+          </g>
+          <path d="M18 90H102M228 55H298M228 142H298" stroke="var(--panel)" strokeDasharray="5 4" />
+          <text x="16" y="43">降水 900</text>
+          <text x="219" y="23">蒸散 600</text>
+          <text x="219" y="120">径流 300</text>
+        </svg>
+      ),
+    },
+    {
+      title: '土层剖面 · 哪部分水可供根系吸收？',
+      body: '每米土层中，绿色段为田间持水量与永久萎蔫点之差。黏土持水多，壤土的有效水反而更多。',
+      custom: (
+        <svg className="geo-plate" viewBox="0 0 320 180" role="img" aria-label="砂土、壤土、黏土每米有效水深分别为 70、180、130 毫米">
+          <text x="18" y="24">萎蔫点以下</text><text x="199" y="24">有效水深</text>
+          {[['砂土', 50, 70], ['壤土', 120, 180], ['黏土', 270, 130]].map(([name, dry, water], i) =>
+            <g key={name} transform={'translate(16 ' + (50 + i * 44) + ')'}>
+              <text y="6">{name}</text>
+              <rect x="42" y="-9" width={Number(dry) / 2} height="18" fill="var(--earth-amber)" opacity=".55" />
+              <rect x={42 + Number(dry) / 2} y="-9" width={Number(water) / 2} height="18" fill="var(--earth-moho)" />
+              <text x="250" y="6">{water}</text>
+            </g>)}
+        </svg>
+      ),
+    },
+  ],
   earth: [
     {
       title: '地震波如何给地球做“CT”？',

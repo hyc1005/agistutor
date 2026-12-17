@@ -16,6 +16,7 @@ import type { KubaiIconComponent } from 'kubai-icons-react';
 import type { CourseStage } from './curriculum';
 
 const ICON_BY_COURSE: Record<string, KubaiIconComponent> = {
+  physical: Mountain,
   earth: Globe,
   survey: Ruler,
   gnss: Satellite,
@@ -40,6 +41,7 @@ export const STAGE_COLOR: Record<CourseStage, string> = {
 };
 
 const COLOR_BY_COURSE: Record<string, string> = {
+  physical: STAGE_COLOR['基础'],
   earth: STAGE_COLOR['基础'],
   survey: STAGE_COLOR['基础'],
   gnss: STAGE_COLOR['基础'],
