@@ -1179,27 +1179,313 @@ html[data-theme="dark"] .earth-proj-chips .button[aria-pressed="true"] {
   background: repeating-linear-gradient(90deg, #f97316 0 5px, transparent 5px 8px);
 }
 
-/* Ch.03 Micro-inquiry checklist */
-.earth-inquiry-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
+/* Ch.02 Synchronized PREM P/S velocity readout strip */
+.earth-prem-strip {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.earth-prem-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.earth-prem-k {
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.earth-prem-k.is-p { color: var(--earth-gutenberg); }
+.earth-prem-k.is-s { color: var(--earth-amber); }
+
+.earth-prem-cell strong {
+  font-family: var(--mono);
+  font-size: 13.5px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Ch.03 Protolith & cooling-rate lineage box */
+.earth-rock-lineage {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.earth-rock-subtabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.earth-rock-subtabs .button {
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-weight: 600;
+}
+
+.earth-rock-subtabs .button[aria-pressed="true"] {
+  background: var(--mint);
+  border-color: var(--accent);
+  color: var(--accent);
+  box-shadow: 0 2px 0 var(--accent);
+}
+
+html[data-theme="dark"] .earth-rock-subtabs .button[aria-pressed="true"] {
+  border-color: var(--ink-border);
+  color: #e6fffa;
+  box-shadow: 0 2px 0 #092b28;
+}
+
+.earth-rock-note {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
 
-.earth-inquiry-list li {
+.earth-rock-note strong {
+  font-size: 13.5px;
+  color: var(--ink);
+}
+
+.earth-rock-note p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+/* Ch.05 Vertical ICS v2024/12 Chronostratigraphic Chart (oldest at bottom) */
+.earth-ics-split {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-columns: 204px minmax(0, 1fr);
+  gap: 10px;
+  min-height: 0;
+}
+
+.earth-ics-column {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 0;
+  padding: 6px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.earth-ics-col-head {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) 54px;
+  gap: 4px;
+  padding: 0 2px 3px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.earth-ics-col-head span:last-child {
+  text-align: right;
+}
+
+.earth-ics-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  grid-template-rows: repeat(8, minmax(0, 1fr));
+  gap: 3px 4px;
+}
+
+.earth-ics-era-bar {
+  grid-column: 1 / 2;
   display: flex;
   align-items: center;
-  gap: 7px;
+  justify-content: center;
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  letter-spacing: 0.08em;
+  font-size: 13px;
+  font-weight: 700;
+  border-radius: 5px;
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  user-select: none;
+}
+
+.earth-ics-era-bar.is-cenozoic { background: #f2f91d; color: #111827; }
+.earth-ics-era-bar.is-mesozoic { background: #67c5ca; color: #0f172a; }
+.earth-ics-era-bar.is-paleozoic { background: #99c08d; color: #0f172a; }
+.earth-ics-era-bar.is-precambrian { background: #f74370; color: #ffffff; }
+
+.earth-ics-row {
+  grid-column: 2 / 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1.5px solid rgba(15, 23, 42, 0.14);
+  background: var(--ics-bg);
+  color: #ffffff;
+  cursor: pointer;
+  min-width: 0;
+  transition: filter 130ms ease, box-shadow 130ms var(--ease-emil), transform 110ms var(--ease-emil);
+}
+
+.earth-ics-row.is-dark-ink {
+  color: #111827;
+}
+
+.earth-ics-row-name {
+  font-size: 13.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.earth-ics-row-age {
+  font-style: normal;
+  font-family: var(--mono);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.92;
+  white-space: nowrap;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .earth-ics-row:hover {
+    filter: brightness(1.06);
+  }
+}
+
+.earth-ics-row.is-active {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 2px var(--panel), 0 0 0 3.5px var(--accent);
+}
+
+html[data-theme="dark"] .earth-ics-era-bar,
+html[data-theme="dark"] .earth-ics-row {
+  border-color: rgba(255, 255, 255, 0.16);
+  filter: saturate(0.84) brightness(0.92);
+}
+
+html[data-theme="dark"] .earth-ics-row.is-active {
+  filter: saturate(1) brightness(1);
+  border-color: #ffffff;
+}
+
+@container (max-width: 480px) {
+  .earth-ics-split {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 220px auto;
+  }
+  .earth-ics-column {
+    order: 2;
+  }
+  .earth-era-hero--fill {
+    order: 1;
+  }
+  .earth-ics-grid {
+    grid-template-rows: repeat(8, 34px);
+  }
+}
+
+/* Ch.03 Compact inline inquiry progress */
+.earth-inquiry-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  font-size: 13px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.earth-inquiry-inline span.is-done {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* Ch.05 True 4.56 Ga proportional geologic timeline */
+.earth-era-scale {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 4px;
+}
+
+.earth-era-scale-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
   font-size: 13px;
   color: var(--muted);
 }
 
-.earth-inquiry-list li.is-done {
-  color: var(--accent);
+.earth-era-scale-head strong {
+  font-family: var(--mono);
+  font-size: 13px;
   font-weight: 600;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.earth-era-scale-bar {
+  display: flex;
+  gap: 2px;
+  height: 14px;
+  border-radius: 7px;
+  overflow: hidden;
+  background: var(--line);
+}
+
+.earth-era-seg {
+  border: 0;
+  padding: 0;
+  min-width: 12px;
+  cursor: pointer;
+  opacity: 0.45;
+  transition: opacity 150ms var(--ease-emil);
+}
+
+.earth-era-seg.is-precambrian { background: var(--earth-crust); }
+.earth-era-seg.is-paleozoic { background: var(--earth-gutenberg); }
+.earth-era-seg.is-mesozoic { background: var(--earth-mantle); }
+.earth-era-seg.is-cenozoic { background: var(--earth-outer-core); }
+
+.earth-era-seg.is-active {
+  opacity: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .earth-era-seg:hover {
+    opacity: 1;
+  }
+}
+
+.earth-era-scale-ticks {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 
 /* Geoscience plates share one continuous, unframed exhibition space. */
@@ -1287,6 +1573,10 @@ html[data-theme="dark"] .geo-exhibit {
   align-items: center;
 }
 
+.earth-rock-reset {
+  margin-left: auto;
+}
+
 .earth-specimen-card--fixed {
   margin: 0;
   overflow: hidden;
@@ -1297,7 +1587,7 @@ html[data-theme="dark"] .geo-exhibit {
 
 .earth-specimen-card--fixed img {
   width: 100%;
-  height: 112px;
+  height: 96px;
   object-fit: cover;
   display: block;
 }
@@ -1345,69 +1635,102 @@ html[data-theme="dark"] .geo-cut .earth-wave-legend i.is-swave {background:repea
   .earth-depth-profile text {font-size:15.5px}
 }
 
-/* Extension visual plates (SeismicCtPlate & StrataLawsPlate) */
-.earth-ext-plate {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
+/* Extension visual plates (SeismicCtPlate & StrataLawsPlate inside <EditorialPlate>) */
 .earth-ext-svg {
   width: 100%;
-  height: auto;
+  height: 100%;
   display: block;
-  border-radius: 10px;
   background: var(--surface);
-  border: 1px solid var(--line);
-  padding: 6px;
-  box-sizing: border-box;
+}
+
+@keyframes earthWavePulse {
+  from { stroke-dashoffset: 220; }
+  to { stroke-dashoffset: 0; }
+}
+
+.earth-wave-pulse {
+  stroke-dasharray: 14 206;
+  animation: earthWavePulse 2.8s linear infinite;
+}
+
+.earth-wave-pulse.is-s {
+  stroke-dasharray: 12 148;
+  animation-duration: 2.3s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .earth-wave-pulse {
+    animation: none;
+    opacity: 0;
+  }
+}
+
+.earth-ext-slider {
+  width: 100%;
+}
+
+.earth-ext-slider .tactile-slider {
+  width: 100%;
+  max-width: none;
 }
 
 .earth-ext-controls {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-}
-
-.earth-ext-figure {
-  margin: 0;
-  border-radius: 10px;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  background: #f6f4ee;
-}
-
-html[data-theme="dark"] .earth-ext-figure {
-  border-color: var(--line-strong);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
-}
-
-html[data-theme="dark"] .earth-ext-figure img {
-  filter: brightness(0.92) contrast(1.04);
-}
-
-.earth-ext-figure img {
   width: 100%;
-  aspect-ratio: 16 / 9;
+}
+
+.earth-ext-controls .button {
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-weight: 600;
+}
+
+.earth-ext-controls .button[aria-pressed="true"] {
+  background: var(--mint);
+  border-color: var(--accent);
+  color: var(--accent);
+  box-shadow: 0 2px 0 var(--accent);
+}
+
+html[data-theme="dark"] .earth-ext-controls .button[aria-pressed="true"] {
+  border-color: var(--ink-border);
+  color: #e6fffa;
+  box-shadow: 0 2px 0 #092b28;
+}
+
+.earth-ext-litho {
+  width: 100%;
+  height: 100%;
   object-fit: cover;
   display: block;
+}
+
+html[data-theme="dark"] .earth-ext-litho {
+  filter: brightness(0.92) contrast(1.04);
 }
 
 .earth-ext-order {
   list-style: none;
   margin: 0;
   padding: 0;
+  width: 100%;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px 12px;
+  gap: 4px 12px;
   font-size: 13px;
+  line-height: 1.4;
   color: var(--muted);
 }
 
 .earth-ext-order li {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .earth-ext-order em {

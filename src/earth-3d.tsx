@@ -10,42 +10,52 @@ import { prefersReducedMotion } from './motion';
 import { pickText, useLocale } from './i18n';
 
 export type EarthLayerId = 'crust' | 'moho' | 'mantle' | 'gutenberg' | 'outer-core' | 'inner-core';
-export type SeismicWaveMode = 'off' | 'real-liquid' | 'hypo-solid';
 
 export function EarthCutaway3D({
   activeLayer,
-  waveMode = 'off',
 }: {
   activeLayer: EarthLayerId;
-  waveMode?: SeismicWaveMode;
 }) {
   const [locale] = useLocale();
-  const [angle,rotate]=useState<[number,number]>([0,0]);
-  const drag=useRef<[number,number] | null>(null);
-  const hasDragged=angle[0]!==0||angle[1]!==0;
-  const {ref,failed:fallback}=useStudio(cutaway,{
-    layer:activeLayer,waves:waveMode,angle,
-    surface:(refresh:()=>void)=>{
-      const {texture,loadRealCoastlines}=createEarthTexture();
+  const [angle, rotate] = useState<[number, number]>([0, 0]);
+  const drag = useRef<[number, number] | null>(null);
+  const hasDragged = angle[0] !== 0 || angle[1] !== 0;
+  const { ref, failed: fallback } = useStudio(cutaway, {
+    layer: activeLayer,
+    angle,
+    surface: (refresh: () => void) => {
+      const { texture, loadRealCoastlines } = createEarthTexture();
       loadRealCoastlines(refresh);
       return texture;
     },
   });
-  if (fallback) return <StaticPlate name="cut" title="液态外核与地震波"/>;
+  if (fallback) return <StaticPlate name="cut" title="地球内部圈层剖切" />;
 
   return (
     <div className="earth-3d-wrap geo-cut">
-      <canvas ref={ref} className="geo-sphere"
-        onPointerDown={e=>{drag.current=[e.clientX,e.clientY];e.currentTarget.setPointerCapture(e.pointerId);}}
-        onPointerMove={e=>{
-          if(!drag.current)return;
-          const dx=e.clientX-drag.current[0],dy=e.clientY-drag.current[1];
-          drag.current=[e.clientX,e.clientY];
-          rotate(([x,y])=>[x+dx*.009,Math.max(-1,Math.min(1,y+dy*.009))]);
+      <canvas
+        ref={ref}
+        className="geo-sphere"
+        onPointerDown={(e) => {
+          drag.current = [e.clientX, e.clientY];
+          e.currentTarget.setPointerCapture(e.pointerId);
         }}
-        onLostPointerCapture={()=>{drag.current=null}}
-        onDoubleClick={()=>rotate([0,0])}
-        aria-label={pickText(locale, '可拖拽旋转的 3D 剖切地球，展示地壳、地幔、外核与内核', 'Interactive 3D Earth cutaway showing crust, mantle, outer core, and inner core')}
+        onPointerMove={(e) => {
+          if (!drag.current) return;
+          const dx = e.clientX - drag.current[0];
+          const dy = e.clientY - drag.current[1];
+          drag.current = [e.clientX, e.clientY];
+          rotate(([x, y]) => [x + dx * 0.009, Math.max(-1, Math.min(1, y + dy * 0.009))]);
+        }}
+        onLostPointerCapture={() => {
+          drag.current = null;
+        }}
+        onDoubleClick={() => rotate([0, 0])}
+        aria-label={pickText(
+          locale,
+          '可拖拽旋转的 3D 剖切地球，展示地壳、地幔、外核与内核',
+          'Interactive 3D Earth cutaway showing crust, mantle, outer core, and inner core',
+        )}
       />
       <span className={`earth-3d-drag-badge${hasDragged ? ' is-dismissed' : ''}`} aria-hidden="true">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -56,38 +66,24 @@ export function EarthCutaway3D({
         </svg>
         360°
       </span>
-      {waveMode !== 'off' && (
-        <div className="earth-wave-legend" aria-live="polite">
-          <span>
-            <i className="is-pwave" />
-            {pickText(locale, 'P 波（纵波 · 折射穿核）', 'P-wave (refracts through core)')}
-          </span>
-          <span>
-            <i className="is-swave" />
-            {waveMode === 'real-liquid'
-              ? pickText(locale, 'S 波（遇液态外核中断）', 'S-wave (stopped by liquid core)')
-              : pickText(locale, 'S 波（假设固态 · 穿透地核）', 'S-wave (hypothetical solid core)')}
-          </span>
-        </div>
-      )}
     </div>
   );
 }
 
-export type QuakeDepthFilter = 'all' | 'shallow' | 'mid' | 'deep';
+export type PlateBoundaryKind = 'subduction' | 'ridge' | 'transform';
+export type PlateBoundaryFilter = 'all' | PlateBoundaryKind;
 
 type QuakeEvent = {
   id: string;
   lon: number;
   lat: number;
-  depthKm: number;
   mag: number;
-  band: 'shallow' | 'mid' | 'deep';
+  kind: PlateBoundaryKind;
   featured?: boolean;
 };
 
 type PlateBoundary = {
-  kind: 'subduction' | 'ridge' | 'transform';
+  kind: PlateBoundaryKind;
   points: readonly [number, number][];
 };
 
@@ -133,37 +129,24 @@ const PLATE_BOUNDARIES: readonly PlateBoundary[] = [
   },
 ];
 
-// Curated iconic global earthquakes
+// Curated iconic earthquakes along the three tectonic boundary types
 const FEATURED_QUAKES: readonly QuakeEvent[] = [
-  { id: 'wenchuan', lon: 103.4, lat: 31.0, depthKm: 19, mag: 7.9, band: 'shallow', featured: true },
-  { id: 'tohoku', lon: 142.4, lat: 38.3, depthKm: 29, mag: 9.1, band: 'shallow', featured: true },
-  { id: 'sumatra', lon: 95.9, lat: 3.3, depthKm: 30, mag: 9.1, band: 'shallow', featured: true },
-  { id: 'valdivia', lon: -73.0, lat: -38.2, depthKm: 33, mag: 9.5, band: 'shallow', featured: true },
-  { id: 'alaska', lon: -147.6, lat: 61.0, depthKm: 25, mag: 9.2, band: 'shallow', featured: true },
-  { id: 'san-francisco', lon: -122.4, lat: 37.8, depthKm: 12, mag: 7.9, band: 'shallow', featured: true },
-  { id: 'turkey', lon: 37.0, lat: 37.2, depthKm: 18, mag: 7.8, band: 'shallow', featured: true },
-  { id: 'nepal', lon: 84.7, lat: 28.2, depthKm: 15, mag: 7.8, band: 'shallow', featured: true },
-  { id: 'iceland', lon: -21.0, lat: 64.0, depthKm: 10, mag: 6.5, band: 'shallow' },
-  { id: 'mid-atlantic', lon: -32.0, lat: 10.5, depthKm: 12, mag: 6.8, band: 'shallow' },
-  { id: 'nz-kaikoura', lon: 173.0, lat: -42.7, depthKm: 15, mag: 7.8, band: 'shallow', featured: true },
-  { id: 'mexico', lon: -98.5, lat: 18.5, depthKm: 48, mag: 7.1, band: 'shallow' },
-  // Intermediate (70–300 km) along Wadati-Benioff subduction zones
-  { id: 'hindu-kush', lon: 70.4, lat: 36.5, depthKm: 210, mag: 7.5, band: 'mid', featured: true },
-  { id: 'japan-mid', lon: 140.2, lat: 36.5, depthKm: 140, mag: 7.2, band: 'mid' },
-  { id: 'andes-mid', lon: -68.5, lat: -22.5, depthKm: 125, mag: 7.4, band: 'mid' },
-  { id: 'kuril-mid', lon: 151.0, lat: 46.5, depthKm: 165, mag: 7.3, band: 'mid' },
-  { id: 'java-mid', lon: 110.5, lat: -7.5, depthKm: 110, mag: 7.0, band: 'mid' },
-  { id: 'philippines-mid', lon: 125.0, lat: 7.2, depthKm: 180, mag: 7.2, band: 'mid' },
-  // Deep-focus (>300 km) exclusively inside deep subducting slabs
-  { id: 'bolivia-deep', lon: -67.6, lat: -13.8, depthKm: 631, mag: 8.2, band: 'deep', featured: true },
-  { id: 'okhotsk-deep', lon: 153.2, lat: 54.9, depthKm: 609, mag: 8.3, band: 'deep', featured: true },
-  { id: 'fiji-deep', lon: -178.1, lat: -18.2, depthKm: 600, mag: 8.2, band: 'deep', featured: true },
-  { id: 'tonga-deep', lon: -177.2, lat: -21.0, depthKm: 520, mag: 7.9, band: 'deep' },
-  { id: 'bonin-deep', lon: 140.5, lat: 27.8, depthKm: 664, mag: 7.8, band: 'deep', featured: true },
-  { id: 'banda-deep', lon: 129.0, lat: -6.5, depthKm: 430, mag: 7.4, band: 'deep' },
+  { id: 'wenchuan', lon: 103.4, lat: 31.0, mag: 7.9, kind: 'subduction', featured: true },
+  { id: 'tohoku', lon: 142.4, lat: 38.3, mag: 9.1, kind: 'subduction', featured: true },
+  { id: 'sumatra', lon: 95.9, lat: 3.3, mag: 9.1, kind: 'subduction', featured: true },
+  { id: 'valdivia', lon: -73.0, lat: -38.2, mag: 9.5, kind: 'subduction', featured: true },
+  { id: 'alaska', lon: -147.6, lat: 61.0, mag: 9.2, kind: 'subduction', featured: true },
+  { id: 'nepal', lon: 84.7, lat: 28.2, mag: 7.8, kind: 'subduction', featured: true },
+  { id: 'mexico', lon: -98.5, lat: 18.5, mag: 7.1, kind: 'subduction' },
+  { id: 'nz-kaikoura', lon: 173.0, lat: -42.7, mag: 7.8, kind: 'subduction', featured: true },
+  { id: 'san-francisco', lon: -122.4, lat: 37.8, mag: 7.9, kind: 'transform', featured: true },
+  { id: 'turkey', lon: 37.0, lat: 37.2, mag: 7.8, kind: 'transform', featured: true },
+  { id: 'iceland', lon: -21.0, lat: 64.0, mag: 6.5, kind: 'ridge', featured: true },
+  { id: 'mid-atlantic', lon: -32.0, lat: 10.5, mag: 6.8, kind: 'ridge', featured: true },
+  { id: 'east-africa', lon: 36.2, lat: -1.5, mag: 6.6, kind: 'ridge' },
 ];
 
-// Deterministic realistic belt density (~150 events) so the seismic swarm itself traces Earth's plates
+// Deterministic belt density (~140 events) tracing the three plate boundary regimes
 function buildGlobalQuakeSwarm(): readonly QuakeEvent[] {
   const list: QuakeEvent[] = [...FEATURED_QUAKES];
   let seed = 20261215;
@@ -180,29 +163,16 @@ function buildGlobalQuakeSwarm(): readonly QuakeEvent[] {
       const steps = boundary.kind === 'subduction' ? 3 : 2;
       for (let s = 0; s < steps; s++) {
         const t = (s + 0.25 + rand() * 0.5) / steps;
-        const jitterLon = (rand() - 0.5) * 3.2;
-        const jitterLat = (rand() - 0.5) * 2.6;
+        const jitterLon = (rand() - 0.5) * 2.8;
+        const jitterLat = (rand() - 0.5) * 2.2;
         const lon = lon1 + (lon2 - lon1) * t + jitterLon;
         const lat = Math.max(-75, Math.min(75, lat1 + (lat2 - lat1) * t + jitterLat));
-        const r = rand();
-        let band: 'shallow' | 'mid' | 'deep' = 'shallow';
-        let depthKm = 12 + rand() * 48;
-        if (boundary.kind === 'subduction') {
-          if (r > 0.78) {
-            band = 'deep';
-            depthKm = 340 + rand() * 300;
-          } else if (r > 0.48) {
-            band = 'mid';
-            depthKm = 85 + rand() * 195;
-          }
-        }
         list.push({
           id: `swarm-${seq++}`,
           lon,
           lat,
-          depthKm,
           mag: 6.2 + rand() * 1.6,
-          band,
+          kind: boundary.kind,
         });
       }
     }
@@ -299,24 +269,22 @@ function createEarthTexture(): { texture: THREE.CanvasTexture; loadRealCoastline
 
 /**
  * High-craft 3D Scientific Globe showing typed tectonic plate boundaries,
- * real world coastlines, Fresnel atmosphere, and depth-embedded global earthquakes
- * (with optional X-ray mantle transparency to reveal Wadati-Benioff subduction slabs).
+ * real world coastlines, Fresnel atmosphere, and seismic belt clusters
+ * grouped by convergent, divergent, and transform regimes.
  */
 export function EarthTectonics3D({
-  depthFilter,
+  boundaryFilter = 'all',
   showBoundaries = true,
-  xray = false,
 }: {
-  depthFilter: QuakeDepthFilter;
+  boundaryFilter?: PlateBoundaryFilter;
   showBoundaries?: boolean;
-  xray?: boolean;
 }) {
   const [locale] = useLocale();
   const hostRef = useRef<HTMLDivElement>(null);
   const [fallback, setFallback] = useState(false);
   const [hasDragged, setHasDragged] = useState(false);
-  const stateRef = useRef({ depthFilter, showBoundaries, xray });
-  stateRef.current = { depthFilter, showBoundaries, xray };
+  const stateRef = useRef({ boundaryFilter, showBoundaries });
+  stateRef.current = { boundaryFilter, showBoundaries };
 
   useEffect(() => {
     const host = hostRef.current;
@@ -376,18 +344,6 @@ export function EarthTectonics3D({
     const globeMesh = new THREE.Mesh(sphereGeo, sphereMat);
     globeMesh.renderOrder = 1;
     root.add(globeMesh);
-
-    // Subtle inner core reference sphere (visible in X-ray mantle mode)
-    const coreGeo = new THREE.SphereGeometry(0.54, 32, 24);
-    const coreMat = new THREE.MeshBasicMaterial({
-      color: 0x0f2942,
-      transparent: true,
-      opacity: 0,
-      wireframe: true,
-    });
-    disposables.push(coreGeo, coreMat);
-    const coreMesh = new THREE.Mesh(coreGeo, coreMat);
-    root.add(coreMesh);
 
     // 2. Fresnel atmospheric rim glow shell
     const atmoGeo = new THREE.SphereGeometry(1.075, 48, 36);
@@ -450,61 +406,40 @@ export function EarthTectonics3D({
       boundaryGroup.add(new THREE.Mesh(tubeGeo, boundaryMats[boundary.kind]));
     }
 
-    // 4. Depth-embedded global earthquake swarm + pulse shockwave rings + radial depth stems
-    const bandColor: Record<'shallow' | 'mid' | 'deep', number> = {
-      shallow: 0xff4d5a,
-      mid: 0xfbbf24,
-      deep: 0x38bdf8,
+    // 4. Surface seismic belts color-coded by tectonic boundary regime
+    const kindColor: Record<PlateBoundaryKind, number> = {
+      subduction: 0xff4d5a,
+      ridge: 0x38bdf8,
+      transform: 0xfbbf24,
     };
     const markerGeo = new THREE.SphereGeometry(1, 12, 10);
     const ringGeo = new THREE.RingGeometry(0.75, 1.0, 24);
     disposables.push(markerGeo, ringGeo);
 
-    const bandMats = {
-      shallow: new THREE.MeshBasicMaterial({ color: bandColor.shallow, transparent: true, opacity: 0.96 }),
-      mid: new THREE.MeshBasicMaterial({ color: bandColor.mid, transparent: true, opacity: 0.94 }),
-      deep: new THREE.MeshBasicMaterial({ color: bandColor.deep, transparent: true, opacity: 0.98 }),
+    const kindMats: Record<PlateBoundaryKind, THREE.MeshBasicMaterial> = {
+      subduction: new THREE.MeshBasicMaterial({ color: kindColor.subduction, transparent: true, opacity: 0.96 }),
+      ridge: new THREE.MeshBasicMaterial({ color: kindColor.ridge, transparent: true, opacity: 0.94 }),
+      transform: new THREE.MeshBasicMaterial({ color: kindColor.transform, transparent: true, opacity: 0.96 }),
     };
-    const stemMats = {
-      mid: new THREE.LineBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.55 }),
-      deep: new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.72 }),
-    };
-    disposables.push(bandMats.shallow, bandMats.mid, bandMats.deep, stemMats.mid, stemMats.deep);
+    disposables.push(kindMats.subduction, kindMats.ridge, kindMats.transform);
 
-    const pulseRings: { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial; phase: number; band: 'shallow' | 'mid' | 'deep' }[] = [];
+    const pulseRings: { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial; phase: number; kind: PlateBoundaryKind }[] = [];
     let phaseIdx = 0;
 
     for (const q of GLOBAL_QUAKES) {
-      // Embed intermediate & deep earthquakes radially inside Earth's mantle (660 km ≈ 0.104 R_earth)
-      const depthRadius =
-        q.band === 'shallow'
-          ? 1.015
-          : Math.max(0.86, 1.0 - (q.depthKm / 6371) * 1.25);
-
-      const pos = lonLatToVec3(q.lon, q.lat, depthRadius);
-      const mesh = new THREE.Mesh(markerGeo, bandMats[q.band]);
+      const pos = lonLatToVec3(q.lon, q.lat, 1.015);
+      const mesh = new THREE.Mesh(markerGeo, kindMats[q.kind]);
       mesh.position.copy(pos);
       const baseScale = q.featured
-        ? 0.02 + Math.max(0, q.mag - 6.8) * 0.0065
-        : 0.011 + Math.max(0, q.mag - 6.2) * 0.004;
+        ? 0.02 + Math.max(0, q.mag - 6.8) * 0.006
+        : 0.011 + Math.max(0, q.mag - 6.2) * 0.0038;
       mesh.scale.setScalar(baseScale);
       mesh.renderOrder = 3;
       root.add(mesh);
 
-      // Radial depth stem from hypocenter to surface epicenter for mid/deep quakes
-      if (q.band !== 'shallow') {
-        const surfacePos = lonLatToVec3(q.lon, q.lat, 1.01);
-        const stemGeo = new THREE.BufferGeometry().setFromPoints([pos, surfacePos]);
-        disposables.push(stemGeo);
-        const stem = new THREE.Line(stemGeo, stemMats[q.band]);
-        stem.renderOrder = 2;
-        root.add(stem);
-      }
-
-      // Expanding pulse ring on featured earthquakes
       if (q.featured) {
         const ringMat = new THREE.MeshBasicMaterial({
-          color: bandColor[q.band],
+          color: kindColor[q.kind],
           transparent: true,
           opacity: 0.65,
           side: THREE.DoubleSide,
@@ -517,7 +452,7 @@ export function EarthTectonics3D({
         ring.lookAt(surfPos.clone().multiplyScalar(2));
         ring.renderOrder = 4;
         root.add(ring);
-        pulseRings.push({ mesh: ring, mat: ringMat, phase: (phaseIdx++ * 0.43) % 1, band: q.band });
+        pulseRings.push({ mesh: ring, mat: ringMat, phase: (phaseIdx++ * 0.43) % 1, kind: q.kind });
       }
     }
 
@@ -587,34 +522,25 @@ export function EarthTectonics3D({
       if (!visible || document.hidden) return;
       if (!reduced) clock += 0.012;
 
-      const dark=document.documentElement.dataset.theme==='dark';
-      sphereMat.color.setHex(dark?0x91abc5:0xffffff);
-      bandMats.deep.color.setHex(dark?0x6addff:0x0074b8);
-      keyLight.intensity=dark?1.24:1.96;
-      const { depthFilter: curFilter, showBoundaries: showB, xray: curXray } = stateRef.current;
+      const dark = document.documentElement.dataset.theme === 'dark';
+      sphereMat.color.setHex(dark ? 0x91abc5 : 0xffffff);
+      kindMats.ridge.color.setHex(dark ? 0x6addff : 0x0284c7);
+      keyLight.intensity = dark ? 1.24 : 1.96;
+      const { boundaryFilter: curFilter, showBoundaries: showB } = stateRef.current;
 
-      // Smoothly dim non-matching depth bands instead of harsh hide
-      const fade = reduced ? 1 : .16;
-      const targetShallow = curFilter === 'all' || curFilter === 'shallow' ? 0.96 : 0.08;
-      const targetMid = curFilter === 'all' || curFilter === 'mid' ? 0.94 : 0.08;
-      const targetDeep = curFilter === 'all' || curFilter === 'deep' ? 0.98 : 0.08;
-      bandMats.shallow.opacity += (targetShallow - bandMats.shallow.opacity) * fade;
-      bandMats.mid.opacity += (targetMid - bandMats.mid.opacity) * fade;
-      bandMats.deep.opacity += (targetDeep - bandMats.deep.opacity) * fade;
-      stemMats.mid.opacity += ((curFilter === 'all' || curFilter === 'mid' ? 0.55 : 0.04) - stemMats.mid.opacity) * fade;
-      stemMats.deep.opacity += ((curFilter === 'all' || curFilter === 'deep' ? 0.78 : 0.04) - stemMats.deep.opacity) * fade;
-
-      // Smooth X-ray mantle transparency (auto-hint slightly translucent when filtering deep-only)
-      const targetGlobeOpacity = curXray ? 0.44 : curFilter === 'deep' || curFilter === 'mid' ? 0.56 : 1.0;
-      sphereMat.opacity += (targetGlobeOpacity - sphereMat.opacity) * fade;
-      sphereMat.depthWrite = sphereMat.opacity > 0.88;
-      coreMat.opacity += ((curXray || curFilter === 'deep' ? 0.12 : 0) - coreMat.opacity) * fade;
+      // Smoothly highlight the active plate boundary regime
+      const fade = reduced ? 1 : 0.16;
+      for (const k of ['subduction', 'ridge', 'transform'] as const) {
+        const match = curFilter === 'all' || curFilter === k;
+        kindMats[k].opacity += ((match ? 0.96 : 0.1) - kindMats[k].opacity) * fade;
+        boundaryMats[k].opacity += ((match ? 0.82 : 0.12) - boundaryMats[k].opacity) * fade;
+      }
 
       boundaryGroup.visible = showB;
 
       // Animate expanding shockwave pulse rings on featured quakes
       for (const ring of pulseRings) {
-        const active = curFilter === 'all' || curFilter === ring.band;
+        const active = curFilter === 'all' || curFilter === ring.kind;
         const p = reduced ? 0.35 : (clock * 0.55 + ring.phase) % 1;
         const scale = 0.024 + p * 0.068;
         ring.mesh.scale.setScalar(scale);

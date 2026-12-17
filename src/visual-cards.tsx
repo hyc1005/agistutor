@@ -16,6 +16,8 @@ type VisualCard = {
   alt?: string;
   enAlt?: string;
   custom?: ReactNode;
+  /** Self-contained <EditorialPlate> card that renders its own article shell. */
+  plate?: ReactNode;
 };
 
 const D8_CELLS = [
@@ -132,17 +134,11 @@ const cardsByCourse: Record<string, VisualCard[]> = {
   earth: [
     {
       title: '地震波如何给地球做“CT”？',
-      enTitle: 'How Seismic Waves CT-Scan Earth’s Interior',
-      body: '顶部震源同时发出纵波（青蓝实线 P 波）与横波（橙红虚线 S 波）：液态外核折射 P 波形成 103°–142° 影区，并彻底阻断 S 波形成 103°–180° 盲区。',
-      enBody: 'An earthquake radiates compressional P-waves (solid blue) and shear S-waves (dashed orange): the liquid outer core refracts P-waves into a 103°–142° shadow zone and blocks S-waves completely across 103°–180°.',
-      custom: <SeismicCtPlate />,
+      plate: <SeismicCtPlate />,
     },
     {
       title: '像侦探一样读地层：层序律与切割律',
-      enTitle: 'Reading Strata Like a Detective: Superposition & Cross-Cutting',
-      body: '未倒转岩层“下老上新”；后侵入的深色岩浆岩脉切穿老岩层；顶部波状不整合面记录了一段地层缺失与侵蚀时间。',
-      enBody: 'Undisturbed beds are oldest at the bottom; a younger dark basalt dike cuts across older tilted layers; the wavy unconformity records uplift and missing erosional time.',
-      custom: <StrataLawsPlate />,
+      plate: <StrataLawsPlate />,
     },
   ],
   analysis: [
@@ -582,7 +578,9 @@ export function VisualCards({ id }: { id: string }) {
   return <section className="visual-cards-section" aria-label={pickText(locale, '延伸图解', 'Visual Guides')}>
     <h2>{pickText(locale, '延伸图解', 'Visual Guides')}</h2>
     <div className="visual-cards-grid">
-      {cards.map(card => (
+      {cards.map(card => card.plate ? (
+        <div key={card.title} className="visual-card-slot">{card.plate}</div>
+      ) : (
         <article key={card.title} className="visual-card">
           {card.custom ? (
             card.custom

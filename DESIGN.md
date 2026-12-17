@@ -44,9 +44,10 @@
 - **唯一滑条范式（`<TactileSlider>`）**：全站所有数值/参数调节滑条统一使用 `<TactileSlider>`（[TactileSlider.tsx](file:///c:/testfileplace/ai_repo/agistutor/agistutor/src/ui/TactileSlider.tsx)），禁用浏览器原生圆点 `<input type="range">`；采用无圆点精密游标槽（GPU `scaleX` 柔和填充 + 2px 竖直游标线 + 槽内左标签/右等宽读数 + 双极零点刻度 + `touch-action: pan-y`），步进优先细化为 `1`（或 `0.1`），并在 3D/画布渲染层配合阻尼插值（lerp）消除滞涩跳变。
 - **减弱动态效果兜底**：所有新增 CSS 过渡与循环动效必须响应 `@media (prefers-reduced-motion: reduce)`，教学 SVG 动画统一走 `src/motion.ts` 的 `MotionClock`。
 - **新课标准接入范式（`<CourseChapterDeck>` 三区契约）**：所有新建或精修的交互课程统一使用 `<CourseChapterDeck>`（单一固定高度 `540px` 工作台，内部零套盒），并严格遵循三区槽位契约：
-  1. **左区 `canvas`**：仅放可视化画布与直接操纵（3D 模型、SVG 地图/示意）；
-  2. **右区 `readout`**：按「强调色问题行 → `h3` 结论标题 → 1 句核心结论 → 实时读数 → 本节专属控件（滑条 / 分段芯片 / 切换）」排布，强制 `align-self: start` 与固定预留高度槽位防抖动；
-  3. **底栏 `footer`**：**只放翻页（`← 上一节 / 下一节 →`）与实操入口**，禁止塞入各节专属操作控件。
+  1. **左区 `canvas`**：通过 `<ExhibitFrame>` 仅放可视化画布与直接操纵（3D 模型、SVG 地图/示意）；
+  2. **右区 `readout`**：统一使用 `<ChapterReadout>`（[ChapterReadout.tsx](file:///c:/testfileplace/ai_repo/agistutor/agistutor/src/ui/ChapterReadout.tsx)）按「强调色问题行 → `h3` 结论标题 → 1–2 句核心结论 → ≤ 3 项实时读数 → 1–2 组本节专属控件」排布，严禁与左栏重复控件、严禁在 `540px` 高度内溢出；
+  3. **底栏 `footer`**：**只放翻页（`← 上一章 / 下一章 →`）与实操入口**，禁止塞入各节专属操作控件；
+  4. **延伸图解**：统一使用 `<EditorialPlate>`（[EditorialPlate.tsx](file:///c:/testfileplace/ai_repo/agistutor/agistutor/src/ui/EditorialPlate.tsx)）锁定双卡 `16:9` 齐平视窗与单句结论，SVG 内部标注按最终渲染缩放比折算后必须 `>= 13px`。
   参数滑条统一使用 `<TactileSlider>`、自测题统一使用 `<ExercismQuiz>`（[ExercismQuiz.tsx](file:///c:/testfileplace/ai_repo/agistutor/agistutor/src/ui/ExercismQuiz.tsx)）单题专注流范式，通过 `React.lazy()` 按路由懒加载，专属样式独立存放于 `src/styles/stage-<id>.css` 并由对应舞台组件自行引入，上线前运行 `npm run test:theme` 通过日/夜间双主题巡检。
 
 ---

@@ -38,15 +38,14 @@ export const ROCK_STATE_LABELS_EN: Record<RockStateId, string> = {
 
 export const ROCK_TRANSITIONS: readonly RockTransition[] = [
   { from: 'magma', process: 'cool', label: '冷却结晶', enLabel: 'Crystallize', to: 'igneous' },
-  { from: 'igneous', process: 'weather', label: '风化搬运', enLabel: 'Weathering', to: 'sediment' },
+  { from: 'igneous', process: 'weather', label: '风化剥蚀搬运', enLabel: 'Weathering', to: 'sediment' },
   { from: 'igneous', process: 'metamorphose', label: '高温高压变质', enLabel: 'Metamorphose', to: 'metamorphic' },
-  { from: 'igneous', process: 'melt', label: '深埋重熔', enLabel: 'Remelt', to: 'magma' },
-  { from: 'sediment', process: 'lithify', label: '压实胶结', enLabel: 'Lithify', to: 'sedimentary' },
+  { from: 'igneous', process: 'melt', label: '深埋部分熔融', enLabel: 'Partial Melting', to: 'magma' },
+  { from: 'sediment', process: 'lithify', label: '压实胶结成岩', enLabel: 'Lithification', to: 'sedimentary' },
   { from: 'sedimentary', process: 'metamorphose', label: '高温高压变质', enLabel: 'Metamorphose', to: 'metamorphic' },
-  { from: 'sedimentary', process: 'weather', label: '再次风化', enLabel: 'Re-weather', to: 'sediment' },
-  { from: 'sedimentary', process: 'melt', label: '深埋重熔', enLabel: 'Remelt', to: 'magma' },
-  { from: 'metamorphic', process: 'melt', label: '深埋重熔', enLabel: 'Remelt', to: 'magma' },
-  { from: 'metamorphic', process: 'weather', label: '风化搬运', enLabel: 'Weathering', to: 'sediment' },
+  { from: 'sedimentary', process: 'weather', label: '抬升风化剥蚀', enLabel: 'Uplift & Weather', to: 'sediment' },
+  { from: 'metamorphic', process: 'melt', label: '深埋部分熔融', enLabel: 'Anatexis / Melt', to: 'magma' },
+  { from: 'metamorphic', process: 'weather', label: '抬升风化剥蚀', enLabel: 'Uplift & Weather', to: 'sediment' },
 ];
 
 function Terrain(props: Landscape) {
@@ -125,25 +124,26 @@ export function SubductionSim({ mode, subductionPct }: { mode: TectonicSimMode; 
 }
 
 const nodes = Object.keys(ROCK_STATE_LABELS) as RockStateId[];
-const arcs = [31, 31, -43, -31, 31, 31, -31, -65, 66, -58];
+const arcs = [31, 31, -43, -31, 31, 31, -31, 66, -58];
 
 export function RockCycleStage({
   currentState,
   lastProcess,
   history,
+  carbonateProtolith = false,
   onApplyTransition,
   onSelectState,
 }: {
   currentState: RockStateId;
   lastProcess: RockProcessId | null;
   history: readonly RockStateId[];
+  carbonateProtolith?: boolean;
   onApplyTransition: (process: RockProcessId, nextState: RockStateId) => void;
   onSelectState: (state: RockStateId) => void;
 }) {
   const [locale] = useLocale();
   const stateLabel = (id: RockStateId) => (locale === 'en' ? ROCK_STATE_LABELS_EN[id] : ROCK_STATE_LABELS[id]);
-  const previous = history.at(-2);
-  const { ref, failed } = useStudio(specimen, { state: currentState, carbonate: previous === 'sedimentary' });
+  const { ref, failed } = useStudio(specimen, { state: currentState, carbonate: carbonateProtolith });
   const visibleHistory =
     history.length > 5
       ? ['…', ...history.slice(-4).map(stateLabel)]

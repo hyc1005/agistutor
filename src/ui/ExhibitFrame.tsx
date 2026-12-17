@@ -26,7 +26,7 @@ export function ExhibitFrame({
       <figcaption className="exhibit-frame-head">
         <span className="exhibit-frame-title">
           <em>{code}</em>
-          <strong>{title}</strong>
+          <strong title={title}>{title}</strong>
         </span>
         <span className="exhibit-frame-meta">{meta}</span>
       </figcaption>

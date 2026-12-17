@@ -1,11 +1,11 @@
-import { useState, type KeyboardEvent } from 'react';
+import { useEffect, useState, type CSSProperties, type KeyboardEvent } from 'react';
+import { setAgentActivity } from './agent-context';
 import { assetUrl } from './base-url';
 import {
   EarthCutaway3D,
   EarthTectonics3D,
   type EarthLayerId,
-  type QuakeDepthFilter,
-  type SeismicWaveMode,
+  type PlateBoundaryFilter,
 } from './earth-3d';
 import {
   OuterSpheresSim,
@@ -19,11 +19,11 @@ import {
 } from './earth-interactive-stages';
 import { tectonics, waterCycle } from './earth-model';
 import { pickText, useLocale } from './i18n';
-import { CourseChapterDeck, type CourseChapter } from './ui/CourseChapterDeck';
+import { ChapterReadout, CourseChapterDeck, type CourseChapter } from './ui/CourseChapterDeck';
 import { ExhibitFrame } from './ui/ExhibitFrame';
 import { ExercismQuiz, type QuizQuestion } from './ui/ExercismQuiz';
+import { SpecimenPreview } from './ui/SpecimenPreview';
 import { TactileSlider } from './ui/TactileSlider';
-import { UiDisclosure } from './ui/Disclosure';
 import './styles/stage-earth.css';
 
 /* -------------------------------------------------------------------------- */
@@ -87,7 +87,7 @@ const OUTER_SPHERES: readonly {
 ];
 
 /* -------------------------------------------------------------------------- */
-/* 02 · 地球内部圈层数据                                                       */
+/* 02 · 地球内部圈层数据（附 PREM 实测纵/横波速参考）                           */
 /* -------------------------------------------------------------------------- */
 const EARTH_LAYERS: readonly {
   id: EarthLayerId;
@@ -97,6 +97,8 @@ const EARTH_LAYERS: readonly {
   enDepth: string;
   state: string;
   enState: string;
+  vp: string;
+  vs: string;
   summary: string;
   enSummary: string;
 }[] = [
@@ -108,6 +110,8 @@ const EARTH_LAYERS: readonly {
     enDepth: '5–70 km thick',
     state: '固态硅酸盐岩石',
     enState: 'Solid silicate rock',
+    vp: '5.8–6.8 km/s',
+    vs: '3.2–3.9 km/s',
     summary: '最薄的固态外壳（大洋壳约 5–10 km，大陆壳约 35–70 km），全部人类活动与地表观测都在这里。',
     enSummary: 'Earth’s thinnest rigid shell (5–10 km oceanic, 35–70 km continental), hosting all surface ecosystems and observations.',
   },
@@ -119,6 +123,8 @@ const EARTH_LAYERS: readonly {
     enDepth: '~33 km beneath continents',
     state: '地壳 / 地幔分界面',
     enState: 'Crust / Mantle boundary',
+    vp: '6.5 → 8.1 km/s',
+    vs: '3.9 → 4.5 km/s',
     summary: '地震 P 波速度从 ~6.5 km/s 骤增至 ~8.1 km/s，标志进入密度更高的超基性地幔。',
     enSummary: 'P-wave velocity jumps sharply from ~6.5 to ~8.1 km/s, marking the transition into denser ultramafic mantle rock.',
   },
@@ -126,10 +132,12 @@ const EARTH_LAYERS: readonly {
     id: 'mantle',
     name: '地幔',
     enName: 'Mantle',
-    depth: '深约 33–2,900 km',
-    enDepth: '33–2,900 km depth',
+    depth: '深约 33–2,891 km',
+    enDepth: '33–2,891 km depth',
     state: '高温固态（缓慢对流）',
     enState: 'Hot solid (slow convection)',
+    vp: '8.1–13.7 km/s',
+    vs: '4.5–7.3 km/s',
     summary: '占地球体积约 84%，上部软流圈呈塑性缓慢对流，是驱动板块运动与岩浆活动的热机。',
     enSummary: 'Comprises ~84% of Earth’s volume; slow ductile convection in the asthenosphere powers plate tectonics and volcanism.',
   },
@@ -137,10 +145,12 @@ const EARTH_LAYERS: readonly {
     id: 'gutenberg',
     name: '古登堡面（Gutenberg）',
     enName: 'Gutenberg Discontinuity',
-    depth: '深约 2,900 km',
+    depth: '深约 2,891 km',
     enDepth: '~2,891 km depth',
     state: '地幔 / 外核分界面',
     enState: 'Core–Mantle boundary',
+    vp: '13.7 → 8.1 km/s',
+    vs: '7.3 → 0（完全消失）',
     summary: '横波（S 波）在此完全消失、纵波（P 波）骤降，是地球外核呈液态的最直接地震学证据。',
     enSummary: 'Shear S-waves vanish completely and P-waves drop sharply — the most direct seismic proof that the outer core is liquid.',
   },
@@ -148,10 +158,12 @@ const EARTH_LAYERS: readonly {
     id: 'outer-core',
     name: '外核',
     enName: 'Outer Core',
-    depth: '深约 2,900–5,150 km',
-    enDepth: '2,900–5,150 km depth',
+    depth: '深约 2,891–5,150 km',
+    enDepth: '2,891–5,150 km depth',
     state: '液态铁镍合金',
     enState: 'Liquid iron–nickel alloy',
+    vp: '8.1–10.4 km/s',
+    vs: '0 km/s（液态阻断）',
     summary: '高温液态铁镍在地球自转与热浮力下对流，通过“地球发电机”效应产生保护大气的主磁场。',
     enSummary: 'Convecting molten iron–nickel driven by heat and rotation powers the geodynamo that shields Earth’s atmosphere.',
   },
@@ -163,13 +175,15 @@ const EARTH_LAYERS: readonly {
     enDepth: '5,150–6,371 km depth',
     state: '超高压固态铁镍',
     enState: 'Solid iron–nickel (>330 GPa)',
+    vp: '11.0–11.3 km/s',
+    vs: '3.5–3.7 km/s（恢复）',
     summary: '温度超过 5,000 °C，但超过 330 GPa 的极端静岩压力仍把铁镍压成致密固态内核。',
     enSummary: 'Despite temperatures above 5,000 °C, crushing lithostatic pressure above 330 GPa locks iron–nickel into a dense solid sphere.',
   },
 ];
 
 /* -------------------------------------------------------------------------- */
-/* 03 · 岩石圈物质循环分支状态机信息                                           */
+/* 03 · 岩石圈物质循环（严守冷却速率与原岩—变质岩血统对应）                      */
 /* -------------------------------------------------------------------------- */
 const ROCK_STATE_INFO: Record<
   RockStateId,
@@ -180,73 +194,60 @@ const ROCK_STATE_INFO: Record<
     enTag: string;
     summary: string;
     enSummary: string;
-    specimenPhoto: string;
-    specimenLabel: string;
-    enSpecimenLabel: string;
   }
 > = {
   magma: {
-    title: '深部岩浆（熔体）',
-    enTitle: 'Magma (Molten Silicate)',
+    title: '深部岩浆（硅酸盐熔体）',
+    enTitle: 'Magma (Silicate Melt)',
     tag: '三大岩类之源',
     enTag: 'Parent melt',
-    summary: '炽热熔体沿断裂上涌或滞留地壳深处，冷却速率直接决定形成细粒喷出岩还是粗粒侵入岩。',
-    enSummary: 'Buoyant silicate melt rises along fractures or pools at depth; its cooling rate controls whether fine extrusive or coarse intrusive rock forms.',
-    specimenPhoto: 'data/rocks/basalt.webp',
-    specimenLabel: '喷出快冷示例：玄武岩（地表淬火细粒）',
-    enSpecimenLabel: 'Fast cooling: Basalt (fine-grained extrusive)',
+    summary: '上地幔减压或俯冲脱水引发部分熔融形成岩浆；冷却速率决定其结晶为细粒喷出岩还是粗粒侵入岩。',
+    enSummary: 'Partial melting in the upper mantle creates silicate melt; cooling rate controls whether fine extrusive or coarse intrusive rock crystallizes.',
   },
   igneous: {
     title: '岩浆岩（火成岩）',
     enTitle: 'Igneous Rock',
-    tag: '内动力直接结晶',
-    enTag: 'Crystallized melt',
-    summary: '不一定必须先风化成沉积岩——它可直接卷入造山带发生固态变质，或深埋重熔回岩浆。',
-    enSummary: 'Igneous rock need not weather into sediment first — it can metamorphose directly in orogenic belts or remelt at depth.',
-    specimenPhoto: 'data/rocks/gabbro.webp',
-    specimenLabel: '深部缓冷标本：辉长岩（粗粒结晶结构）',
-    enSpecimenLabel: 'Slow cooling: Gabbro (coarse-grained intrusive)',
+    tag: '喷出快冷 vs 侵入缓冷',
+    enTag: 'Extrusive vs Intrusive',
+    summary: '岩浆冷却结晶而成：地表快冷成细粒玄武岩，深部缓冷成粗粒辉长岩；可直接进入变质作用，不必先经沉积。',
+    enSummary: 'Crystallized from magma: rapid surface cooling yields fine basalt while slow deep cooling grows coarse gabbro; it can metamorphose directly.',
   },
   sediment: {
-    title: '松散沉积物',
-    enTitle: 'Unconsolidated Sediment',
-    tag: '外动力风化产物',
+    title: '松散碎屑沉积物',
+    enTitle: 'Clastic Sediment',
+    tag: '外动力风化搬运产物',
     enTag: 'Weathered clasts',
-    summary: '任何暴露于地表的岩石都会被大气与水解体成砾石、砂粒与泥沙，等待压实胶结成岩。',
-    enSummary: 'Any rock exposed at the surface breaks down via air and water into gravel, sand, and mud awaiting burial and cementation.',
-    specimenPhoto: 'data/rocks/limestone.webp',
-    specimenLabel: '成岩前身：浅海碳酸盐与碎屑堆积',
-    enSpecimenLabel: 'Precursor: Shallow-marine carbonate & clastic deposits',
+    summary: '地表岩石经风化剥蚀、流水/风力搬运堆积为砾石、砂粒与泥沙，压实胶结后形成碎屑沉积岩。',
+    enSummary: 'Exposed rock weathers and erodes into gravel, sand, and mud that compact and cement into clastic sedimentary rock.',
   },
   sedimentary: {
     title: '沉积岩',
     enTitle: 'Sedimentary Rock',
-    tag: '记录地球历史的“书页”',
-    enTag: 'Layered archive',
-    summary: '松散碎屑或生物碳酸盐层层压实而成，保留清晰层理与标准化石；抬升后可再次风化，深埋则变质或重熔。',
-    enSummary: 'Compacted and cemented layers preserving bedding and index fossils; uplift re-weathers it, while deep burial drives metamorphism or melting.',
-    specimenPhoto: 'data/rocks/limestone.webp',
-    specimenLabel: '代表标本：石灰岩（浅海碳酸盐沉积）',
-    enSpecimenLabel: 'Reference specimen: Limestone (marine carbonate)',
+    tag: '碎屑成岩 / 化学碳酸盐',
+    enTag: 'Clastic / Carbonate',
+    summary: '碎屑物压实胶结成砂岩/页岩，浅海化学与生物沉积则形成石灰岩；深埋时先经高温高压变质，再达深熔界线。',
+    enSummary: 'Compacted clasts form sandstone/shale while shallow marine precipitation forms limestone; deep burial drives metamorphism before melting.',
   },
   metamorphic: {
     title: '变质岩',
     enTitle: 'Metamorphic Rock',
-    tag: '固态重结晶改造',
-    enTag: 'Solid-state recrystallization',
-    summary: '先成岩浆岩或沉积岩在保持固态下重结晶形成新结构（如石灰岩变为致密糖粒状大理岩），突破固相线即重熔。',
-    enSummary: 'Pre-existing rock recrystallizes under heat and pressure without melting (e.g., limestone into marble); crossing the solidus remelts it.',
-    specimenPhoto: 'data/rocks/marble.webp',
-    specimenLabel: '代表标本：大理岩（由石灰岩固态变质）',
-    enSpecimenLabel: 'Reference specimen: Marble (metamorphosed limestone)',
+    tag: '原岩决定变质产物',
+    enTag: 'Protolith-controlled',
+    summary: '在固态高温高压下重结晶：硅酸盐岩浆岩/碎屑岩变为具定向片理的片麻岩，碳酸盐石灰岩则变为糖粒状大理岩。',
+    enSummary: 'Solid-state recrystallization: silicate igneous/clastic protoliths form foliated gneiss, whereas carbonate limestone recrystallizes into marble.',
   },
 };
 
 /* -------------------------------------------------------------------------- */
-/* 05 · 卡片式地质年代表（地质年代 × 著名代表生物）                              */
+/* 05 · ICS v2024/12 国际年代地层表（严格下老上新 · 官方色号与底界年龄）          */
 /* -------------------------------------------------------------------------- */
 const GEO_ERA_CARDS: readonly {
   id: string;
+  group: 'precambrian' | 'paleozoic' | 'mesozoic' | 'cenozoic';
+  shortName: string;
+  baseMa: string;
+  icsColor: string;
+  icsDarkInk?: boolean;
   era: string;
   enEra: string;
   subEra: string;
@@ -261,79 +262,158 @@ const GEO_ERA_CARDS: readonly {
   image: string;
 }[] = [
   {
-    id: 'archean',
-    era: '太古宙 — 元古宙',
-    enEra: 'Archean – Proterozoic',
-    subEra: '前寒武纪 · 占地球史 88%',
-    enSubEra: 'Precambrian · 88% of Earth history',
-    span: '3,800 – 539 Ma',
-    organism: '叠层石与蓝藻',
-    organismEn: 'Stromatolites & Cyanobacteria',
-    environment: '浅海泻湖 · 大氧化事件',
-    enEnvironment: 'Shallow lagoons · Great Oxidation Event',
-    summary: '蓝藻菌席层层捕获碳酸盐沉积形成叠层石，持续光合产氧重塑了地球大气与海洋化学环境。',
-    enSummary: 'Photosynthetic cyanobacterial mats trapped carbonate sediments into stromatolites, oxygenating Earth’s atmosphere and oceans.',
-    image: 'data/geo-time/01-stromatolite.jpg',
+    id: 'quaternary',
+    group: 'cenozoic',
+    shortName: '第四纪',
+    baseMa: '2.58',
+    icsColor: '#f9f97f',
+    icsDarkInk: true,
+    era: '新生代 · 第四纪',
+    enEra: 'Cenozoic · Quaternary',
+    subEra: '冰期旋回与人类纪元',
+    enSubEra: 'Ice ages & Homo sapiens',
+    span: '2.58 – 0 Ma',
+    organism: '猛犸象与智人',
+    organismEn: 'Woolly Mammoth & Homo sapiens',
+    environment: '青藏隆升 · 冰期—间冰期旋回',
+    enEnvironment: 'Tibetan uplift · Glacial cycles',
+    summary: '青藏高原隆升重塑亚洲季风，第四纪冰川反复进退雕琢现代地貌，智人于约 30 万年前登场。',
+    enSummary: 'Tibetan uplift reshaped Asian monsoons while Quaternary glaciations carved modern landscapes; Homo sapiens appeared ~300 ka ago.',
+    image: 'data/geo-time/05-cenozoic.jpg',
   },
   {
-    id: 'cambrian',
-    era: '古生代 · 寒武纪',
-    enEra: 'Paleozoic · Cambrian',
-    subEra: '显生宙起点',
-    enSubEra: 'Dawn of the Phanerozoic',
-    span: '539 – 485 Ma',
-    organism: '三叶虫',
-    organismEn: 'Trilobite',
-    environment: '温暖浅海 · 生命大爆发',
-    enEnvironment: 'Warm shelf seas · Cambrian Explosion',
-    summary: '几乎所有现代动物门类在短短数千万年内集中涌现；三叶虫因演化快、分布广成为古生代经典标准化石。',
-    enSummary: 'Nearly all modern animal phyla emerged rapidly; fast-evolving, widespread trilobites became classic Paleozoic index fossils.',
-    image: 'data/geo-time/02-trilobite.jpg',
+    id: 'cretaceous',
+    group: 'mesozoic',
+    shortName: '白垩纪',
+    baseMa: '143.1',
+    icsColor: '#7fc64e',
+    icsDarkInk: true,
+    era: '中生代 · 白垩纪',
+    enEra: 'Mesozoic · Cretaceous',
+    subEra: '高海平面 · 66.0 Ma 撞击界线',
+    enSubEra: 'High sea level · K–Pg impact',
+    span: '143.1 – 66.0 Ma',
+    organism: '菊石与被子植物兴起',
+    organismEn: 'Ammonites & Flowering Plants',
+    environment: '广海白垩沉积 · K–Pg 界线',
+    enEnvironment: 'Chalk seas · K–Pg boundary',
+    summary: '全球高海平面沉积巨厚白垩与海相菊石；66.0 Ma 希克苏鲁伯小行星撞击终结中生代。',
+    enSummary: 'High sea levels deposited vast chalk seas rich in ammonites until the 66.0 Ma Chicxulub impact ended the Mesozoic.',
+    image: 'data/geo-time/04b-cretaceous.jpg',
+  },
+  {
+    id: 'jurassic',
+    group: 'mesozoic',
+    shortName: '侏罗纪',
+    baseMa: '201.4',
+    icsColor: '#34b2c9',
+    era: '中生代 · 侏罗纪',
+    enEra: 'Mesozoic · Jurassic',
+    subEra: '泛大陆裂解 · 恐龙繁盛',
+    enSubEra: 'Pangaea breakup · Dinosaurs',
+    span: '201.4 – 143.1 Ma',
+    organism: '恐龙与银杏苏铁林',
+    organismEn: 'Dinosaurs & Gymnosperms',
+    environment: '大西洋初张 · 温暖温室气候',
+    enEnvironment: 'Atlantic rifting · Greenhouse',
+    summary: '泛大陆开始沿大西洋裂解，温暖无冰盖的温室气候孕育了陆地恐龙与裸子植物森林的鼎盛。',
+    enSummary: 'Pangaea began rifting open as warm ice-free greenhouse climates supported dinosaurs and vast conifer forests.',
+    image: 'data/geo-time/04-mesozoic.jpg',
+  },
+  {
+    id: 'permian',
+    group: 'paleozoic',
+    shortName: '二叠纪',
+    baseMa: '298.9',
+    icsColor: '#f04028',
+    era: '古生代 · 二叠纪',
+    enEra: 'Paleozoic · Permian',
+    subEra: '泛大陆合拢 · 251.9 Ma 大灭绝',
+    enSubEra: 'Pangaea & End-Permian Crisis',
+    span: '298.9 – 251.9 Ma',
+    organism: '异齿龙与裸子植物',
+    organismEn: 'Dimetrodon & Early Conifers',
+    environment: '泛大陆干旱红层 · 大火成岩省',
+    enEnvironment: 'Arid Pangaea · Siberian Traps',
+    summary: '各大陆拼合为统一泛大陆；251.9 Ma 西伯利亚大火成岩省喷发引发史上最剧烈生物大灭绝。',
+    enSummary: 'Continents assembled into Pangaea before 251.9 Ma Siberian Traps volcanism triggered Earth’s largest mass extinction.',
+    image: 'data/geo-time/03b-permian.jpg',
   },
   {
     id: 'carboniferous',
+    group: 'paleozoic',
+    shortName: '石炭纪',
+    baseMa: '358.86',
+    icsColor: '#67a599',
     era: '古生代 · 石炭纪',
     enEra: 'Paleozoic · Carboniferous',
     subEra: '高氧成煤期',
     enSubEra: 'High-oxygen coal swamps',
-    span: '359 – 299 Ma',
+    span: '358.86 – 298.9 Ma',
     organism: '巨脉蜻蜓与鳞木蕨林',
     organismEn: 'Meganeura & Giant Ferns',
     environment: '热带沼泽 · 大气含氧 ~35%',
     enEnvironment: 'Tropical wetlands · ~35% O₂',
-    summary: '高大蕨类植物登陆并铺满沼泽，超高含氧量孕育出翼展超 70 cm 的巨脉蜻蜓，植物遗体深埋形成全球主要煤层。',
-    enSummary: 'Towering lycopsid forests carpeted swamps under ~35% oxygen, supporting giant dragonflies and forming Earth’s major coal seams.',
+    summary: '高大蕨类铺满湿热沼泽，植物遗体大量埋藏固碳形成全球主要煤层，并推高大气含氧量。',
+    enSummary: 'Towering lycopsid forests buried vast carbon into global coal seams while pushing atmospheric oxygen near 35%.',
     image: 'data/geo-time/03-carboniferous.jpg',
   },
   {
-    id: 'mesozoic',
-    era: '中生代 · 侏罗—白垩纪',
-    enEra: 'Mesozoic · Jurassic–Cretaceous',
-    subEra: '爬行动物时代',
-    enSubEra: 'Age of Reptiles',
-    span: '201 – 66 Ma',
-    organism: '霸王龙与裸子植物',
-    organismEn: 'Tyrannosaurus rex',
-    environment: '泛大陆裂解 · 温暖温室气候',
-    enEnvironment: 'Pangaea breakup · Greenhouse climate',
-    summary: '恐龙统治陆地、菊石繁盛海洋，大西洋随泛大陆裂解而张开；66 Ma 末小行星撞击终结了非鸟恐龙时代。',
-    enSummary: 'Dinosaurs ruled land and ammonites thrived at sea as Pangaea rifted open, ending with the 66 Ma Chicxulub impact.',
-    image: 'data/geo-time/04-mesozoic.jpg',
+    id: 'devonian',
+    group: 'paleozoic',
+    shortName: '泥盆纪',
+    baseMa: '419.62',
+    icsColor: '#cb8c37',
+    era: '古生代 · 泥盆纪',
+    enEra: 'Paleozoic · Devonian',
+    subEra: '鱼类时代 · 植物登陆',
+    enSubEra: 'Age of Fishes & Land Flora',
+    span: '419.62 – 358.86 Ma',
+    organism: '邓氏鱼与提塔利克鱼',
+    organismEn: 'Dunkleosteus & Tiktaalik',
+    environment: '河口浅滩 · 维管植物登陆成林',
+    enEnvironment: 'Coastal estuaries · First forests',
+    summary: '有颌鱼类称霸海洋，肉鳍鱼演化出登陆过渡特征，维管植物首次在陆地成林并加速风化成土。',
+    enSummary: 'Jawed fishes diversified while lobe-finned fish approached land and vascular plants built Earth’s earliest forests.',
+    image: 'data/geo-time/02b-devonian.jpg',
   },
   {
-    id: 'cenozoic',
-    era: '新生代 · 第四纪',
-    enEra: 'Cenozoic · Quaternary',
-    subEra: '冰期与人类纪元',
-    enSubEra: 'Ice ages & Homo sapiens',
-    span: '2.6 – 0 Ma',
-    organism: '猛犸象与智人',
-    organismEn: 'Woolly Mammoth & Homo sapiens',
-    environment: '冰期—间冰期旋回 · 现代地貌定型',
-    enEnvironment: 'Glacial–interglacial cycles',
-    summary: '青藏高原隆升重塑亚洲季风，第四纪冰川反复进退雕琢现代高山与平原，智人在距今约 30 万年前登场。',
-    enSummary: 'Tibetan uplift reshaped Asian monsoons while Quaternary glaciations carved modern landscapes; Homo sapiens appeared ~300 ka ago.',
-    image: 'data/geo-time/05-cenozoic.jpg',
+    id: 'cambrian',
+    group: 'paleozoic',
+    shortName: '寒武纪',
+    baseMa: '538.8',
+    icsColor: '#7fa056',
+    era: '古生代 · 寒武纪',
+    enEra: 'Paleozoic · Cambrian',
+    subEra: '显生宙起点 · 生命大爆发',
+    enSubEra: 'Cambrian Explosion',
+    span: '538.8 – 486.85 Ma',
+    organism: '三叶虫',
+    organismEn: 'Trilobite',
+    environment: '温暖陆表浅海 · 硬壳动物兴起',
+    enEnvironment: 'Warm shelf seas · Biomineralization',
+    summary: '现代动物主要门类在短期内集中涌现并演化出矿化硬壳，标志着显生宙化石记录的正式开启。',
+    enSummary: 'Major animal phyla emerged rapidly with mineralized shells, marking the onset of the Phanerozoic fossil record.',
+    image: 'data/geo-time/02-trilobite.jpg',
+  },
+  {
+    id: 'precambrian',
+    group: 'precambrian',
+    shortName: '前寒武',
+    baseMa: '4567',
+    icsColor: '#f74370',
+    era: '前寒武纪（冥古·太古·元古宙）',
+    enEra: 'Precambrian',
+    subEra: '大氧化事件 · 占地球史 88%',
+    enSubEra: 'Great Oxidation · 88% of history',
+    span: '4,567 – 538.8 Ma',
+    organism: '叠层石与蓝藻',
+    organismEn: 'Stromatolites & Cyanobacteria',
+    environment: '原始海洋 · 大气由还原转富氧',
+    enEnvironment: 'Early oceans · Oxygenation',
+    summary: '蓝藻菌席层层捕获碳酸盐形成叠层石，光合产氧触发大氧化事件，为后续复杂生命奠定基础。',
+    enSummary: 'Photosynthetic cyanobacterial mats trapped carbonate into stromatolites, oxygenating Earth’s atmosphere and oceans.',
+    image: 'data/geo-time/01-stromatolite.jpg',
   },
 ];
 
@@ -348,28 +428,27 @@ export function EarthWorkbench() {
 
   // 02 · 内部圈层状态
   const [layer, setLayer] = useState<EarthLayerId>('crust');
-  const [waveMode, setWaveMode] = useState<SeismicWaveMode>('real-liquid');
   const [foundGutenberg, setFoundGutenberg] = useState(false);
 
-  // 03 · 岩石圈物质循环分支状态机
+  // 03 · 岩石圈物质循环分支状态机（含喷出/侵入与碎屑/碳酸盐原岩血统）
   const [rockState, setRockState] = useState<RockStateId>('magma');
   const [lastRockProcess, setLastRockProcess] = useState<RockProcessId | null>(null);
   const [rockHistory, setRockHistory] = useState<RockStateId[]>(['magma']);
+  const [igneousMode, setIgneousMode] = useState<'basalt' | 'gabbro'>('basalt');
+  const [carbonateProtolith, setCarbonateProtolith] = useState(false);
   const [didDirectMeta, setDidDirectMeta] = useState(false);
   const [didMelt, setDidMelt] = useState(false);
   const [exploredCycle, setExploredCycle] = useState(false);
 
-  // 04 · 板块俯冲与喜马拉雅造山状态
-  const [plateView, setPlateView] = useState<'globe' | 'subduction'>('globe');
-  const [tectonicMode, setTectonicMode] = useState<TectonicSimMode>('subduction');
-  const [depthFilter, setDepthFilter] = useState<QuakeDepthFilter>('all');
+  // 04 · 板块俯冲与喜马拉雅造山状态（一级 3 场景直达）
+  const [plateScene, setPlateScene] = useState<'globe' | TectonicSimMode>('globe');
+  const [boundaryFilter, setBoundaryFilter] = useState<PlateBoundaryFilter>('all');
   const [showBoundaries, setShowBoundaries] = useState(true);
-  const [xray, setXray] = useState(false);
   const [subductionPct, setSubductionPct] = useState(72);
   const [exploredPlates, setExploredPlates] = useState(false);
 
-  // 05 · 卡片式地质年代状态
-  const [eraIdx, setEraIdx] = useState(1);
+  // 05 · ICS v2024/12 纵向国际地质年代表状态（默认选中寒武纪 idx=6）
+  const [eraIdx, setEraIdx] = useState(6);
   const [exploredTime, setExploredTime] = useState(false);
 
   // 06 · 章节自测状态
@@ -378,20 +457,30 @@ export function EarthWorkbench() {
   const activeSphere = OUTER_SPHERES.find((s) => s.id === sphere) ?? OUTER_SPHERES[1];
   const activeLayer = EARTH_LAYERS.find((l) => l.id === layer) ?? EARTH_LAYERS[0];
   const activeRock = ROCK_STATE_INFO[rockState];
-  const specimenCaption =
-    rockState === 'metamorphic' && rockHistory.at(-2) === 'igneous'
-      ? pickText(
-          locale,
-          '对照标本为石灰岩变质形成的大理岩。左图展示另一种变质构造。',
-          'Reference photo shows marble (from limestone); left 3D specimen shows foliated gneiss.',
-        )
-      : pickText(locale, activeRock.specimenLabel, activeRock.enSpecimenLabel);
   const validRockTransitions = ROCK_TRANSITIONS.filter((tr) => tr.from === rockState);
   const activeEra = GEO_ERA_CARDS[eraIdx] ?? GEO_ERA_CARDS[1];
+
+  useEffect(() => {
+    setAgentActivity('earth', {
+      chapterIdx,
+      sphere,
+      solarPower,
+      layer,
+      rockState,
+      igneousMode,
+      carbonateProtolith,
+      plateScene,
+      boundaryFilter,
+      eraId: activeEra.id,
+    });
+  }, [chapterIdx, sphere, solarPower, layer, rockState, igneousMode, carbonateProtolith, plateScene, boundaryFilter, activeEra.id]);
 
   const applyRockTransition = (process: RockProcessId, nextState: RockStateId) => {
     if (rockState === 'igneous' && nextState === 'metamorphic') setDidDirectMeta(true);
     if (process === 'melt') setDidMelt(true);
+    // Clastic lithification from weathered sediment produces clastic (non-carbonate) sedimentary rock
+    if (process === 'lithify') setCarbonateProtolith(false);
+    if (rockState === 'igneous' && nextState === 'metamorphic') setCarbonateProtolith(false);
     setRockState(nextState);
     setLastRockProcess(process);
     setRockHistory((prev) => [...prev, nextState]);
@@ -402,6 +491,7 @@ export function EarthWorkbench() {
     setRockState(origin);
     setLastRockProcess(null);
     setRockHistory([origin]);
+    setCarbonateProtolith(origin === 'sedimentary');
   };
 
   const selectLayer = (next: EarthLayerId) => {
@@ -537,8 +627,8 @@ export function EarthWorkbench() {
       onReviewChapter: () => setChapterIdx(3),
       prompt: pickText(
         locale,
-        '4. 在第 04 节 3D 地震带或俯冲模拟器中，>300 km 的深源地震集中出现在哪类边界？',
-        '4. In Chapter 04’s global seismicity globe and subduction cutaway, where do deep-focus (>300 km) earthquakes occur?',
+        '4. 在板块构造体系中，深海沟、火山弧与贝尼奥夫带地震主要伴生于哪类板块边界？',
+        '4. In plate tectonics, which plate boundary generates deep ocean trenches, volcanic arcs, and Wadati–Benioff seismicity?',
       ),
       choices: [
         {
@@ -549,20 +639,20 @@ export function EarthWorkbench() {
           id: 'subduction',
           label: pickText(
             locale,
-            '冷而脆的大洋板片斜插入地幔的汇聚俯冲带（贝尼奥夫带）',
-            'Convergent subduction zones where cold, brittle oceanic slabs sink into the mantle (Wadati–Benioff zones)',
+            '冷硬大洋板片斜插入地幔的汇聚俯冲带（如环太平洋带）',
+            'Convergent subduction zones where dense oceanic slabs sink into the mantle',
           ),
         },
         {
           id: 'interior',
-          label: pickText(locale, '远离板块边界的稳定大陆腹地', 'Stable continental interiors far from plate margins'),
+          label: pickText(locale, '远离板块边界的稳定克拉通大陆腹地', 'Stable continental cratons far from plate margins'),
         },
       ],
       answer: 'subduction',
       explain: pickText(
         locale,
-        '洋中脊炙热且薄，只发生浅源地震；唯有冷硬的大洋板片俯冲进入深部地幔，才能在 300–660 km 深度继续发生脆性破裂。',
-        'Hot, thin mid-ocean ridges produce only shallow quakes; only cold subducting oceanic slabs remain brittle enough to rupture at 300–660 km depth.',
+        '离散洋中脊岩石圈薄且炙热，只形成张裂谷与浅源地震；汇聚俯冲带中大洋板片下插造就海沟，板片脱水诱发地幔楔部分熔融形成火山弧。',
+        'Divergent ridges form rift valleys and shallow quakes; convergent subduction bends oceanic slabs into trenches and triggers flux melting beneath volcanic arcs.',
       ),
     },
     {
@@ -571,19 +661,32 @@ export function EarthWorkbench() {
       onReviewChapter: () => setChapterIdx(4),
       prompt: pickText(
         locale,
-        '5. 在第 05 节地质年代表卡片中，哪一类生物因在寒武纪大爆发后演化极快、分布广，成为古生代经典标准化石？',
-        '5. In Chapter 05’s geologic time gallery, which organism became a classic Paleozoic index fossil due to rapid evolution and wide distribution?',
+        '5. 野外露头中，三层倾斜沉积岩被一条暗色玄武岩岩脉斜向切穿，二者又同时在顶部被波状侵蚀面截断，其上覆盖水平砂岩。按层序律与切割律，先后顺序正确的是？',
+        '5. Three tilted sedimentary beds are cut by a basalt dike, both truncated by a wavy erosion surface beneath horizontal sandstone. What is the chronological order?',
       ),
       choices: [
-        { id: 'trilobite', label: pickText(locale, '三叶虫（Trilobite）', 'Trilobite') },
-        { id: 'mammoth', label: pickText(locale, '猛犸象（Woolly Mammoth）', 'Woolly Mammoth') },
-        { id: 'trex', label: pickText(locale, '霸王龙（Tyrannosaurus rex）', 'Tyrannosaurus rex') },
+        {
+          id: 'wrong-top',
+          label: pickText(locale, '水平砂岩沉积 → 玄武岩岩脉切穿 → 下部岩层倾斜', 'Horizontal sandstone → dike intrusion → lower tilting'),
+        },
+        {
+          id: 'correct-order',
+          label: pickText(
+            locale,
+            '下部沉积并倾斜 → 岩脉切穿 → 抬升侵蚀成不整合面 → 水平砂岩覆盖',
+            'Lower beds & tilting → dike cuts across → uplift & unconformity → horizontal sandstone',
+          ),
+        },
+        {
+          id: 'wrong-dike',
+          label: pickText(locale, '岩脉最先侵入 → 下部沉积岩沉积 → 水平砂岩沉积', 'Dike intrudes first → lower beds → horizontal sandstone'),
+        },
       ],
-      answer: 'trilobite',
+      answer: 'correct-order',
       explain: pickText(
         locale,
-        '三叶虫繁盛于古生代海洋（尤其寒武纪—奥陶纪），演化快、地理分布广且具硬壳易保存，是划分古生代地层的经典标准化石。',
-        'Trilobites flourished across Paleozoic seas with hard exoskeletons and rapid species turnover, making them premier stratigraphic markers.',
+        '未倒转岩层遵循下老上新（层序律）；岩脉切穿倾斜岩层说明侵入更晚（切割律）；侵蚀面截断岩脉，最后沉积的顶部水平砂岩最年轻。',
+        'Superposition places older beds below; cross-cutting shows the dike is younger than tilted beds; the unconformity postdates the dike and predates the horizontal cover.',
       ),
     },
   ];
@@ -618,62 +721,63 @@ export function EarthWorkbench() {
         />
       ),
       readout: () => (
-        <>
-          <p className="earth-question">
-            {pickText(
-              locale,
-              '大气、海洋、生命与地表岩石如何连成一个动态系统？',
-              'How do air, oceans, life, and surface rock link into one dynamic system?',
-            )}
-          </p>
-          <div className="earth-prose-head">
-            <h3>{pickText(locale, activeSphere.name, activeSphere.enName)}</h3>
-            <span className="earth-prose-tag">{pickText(locale, activeSphere.driver, activeSphere.enDriver)}</span>
-          </div>
-          <p className="earth-conclusion">{pickText(locale, activeSphere.summary, activeSphere.enSummary)}</p>
-          <div className="earth-facts-inline">
-            <div>
-              <span>{pickText(locale, '空间范围', 'Vertical Span')}</span>
-              <strong>{pickText(locale, activeSphere.range, activeSphere.enRange)}</strong>
-            </div>
-            <div>
-              <span>{pickText(locale, '模拟全球蒸发', 'Simulated Evap.')}</span>
-              <strong>{evapRate} {pickText(locale, '千 km³/年', 'k km³/yr')}</strong>
-            </div>
-            <div>
-              <span>{pickText(locale, '高山雪线海拔', 'Alpine Snowline')}</span>
-              <strong>{snowlineM.toLocaleString()} m</strong>
-            </div>
-          </div>
-          <div className="earth-side-controls">
-            <div className="earth-side-buttons" role="group" aria-label={pickText(locale, '选择外部圈层', 'Select outer sphere')}>
-              {OUTER_SPHERES.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  className="button compact"
-                  aria-pressed={sphere === item.id}
-                  onClick={() => {
-                    setSphere(item.id);
-                    setExploredOuter(true);
-                  }}
-                >
-                  {pickText(locale, item.name, item.enName)}
-                </button>
-              ))}
-            </div>
-            <TactileSlider
-              label={pickText(locale, '太阳辐射驱动强度', 'Solar Radiation Drive')}
-              min={20}
-              max={100}
-              step={1}
-              value={solarPower}
-              valueText={`${solarPower}%`}
-              onChange={(v) => {
-                setSolarPower(v);
-                setExploredOuter(true);
-              }}
-            />
+        <ChapterReadout
+          question={pickText(
+            locale,
+            '大气、海洋、生命与地表岩石如何连成一个动态系统？',
+            'How do air, oceans, life, and surface rock link into one dynamic system?',
+          )}
+          title={pickText(locale, activeSphere.name, activeSphere.enName)}
+          tag={pickText(locale, activeSphere.driver, activeSphere.enDriver)}
+          conclusion={pickText(locale, activeSphere.summary, activeSphere.enSummary)}
+          steadyConclusion
+          metrics={[
+            {
+              label: pickText(locale, '空间范围', 'Vertical Span'),
+              value: pickText(locale, activeSphere.range, activeSphere.enRange),
+            },
+            {
+              label: pickText(locale, '模拟蒸发', 'Simulated Evap.'),
+              value: `${evapRate} ${pickText(locale, '千 km³/年', 'k km³/yr')}`,
+            },
+            {
+              label: pickText(locale, '高山雪线', 'Alpine Snowline'),
+              value: `${snowlineM.toLocaleString()} m`,
+            },
+          ]}
+          controls={
+            <>
+              <div className="chapter-readout-buttons" role="group" aria-label={pickText(locale, '选择外部圈层', 'Select outer sphere')}>
+                {OUTER_SPHERES.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className="button compact"
+                    aria-pressed={sphere === item.id}
+                    onClick={() => {
+                      setSphere(item.id);
+                      setExploredOuter(true);
+                    }}
+                  >
+                    {pickText(locale, item.name, item.enName)}
+                  </button>
+                ))}
+              </div>
+              <TactileSlider
+                label={pickText(locale, '太阳辐射驱动强度', 'Solar Radiation Drive')}
+                min={20}
+                max={100}
+                step={1}
+                value={solarPower}
+                valueText={`${solarPower}%`}
+                onChange={(v) => {
+                  setSolarPower(v);
+                  setExploredOuter(true);
+                }}
+              />
+            </>
+          }
+          extra={
             <div className="earth-water-bar" aria-label={pickText(locale, '全球水体储量比例', 'Global water reservoir share')}>
               <div className="earth-water-bar-track">
                 <span className="is-ocean" style={{ width: '96.5%' }} />
@@ -681,11 +785,11 @@ export function EarthWorkbench() {
               </div>
               <div className="earth-water-bar-meta">
                 <span>{pickText(locale, '海洋 96.5%', 'Oceans 96.5%')}</span>
-                <span>{pickText(locale, '冰川与地下水 3.4% · 河湖 0.01%', 'Ice & GW 3.4% · Rivers 0.01%')}</span>
+                <span>{pickText(locale, '淡水 3.5%（河湖 0.01%）', 'Freshwater 3.5%')}</span>
               </div>
             </div>
-          </div>
-        </>
+          }
+        />
       ),
     },
 
@@ -711,125 +815,96 @@ export function EarthWorkbench() {
         <ExhibitFrame
           code="02"
           title={pickText(locale, '地球内部圈层', 'Earth’s Interior')}
-          meta={pickText(locale, '3D 剖切 · 地震波对照', '3D Cutaway · Seismic Waves')}
+          meta={pickText(locale, '3D 剖切 · 圈层结构', '3D Cutaway · Internal Layers')}
           variant="globe"
         >
           <div className="earth-canvas-pane">
-            <EarthCutaway3D activeLayer={layer} waveMode={waveMode} />
+            <EarthCutaway3D activeLayer={layer} />
           </div>
         </ExhibitFrame>
       ),
       readout: () => (
-        <>
-          <p className="earth-question">
-            {pickText(locale, '地震波怎样揭示地球内部的结构？', 'How do seismic waves reveal Earth’s hidden interior?')}
-          </p>
-          <div className="earth-prose-head">
-            <h3>{pickText(locale, activeLayer.name, activeLayer.enName)}</h3>
-          </div>
-          <p className="earth-conclusion earth-conclusion--fixed">
-            {pickText(locale, activeLayer.summary, activeLayer.enSummary)}
-          </p>
-          <div className="earth-facts-inline earth-facts-inline--fixed">
-            <div>
-              <span>{pickText(locale, '深度 / 厚度', 'Depth / Thickness')}</span>
-              <strong>{pickText(locale, activeLayer.depth, activeLayer.enDepth)}</strong>
+        <ChapterReadout
+          question={pickText(locale, '地震波怎样揭示地球内部的结构？', 'How do seismic waves reveal Earth’s hidden interior?')}
+          title={pickText(locale, activeLayer.name, activeLayer.enName)}
+          conclusion={pickText(locale, activeLayer.summary, activeLayer.enSummary)}
+          steadyConclusion
+          steadyMetrics
+          metrics={[
+            {
+              label: pickText(locale, '深度 / 厚度', 'Depth / Thickness'),
+              value: pickText(locale, activeLayer.depth, activeLayer.enDepth),
+            },
+            {
+              label: pickText(locale, '物态', 'Physical State'),
+              value: pickText(locale, activeLayer.state, activeLayer.enState),
+            },
+          ]}
+          controls={
+            <svg
+              className="earth-depth-profile"
+              viewBox="0 0 380 104"
+              role="group"
+              aria-label={pickText(locale, '地球径向深度剖面选择器', 'Radial Earth depth profile selector')}
+            >
+              <g className="earth-depth-hit" role="button" tabIndex={0} aria-pressed={layer === 'crust'} onClick={() => selectLayer('crust')} onKeyDown={onSvgLayerKey('crust')}>
+                <rect className="earth-depth-band" x="12" y="30" width="44" height="42" rx="4" fill={layer === 'crust' ? 'var(--earth-crust)' : 'var(--earth-crust-muted)'} stroke={layer === 'crust' ? 'var(--ink)' : 'none'} strokeWidth="2" />
+                <text x="34" y="56" textAnchor="middle" fontSize="13" fontWeight="700" fill={layer === 'crust' ? 'var(--earth-band-ink-light)' : 'var(--ink)'} pointerEvents="none">
+                  {pickText(locale, '地壳', 'Crust')}
+                </text>
+              </g>
+              <g className="earth-depth-hit" role="button" tabIndex={0} aria-pressed={layer === 'mantle'} onClick={() => selectLayer('mantle')} onKeyDown={onSvgLayerKey('mantle')}>
+                <rect className="earth-depth-band" x="60" y="30" width="128" height="42" fill={layer === 'mantle' ? 'var(--earth-mantle)' : 'var(--earth-mantle-muted)'} stroke={layer === 'mantle' ? 'var(--ink)' : 'none'} strokeWidth="2" />
+                <text x="124" y="56" textAnchor="middle" fontSize="13.5" fontWeight="700" fill={layer === 'mantle' ? 'var(--earth-band-ink-light)' : 'var(--ink)'} pointerEvents="none">
+                  {pickText(locale, '地幔', 'Mantle')}
+                </text>
+              </g>
+              <g className="earth-depth-hit" role="button" tabIndex={0} aria-pressed={layer === 'outer-core'} onClick={() => selectLayer('outer-core')} onKeyDown={onSvgLayerKey('outer-core')}>
+                <rect className="earth-depth-band" x="192" y="30" width="94" height="42" fill={layer === 'outer-core' ? 'var(--earth-outer-core)' : 'var(--earth-outer-core-muted)'} stroke={layer === 'outer-core' ? 'var(--ink)' : 'none'} strokeWidth="2" />
+                <text x="239" y="56" textAnchor="middle" fontSize="13" fontWeight="700" fill={layer === 'outer-core' ? 'var(--earth-band-ink-dark)' : 'var(--ink)'} pointerEvents="none">
+                  {pickText(locale, '外核', 'Outer')}
+                </text>
+              </g>
+              <g className="earth-depth-hit" role="button" tabIndex={0} aria-pressed={layer === 'inner-core'} onClick={() => selectLayer('inner-core')} onKeyDown={onSvgLayerKey('inner-core')}>
+                <rect className="earth-depth-band" x="288" y="30" width="80" height="42" rx="4" fill={layer === 'inner-core' ? 'var(--earth-inner-core)' : 'var(--earth-inner-core-muted)'} stroke={layer === 'inner-core' ? 'var(--ink)' : 'none'} strokeWidth="2" />
+                <text x="328" y="56" textAnchor="middle" fontSize="13" fontWeight="700" fill={layer === 'inner-core' ? 'var(--earth-band-ink-dark)' : 'var(--ink)'} pointerEvents="none">
+                  {pickText(locale, '内核', 'Inner')}
+                </text>
+              </g>
+              <g className="earth-depth-hit" role="button" tabIndex={0} aria-pressed={layer === 'moho'} onClick={() => selectLayer('moho')} onKeyDown={onSvgLayerKey('moho')}>
+                <rect x="46" y="2" width="24" height="82" fill="transparent" pointerEvents="all" />
+                <line x1="58" y1="22" x2="58" y2="82" stroke="var(--earth-moho)" strokeWidth={layer === 'moho' ? 3 : 2} />
+                <text x="58" y="16" textAnchor="middle" fontSize="13" fontWeight="700" fill="var(--earth-moho)">
+                  {pickText(locale, '莫霍面', 'Moho')}
+                </text>
+              </g>
+              <g className="earth-depth-hit" role="button" tabIndex={0} aria-pressed={layer === 'gutenberg'} onClick={() => selectLayer('gutenberg')} onKeyDown={onSvgLayerKey('gutenberg')}>
+                <rect x="178" y="2" width="24" height="82" fill="transparent" pointerEvents="all" />
+                <line x1="190" y1="22" x2="190" y2="82" stroke="var(--earth-gutenberg)" strokeWidth={layer === 'gutenberg' ? 3 : 2} />
+                <text x="190" y="16" textAnchor="middle" fontSize="13" fontWeight="700" fill="var(--earth-gutenberg)">
+                  {pickText(locale, '古登堡面', 'Gutenberg')}
+                </text>
+              </g>
+              <text x="12" y="98" fontSize="13" fontFamily="var(--mono)" fill="var(--muted)">0</text>
+              <text x="58" y="98" textAnchor="middle" fontSize="13" fontFamily="var(--mono)" fill="var(--earth-moho)">33</text>
+              <text x="190" y="98" textAnchor="middle" fontSize="13" fontFamily="var(--mono)" fill="var(--earth-gutenberg)">2891</text>
+              <text x="288" y="98" textAnchor="middle" fontSize="13" fontFamily="var(--mono)" fill="var(--muted)">5150</text>
+              <text x="368" y="98" textAnchor="end" fontSize="13" fontFamily="var(--mono)" fill="var(--muted)">6371 km</text>
+            </svg>
+          }
+          extra={
+            <div className="earth-prem-strip" aria-label={pickText(locale, 'PREM 实测纵横波速参考', 'PREM P and S wave velocities')}>
+              <div className="earth-prem-cell">
+                <span className="earth-prem-k is-p">PREM · 纵波 Vp</span>
+                <strong>{activeLayer.vp}</strong>
+              </div>
+              <div className="earth-prem-cell">
+                <span className="earth-prem-k is-s">PREM · 横波 Vs</span>
+                <strong>{activeLayer.vs}</strong>
+              </div>
             </div>
-            <div>
-              <span>{pickText(locale, '物态', 'Physical State')}</span>
-              <strong>{pickText(locale, activeLayer.state, activeLayer.enState)}</strong>
-            </div>
-          </div>
-
-          <svg
-            className="earth-depth-profile"
-            viewBox="0 0 380 104"
-            role="group"
-            aria-label={pickText(locale, '地球径向深度剖面选择器', 'Radial Earth depth profile selector')}
-          >
-            <g className="earth-depth-hit" role="button" tabIndex={0} aria-pressed={layer === 'crust'} onClick={() => selectLayer('crust')} onKeyDown={onSvgLayerKey('crust')}>
-              <rect className="earth-depth-band" x="12" y="30" width="44" height="42" rx="4" fill={layer === 'crust' ? 'var(--earth-crust)' : 'var(--earth-crust-muted)'} stroke={layer === 'crust' ? 'var(--ink)' : 'none'} strokeWidth="2" />
-              <text x="34" y="56" textAnchor="middle" fontSize="13" fontWeight="700" fill={layer === 'crust' ? 'var(--earth-band-ink-light)' : 'var(--ink)'} pointerEvents="none">
-                {pickText(locale, '地壳', 'Crust')}
-              </text>
-            </g>
-            <g className="earth-depth-hit" role="button" tabIndex={0} aria-pressed={layer === 'mantle'} onClick={() => selectLayer('mantle')} onKeyDown={onSvgLayerKey('mantle')}>
-              <rect className="earth-depth-band" x="60" y="30" width="128" height="42" fill={layer === 'mantle' ? 'var(--earth-mantle)' : 'var(--earth-mantle-muted)'} stroke={layer === 'mantle' ? 'var(--ink)' : 'none'} strokeWidth="2" />
-              <text x="124" y="56" textAnchor="middle" fontSize="13.5" fontWeight="700" fill={layer === 'mantle' ? 'var(--earth-band-ink-light)' : 'var(--ink)'} pointerEvents="none">
-                {pickText(locale, '地幔', 'Mantle')}
-              </text>
-            </g>
-            <g className="earth-depth-hit" role="button" tabIndex={0} aria-pressed={layer === 'outer-core'} onClick={() => selectLayer('outer-core')} onKeyDown={onSvgLayerKey('outer-core')}>
-              <rect className="earth-depth-band" x="192" y="30" width="94" height="42" fill={layer === 'outer-core' ? 'var(--earth-outer-core)' : 'var(--earth-outer-core-muted)'} stroke={layer === 'outer-core' ? 'var(--ink)' : 'none'} strokeWidth="2" />
-              <text x="239" y="56" textAnchor="middle" fontSize="13" fontWeight="700" fill={layer === 'outer-core' ? 'var(--earth-band-ink-dark)' : 'var(--ink)'} pointerEvents="none">
-                {pickText(locale, '外核', 'Outer')}
-              </text>
-            </g>
-            <g className="earth-depth-hit" role="button" tabIndex={0} aria-pressed={layer === 'inner-core'} onClick={() => selectLayer('inner-core')} onKeyDown={onSvgLayerKey('inner-core')}>
-              <rect className="earth-depth-band" x="288" y="30" width="80" height="42" rx="4" fill={layer === 'inner-core' ? 'var(--earth-inner-core)' : 'var(--earth-inner-core-muted)'} stroke={layer === 'inner-core' ? 'var(--ink)' : 'none'} strokeWidth="2" />
-              <text x="328" y="56" textAnchor="middle" fontSize="13" fontWeight="700" fill={layer === 'inner-core' ? 'var(--earth-band-ink-dark)' : 'var(--ink)'} pointerEvents="none">
-                {pickText(locale, '内核', 'Inner')}
-              </text>
-            </g>
-            <g className="earth-depth-hit" role="button" tabIndex={0} aria-pressed={layer === 'moho'} onClick={() => selectLayer('moho')} onKeyDown={onSvgLayerKey('moho')}>
-              <rect x="46" y="2" width="24" height="82" fill="transparent" pointerEvents="all" />
-              <line x1="58" y1="22" x2="58" y2="82" stroke="var(--earth-moho)" strokeWidth={layer === 'moho' ? 3 : 2} />
-              <text x="58" y="16" textAnchor="middle" fontSize="13" fontWeight="700" fill="var(--earth-moho)">
-                {pickText(locale, '莫霍面', 'Moho')}
-              </text>
-            </g>
-            <g className="earth-depth-hit" role="button" tabIndex={0} aria-pressed={layer === 'gutenberg'} onClick={() => selectLayer('gutenberg')} onKeyDown={onSvgLayerKey('gutenberg')}>
-              <rect x="178" y="2" width="24" height="82" fill="transparent" pointerEvents="all" />
-              <line x1="190" y1="22" x2="190" y2="82" stroke="var(--earth-gutenberg)" strokeWidth={layer === 'gutenberg' ? 3 : 2} />
-              <text x="190" y="16" textAnchor="middle" fontSize="13" fontWeight="700" fill="var(--earth-gutenberg)">
-                {pickText(locale, '古登堡面', 'Gutenberg')}
-              </text>
-            </g>
-            <text x="12" y="98" fontSize="13" fontFamily="var(--mono)" fill="var(--muted)">0</text>
-            <text x="58" y="98" textAnchor="middle" fontSize="13" fontFamily="var(--mono)" fill="var(--earth-moho)">33</text>
-            <text x="190" y="98" textAnchor="middle" fontSize="13" fontFamily="var(--mono)" fill="var(--earth-gutenberg)">2900</text>
-            <text x="288" y="98" textAnchor="middle" fontSize="13" fontFamily="var(--mono)" fill="var(--muted)">5150</text>
-            <text x="368" y="98" textAnchor="end" fontSize="13" fontFamily="var(--mono)" fill="var(--muted)">6371 km</text>
-          </svg>
-
-          <div className="earth-side-buttons" role="group" aria-label={pickText(locale, '地震波探测与液态外核假设对照', 'Seismic wave contrast: real liquid vs hypothetical solid core')}>
-            {(
-              [
-                ['real-liquid', pickText(locale, 'P/S 波 · 真实液态外核', 'Real Liquid Outer Core')],
-                ['hypo-solid', pickText(locale, '假设全固态地核', 'Hypothetical Solid Core')],
-                ['off', pickText(locale, '隐藏射线', 'Hide Rays')],
-              ] as const
-            ).map(([m, label]) => (
-              <button
-                key={m}
-                type="button"
-                className="button compact"
-                aria-pressed={waveMode === m}
-                onClick={() => {
-                  setWaveMode(m);
-                  if (m === 'real-liquid' || m === 'hypo-solid') setFoundGutenberg(true);
-                }}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-
-          <UiDisclosure
-            className="earth-param-disclosure"
-            summary={pickText(
-              locale,
-              '界面与波速参考（图中地壳厚度已放大，射线为示意）',
-              'PREM Discontinuities & Velocities (crust exaggerated)',
-            )}
-          >
-            <dl className="earth-param-grid">
-              <div><dt>{pickText(locale, '莫霍面（33 km）', 'Moho (33 km)')}</dt><dd>Vp 6.5 → 8.1 km/s</dd></div>
-              <div><dt>{pickText(locale, '古登堡面（2,891 km）', 'Gutenberg (2,891 km)')}</dt><dd>{pickText(locale, 'Vp 13.7 → 8.1 · Vs 消失', 'Vp 13.7 → 8.1 · Vs drops to 0')}</dd></div>
-              <div><dt>{pickText(locale, '莱曼面（5,150 km）', 'Lehmann (5,150 km)')}</dt><dd>{pickText(locale, '液态外核 → 固态内核', 'Liquid outer → Solid inner core')}</dd></div>
-            </dl>
-          </UiDisclosure>
-        </>
+          }
+        />
       ),
     },
 
@@ -841,14 +916,14 @@ export function EarthWorkbench() {
       mission: {
         prompt: pickText(
           locale,
-          '探索目标：为当前岩样选择下一步地质作用（试试让岩浆岩不经沉积直接变质）',
-          'Goal: Pick the next geological process (try metamorphosing igneous rock directly without sedimentation)',
+          '探索目标：点选左图节点或右侧地质作用，试试让岩浆岩不经沉积直接变质',
+          'Goal: Pick a node or geological process (try metamorphosing igneous rock directly)',
         ),
         done: exploredCycle && (didDirectMeta || rockHistory.length >= 4),
         doneLabel: pickText(
           locale,
-          '已完成：岩石循环是非线性分支网络，而非单向死环',
-          'Done: The rock cycle is a branching network, not a one-way loop',
+          '已完成：岩石循环是非线性分支网络，且变质产物受原岩控制',
+          'Done: The rock cycle is a branching network controlled by protolith composition',
         ),
       },
       canvas: () => (
@@ -856,26 +931,24 @@ export function EarthWorkbench() {
           currentState={rockState}
           lastProcess={lastRockProcess}
           history={rockHistory}
+          carbonateProtolith={carbonateProtolith}
           onApplyTransition={applyRockTransition}
           onSelectState={resetRockOrigin}
         />
       ),
       readout: () => (
-        <>
-          <p className="earth-question">
-            {pickText(
-              locale,
-              '岩石循环一定要走完“岩浆岩→沉积岩→变质岩”单向死环吗？',
-              'Must every rock follow a rigid one-way Igneous → Sedimentary → Metamorphic loop?',
-            )}
-          </p>
-          <div className="earth-prose-head">
-            <h3>{pickText(locale, activeRock.title, activeRock.enTitle)}</h3>
-            <span className="earth-prose-tag">{pickText(locale, activeRock.tag, activeRock.enTag)}</span>
-          </div>
-          <p className="earth-conclusion">{pickText(locale, activeRock.summary, activeRock.enSummary)}</p>
-          <div className="earth-side-controls earth-side-controls--rock">
-            <div className="earth-side-buttons earth-rock-actions" role="group" aria-label={pickText(locale, '选择下一步地质作用', 'Choose next geological process')}>
+        <ChapterReadout
+          question={pickText(
+            locale,
+            '岩石循环一定要走完“岩浆岩→沉积岩→变质岩”单向死环吗？',
+            'Must every rock follow a rigid one-way Igneous → Sedimentary → Metamorphic loop?',
+          )}
+          title={pickText(locale, activeRock.title, activeRock.enTitle)}
+          tag={pickText(locale, activeRock.tag, activeRock.enTag)}
+          conclusion={pickText(locale, activeRock.summary, activeRock.enSummary)}
+          steadyConclusion
+          controls={
+            <div className="chapter-readout-buttons earth-rock-actions" role="group" aria-label={pickText(locale, '选择下一步地质作用', 'Choose next geological process')}>
               {validRockTransitions.map((tr) => (
                 <button
                   key={`${tr.from}-${tr.process}-${tr.to}`}
@@ -886,50 +959,152 @@ export function EarthWorkbench() {
                   {pickText(locale, tr.label, tr.enLabel)} →
                 </button>
               ))}
+              <button
+                type="button"
+                className="button compact earth-rock-reset"
+                disabled={rockHistory.length <= 1 && rockState === 'magma'}
+                onClick={() => resetRockOrigin('magma')}
+              >
+                {pickText(locale, '重置', 'Reset')}
+              </button>
             </div>
-            <div className="earth-side-buttons earth-rock-origins" role="group" aria-label={pickText(locale, '切换岩石起点', 'Switch starting rock')}>
-              {(
-                [
-                  ['magma', pickText(locale, '起点：岩浆', 'Start: Magma')],
-                  ['igneous', pickText(locale, '起点：岩浆岩', 'Start: Igneous')],
-                  ['sedimentary', pickText(locale, '起点：石灰岩', 'Start: Limestone')],
-                ] as const
-              ).map(([origin, label]) => (
-                <button
-                  key={origin}
-                  type="button"
-                  className="button compact"
-                  aria-pressed={rockHistory[0] === origin && rockHistory.length === 1}
-                  onClick={() => resetRockOrigin(origin)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
-          <ul className="earth-inquiry-list" aria-label={pickText(locale, '本节探究任务', 'Inquiry checklist')}>
-            <li className={didDirectMeta ? 'is-done' : undefined}>
-              <span>{didDirectMeta ? '✓' : '○'}</span>
-              {pickText(locale, '让岩浆岩不经沉积直接变质', 'Metamorphose igneous rock directly')}
-            </li>
-            <li className={didMelt ? 'is-done' : undefined}>
-              <span>{didMelt ? '✓' : '○'}</span>
-              {pickText(locale, '触发一次深埋重熔回到岩浆', 'Trigger deep remelting back to magma')}
-            </li>
-            <li className={rockHistory.length >= 4 ? 'is-done' : undefined}>
-              <span>{rockHistory.length >= 4 ? '✓' : '○'}</span>
-              {pickText(
-                locale,
-                `连续走出 3 步演化路径（${Math.min(3, Math.max(0, rockHistory.length - 1))}/3）`,
-                `Trace a 3-step transformation path (${Math.min(3, Math.max(0, rockHistory.length - 1))}/3)`,
+          }
+          extra={
+            <>
+              <div className="earth-inquiry-inline" aria-label={pickText(locale, '本节探究进度', 'Inquiry progress')}>
+                <span className={didDirectMeta ? 'is-done' : undefined}>
+                  {didDirectMeta ? '✓' : '○'} {pickText(locale, '岩浆岩直接变质', 'Direct meta.')}
+                </span>
+                <span className={didMelt ? 'is-done' : undefined}>
+                  {didMelt ? '✓' : '○'} {pickText(locale, '深埋部分熔融', 'Partial melt')}
+                </span>
+                <span className={rockHistory.length >= 4 ? 'is-done' : undefined}>
+                  {rockHistory.length >= 4 ? '✓' : '○'} {pickText(locale, `3 步路径 ${Math.min(3, Math.max(0, rockHistory.length - 1))}/3`, `3-step ${Math.min(3, Math.max(0, rockHistory.length - 1))}/3`)}
+                </span>
+              </div>
+
+              {rockState === 'igneous' ? (
+                <div className="earth-rock-lineage">
+                  <div className="earth-rock-subtabs" role="group" aria-label="对比喷出岩与侵入岩">
+                    <button type="button" className="button compact" aria-pressed={igneousMode === 'basalt'} onClick={() => setIgneousMode('basalt')}>
+                      喷出快冷 · 玄武岩
+                    </button>
+                    <button type="button" className="button compact" aria-pressed={igneousMode === 'gabbro'} onClick={() => setIgneousMode('gabbro')}>
+                      深部缓冷 · 辉长岩
+                    </button>
+                  </div>
+                  {igneousMode === 'basalt' ? (
+                    <SpecimenPreview
+                      id="rock-basalt"
+                      src={assetUrl('data/rocks/basalt.jpg')}
+                      title="玄武岩"
+                      subtitle="Basalt"
+                      tag="基性喷出岩"
+                      caption="地表淬火快冷，矿物晶体来不及长大，呈致密细粒/隐晶质结构，常伴气孔构造。"
+                      facts={[
+                        { label: '结构特征', value: '隐晶质 / 细粒致密 · 见气孔' },
+                        { label: '冷却环境', value: '地表喷出快速淬火' },
+                        { label: '主要矿物', value: '斜长石 + 辉石 + 橄榄石' },
+                      ]}
+                    />
+                  ) : (
+                    <SpecimenPreview
+                      id="rock-gabbro"
+                      src={assetUrl('data/rocks/gabbro.jpg')}
+                      title="辉长岩"
+                      subtitle="Gabbro"
+                      tag="基性侵入岩"
+                      caption="与玄武岩成分相近，但在地壳深部保温缓冷，晶体充分生长为肉眼可见的粗粒等粒结构。"
+                      facts={[
+                        { label: '结构特征', value: '粗粒显晶质（肉眼可见晶面）' },
+                        { label: '冷却环境', value: '地壳深部缓慢结晶' },
+                        { label: '主要矿物', value: '基性斜长石 + 辉石' },
+                      ]}
+                    />
+                  )}
+                </div>
+              ) : rockState === 'sedimentary' ? (
+                <div className="earth-rock-lineage">
+                  <div className="earth-rock-subtabs" role="group" aria-label="区分碎屑沉积岩与碳酸盐岩">
+                    <button type="button" className="button compact" aria-pressed={!carbonateProtolith} onClick={() => setCarbonateProtolith(false)}>
+                      碎屑成岩 · 砂岩
+                    </button>
+                    <button type="button" className="button compact" aria-pressed={carbonateProtolith} onClick={() => setCarbonateProtolith(true)}>
+                      浅海碳酸盐 · 石灰岩
+                    </button>
+                  </div>
+                  {carbonateProtolith ? (
+                    <SpecimenPreview
+                      id="rock-limestone"
+                      src={assetUrl('data/rocks/limestone.jpg')}
+                      title="生物碎屑石灰岩"
+                      subtitle="Fossiliferous Limestone"
+                      tag="化学/生物沉积岩"
+                      caption="浅海碳酸钙沉淀与贝壳、海百合茎等生物碎屑共同成岩，呈致密青灰色；高温高压变质后成大理岩。"
+                      facts={[
+                        { label: '结构特征', value: '青灰色泥晶基质 · 含海相化石碎屑' },
+                        { label: '形成环境', value: '温暖浅海碳酸盐台地' },
+                        { label: '主要成分', value: '方解石（CaCO₃）' },
+                      ]}
+                    />
+                  ) : (
+                    <SpecimenPreview
+                      id="rock-sandstone"
+                      src={assetUrl('data/rocks/sandstone.jpg')}
+                      title="层状石英砂岩"
+                      subtitle="Layered Sandstone"
+                      tag="碎屑沉积岩"
+                      caption="风化搬运的硅质砂粒经压实与胶结成岩，保留清晰水平沉积层理与颗粒磨圆特征。"
+                      facts={[
+                        { label: '结构特征', value: '砂状碎屑结构 · 平行层理' },
+                        { label: '形成过程', value: '风化搬运 → 压实胶结成岩' },
+                        { label: '主要成分', value: '石英砂粒 + 硅质/铁质胶结物' },
+                      ]}
+                    />
+                  )}
+                </div>
+              ) : rockState === 'metamorphic' && carbonateProtolith ? (
+                <SpecimenPreview
+                  id="rock-marble"
+                  src={assetUrl('data/rocks/marble.jpg')}
+                  title="大理岩"
+                  subtitle="Marble"
+                  tag="碳酸盐变质岩"
+                  caption="由石灰岩在固态高温高压下重结晶形成，原沉积层理与化石消失，呈致密糖粒状块状构造。"
+                  facts={[
+                    { label: '结构构造', value: '粒状变晶结构 · 块状无片理' },
+                    { label: '对应原岩', value: '石灰岩 / 白云岩（碳酸盐）' },
+                    { label: '关键分界', value: '固态重结晶（未发生熔融）' },
+                  ]}
+                />
+              ) : rockState === 'metamorphic' ? (
+                <SpecimenPreview
+                  id="rock-gneiss"
+                  src={assetUrl('data/rocks/gneiss.jpg')}
+                  title="条带状片麻岩"
+                  subtitle="Banded Gneiss"
+                  tag="硅酸盐变质岩"
+                  caption="由岩浆岩或碎屑沉积岩经中高级区域变质形成，暗色黑云母/角闪石与浅色长英质呈定向片麻理。"
+                  facts={[
+                    { label: '结构构造', value: '明暗相间定向片麻状构造' },
+                    { label: '对应原岩', value: '岩浆岩 / 泥砂质碎屑岩' },
+                    { label: '关键分界', value: '高于绿片岩相 · 低于深熔固相线' },
+                  ]}
+                />
+              ) : rockState === 'magma' ? (
+                <div className="earth-rock-note">
+                  <strong>熔体尚未固结 · 冷却速率决定岩类</strong>
+                  <p>岩浆本身为高温硅酸盐熔体（非固结岩石）：喷出地表快冷成玄武岩，滞留地壳深部缓冷则成辉长岩或花岗岩。</p>
+                </div>
+              ) : (
+                <div className="earth-rock-note">
+                  <strong>松散碎屑堆积 · 尚未成岩</strong>
+                  <p>风化剥蚀产物经流水、风力或冰川搬运沉积于盆地，需经历深埋压实与胶结（成岩作用）才转化为碎屑沉积岩。</p>
+                </div>
               )}
-            </li>
-          </ul>
-          <figure className="earth-specimen-card earth-specimen-card--fixed">
-            <img src={assetUrl(activeRock.specimenPhoto)} alt={specimenCaption} />
-            <figcaption>{specimenCaption}</figcaption>
-          </figure>
-        </>
+            </>
+          }
+        />
       ),
     },
 
@@ -941,210 +1116,167 @@ export function EarthWorkbench() {
       mission: {
         prompt: pickText(
           locale,
-          '探索目标：开启「透视地幔」或切至「2.5D 造山剖面」，拖动滑条观察俯冲与碰撞',
-          'Goal: Toggle Mantle X-Ray or switch to 2.5D Orogeny Cutaway to scrub subduction and collision',
+          '探索目标：在「全球地震带 / 安第斯俯冲 / 喜马拉雅碰撞」间切换，观察三大板块边界与造山过程',
+          'Goal: Switch across Global Seismicity, Andean Subduction, and Himalayan Collision to explore plate convergence',
         ),
         done: exploredPlates,
         doneLabel: pickText(
           locale,
-          '已完成：观察了板块汇聚对地表与地下构造的影响',
-          'Done: Explored how plate convergence reshapes trenches, arcs, and mountain roots',
+          '已完成：观察了全球三大板块边界格局与汇聚造山过程',
+          'Done: Explored global plate boundary regimes and convergent mountain building',
         ),
       },
       canvas: () =>
-        plateView === 'globe' ? (
+        plateScene === 'globe' ? (
           <ExhibitFrame
             code="04"
             title={pickText(locale, '全球地震带与板块边界', 'Global Seismicity & Plate Margins')}
-            meta={pickText(locale, '3D 球面 · 震源深度', '3D Globe · Focal Depth')}
+            meta={pickText(locale, '3D 球面 · 三大边界格局', '3D Globe · Plate Regimes')}
             variant="globe"
           >
             <div className="earth-canvas-pane">
               <EarthTectonics3D
-                depthFilter={depthFilter}
+                boundaryFilter={boundaryFilter}
                 showBoundaries={showBoundaries}
-                xray={xray}
               />
             </div>
           </ExhibitFrame>
         ) : (
-          <SubductionSim mode={tectonicMode} subductionPct={subductionPct} />
+          <SubductionSim mode={plateScene} subductionPct={subductionPct} />
         ),
       readout: () => (
-        <>
-          <p className="earth-question">
-            {pickText(
-              locale,
-              '大洋板块俯冲与大陆板块碰撞，分别怎样重塑海沟、火山与高山？',
-              'How do oceanic subduction and continental collision sculpt trenches, volcanic arcs, and high mountains?',
-            )}
-          </p>
-          <div className="earth-prose-head">
-            <h3>
-              {plateView === 'globe'
-                ? pickText(locale, '3D 全球地震带与板块边界', '3D Global Seismicity & Plates')
-                : tectonicMode === 'subduction'
-                  ? pickText(locale, '安第斯洋陆俯冲', 'Andean Oceanic Subduction')
-                  : pickText(locale, '喜马拉雅 70 Ma 碰撞造山剖面', 'Himalayan 70 Ma Collision')}
-            </h3>
-          </div>
-          <p className="earth-conclusion">
-            {plateView === 'globe'
+        <ChapterReadout
+          question={pickText(
+            locale,
+            '全球地震带为何呈窄带分布？俯冲与碰撞怎样塑造海沟、火山与高山？',
+            'Why do earthquakes cluster in narrow belts, and how do subduction and collision sculpt Earth’s relief?',
+          )}
+          title={
+            plateScene === 'globe'
+              ? pickText(locale, '全球地震带与三大板块边界', 'Global Seismicity & Plate Margins')
+              : plateScene === 'subduction'
+                ? pickText(locale, '安第斯洋陆俯冲', 'Andean Oceanic Subduction')
+                : pickText(locale, '喜马拉雅 70 Ma 碰撞造山', 'Himalayan 70 Ma Collision')
+          }
+          conclusion={
+            plateScene === 'globe'
               ? pickText(
                   locale,
-                  '无需画出边界线，全球 150 余例地震点群本身就会勾勒出环太平洋火环、洋中脊与喜马拉雅带。',
-                  'Even without drawn boundary lines, 150+ plotted earthquakes naturally trace the Ring of Fire, mid-ocean ridges, and Alpine–Himalayan belt.',
+                  '全球地震并非随机散布，而是高度集中在汇聚俯冲带、离散大洋中脊与转换断层带三大板块边界上。',
+                  'Global earthquakes concentrate tightly along convergent subduction zones, divergent ridges, and transform faults.',
                 )
-              : tectonicMode === 'subduction'
+              : plateScene === 'subduction'
                 ? pickText(
                     locale,
-                    '拖动推进深度，观察冷硬大洋板片斜插地幔、海沟加深、板片脱水促使地幔楔部分熔融，形成火山弧与贝尼奥夫带深源地震。',
-                    'Scrub slab depth to watch a cold oceanic plate bend into the mantle, deepening the trench and triggering flux melting beneath the volcanic arc.',
+                    '冷硬大洋板片斜插地幔，海沟加深并脱水诱发地幔楔熔融，形成火山弧与倾斜分布的贝尼奥夫带。',
+                    'A cold oceanic slab bends into the mantle, deepening the trench and triggering flux melting beneath the volcanic arc.',
                   )
                 : pickText(
                     locale,
-                    '从 7,000 万年前推进至今日，观察特提斯洋闭合、地壳加厚与海相化石抬升。年代与高度为教学示意。',
-                    'Scrub from 70 Ma to present as the Tethys Ocean closes, crustal roots thicken, and marine ammonites ride thrust folds to alpine summits.',
-                  )}
-          </p>
-          {plateView === 'subduction' &&
-            (tectonicMode === 'subduction' ? (
-              <div className="earth-facts-inline">
-                <div>
-                  <span>{pickText(locale, '海沟深度', 'Trench Depth')}</span>
-                  <strong>-{trenchDepthKm} km</strong>
-                </div>
-                <div>
-                  <span>{pickText(locale, '大陆造山抬升', 'Arc Uplift')}</span>
-                  <strong>+{upliftMeters.toLocaleString()} m</strong>
-                </div>
-                <div>
-                  <span>{pickText(locale, '火山弧状态', 'Volcanic Arc')}</span>
-                  <strong>
-                    {volcProg < 0.1
-                      ? pickText(locale, '尚未触发', 'Dormant')
-                      : volcProg < 0.5
-                        ? pickText(locale, '岩浆上涌成长', 'Magma Rising')
-                        : pickText(locale, '高耸喷发期', 'Active Eruption')}
-                  </strong>
-                </div>
+                    '7,000 万年前至今特提斯洋闭合，双倍地壳根托举高原，将古海底菊石抬升至高海拔。',
+                    'From 70 Ma to present, Tethys closure thickens continental crust and uplifts marine ammonite beds to alpine peaks.',
+                  )
+          }
+          steadyConclusion
+          metrics={
+            plateScene === 'subduction'
+              ? [
+                  { label: pickText(locale, '海沟深度', 'Trench Depth'), value: `-${trenchDepthKm} km` },
+                  { label: pickText(locale, '造山抬升', 'Arc Uplift'), value: `+${upliftMeters.toLocaleString()} m` },
+                  {
+                    label: pickText(locale, '火山弧', 'Volcanic Arc'),
+                    value:
+                      volcProg < 0.1
+                        ? pickText(locale, '尚未触发', 'Dormant')
+                        : volcProg < 0.5
+                          ? pickText(locale, '岩浆上涌', 'Magma Rising')
+                          : pickText(locale, '高耸喷发', 'Active Arc'),
+                  },
+                ]
+              : plateScene === 'collision'
+                ? [
+                    {
+                      label: pickText(locale, '地质时钟', 'Geologic Clock'),
+                      value: himalayaMa === 0 ? pickText(locale, '0 Ma（今日）', '0 Ma (Present)') : `${himalayaMa} Ma`,
+                    },
+                    {
+                      label: pickText(locale, '菊石海拔', 'Ammonite Elev.'),
+                      value: fossilElevM >= 0 ? `+${fossilElevM.toLocaleString()} m` : `${fossilElevM.toLocaleString()} m`,
+                    },
+                    { label: pickText(locale, '地壳厚度', 'Crustal Root'), value: `${crustRootKm} km` },
+                  ]
+                : undefined
+          }
+          controls={
+            <>
+              <div className="chapter-readout-buttons" role="group" aria-label={pickText(locale, '切换构造场景', 'Switch tectonic scene')}>
+                {(
+                  [
+                    ['globe', pickText(locale, '全球地震带', 'Global Quakes')],
+                    ['subduction', pickText(locale, '安第斯俯冲', 'Andean Subduction')],
+                    ['collision', pickText(locale, '喜马拉雅碰撞', 'Himalayan Collision')],
+                  ] as const
+                ).map(([sceneId, label]) => (
+                  <button
+                    key={sceneId}
+                    type="button"
+                    className="button compact"
+                    aria-pressed={plateScene === sceneId}
+                    onClick={() => {
+                      setPlateScene(sceneId);
+                      if (sceneId !== 'globe') setExploredPlates(true);
+                    }}
+                  >
+                    {label}
+                  </button>
+                ))}
               </div>
-            ) : (
-              <div className="earth-facts-inline">
-                <div>
-                  <span>{pickText(locale, '地质时钟', 'Geologic Clock')}</span>
-                  <strong>
-                    {himalayaMa === 0 ? pickText(locale, '0 Ma（今日）', '0 Ma (Present)') : `${himalayaMa} Ma`}
-                  </strong>
-                </div>
-                <div>
-                  <span>{pickText(locale, '菊石化石海拔', 'Ammonite Elev.')}</span>
-                  <strong>{fossilElevM >= 0 ? `+${fossilElevM.toLocaleString()} m` : `${fossilElevM.toLocaleString()} m`}</strong>
-                </div>
-                <div>
-                  <span>{pickText(locale, '高原地壳厚度', 'Crustal Thickness')}</span>
-                  <strong>{crustRootKm} km</strong>
-                </div>
-              </div>
-            ))}
-          <div className="earth-side-controls">
-            <div className="earth-side-buttons" role="group" aria-label={pickText(locale, '切换板块视图', 'Switch plate view')}>
-              <button
-                type="button"
-                className="button compact"
-                aria-pressed={plateView === 'globe'}
-                onClick={() => setPlateView('globe')}
-              >
-                {pickText(locale, '3D 全球地震带', '3D Seismicity Globe')}
-              </button>
-              <button
-                type="button"
-                className="button compact"
-                aria-pressed={plateView === 'subduction'}
-                onClick={() => {
-                  setPlateView('subduction');
-                  setExploredPlates(true);
-                }}
-              >
-                {pickText(locale, '2.5D 造山剖面', '2.5D Orogeny Cutaway')}
-              </button>
-            </div>
 
-            {plateView === 'globe' ? (
-              <>
-                <div className="earth-side-buttons" role="group" aria-label={pickText(locale, '按震源深度筛选', 'Filter by focal depth')}>
-                  {(
-                    [
-                      ['all', pickText(locale, '全部震源', 'All Depths')],
-                      ['shallow', pickText(locale, '浅源 <70 km', 'Shallow <70 km')],
-                      ['mid', pickText(locale, '中源 70–300 km', 'Mid 70–300 km')],
-                      ['deep', pickText(locale, '深源 >300 km', 'Deep >300 km')],
-                    ] as const
-                  ).map(([key, label]) => (
+              {plateScene === 'globe' ? (
+                <>
+                  <div className="chapter-readout-buttons" role="group" aria-label={pickText(locale, '按板块边界类型高亮', 'Highlight by plate boundary type')}>
+                    {(
+                      [
+                        ['all', pickText(locale, '全部边界', 'All Margins')],
+                        ['subduction', pickText(locale, '汇聚俯冲带', 'Convergent')],
+                        ['ridge', pickText(locale, '离散生长带', 'Divergent')],
+                        ['transform', pickText(locale, '转换断层带', 'Transform')],
+                      ] as const
+                    ).map(([key, label]) => (
+                      <button
+                        key={key}
+                        type="button"
+                        className="button compact"
+                        aria-pressed={boundaryFilter === key}
+                        onClick={() => {
+                          setBoundaryFilter(key);
+                          if (key !== 'all') setExploredPlates(true);
+                        }}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="chapter-readout-buttons">
                     <button
-                      key={key}
                       type="button"
                       className="button compact"
-                      aria-pressed={depthFilter === key}
+                      aria-pressed={showBoundaries}
                       onClick={() => {
-                        setDepthFilter(key);
-                        if (key === 'deep') setExploredPlates(true);
+                        setShowBoundaries((v) => !v);
+                        setExploredPlates(true);
                       }}
                     >
-                      {label}
+                      {showBoundaries
+                        ? pickText(locale, '板块边界线：显', 'Plate Borders: On')
+                        : pickText(locale, '板块边界线：隐', 'Plate Borders: Off')}
                     </button>
-                  ))}
-                </div>
-                <div className="earth-side-buttons">
-                  <button
-                    type="button"
-                    className="button compact"
-                    aria-pressed={xray}
-                    onClick={() => {
-                      setXray((v) => !v);
-                      setExploredPlates(true);
-                    }}
-                  >
-                    {xray ? pickText(locale, '透视地幔：开', 'Mantle X-Ray: On') : pickText(locale, '透视地幔：关', 'Mantle X-Ray: Off')}
-                  </button>
-                  <button
-                    type="button"
-                    className="button compact"
-                    aria-pressed={showBoundaries}
-                    onClick={() => setShowBoundaries((v) => !v)}
-                  >
-                    {showBoundaries
-                      ? pickText(locale, '板块边界线：显', 'Plate Borders: On')
-                      : pickText(locale, '板块边界线：隐', 'Plate Borders: Off')}
-                  </button>
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="earth-side-buttons" role="group" aria-label={pickText(locale, '切换 2.5D 构造场景', 'Switch tectonic mode')}>
-                  <button
-                    type="button"
-                    className="button compact"
-                    aria-pressed={tectonicMode === 'subduction'}
-                    onClick={() => setTectonicMode('subduction')}
-                  >
-                    {pickText(locale, '洋陆俯冲（安第斯）', 'Subduction (Andes)')}
-                  </button>
-                  <button
-                    type="button"
-                    className="button compact"
-                    aria-pressed={tectonicMode === 'collision'}
-                    onClick={() => {
-                      setTectonicMode('collision');
-                      setExploredPlates(true);
-                    }}
-                  >
-                    {pickText(locale, '陆陆碰撞（喜马拉雅）', 'Collision (Himalaya)')}
-                  </button>
-                </div>
+                  </div>
+                </>
+              ) : (
                 <TactileSlider
                   label={
-                    tectonicMode === 'subduction'
+                    plateScene === 'subduction'
                       ? pickText(locale, '板片俯冲推进深度', 'Subducting Slab Depth')
                       : pickText(locale, '地质演进时钟（70 Ma → 0 Ma）', 'Geologic Clock (70 Ma → 0 Ma)')
                   }
@@ -1153,7 +1285,7 @@ export function EarthWorkbench() {
                   step={1}
                   value={subductionPct}
                   valueText={
-                    tectonicMode === 'subduction'
+                    plateScene === 'subduction'
                       ? `${slabDepthKm} km`
                       : himalayaMa === 0
                         ? pickText(locale, '今日', 'Present')
@@ -1164,22 +1296,23 @@ export function EarthWorkbench() {
                     setExploredPlates(true);
                   }}
                 />
-              </>
-            )}
-
-            {(plateView === 'globe' || tectonicMode === 'subduction') && (
+              )}
+            </>
+          }
+          extra={
+            plateScene === 'globe' ? (
               <div className="earth-quake-legend" aria-hidden="true">
-                <span><i className="is-shallow" />{pickText(locale, '浅源 <70 km', 'Shallow <70 km')}</span>
-                <span><i className="is-mid" />{pickText(locale, '中源 70–300 km', 'Mid 70–300 km')}</span>
-                <span><i className="is-deep" />{pickText(locale, '深源 >300 km', 'Deep >300 km')}</span>
+                <span><i className="is-shallow" />{pickText(locale, '汇聚俯冲带', 'Convergent')}</span>
+                <span><i className="is-deep" />{pickText(locale, '离散生长带', 'Divergent')}</span>
+                <span><i className="is-mid" />{pickText(locale, '转换断层带', 'Transform')}</span>
               </div>
-            )}
-          </div>
-        </>
+            ) : undefined
+          }
+        />
       ),
     },
 
-    /* --------------------------- 05 卡片式地质年代 --------------------------- */
+    /* --------------------------- 05 交互式国际地质年代表 --------------------------- */
     {
       id: 'geologic-time',
       code: '05',
@@ -1187,107 +1320,139 @@ export function EarthWorkbench() {
       mission: {
         prompt: pickText(
           locale,
-          '探索目标：点击下方 5 张地质年代生物卡，观察地球从叠层石到第四纪的演化历程',
-          'Goal: Browse the 5 era cards below from Precambrian stromatolites to the Quaternary',
+          '探索目标：点击下方国际标准地质年代表中的任意年代，查看对应古环境与标志生物',
+          'Goal: Click any period in the interactive Geologic Time Scale below to inspect its environment and index life',
         ),
         done: exploredTime,
         doneLabel: pickText(
           locale,
-          '已完成：标准化石是划分地质年代最直观的“时间印章”',
-          'Done: Index fossils serve as intuitive time-stamps across Earth’s 4.56 Ga history',
+          '已完成：建立了 45.6 亿年国际地质年代表（宙→代→纪）的演化尺度',
+          'Done: Explored Earth’s 4.56 Ga history across the International Chronostratigraphic Chart',
         ),
       },
       canvas: () => (
         <ExhibitFrame
           code="05"
           title={pickText(locale, activeEra.era, activeEra.enEra)}
-          meta={`${activeEra.span} · ${pickText(locale, '代表古生物', 'Index Organism')}`}
+          meta={`${activeEra.span} · ICS v2024/12`}
           variant="gallery"
-          footer={
-            <div className="earth-era-strip" role="group" aria-label={pickText(locale, '卡片式地质年代表', 'Geologic time cards')}>
-              {GEO_ERA_CARDS.map((card, idx) => {
-                const isSel = idx === eraIdx;
-                return (
-                  <button
-                    key={card.id}
-                    type="button"
-                    className={`earth-era-thumb${isSel ? ' is-active' : ''}`}
-                    aria-pressed={isSel}
-                    onClick={() => {
-                      setEraIdx(idx);
-                      setExploredTime(true);
-                    }}
-                  >
-                    <img src={assetUrl(card.image)} alt="" aria-hidden="true" />
-                    <span className="earth-era-thumb-meta">
-                      <strong>{pickText(locale, card.organism.split('与')[0], card.organismEn.split('&')[0].trim())}</strong>
-                      <em>{card.span.split('–')[0].trim()} Ma</em>
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          }
         >
-          <figure className="earth-era-hero earth-era-hero--fill">
-            <img
-              src={assetUrl(activeEra.image)}
-              alt={`${pickText(locale, activeEra.era, activeEra.enEra)} · ${pickText(locale, activeEra.organism, activeEra.organismEn)}`}
-              className="earth-era-hero-img"
-            />
-            <figcaption className="earth-era-hero-caption">
-              <div>
-                <span className="earth-era-span">{activeEra.span}</span>
-                <strong>{pickText(locale, activeEra.organism, activeEra.organismEn)}</strong>
+          <div className="earth-ics-split">
+            <div className="earth-ics-column" role="group" aria-label={pickText(locale, 'ICS 国际年代地层表（下老上新）', 'ICS Chronostratigraphic Chart (oldest at bottom)')}>
+              <div className="earth-ics-col-head" aria-hidden="true">
+                <span>代</span>
+                <span>纪（↑新 ↓老）</span>
+                <span>底界 Ma</span>
               </div>
-              <span className="earth-era-en">{activeEra.organismEn}</span>
-            </figcaption>
-          </figure>
+              <div className="earth-ics-grid">
+                {/* Official ICS nested Era vertical bars */}
+                <span className="earth-ics-era-bar is-cenozoic" style={{ gridRow: '1 / 2' }}>新生</span>
+                <span className="earth-ics-era-bar is-mesozoic" style={{ gridRow: '2 / 4' }}>中生代</span>
+                <span className="earth-ics-era-bar is-paleozoic" style={{ gridRow: '4 / 8' }}>古生代</span>
+                <span className="earth-ics-era-bar is-precambrian" style={{ gridRow: '8 / 9' }}>前寒</span>
+
+                {GEO_ERA_CARDS.map((card, idx) => {
+                  const isSel = idx === eraIdx;
+                  return (
+                    <button
+                      key={card.id}
+                      type="button"
+                      className={`earth-ics-row${isSel ? ' is-active' : ''}${card.icsDarkInk ? ' is-dark-ink' : ''}`}
+                      style={{ '--ics-bg': card.icsColor, gridRow: `${idx + 1} / ${idx + 2}` } as CSSProperties}
+                      aria-pressed={isSel}
+                      onClick={() => {
+                        setEraIdx(idx);
+                        setExploredTime(true);
+                      }}
+                    >
+                      <strong className="earth-ics-row-name">{card.shortName}</strong>
+                      <em className="earth-ics-row-age">{card.baseMa}</em>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <figure className="earth-era-hero earth-era-hero--fill">
+              <img
+                src={assetUrl(activeEra.image)}
+                alt={`${pickText(locale, activeEra.era, activeEra.enEra)} · ${pickText(locale, activeEra.organism, activeEra.organismEn)}`}
+                className="earth-era-hero-img"
+              />
+              <figcaption className="earth-era-hero-caption">
+                <div>
+                  <span className="earth-era-span">{activeEra.span}</span>
+                  <strong>{pickText(locale, activeEra.organism, activeEra.organismEn)}</strong>
+                </div>
+              </figcaption>
+            </figure>
+          </div>
         </ExhibitFrame>
       ),
       readout: () => (
-        <>
-          <p className="earth-question">
-            {pickText(
-              locale,
-              '45.6 亿年地球史中，每个时代由哪些标志性生命刻下印记？',
-              'Which signature organisms mark each chapter of Earth’s 4.56-billion-year history?',
-            )}
-          </p>
-          <div className="earth-prose-head">
-            <h3>{pickText(locale, activeEra.era, activeEra.enEra)}</h3>
-            <span className="earth-prose-tag">{pickText(locale, activeEra.subEra, activeEra.enSubEra)}</span>
-          </div>
-          <p className="earth-conclusion">{pickText(locale, activeEra.summary, activeEra.enSummary)}</p>
-          <div className="earth-facts-inline">
-            <div>
-              <span>{pickText(locale, '年代跨度', 'Time Span')}</span>
-              <strong>{activeEra.span}</strong>
+        <ChapterReadout
+          question={pickText(
+            locale,
+            '45.6 亿年地球史如何划分为宙、代、纪，每个时期由什么标志事件界定？',
+            'How is Earth’s 4.56-billion-year history divided into eons, eras, and periods?',
+          )}
+          title={pickText(locale, activeEra.era, activeEra.enEra)}
+          tag={pickText(locale, activeEra.subEra, activeEra.enSubEra)}
+          conclusion={pickText(locale, activeEra.summary, activeEra.enSummary)}
+          steadyConclusion
+          metrics={[
+            { label: pickText(locale, '年代跨度', 'Time Span'), value: activeEra.span },
+            { label: pickText(locale, '代表生物', 'Signature Life'), value: pickText(locale, activeEra.organism, activeEra.organismEn) },
+            { label: pickText(locale, '构造与环境', 'Tectonics & Climate'), value: pickText(locale, activeEra.environment, activeEra.enEnvironment) },
+          ]}
+          extra={
+            <div className="earth-era-scale" aria-label={pickText(locale, '地球 45.6 亿年真实时间比例尺', 'True 4.56 Ga proportional timeline')}>
+              <div className="earth-era-scale-head">
+                <span>{pickText(locale, '45.6 亿年真实时间占比', 'True 4.56 Ga Scale')}</span>
+                <strong>{pickText(locale, '前寒武纪 88% · 显生宙 12%', 'Precambrian 88% · Phanerozoic 12%')}</strong>
+              </div>
+              <div className="earth-era-scale-bar" role="group" aria-label={pickText(locale, '按地质宙占比切换年代', 'Jump by proportional eon bar')}>
+                <button
+                  type="button"
+                  className={`earth-era-seg is-precambrian${activeEra.group === 'precambrian' ? ' is-active' : ''}`}
+                  style={{ flex: 88 }}
+                  aria-label={pickText(locale, '前寒武纪（占地球史 88%）', 'Precambrian (88%)')}
+                  aria-pressed={activeEra.group === 'precambrian'}
+                  onClick={() => { setEraIdx(7); setExploredTime(true); }}
+                />
+                <button
+                  type="button"
+                  className={`earth-era-seg is-paleozoic${activeEra.group === 'paleozoic' ? ' is-active' : ''}`}
+                  style={{ flex: 6.4 }}
+                  aria-label={pickText(locale, '古生代（占地球史 6.4%）', 'Paleozoic (6.4%)')}
+                  aria-pressed={activeEra.group === 'paleozoic'}
+                  onClick={() => { setEraIdx(6); setExploredTime(true); }}
+                />
+                <button
+                  type="button"
+                  className={`earth-era-seg is-mesozoic${activeEra.group === 'mesozoic' ? ' is-active' : ''}`}
+                  style={{ flex: 4.1 }}
+                  aria-label={pickText(locale, '中生代（占地球史 4.1%）', 'Mesozoic (4.1%)')}
+                  aria-pressed={activeEra.group === 'mesozoic'}
+                  onClick={() => { setEraIdx(2); setExploredTime(true); }}
+                />
+                <button
+                  type="button"
+                  className={`earth-era-seg is-cenozoic${activeEra.group === 'cenozoic' ? ' is-active' : ''}`}
+                  style={{ flex: 1.5 }}
+                  aria-label={pickText(locale, '新生代（占地球史 1.5%）', 'Cenozoic (1.5%)')}
+                  aria-pressed={activeEra.group === 'cenozoic'}
+                  onClick={() => { setEraIdx(0); setExploredTime(true); }}
+                />
+              </div>
+              <div className="earth-era-scale-ticks">
+                <span>4567 Ma</span>
+                <span>538.8 Ma</span>
+                <span>0 Ma</span>
+              </div>
             </div>
-            <div>
-              <span>{pickText(locale, '代表生物', 'Signature Life')}</span>
-              <strong>{pickText(locale, activeEra.organism, activeEra.organismEn)}</strong>
-            </div>
-            <div>
-              <span>{pickText(locale, '典型环境', 'Environment')}</span>
-              <strong>{pickText(locale, activeEra.environment, activeEra.enEnvironment)}</strong>
-            </div>
-          </div>
-          <div className="earth-side-controls">
-            <TactileSlider
-              label={pickText(locale, '沿地质年代表滑动', 'Scrub Geologic Timeline')}
-              min={0}
-              max={GEO_ERA_CARDS.length - 1}
-              step={1}
-              value={eraIdx}
-              valueText={pickText(locale, activeEra.era, activeEra.enEra)}
-              onChange={(v) => {
-                setEraIdx(v);
-                setExploredTime(true);
-              }}
-            />
-          </div>
-        </>
+          }
+        />
       ),
     },
 
