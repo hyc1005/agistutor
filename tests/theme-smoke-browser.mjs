@@ -1,7 +1,9 @@
+import { COURSES } from '../src/curriculum.ts';
 import { expect } from '@playwright/test';
 import { base, launch, report } from './helpers.mjs';
 
 const ROUTES = [
+  ...COURSES.filter(c => c.chapterCount).map(c => ({ name: c.id, hash: '#/curriculum/' + c.id })),
   { name: 'home', hash: '#/' },
   { name: 'earth', hash: '#/curriculum/earth' },
   { name: 'gis', hash: '#/curriculum/gis' },

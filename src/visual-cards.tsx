@@ -141,6 +141,44 @@ const cardsByCourse: Record<string, VisualCard[]> = {
       plate: <StrataLawsPlate />,
     },
   ],
+  human: [
+    {
+      title: '人口迁移 · 流入与流出要一起看',
+      body: '每条线的长度对应人数。老城迁入最多，但净增仅 50 人。新区迁入 700 人、迁出 300 人，净增 400 人。',
+      custom: (
+        <svg className="geo-plate" viewBox="0 0 320 180" role="img" aria-label="老城、新区、近郊迁入与迁出人数的对比">
+          <text x="24" y="25">迁出</text><text x="251" y="25">迁入</text>
+          {([['老城', 850, 900], ['新区', 300, 700], ['近郊', 350, 500]] as const).map(([label, out, into], i) =>
+            <g key={label} transform={'translate(160 ' + (53 + i * 49) + ')'}>
+              <text textAnchor="middle" y="5">{label}</text>
+              <path d={'M-25 0h-' + out / 8} stroke="var(--earth-amber)" strokeWidth="8" />
+              <path d={'M25 0h' + into / 8} stroke="var(--earth-moho)" strokeWidth="8" />
+              <text x="-25" textAnchor="end" y="22">{out}</text>
+              <text x="25" y="22">{into}</text>
+            </g>)}
+        </svg>
+      ),
+    },
+    {
+      title: '步行可达 · 一座桥改变了路径',
+      body: '两岸直线相距 800 米。桥位向北偏移 200 米，过桥前后各多走 200 米。按每分钟 80 米计算，全程需要 15 分钟。',
+      custom: (
+        <svg className="geo-plate" viewBox="0 0 320 180" role="img" aria-label="住宅至诊所的过桥路线比直线多出 400 米">
+          <path d="M158 -5C182 50 137 104 165 185" fill="none" stroke="var(--earth-gutenberg)" strokeWidth="32" opacity=".45" />
+          <path d="M56 111H264" strokeDasharray="6 5" stroke="currentColor" />
+          <path d="M56 111V59H264V111" fill="none" stroke="var(--earth-moho)" strokeWidth="5" />
+          <path d="M135 51H187M135 67H187" stroke="currentColor" strokeWidth="2" />
+          <g textAnchor="middle">
+            <circle cx="56" cy="111" r="6" fill="var(--earth-amber)" />
+            <circle cx="264" cy="111" r="6" fill="var(--earth-amber)" />
+            <text x="160" y="38">过桥步行 1200 米</text>
+            <text x="56" y="137">住宅</text><text x="264" y="137">诊所</text>
+            <text x="160" y="101">直线 800 米</text>
+          </g>
+        </svg>
+      ),
+    },
+  ],
   analysis: [
     {
       title: '点、线、面的缓冲区长什么样？',

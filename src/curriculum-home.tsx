@@ -44,7 +44,7 @@ const GRAPH_HEIGHT = GRAPH_TOP + MAX_ROWS * ROW + 16;
 
 type TrackId = 'all' | CapabilityDomain;
 const TRACKS: { id: TrackId; label: string; enLabel: string; courseIds: readonly string[] }[] = [
-  { id: 'all', label: '全部 14 门', enLabel: 'All 14 Courses', courseIds: [] },
+  { id: 'all', label: `全部 ${COURSES.length} 门`, enLabel: `All ${COURSES.length} Courses`, courseIds: [] },
   ...CAPABILITY_DOMAINS.map((domain) => ({
     id: domain.id,
     label: domain.label,
@@ -489,9 +489,9 @@ export default function CurriculumHome() {
       <div className="case-grid">{orderedCases.map(item => <CaseCard key={item.id} item={item} />)}</div>
     </section>
 
-    <section id="course-route" tabIndex={-1} className="curriculum-route" aria-label="学：14 门系统路线">
+    <section id="course-route" tabIndex={-1} className="curriculum-route" aria-label={`地理信息科学 · ${COURSES.length} 门系统路线`}>
       <div className="route-toolbar">
-        <h2>学 · 14 门系统路线</h2>
+        <h2>学 · 地理信息科学</h2>
         <TactileTabs
           value={view}
           onValueChange={setView}

@@ -1,3 +1,4 @@
+import { GeographyWorkbench } from './geography-workbench';
 import { lazy, Suspense, useState, type ReactNode } from 'react';
 import { ConceptGuide, useObservationChoice } from './concept-guide';
 import { conceptLessons } from './concept-lessons';
@@ -9,6 +10,7 @@ import { localizedCourse, localizedCourseStatus } from './i18n-curriculum';
 import { assetUrl } from './base-url';
 import { StageShell } from './ui/StageShell';
 import { TactileTabs } from './ui/TactileTabs';
+import { humanLessons } from './human-geography';
 import { UiDisclosure } from './ui/Disclosure';
 
 const VisualCards = lazy(() => import('./visual-cards').then(m => ({ default: m.VisualCards })));
@@ -204,6 +206,9 @@ const explanations: Record<string, ExplanationItem[]> = {
     { title: 'if 条件与属性筛选', body: '在 GIS 里写属性查询（如 AREA_M2 > 2000）和 Python 的 if 判断是一回事：满足条件的要素保留，不满足的跳过。' },
     { title: 'for 循环与批量处理', body: '图层里动辄几千条要素，手工改不完。for 循环会把同一套换算或筛选规则自动套到每一条要素上。' },
   ],
+  human: humanLessons.map(lesson => ({
+    title: lesson.concept, body: lesson.principle, points: [lesson.formula],
+  })),
   survey: [
     { title: '坐标不是孤立的数字', body: '同一栋楼换套坐标系，经纬度或平面坐标就会变样。拿到一组数，先问清楚坐标系和单位。' },
     { title: '高程、高差和楼高', body: '高程是相对海平面（高程基准）有多高，高差是两点谁比谁高，楼高只是建筑自己从地基到屋顶的高度。' },
@@ -452,7 +457,7 @@ export default function CurriculumDetail({ id }: { id: string }) {
     structures: 'Compare shortest routes in 3D GIS & Terrain',
     '3s': 'Inspect multispectral imagery in Remote Sensing',
   };
-  return <main className="layout course-detail">
+  return <main className={course.chapterCount ? 'layout course-detail geography-course' : 'layout course-detail'}>
     <a className="back" href="#/">{pickText(locale, '← 课程路线', '← Curriculum')}</a>
     <header className="detail-head">
       <div className="detail-head-main">
@@ -473,6 +478,7 @@ export default function CurriculumDetail({ id }: { id: string }) {
             <EarthWorkbench />
           </Suspense>
         )}
+        {id === 'human' && <GeographyWorkbench courseId={id} lessons={humanLessons} />}
         {id === 'survey' && (
           <section id="course-task" tabIndex={-1}>
             <Suspense fallback={<div className="stage-loading">正在准备测量学工作台…</div>}>
@@ -544,7 +550,7 @@ export default function CurriculumDetail({ id }: { id: string }) {
           <p>请同学独立指出 AED，再根据图例辨认一段步道。记下对方停顿的位置，改图后请对方再找一次。</p>
         </section>}
         {id === 'cartography' && <p><a href="#/cartography/lab/aed">用本机 AED 分析成果制图</a> · <a href="#/curriculum/software">进入工程复核</a></p>}
-        {!conceptLessons[id] && <>
+        {!course.chapterCount && !conceptLessons[id] && <>
           <h2 id={action.status === "课程介绍" ? "course-task" : undefined} tabIndex={-1}>{pickText(locale, '学习目标', 'Learning Objectives')}</h2>
           <ul className="goal-list">{copy.goals.slice(0, 3).map((goal) => <li key={goal}>{goal}</li>)}</ul>
         </>}
@@ -555,7 +561,7 @@ export default function CurriculumDetail({ id }: { id: string }) {
             {pickText(locale, relatedPractice[id][1], relatedEn[id] ?? relatedPractice[id][1])} →
           </a>
         </p>}
-        <div className="prereq-inline-bar">
+        {!course.chapterCount && <div className="prereq-inline-bar">
           <strong className="prereq-inline-label">{pickText(locale, '建议先修', 'Prerequisites')}</strong>
           {prerequisites.length ? (
             <ul className="prereq-inline-list">
@@ -569,7 +575,7 @@ export default function CurriculumDetail({ id }: { id: string }) {
           ) : (
             <span className="prereq-inline-none">{pickText(locale, '零先修门槛 · 课程路线起点，可直接开始', 'None · Starting point of the curriculum')}</span>
           )}
-        </div>
+        </div>}
         </div>
       </section>
 

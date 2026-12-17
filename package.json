@@ -20,6 +20,7 @@
     "test:curriculum": "node tests/curriculum-browser.mjs",
     "test:cartography": "node tests/cartography-browser.mjs",
     "test:earth": "node tests/earth-browser.mjs",
+    "test:human": "node tests/human-browser.mjs",
     "test:theme": "node tests/theme-smoke-browser.mjs"
   },
   "dependencies": {

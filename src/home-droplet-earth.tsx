@@ -1,3 +1,4 @@
+import { COURSES } from './curriculum';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { geoBounds, geoCircle, geoContains, geoGraticule, geoOrthographic, geoPath } from 'd3-geo';
 import type { Feature, FeatureCollection, Geometry } from 'geojson';
@@ -882,7 +883,7 @@ export function PolarEarthFooter({
             <span>{pickText(locale, '交互式 GIS 导学工作台', 'Interactive GIS Learning Workbench')}</span>
           </div>
           <div className="home-footer-meta">
-            <span>{pickText(locale, '14 门课程路线 · 浏览器内实时实操', '14-Course Roadmap · Browser-Native GIS Labs')}</span>
+            <span>{pickText(locale, `${COURSES.length} 门课程路线 · 浏览器内实时实操`, `${COURSES.length}-Course Roadmap · Browser-Native GIS Labs`)}</span>
             <a href="#/courses">自定义建课</a>
             <a
               href="#top"
@@ -1558,7 +1559,7 @@ export function HomeEarthOrchestrator({
                     document.getElementById('course-route')?.scrollIntoView({ behavior: 'smooth' });
                   }}
                 >
-                  <span>浏览 14 门系统路线</span>
+                  <span>浏览 {COURSES.length} 门系统路线</span>
                   <span aria-hidden="true">↓</span>
                 </a>
                 <button

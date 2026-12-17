@@ -1,3 +1,4 @@
+import { COURSES } from '../src/curriculum.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -39,7 +40,7 @@ test('成就总库包含 16 枚不重复的制图印章、编码与可见度配�
   assert.equal(ACHIEVEMENTS.length, 16);
   assert.equal(new Set(ACHIEVEMENTS.map((a) => a.id)).size, 16);
   assert.equal(new Set(ACHIEVEMENTS.map((a) => a.stampCode)).size, 16);
-  assert.equal(INTERACTIVE_COURSE_IDS.length, 11);
+  assert.equal(INTERACTIVE_COURSE_IDS.length, COURSES.filter(c => c.interactive).length);
   const secrets = ACHIEVEMENTS.filter((a) => a.visibility === 'secret');
   assert.equal(secrets.length, 4);
 });
@@ -96,16 +97,16 @@ test('实验交互标记可解锁对应彩蛋印章', () => {
   assert.deepEqual(custom.unlocked, ['course-architect']);
 });
 
-test('四维能力雷达与全图鉴掌握统计准确反映 11 门互动课进度', () => {
+test('四维能力雷达与全图鉴掌握统计准确反映 全部互动课进度', () => {
   const storage = createMemoryStorage();
   let snapshot = createEmptyProgress();
   for (const id of INTERACTIVE_COURSE_IDS) {
     snapshot = recordCourseStep(id, 3, 4, storage, {}).snapshot;
   }
   const counts = countMasteredCourses(snapshot, {});
-  assert.equal(counts.mastered, 11);
-  assert.equal(counts.interactiveTotal, 11);
-  assert.equal(counts.totalCourses, 14);
+  assert.equal(counts.mastered, INTERACTIVE_COURSE_IDS.length);
+  assert.equal(counts.interactiveTotal, INTERACTIVE_COURSE_IDS.length);
+  assert.equal(counts.totalCourses, COURSES.length);
 
   const axes = computeRadarAxes(snapshot, {});
   assert.equal(axes.length, 4);
