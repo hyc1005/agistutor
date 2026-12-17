@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { updateAgentContext } from '../agent-context';
 import { recordCourseStep } from '../progress-store';
 import { pickText, useLocale } from '../i18n';
+export { ChapterReadout, type ChapterMetric, type ChapterReadoutProps } from './ChapterReadout';
 
 export type CourseChapterMission = {
   /** Concise exploration goal shown at the bottom of the canvas card. */
@@ -51,7 +53,9 @@ export function CourseChapterDeck({
   const [slideDir, setSlideDir] = useState<1 | -1>(1);
   const [visited, setVisited] = useState<ReadonlySet<number>>(() => new Set([0, ...(visitedSteps ?? [])]));
   const deckRef = useRef<HTMLDivElement>(null);
+  const railRef = useRef<HTMLElement>(null);
   const activeTabRef = useRef<HTMLButtonElement>(null);
+  const [railFade, setRailFade] = useState({ left: false, right: false });
   const resolvedPracticeLabel = practiceLabel ?? pickText(locale, '进入 RustGIS 实操 →', 'Open RustGIS Lab →');
 
   useEffect(() => {
@@ -88,6 +92,24 @@ export function CourseChapterDeck({
     activeTabRef.current?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
   }, [activeIdx]);
 
+  useEffect(() => {
+    const el = railRef.current;
+    if (!el) return;
+    const syncFade = () => {
+      const left = el.scrollLeft > 4;
+      const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 4;
+      setRailFade((prev) => (prev.left === left && prev.right === right ? prev : { left, right }));
+    };
+    syncFade();
+    el.addEventListener('scroll', syncFade, { passive: true });
+    const ro = new ResizeObserver(syncFade);
+    ro.observe(el);
+    return () => {
+      el.removeEventListener('scroll', syncFade);
+      ro.disconnect();
+    };
+  }, [chapters.length]);
+
   const goTo = (nextIdx: number) => {
     const clamped = Math.max(0, Math.min(chapters.length - 1, nextIdx));
     if (clamped !== activeIdx) {
@@ -107,6 +129,15 @@ export function CourseChapterDeck({
   };
 
   const current = chapters[activeIdx] ?? chapters[0];
+
+  useEffect(() => {
+    updateAgentContext({
+      courseId,
+      chapterId: current.id,
+      chapterCode: current.code,
+      chapterTitle: current.title,
+    });
+  }, [courseId, current.id, current.code, current.title]);
   const prevChapter = activeIdx > 0 ? chapters[activeIdx - 1] : null;
   const nextChapter = activeIdx < chapters.length - 1 ? chapters[activeIdx + 1] : null;
   const solo = !(current.canvas && current.readout);
@@ -116,11 +147,17 @@ export function CourseChapterDeck({
     <section
       ref={deckRef}
       className="chapter-deck studio-deck"
+      data-agent-course={courseId}
+      data-agent-chapter={current.id}
       aria-label={pickText(locale, '交互工作台', 'Interactive workbench')}
     >
       {/* 顶部自适应章节条（优雅承载 5~11 章，自动居中滚动） */}
       <div className="studio-nav-bar">
-        <nav className="studio-rail" aria-label={pickText(locale, '课程目录', 'Chapter navigation')}>
+        <nav
+          ref={railRef}
+          className={`studio-rail${railFade.left ? ' is-fade-left' : ''}${railFade.right ? ' is-fade-right' : ''}`}
+          aria-label={pickText(locale, '课程目录', 'Chapter navigation')}
+        >
           <ol className="studio-rail-list">
             {chapters.map((chapter, idx) => {
               const isActive = idx === activeIdx;
