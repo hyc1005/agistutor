@@ -36,3 +36,22 @@ export function report(errors) {
   console.log('ERRORS:', errors.join('\n'));
   process.exitCode = 1;
 }
+
+export async function runAttributeQuery(page, expression) {
+  await page.getByRole('button', { name: '打开按属性查询', exact: true }).click();
+  const field = page.locator('#lesson-where');
+  // Wait for the embedded engine to accept the native tool or return its fallback.
+  await page.waitForTimeout(800);
+  if (await field.isVisible()) {
+    await field.fill(expression);
+    await page.getByRole('button', { name: '运行查询' }).click();
+    await page.getByText('查询已执行', { exact: true }).waitFor();
+    return;
+  }
+  // Native canvas positions at 1440 × 900. Match count changes the panel height.
+  await page.mouse.click(1270, 376);
+  await page.keyboard.press('ControlOrMeta+A');
+  await page.keyboard.insertText(expression);
+  await page.waitForTimeout(500);
+  await page.mouse.click(1380, 419);
+}

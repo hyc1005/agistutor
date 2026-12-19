@@ -56,7 +56,7 @@ export function EarthTimeGallery({ active, select }: Selection) {
   const focusEnlargeRef = useRef(false);
   const [expanded, setExpanded] = useState(false);
   const overview = 'members' in active;
-  const [notice, setNotice] = useState(false);
+  const [notice, setNotice] = useState<'opened' | 'unavailable' | null>(null);
 
   const closeLightbox = () => {
     setExpanded(false);
@@ -80,7 +80,7 @@ export function EarthTimeGallery({ active, select }: Selection) {
     }
   }, [active, overview]);
   useEffect(() => {
-    setNotice(false);
+    setNotice(null);
     if (!expanded || overview) return;
     setAgentActiveMedia({
       id: 'geo-time-' + active.id, kind: 'plate', title: active.era,
@@ -220,11 +220,13 @@ export function EarthTimeGallery({ active, select }: Selection) {
                 window.addEventListener('agis:agent-assist', suppress, { once: true });
                 requestAgentAssist({ intent: 'inspect-media', prompt: '请讲解这张古环境复原图中的生物与环境。' });
                 window.removeEventListener('agis:agent-assist', suppress);
-                setNotice(!window.__AGIS_AGENT_MOUNTED__);
+                setNotice(window.__AGIS_AGENT_MOUNTED__ ? 'opened' : 'unavailable');
               }}>问助教</button>
               <button className="button compact" type="button" onClick={closeLightbox}>关闭</button>
             </header>
-            {notice && <p role="status">暂时无法向助教提问。你正在查看{active.shortName}。</p>}
+            {notice && <p role="status">{notice === 'opened'
+              ? <>{active.shortName} · 已打开助教面板，可在面板中查看回复或配置模型。</>
+              : <>暂时无法向助教提问。你正在查看{active.shortName}。</>}</p>}
             <Painting active={active} full />
             {controls}
             <p className="earth-time-dialog-note">图中生物的大小不按实际比例绘制。</p>

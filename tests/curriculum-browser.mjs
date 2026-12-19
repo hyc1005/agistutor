@@ -9,20 +9,21 @@ page.setDefaultNavigationTimeout(30000);
 try {
   await page.goto(`${base}/#/`, { waitUntil: 'networkidle' });
   const nav = page.locator('nav a');
-  await expect(nav).toHaveText(['学习首页', '自定义课程']);
+  await expect(nav).toHaveText(['学习首页', 'AI 制图', '自定义课程']);
   await expect(nav.first()).toHaveAttribute('aria-current', 'page');
   await expect(page.locator('.route-node')).toHaveCount(14);
   await expect(page.locator('.route-graph')).toBeVisible();
 
   const heroMap = page.locator('.hero-map');
+  await heroMap.scrollIntoViewIfNeeded();
   const heroEqual = heroMap.getByRole('button', { name: '等面积投影', exact: true });
   await expect(heroMap.getByRole('img')).toHaveAccessibleName(/墨卡托投影/);
-  const colors = () => heroMap.locator('svg path[fill="#71599c"], svg path[fill="#ba682e"]').evaluateAll(
-    paths => paths.map(path => path.getAttribute('fill'))
+  const colors = () => heroMap.locator('svg .projection-map-land[style]').evaluateAll(
+    paths => paths.map(path => getComputedStyle(path).fill)
   );
   const originalColors = await colors();
-  expect(originalColors).toContain('#71599c');
-  expect(originalColors).toContain('#ba682e');
+  expect(originalColors).toContain('rgb(113, 89, 156)');
+  expect(originalColors).toContain('rgb(186, 104, 46)');
   await heroMap.getByRole('button', { name: '墨卡托投影' }).focus();
   await page.keyboard.press('Tab');
   await expect(heroEqual).toBeFocused();
@@ -32,7 +33,7 @@ try {
   await expect(heroMap).toContainText('14 倍');
   expect(await colors()).toEqual(originalColors);
   await expect(page).toHaveURL(/#\/$/);
-  await heroMap.getByRole('link', { name: /看完整讲解/ }).click();
+  await heroMap.getByRole('link', { name: /看完整地球投影讲解/ }).click();
   await expect(page).toHaveURL(/#\/curriculum\/earth$/);
   await page.goto(`${base}/#/`);
   await page.getByRole('link', { name: '查看课程路线' }).click();
@@ -49,15 +50,21 @@ try {
   await analysis.hover();
   const related = page.locator('.route-node[data-related=true]');
   expect(await related.count()).toBeGreaterThan(2);
-  for (const title of await related.locator('strong').allTextContents()) {
+  await expect(related.and(page.locator('[data-relation=prereq]'))).toHaveCount(2);
+  await expect(related.and(page.locator('[data-relation=next]')).first()).toBeVisible();
+  for (const title of await page.locator('.route-node[data-relation=prereq] strong').allTextContents()) {
     expect(prerequisites).toContain(title);
   }
   await page.locator('h1').hover();
   await analysis.focus();
   expect(await related.count()).toBeGreaterThan(2);
   await page.locator('.route-node[href="#/curriculum/earth"]').focus();
-  await expect(related).toHaveCount(1);
-  await expect(page.locator('.curriculum-home a[href="#/curriculum/earth"]')).toHaveCount(4);
+  await expect(page.locator('.route-node[data-relation=self]')).toHaveAttribute('href','#/curriculum/earth');
+  await expect(page.locator('.route-node[data-relation=prereq]')).toHaveCount(0);
+  // Only the active view is mounted. Check each entry point in its own view.
+  await expect(page.locator('.route-graph a[href="#/curriculum/earth"]')).toHaveCount(1);
+  await heroMap.scrollIntoViewIfNeeded();
+  await expect(heroMap.locator('a[href="#/curriculum/earth"]')).toHaveCount(2);
   await expect(page.locator('.case-card')).toHaveCount(2);
   for (const image of await page.locator('.case-card img').all()) {
     await image.scrollIntoViewIfNeeded();
@@ -101,10 +108,11 @@ try {
   assert.ok(stacking.hit.nodeIndex < 0 || stacking.hit.pathIndex < stacking.hit.nodeIndex, '关系线被课程节点遮挡');
   await page.locator('.route-graph').screenshot({ path: '.verification/curriculum-graph.png' });
 
-  await page.getByRole('button', { name: '列表', exact: true }).click();
+  await page.getByRole('tab', { name: '列表', exact: true }).click();
   await expect(page.locator('.route-item')).toHaveCount(14);
+  await expect(page.locator('.route-item a[href="#/curriculum/earth"]')).toHaveCount(1);
   await expect(page.locator('.route-list')).toBeVisible();
-  await page.getByRole('button', { name: '关系图', exact: true }).click();
+  await page.getByRole('tab', { name: '关系图', exact: true }).click();
   await expect(page.locator('.route-graph')).toBeVisible();
   await page.screenshot({ path: '.verification/curriculum-home.png', fullPage: true });
   console.log('desktop route graph and list toggled');
@@ -423,9 +431,9 @@ try {
     }
     await mobile.screenshot({ path: '.verification/curriculum-mobile.png', fullPage: true });
 
-    await mobile.getByRole('button', { name: '关系图', exact: true }).click();
+    await mobile.getByRole('tab', { name: '关系图', exact: true }).click();
     await expect(mobile.locator('.route-graph')).toBeVisible();
-    await mobile.getByRole('button', { name: '列表', exact: true }).click();
+    await mobile.getByRole('tab', { name: '列表', exact: true }).click();
     await expect(mobile.locator('.route-list')).toBeVisible();
 
     const filters = mobile.getByLabel('按学习形式筛选');

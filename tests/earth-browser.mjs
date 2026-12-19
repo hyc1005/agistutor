@@ -203,6 +203,10 @@ try {
   await expect(gallery.locator('img')).toHaveAttribute('src', /01-stromatolite\.jpg$/);
   await gallery.getByText('问助教').click();
   await expect(gallery.getByRole('status')).toContainText('前寒武');
+  const assistant = page.getByRole('dialog', { name: 'AI 地理助教' });
+  await expect(assistant).toBeVisible();
+  await assistant.getByRole('button', { name: '关闭', exact: true }).click();
+  await expect(assistant).toBeHidden();
   await page.keyboard.press('ArrowRight');
   await expect(gallery.locator('img')).toHaveAttribute('src', /02-trilobite\.jpg$/);
   await page.keyboard.press('Escape');

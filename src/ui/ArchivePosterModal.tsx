@@ -7,51 +7,34 @@ import {
   ARCHIVE_SKIN_TOKENS,
   DOMAIN_RECOMMENDED_PLATES,
   archivePlateUrl,
+  archiveCaption,
+  canonicalPlateId,
   findArchiveScene,
-  padTwo,
   type ArchiveFormat,
   type ArchiveScene,
   type ArchiveSealItem,
   type ArchiveSkin,
-  type ArchiveSkinTokens,
 } from '../archive-atlas';
 import type { CapabilityDomain } from '../curriculum';
 import {
   exportArchivePosterPng,
-  fitNicknameFontSize,
+  loadArchivePlate,
+  paintArchivePoster,
   type ArchivePosterData,
 } from '../archive-poster';
 import { pickText, type Locale } from '../i18n';
 import { recordPlateExport, setPinnedSeals } from '../progress-store';
-import { CartographicSealSvg } from './CartographicSealSvg';
 import { TactileTabs } from './TactileTabs';
 
 const NICKNAME_STORAGE_KEY = 'agistutor:archive-nickname-v1';
 const SCENE_STORAGE_KEY = 'agistutor:archive-scene-v1';
 
-function PosterSeal({ seal, tokens }: { seal: ArchiveSealItem; tokens: ArchiveSkinTokens }) {
-  return (
-    <div className="poster-seal">
-      <CartographicSealSvg
-        icon={seal.icon}
-        code={seal.code}
-        unlocked={seal.unlocked}
-        size={78}
-        accentColor={tokens.accent}
-        innerColor={tokens.ringInner}
-        fillColor={tokens.fillUnlocked}
-        lockedColor={tokens.ringLocked}
-        lockedTextColor={tokens.textLocked}
-      />
-      <div
-        className="poster-seal-name"
-        style={{ color: seal.unlocked ? tokens.ink : tokens.textLocked }}
-      >
-        {seal.name}
-      </div>
-    </div>
-  );
-}
+type PlateLoadState = {
+  src: string;
+  image?: HTMLImageElement;
+  failed: boolean;
+  loading: boolean;
+};
 
 function PosterCanvasPreview({
   scene,
@@ -68,19 +51,55 @@ function PosterCanvasPreview({
 }) {
   const stageRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0.45);
-  const [plateLoaded, setPlateLoaded] = useState(false);
-
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [retryToken, setRetryToken] = useState(0);
   const layout = ARCHIVE_LAYOUTS[format];
-  const tokens = ARCHIVE_SKIN_TOKENS[skin];
   const plateSrc = archivePlateUrl(scene, skin, format);
-  const isEn = locale === 'en';
-  const displayName = data.name.trim() || (isEn ? 'Spatial Explorer' : '空间探索者');
-  const isLatinName = /^[\x20-\x7E]+$/.test(displayName);
-  const nameFontSize = fitNicknameFontSize(displayName, layout.safeZone.width - 220);
+  const [plate, setPlate] = useState<PlateLoadState>({
+    src: plateSrc,
+    failed: false,
+    loading: true,
+  });
 
   useEffect(() => {
-    setPlateLoaded(false);
-  }, [plateSrc]);
+    let active = true;
+    const forceReload = retryToken > 0;
+    setPlate((prev) => ({
+      src: plateSrc,
+      image: prev.failed ? undefined : prev.image,
+      failed: false,
+      loading: true,
+    }));
+    loadArchivePlate(plateSrc, locale, forceReload).then(
+      (loaded) => {
+        if (active) setPlate({ src: plateSrc, image: loaded, failed: false, loading: false });
+      },
+      () => {
+        if (active) setPlate({ src: plateSrc, image: undefined, failed: true, loading: false });
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [plateSrc, locale, retryToken]);
+
+  const currentImage = plate.src === plateSrc ? plate.image : undefined;
+  const drawImage = plate.failed ? undefined : (currentImage ?? plate.image);
+
+  useEffect(() => {
+    if (!drawImage || plate.src !== plateSrc) return;
+    let active = true;
+    const draw = () => {
+      if (active && canvasRef.current) {
+        paintArchivePoster(canvasRef.current, drawImage, data, skin, format, locale, scene);
+      }
+    };
+    draw();
+    if (document.fonts?.status === 'loading') void document.fonts.ready.then(draw);
+    return () => {
+      active = false;
+    };
+  }, [drawImage, plate.src, plateSrc, data, skin, format, locale, scene]);
 
   useEffect(() => {
     const node = stageRef.current;
@@ -100,160 +119,53 @@ function PosterCanvasPreview({
 
   const scaledW = Math.round(layout.logicalWidth * scale);
   const scaledH = Math.round(layout.logicalHeight * scale);
-  const isMobile = format === 'mobile';
+  const displayName = data.name.trim() || pickText(locale, '空间探索者', 'Spatial Explorer');
+  const tokens = ARCHIVE_SKIN_TOKENS[skin];
 
   return (
     <div className="poster-stage-frame" ref={stageRef}>
       <div
         className="poster-stage-viewport"
-        style={{
-          width: `${scaledW}px`,
-          height: `${scaledH}px`,
-          background: tokens.bg,
-        }}
+        style={{ width: scaledW, height: scaledH, background: tokens.bg }}
       >
-        <div
-          className={`poster-logical-canvas is-${format}`}
-          style={
-            {
-              width: `${layout.logicalWidth}px`,
-              height: `${layout.logicalHeight}px`,
-              transform: `scale(${scale})`,
-              '--p-ink': tokens.ink,
-              '--p-ink-soft': tokens.inkSoft,
-              '--p-ink-faint': tokens.inkFaint,
-              '--p-rule': tokens.rule,
-              '--p-accent': tokens.accent,
-              '--p-accent-alt': tokens.accentAlt,
-            } as React.CSSProperties
-          }
-        >
-          <img
-            className={`poster-base-plate${plateLoaded ? ' is-loaded' : ''}`}
-            src={plateSrc}
-            alt={`${scene.epsg} ${scene.landmarkZh}`}
-            onLoad={() => setPlateLoaded(true)}
-          />
-
-          <div
-            className="poster-safe-zone"
-            style={{
-              left: `${layout.safeZone.left}px`,
-              top: `${layout.safeZone.top}px`,
-              width: `${layout.safeZone.width}px`,
-              height: `${layout.safeZone.height}px`,
-            }}
-          >
-            <div
-              className="poster-identity-block"
-              style={{ padding: isMobile ? '20px 0 18px' : '26px 0 24px' }}
-            >
-              <div className="poster-identity-main">
-                <div
-                  className="poster-user-name"
-                  style={{
-                    fontSize: `${nameFontSize}px`,
-                    fontFamily: isLatinName
-                      ? "'Palatino Linotype', 'Book Antiqua', Georgia, serif"
-                      : undefined,
-                    letterSpacing: isLatinName ? '0.03em' : undefined,
-                  }}
-                >
-                  {displayName}
-                </div>
-                <div
-                  className="poster-rank-inline"
-                  style={{ letterSpacing: isEn ? '0.08em' : undefined }}
-                >
-                  <span className="poster-rank-diamond" aria-hidden="true" />
-                  <span>{data.title}</span>
-                </div>
-              </div>
-            </div>
-
-            <div
-              className="poster-metrics-row"
-              style={{ padding: isMobile ? '22px 0 20px' : '28px 0 26px' }}
-            >
-              <div className="poster-hero-stat">
-                <div className="poster-hero-num-wrap">
-                  <span className="poster-hero-num">{data.completionPct}</span>
-                  <span className="poster-hero-pct">%</span>
-                </div>
-                <div
-                  className="poster-hero-label"
-                  style={{ letterSpacing: isEn ? '0.12em' : undefined }}
-                >
-                  {pickText(locale, '图鉴完成度', 'ATLAS COMPLETION')}
-                </div>
-              </div>
-              <div className="poster-sub-stats">
-                <div className="poster-sub-stat">
-                  <div className="poster-sub-val">
-                    {padTwo(data.coursesDone)}
-                    <span>/{data.coursesTotal}</span>
-                  </div>
-                  <div className="poster-sub-lbl">{pickText(locale, '课程', 'Courses')}</div>
-                </div>
-                <div className="poster-sub-stat">
-                  <div className="poster-sub-val">
-                    {padTwo(data.stampsDone)}
-                    <span>/{data.stampsTotal}</span>
-                  </div>
-                  <div className="poster-sub-lbl">{pickText(locale, '印章', 'Seals')}</div>
-                </div>
-              </div>
-            </div>
-
-            <div
-              className="poster-mastery-section"
-              style={{ padding: isMobile ? '20px 0' : '26px 0' }}
-            >
-              <div
-                className="poster-sb-grid"
-                style={{ gap: isMobile ? '18px 34px' : '22px 34px' }}
+        {drawImage && !plate.failed ? (
+          <>
+            <canvas
+              ref={canvasRef}
+              style={{
+                width: '100%',
+                height: '100%',
+                display: 'block',
+                opacity: plate.loading ? 0.65 : 1,
+                transition: 'opacity 0.16s ease',
+              }}
+              role="img"
+              aria-label={`${scene.epsg} · ${displayName} · ${data.title} · ${data.completionPct}%`}
+            />
+            {plate.loading ? (
+              <span className="poster-stage-loading-pill" role="status">
+                {pickText(locale, '加载中…', 'Loading…')}
+              </span>
+            ) : null}
+          </>
+        ) : (
+          <div className="poster-stage-status" role="status" style={{ color: tokens.ink }}>
+            <span>
+              {plate.failed
+                ? pickText(locale, '底图加载失败', 'Plate unavailable')
+                : pickText(locale, '加载中…', 'Loading…')}
+            </span>
+            {plate.failed ? (
+              <button
+                type="button"
+                className="button compact"
+                onClick={() => setRetryToken((n) => n + 1)}
               >
-                {data.dimensions.slice(0, 4).map((dim) => (
-                  <div key={dim.id} className="poster-sb-item">
-                    <div className="poster-sb-head">
-                      <span className="poster-sb-zh">{dim.label}</span>
-                      <span className="poster-sb-ratio">
-                        <strong>{dim.done}</strong>
-                        <span>/{dim.total}</span>
-                      </span>
-                    </div>
-                    <div className="poster-sb-bar">
-                      {Array.from({ length: Math.max(1, dim.total) }, (_, idx) => {
-                        const filled = idx < dim.done;
-                        const alt = idx % 2 === 1 ? ' is-alt' : '';
-                        return (
-                          <div
-                            key={idx}
-                            className={`poster-sb-cell ${filled ? 'is-filled' : 'is-empty'}${alt}`}
-                          />
-                        );
-                      })}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div
-              className="poster-seals-section"
-              style={{ padding: isMobile ? '20px 0 8px' : '26px 0 10px' }}
-            >
-              <div
-                className="poster-seals-grid"
-                style={{ gap: isMobile ? '16px 14px' : '18px 14px' }}
-              >
-                {data.stamps.slice(0, 8).map((seal) => (
-                  <PosterSeal key={seal.id} seal={seal} tokens={tokens} />
-                ))}
-              </div>
-            </div>
+                {pickText(locale, '重试', 'Retry')}
+              </button>
+            ) : null}
           </div>
-        </div>
+        )}
       </div>
     </div>
   );
@@ -307,7 +219,7 @@ export function ArchivePosterModal({
     readStoredString(NICKNAME_STORAGE_KEY, ''),
   );
   const [sceneId, setSceneId] = useState<string>(() =>
-    readStoredString(SCENE_STORAGE_KEY, '08-epsg-27700-london'),
+    canonicalPlateId(readStoredString(SCENE_STORAGE_KEY, '08-epsg-27700-london')),
   );
   const [exporting, setExporting] = useState(false);
   const [curateOpen, setCurateOpen] = useState(false);
@@ -318,7 +230,10 @@ export function ArchivePosterModal({
     () => new Set(DOMAIN_RECOMMENDED_PLATES[recommendedDomain]),
     [recommendedDomain],
   );
-  const exportedSet = useMemo(() => new Set(exportedPlates), [exportedPlates]);
+  const exportedSet = useMemo(
+    () => new Set(Array.from(exportedPlates, canonicalPlateId)),
+    [exportedPlates],
+  );
   const pinnedSet = useMemo(() => new Set(pinnedSeals), [pinnedSeals]);
 
   function togglePinnedSeal(id: string) {
@@ -345,8 +260,9 @@ export function ArchivePosterModal({
   }
 
   function handleSceneSelect(nextId: string) {
-    setSceneId(nextId);
-    writeStoredString(SCENE_STORAGE_KEY, nextId);
+    const canonical = canonicalPlateId(nextId);
+    setSceneId(canonical);
+    writeStoredString(SCENE_STORAGE_KEY, canonical);
   }
 
   function handleRandomScene() {
@@ -363,7 +279,7 @@ export function ArchivePosterModal({
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `agistutor-${scene.id}-${skin}-${format}.png`;
+      link.download = `agistutor-${scene.id}-${skin}-${format}-${locale}.png`;
       link.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 1500);
       recordPlateExport(scene.id);
@@ -396,11 +312,7 @@ export function ArchivePosterModal({
                 {pickText(locale, '导出学习档案图谱', 'Export Learning Archive Plate')}
               </Dialog.Title>
               <Dialog.Description className="poster-modal-subtitle">
-                {pickText(
-                  locale,
-                  `CRS ATLAS 24 套 EPSG 双皮肤典藏底图 · 当前 ${scene.epsg} ${scene.landmarkZh}`,
-                  `24 EPSG dual-skin cartographic plates · ${scene.epsg} ${scene.regionEn}`,
-                )}
+                {scene.epsg} · {archiveCaption(scene, locale).join(' · ')}
               </Dialog.Description>
             </div>
             <Dialog.Close
@@ -425,6 +337,13 @@ export function ArchivePosterModal({
                 format={format}
                 locale={locale}
               />
+              <p className="poster-stage-attribution">
+                {pickText(
+                  locale,
+                  '地理底图来源：AWS Terrain Tiles · © OpenStreetMap contributors · © CARTO · Natural Earth',
+                  'Cartographic sources: AWS Terrain Tiles · © OpenStreetMap contributors · © CARTO · Natural Earth',
+                )}
+              </p>
             </div>
 
             <aside className="poster-controls-col">
@@ -563,7 +482,7 @@ export function ArchivePosterModal({
                               </em>
                             ) : null}
                           </span>
-                          <span>{locale === 'en' ? item.regionEn : item.landmarkZh}</span>
+                          <span>{archiveCaption(item, locale).join(' · ')}</span>
                         </span>
                       </button>
                     );

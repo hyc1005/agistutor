@@ -3,6 +3,7 @@ import {
   ARCHIVE_LAYOUTS,
   ARCHIVE_SKIN_TOKENS,
   archivePlateUrl,
+  archiveCaption,
   padTwo,
   type ArchiveFormat,
   type ArchiveScene,
@@ -43,18 +44,32 @@ function drawSpacedText(
   y: number,
   letterSpacingPx: number,
   align: 'left' | 'right' | 'center' = 'left',
+  maxWidth = Infinity,
 ) {
   const chars = Array.from(text);
   if (chars.length === 0) return;
   if (letterSpacingPx === 0) {
     ctx.textAlign = align;
-    ctx.fillText(text, x, y);
+    if (Number.isFinite(maxWidth)) {
+      ctx.fillText(text, x, y, maxWidth);
+    } else {
+      ctx.fillText(text, x, y);
+    }
     return;
   }
 
   const widths = chars.map((ch) => ctx.measureText(ch).width);
   const totalWidth =
     widths.reduce((sum, w) => sum + w, 0) + letterSpacingPx * Math.max(0, chars.length - 1);
+
+  if (totalWidth > maxWidth) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(maxWidth / totalWidth, 1);
+    drawSpacedText(ctx, text, 0, 0, letterSpacingPx, align);
+    ctx.restore();
+    return;
+  }
 
   let cursorX = x;
   if (align === 'right') cursorX = x - totalWidth;
@@ -410,7 +425,8 @@ function drawSealOnCanvas(
   T: ArchiveSkinTokens,
   cx: number,
   topY: number,
-  size = 78,
+  size: number,
+  cellWidth: number,
 ) {
   const scale = size / 84;
   const stroke = seal.unlocked ? T.accent : T.ringLocked;
@@ -428,7 +444,7 @@ function drawSealOnCanvas(
     ctx.fill();
   }
   ctx.strokeStyle = stroke;
-  ctx.lineWidth = seal.unlocked ? 1.05 : 0.75;
+  ctx.lineWidth = seal.unlocked ? 1.45 : 1;
   ctx.setLineDash(seal.unlocked ? [] : [2.5, 3.5]);
   ctx.stroke();
   ctx.setLineDash([]);
@@ -454,31 +470,19 @@ function drawSealOnCanvas(
     ctx.stroke();
   }
 
-  // Emblem
+  // Center the emblem in the ring; the caption identifies the seal.
+  ctx.translate(42, 42);
+  ctx.scale(1.55, 1.55);
+  ctx.translate(-42, -28.5);
   drawSealEmblem(ctx, seal.icon, stroke);
-
-  // Code divider line
-  ctx.beginPath();
-  ctx.moveTo(26, 47);
-  ctx.lineTo(58, 47);
-  ctx.strokeStyle = innerStroke;
-  ctx.lineWidth = 0.6;
-  ctx.stroke();
-
-  // Code text
-  ctx.font = `600 10px ${FONT_MONO}`;
-  ctx.fillStyle = seal.unlocked ? T.accent : T.textLocked;
-  ctx.textBaseline = 'alphabetic';
-  drawSpacedText(ctx, seal.code, 42, 58.5, 0.8, 'center');
-
   ctx.restore();
 
-  // Chinese seal name below
+  // Localized seal caption
   ctx.save();
-  ctx.font = `400 11px ${FONT_SANS}`;
+  ctx.font = `400 17px ${FONT_SANS}`;
   ctx.fillStyle = seal.unlocked ? T.ink : T.textLocked;
   ctx.textBaseline = 'top';
-  drawSpacedText(ctx, seal.name, cx, topY + size + 7, 1.1, 'center');
+  drawSpacedText(ctx, seal.name, cx, topY + size + 7, 0.6, 'center', cellWidth - 10);
   ctx.restore();
 }
 
@@ -516,7 +520,13 @@ export function drawArchiveOverlayOnCanvas(
   const idPadTop = isMobile ? 20 : 26;
   const idPadBot = isMobile ? 18 : 24;
   const displayName = data.name.trim() || (isEn ? 'Spatial Explorer' : '空间探索者');
-  const nameFontSize = fitNicknameFontSize(displayName, width - 220);
+  ctx.save();
+  ctx.font = `500 19px ${FONT_SANS}`;
+  const titleSpacing = isEn ? 0.85 : 2;
+  const titleWidth = Math.min(width * 0.4, measureSpacedText(ctx, data.title, titleSpacing));
+  ctx.restore();
+  const available = width - titleWidth - 38;
+  const nameFontSize = fitNicknameFontSize(displayName, available);
   const nameBaselineY = y + idPadTop + nameFontSize * 0.88;
   const isLatinName = /^[\x20-\x7E]+$/.test(displayName);
 
@@ -531,27 +541,17 @@ export function drawArchiveOverlayOnCanvas(
     nameBaselineY,
     isLatinName ? nameFontSize * 0.03 : nameFontSize * 0.14,
     'left',
+    available,
   );
 
-  // Right-aligned title with 5px rotated 45° diamond (NO pill)
-  ctx.font = `500 13.5px ${FONT_SANS}`;
+  // Right-aligned title
+  ctx.font = `500 19px ${FONT_SANS}`;
   ctx.fillStyle = T.inkSoft;
-  const titleSpacing = isEn ? 13.5 * 0.08 : 13.5 * 0.18;
-  const titleWidth = measureSpacedText(ctx, data.title, titleSpacing);
-  drawSpacedText(ctx, data.title, left + width, nameBaselineY, titleSpacing, 'right');
+  drawSpacedText(ctx, data.title, left + width, nameBaselineY, titleSpacing, 'right', titleWidth);
 
-  const diamondCx = left + width - titleWidth - 8 - 3.5;
-  const diamondCy = nameBaselineY - 4.5;
-  ctx.save();
-  ctx.translate(diamondCx, diamondCy);
-  ctx.rotate(Math.PI / 4);
-  ctx.fillStyle = T.accent;
-  ctx.fillRect(-2.5, -2.5, 5, 5);
-  ctx.restore();
   ctx.restore();
 
   y = y + idPadTop + nameFontSize * 1.02 + idPadBot;
-  drawRule(y);
 
   // ── 2. Core Metrics Row ──
   const metPadTop = isMobile ? 22 : 28;
@@ -572,7 +572,7 @@ export function drawArchiveOverlayOnCanvas(
   ctx.textAlign = 'left';
   ctx.fillText('%', left + pctNumW + 6, heroBaselineY);
 
-  ctx.font = `400 11.5px ${FONT_SANS}`;
+  ctx.font = `400 18px ${FONT_SANS}`;
   ctx.fillStyle = T.inkSoft;
   ctx.textBaseline = 'top';
   drawSpacedText(
@@ -582,6 +582,7 @@ export function drawArchiveOverlayOnCanvas(
     heroBaselineY + 12,
     isEn ? 11.5 * 0.12 : 11.5 * 0.18,
     'left',
+    available,
   );
 
   // Right-aligned sub-stats (courses + stamps)
@@ -611,11 +612,11 @@ export function drawArchiveOverlayOnCanvas(
     ctx.textAlign = 'left';
     ctx.fillText(stat.val, textX, subTopY + 28);
 
-    ctx.font = `400 14px ${FONT_MONO}`;
+    ctx.font = `400 16px ${FONT_MONO}`;
     ctx.fillStyle = T.inkFaint;
     ctx.fillText(stat.total, textX + valW + 2, subTopY + 28);
 
-    ctx.font = `400 11px ${FONT_SANS}`;
+    ctx.font = `400 17px ${FONT_SANS}`;
     ctx.fillStyle = T.inkSoft;
     ctx.textBaseline = 'top';
     drawSpacedText(ctx, stat.label, textX, subTopY + 37, 11 * 0.14, 'left');
@@ -640,32 +641,32 @@ export function drawArchiveOverlayOnCanvas(
     const iy = barGridTop + row * (itemH + rowGap);
 
     ctx.save();
-    ctx.font = `500 12.5px ${FONT_SANS}`;
+    ctx.font = `500 19px ${FONT_SANS}`;
     ctx.fillStyle = T.ink;
     ctx.textBaseline = 'alphabetic';
-    drawSpacedText(ctx, dim.label, ix, iy + 13, 12.5 * 0.1, 'left');
+    drawSpacedText(ctx, dim.label, ix, iy + 13, 0.8, 'left', colW - 74);
 
     // Ratio right-aligned: bold accent done + faint /total
-    ctx.font = `400 10.5px ${FONT_MONO}`;
+    ctx.font = `400 16px ${FONT_MONO}`;
     const totalStr = `/${dim.total}`;
     const totalW = ctx.measureText(totalStr).width;
     ctx.fillStyle = T.inkFaint;
     ctx.textAlign = 'right';
     ctx.fillText(totalStr, ix + colW, iy + 13);
 
-    ctx.font = `600 12px ${FONT_MONO}`;
+    ctx.font = `600 17px ${FONT_MONO}`;
     ctx.fillStyle = T.accent;
     ctx.fillText(String(dim.done), ix + colW - totalW, iy + 13);
 
-    // Segmented 5px bar
+    // Segmented progress bar
     const totalCells = Math.max(1, dim.total);
-    const cellGap = 3;
+    const cellGap = Math.min(3, colW / (totalCells * 2));
     const cellW = (colW - cellGap * (totalCells - 1)) / totalCells;
-    const barY = iy + 22;
+    const barY = iy + 23;
     for (let c = 0; c < totalCells; c++) {
       const filled = c < dim.done;
-      ctx.fillStyle = filled ? (c % 2 === 1 ? T.accentAlt : T.accent) : T.rule;
-      ctx.fillRect(ix + c * (cellW + cellGap), barY, cellW, 5);
+      ctx.fillStyle = filled ? T.accent : T.rule;
+      ctx.fillRect(ix + c * (cellW + cellGap), barY, cellW, 6);
     }
     ctx.restore();
   });
@@ -675,10 +676,10 @@ export function drawArchiveOverlayOnCanvas(
 
   // ── 4. Verification Seals Grid (4×2) ──
   const sealPadTop = isMobile ? 20 : 26;
-  const sealSize = 78;
+  const sealSize = 80;
   const sealColW = width / 4;
   const sealRowGap = isMobile ? 16 : 18;
-  const sealCellH = sealSize + 22;
+  const sealCellH = sealSize + 30;
   const sealsTop = y + sealPadTop;
 
   data.stamps.slice(0, 8).forEach((seal, idx) => {
@@ -686,16 +687,47 @@ export function drawArchiveOverlayOnCanvas(
     const row = Math.floor(idx / 4);
     const cx = left + col * sealColW + sealColW / 2;
     const sy = sealsTop + row * (sealCellH + sealRowGap);
-    drawSealOnCanvas(ctx, seal, T, cx, sy, sealSize);
+    drawSealOnCanvas(ctx, seal, T, cx, sy, sealSize, sealColW);
   });
 }
 
-function loadImage(url: string): Promise<HTMLImageElement> {
+const MAX_PLATE_CACHE = 12;
+const plateCache = new Map<string, HTMLImageElement>();
+
+export function loadArchivePlate(
+  url: string,
+  locale: Locale = 'zh',
+  forceReload = false,
+): Promise<HTMLImageElement> {
+  if (!forceReload) {
+    const cached = plateCache.get(url);
+    if (cached) {
+      // Refresh LRU recency
+      plateCache.delete(url);
+      plateCache.set(url, cached);
+      return Promise.resolve(cached);
+    }
+  } else {
+    plateCache.delete(url);
+  }
+
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.crossOrigin = 'anonymous';
-    img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error(`底图加载失败：${url}`));
+    img.onload = () => {
+      if (plateCache.size >= MAX_PLATE_CACHE) {
+        const oldestKey = plateCache.keys().next().value;
+        if (oldestKey !== undefined) plateCache.delete(oldestKey);
+      }
+      plateCache.set(url, img);
+      resolve(img);
+    };
+    img.onerror = () =>
+      reject(
+        new Error(
+          locale === 'en' ? `Failed to load base plate: ${url}` : `底图加载失败：${url}`,
+        ),
+      );
     img.src = url;
   });
 }
@@ -707,33 +739,75 @@ export async function exportArchivePosterPng(
   format: ArchiveFormat,
   locale: Locale = 'zh',
 ): Promise<Blob> {
-  const layout = ARCHIVE_LAYOUTS[format];
   const plateUrl = archivePlateUrl(scene, skin, format);
 
   if (typeof document !== 'undefined' && document.fonts?.ready) {
     await document.fonts.ready;
   }
 
-  const plateImg = await loadImage(plateUrl);
+  const plateImg = await loadArchivePlate(plateUrl, locale);
   const canvas = document.createElement('canvas');
-  canvas.width = layout.exportWidth;
-  canvas.height = layout.exportHeight;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('浏览器不支持 Canvas 2D 导出。');
-
-  // 1. Draw the 1.5x base plate full-bleed
-  ctx.drawImage(plateImg, 0, 0, layout.exportWidth, layout.exportHeight);
-
-  // 2. Draw the dynamic user overlay in logical coordinate space scaled by 1.5x
-  ctx.save();
-  ctx.scale(layout.exportScale, layout.exportScale);
-  drawArchiveOverlayOnCanvas(ctx, data, skin, format, locale);
-  ctx.restore();
+  paintArchivePoster(canvas, plateImg, data, skin, format, locale, scene);
 
   return await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob((blob) => {
       if (blob) resolve(blob);
-      else reject(new Error('PNG 编码失败，请重试。'));
+      else
+        reject(
+          new Error(
+            locale === 'en' ? 'Failed to encode PNG. Please retry.' : 'PNG 编码失败，请重试。',
+          ),
+        );
     }, 'image/png');
   });
+}
+
+/** The modal preview and downloaded PNG share the exact same backing resolution and drawing pass. */
+export function paintArchivePoster(
+  canvas: HTMLCanvasElement,
+  plateImg: HTMLImageElement,
+  data: ArchivePosterData,
+  skin: ArchiveSkin,
+  format: ArchiveFormat,
+  locale: Locale,
+  scene: ArchiveScene,
+) {
+  const layout = ARCHIVE_LAYOUTS[format];
+  canvas.width = layout.exportWidth;
+  canvas.height = layout.exportHeight;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    throw new Error(
+      locale === 'en'
+        ? 'Canvas 2D export is not supported in this browser.'
+        : '浏览器不支持 Canvas 2D 导出。',
+    );
+  }
+
+  // 1. Draw the 1.5x base plate full-bleed
+  ctx.drawImage(plateImg, 0, 0, layout.exportWidth, layout.exportHeight);
+
+  // 2. Draw the dynamic user overlay + localized landmark caption in logical coordinate space scaled by 1.5x
+  ctx.save();
+  ctx.scale(layout.exportScale, layout.exportScale);
+  drawArchiveOverlayOnCanvas(ctx, data, skin, format, locale);
+  const [region, landmark] = archiveCaption(scene, locale);
+  const mobile = format === 'mobile';
+  const x = mobile ? 48 : 752;
+  const y = mobile ? 1318 : 634;
+  const maxWidth = layout.logicalWidth - (mobile ? 48 : 52) - x - 199 - 26;
+  const en = locale === 'en';
+  const tokens = ARCHIVE_SKIN_TOKENS[skin];
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = tokens.accent;
+  ctx.font = en ? `500 22px ${FONT_SANS}` : `24px ${FONT_SERIF_CN}`;
+  drawSpacedText(ctx, region, x, y + 20, en ? 1 : 3, 'left', maxWidth);
+  ctx.fillStyle = tokens.ink;
+  const face = en ? 'Georgia, serif' : FONT_SERIF_CN;
+  ctx.font = `54px ${face}`;
+  const measured = ctx.measureText(landmark).width;
+  const size = measured > 0 ? Math.min(54, Math.floor((54 * maxWidth) / measured)) : 54;
+  ctx.font = `${size}px ${face}`;
+  drawSpacedText(ctx, landmark, x, y + 84, en ? 0 : 3, 'left', maxWidth);
+  ctx.restore();
 }

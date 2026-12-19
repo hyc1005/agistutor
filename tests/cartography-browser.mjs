@@ -4,7 +4,7 @@ import { base, launch, report } from './helpers.mjs';
 const { browser, page, errors } = await launch();
 try {
   await page.goto(`${base}/#/curriculum/cartography`);
-  await expect(page.locator('.course-units article')).toHaveCount(4);
+  await expect(page.locator('.course-unit-details .concept-glossary-more')).toHaveCount(4);
   await expect(page.locator('.map-examples a')).toHaveCount(3);
   await page.getByRole('link', { name: '进入 RustGIS 实操（电脑）' }).click();
   const check = page.getByRole('button', { name: '检查这一步' });
@@ -50,7 +50,8 @@ try {
   await page.mouse.click(90,50);
   await page.mouse.click(85,90);
   await page.waitForTimeout(500);
-  await page.mouse.click(110,265);
+  // Center of A4 in the current native New Layout menu.
+  await page.mouse.click(110,305);
   await expect.poll(async () => page.evaluate(() => {
     const p = JSON.parse(localStorage.getItem('agistutor:cartography-symbols-v1:project') || 'null');
     return p?.layouts?.[0]?.elements?.length ?? 0;

@@ -1,3 +1,5 @@
+import { configure, usePreferences } from './studio/preferences';
+import { Keyline } from './agent/ui/Keyline';
 import { DesktopPracticeNotice, isHandheldPractice } from './desktop-practice';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -37,6 +39,8 @@ const SoftwareLab = lazy(() => import('./software-lab'));
 const InspectionLab = lazy(() => import('./inspection-lab'));
 const ProjectionLab = lazy(() => import('./projection-lab'));
 const CartographyLab = lazy(() => import('./cartography-lab'));
+const StudioPage = lazy(() => import('./studio/StudioPage'));
+const GlobalCompactAgent = lazy(() => import('./agent/ui/GlobalCompactAgent'));
 const LessonView = lazy(() => import('./lesson-view').then(module => ({ default: module.LessonView })));
 
 const PROGRESS_KEYS: Record<BuiltinLesson, string> = {
@@ -62,6 +66,7 @@ type Route =
   | { kind: 'remote-lab' }
   | { kind: 'software-lab' }
   | { kind: 'cartography-lab'; fromAed: boolean }
+  | { kind: 'studio' }
   | { kind: 'courses' }
   | { kind: 'custom'; id: string; mode: 'auto' | 'learn' | 'lab' };
 
@@ -80,6 +85,7 @@ function currentRoute(): Route {
   if (hash === '#/database/lab') return { kind: 'inspection-lab' };
   if (hash === '#/projection/lab') return { kind: 'projection-lab' };
   if (hash === '#/cartography/lab' || hash === '#/cartography/lab/aed') return { kind: 'cartography-lab', fromAed: hash.endsWith('/aed') };
+  if (hash === '#/studio') return { kind: 'studio' };
   const curriculum = /^#\/curriculum\/([\w-]+)$/.exec(hash);
   if (curriculum) return { kind: 'curriculum', id: curriculum[1] };
   const custom = /^#\/course\/([\w-]+)(?:\/(learn|lab))?$/.exec(hash);
@@ -123,16 +129,8 @@ try {
 } catch { /* Ignore storage errors */ }
 
 function useTheme() {
-  const [dark, setDark] = useState<boolean>(() => {
-    try { return localStorage.getItem(THEME_KEY) === 'dark'; }
-    catch { return false; }
-  });
-  useEffect(() => {
-    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-    try { localStorage.setItem(THEME_KEY, dark ? 'dark' : 'light'); }
-    catch { /* Ignore storage quota/privacy mode errors */ }
-  }, [dark]);
-  return [dark, () => setDark(v => !v)] as const;
+  const { dark } = usePreferences();
+  return [dark, () => configure({ dark: !dark })] as const;
 }
 
 function Header({ active, gateOnHero = false }: { active: 'home' | 'courses'; gateOnHero?: boolean }) {
@@ -232,15 +230,7 @@ function Header({ active, gateOnHero = false }: { active: 'home' | 'courses'; ga
       aria-pressed={dark}
       onClick={toggleTheme}
     >
-      {dark ? (
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
-        </svg>
-      ) : (
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
-        </svg>
-      )}
+      <Keyline name={dark ? "sun" : "moon"} />
     </button>
     </UiTooltip>
   </>;
@@ -248,6 +238,7 @@ function Header({ active, gateOnHero = false }: { active: 'home' | 'courses'; ga
   return <>
     {gateOnHero && !pastHero && (
       <div className="hero-floating-tools" aria-label="快捷工具">
+        <a className="button compact" href="#/studio">{pickText(locale, 'AI 制图', 'AI Studio')}</a>
         {tools}
       </div>
     )}
@@ -286,6 +277,7 @@ function Header({ active, gateOnHero = false }: { active: 'home' | 'courses'; ga
     >
       <div className="header-inner"><Brand /><nav aria-label={pickText(locale, '主要导航', 'Primary navigation')}>
         <a href="#/" aria-current={active === 'home' ? 'page' : undefined}>{pickText(locale, '学习首页', 'Home')}</a>
+        <a href="#/studio">{pickText(locale, 'AI 制图', 'AI Studio')}</a>
         <a href="#/courses" aria-current={active === 'courses' ? 'page' : undefined}>{pickText(locale, '自定义课程', 'Custom Courses')}</a>
       </nav>
       <div className="header-tools">
@@ -427,6 +419,7 @@ function App() {
   if (route.kind === 'inspection-lab') return <Suspense fallback={<main className="scene-placeholder">正在准备练习…</main>}><InspectionLab /></Suspense>;
   if (route.kind === 'projection-lab') return <Suspense fallback={<main className="scene-placeholder">正在准备练习…</main>}><ProjectionLab /></Suspense>;
   if (route.kind === 'cartography-lab') return <Suspense fallback={<main className="scene-placeholder">正在准备练习…</main>}><CartographyLab key={String(route.fromAed)} fromAed={route.fromAed} /></Suspense>;
+  if (route.kind === 'studio') return <Suspense fallback={<main className="scene-placeholder">正在加载 AI 制图工作台…</main>}><StudioPage /></Suspense>;
   if (route.kind === 'curriculum') return <><Header active="home" /><Suspense fallback={<main className="scene-placeholder">正在加载课程…</main>}><CurriculumDetail id={route.id} /></Suspense></>;
   if (route.kind === 'courses') return <Suspense fallback={<main className="scene-placeholder">正在加载课程目录…</main>}>
     <CustomCourses header={<Header active="courses" />} />
@@ -467,6 +460,7 @@ createRoot(document.getElementById('root')!).render(
     <UiTooltipProvider>
       <App />
       <ArchiveHost />
+      <Suspense fallback={null}><GlobalCompactAgent /></Suspense>
       <ThemedToaster />
     </UiTooltipProvider>
   </MotionConfig>

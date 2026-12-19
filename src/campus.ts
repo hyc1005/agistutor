@@ -74,7 +74,7 @@ export function seedProject(campus: Campus, lesson: BuiltinLesson = 'aed'): Rust
 export function parseProject(raw: string): RustProject | null {
   try {
     const data = JSON.parse(raw);
-    if (data?.format === 1 && Array.isArray(data.maps?.[data.active_map]?.layers) && Array.isArray(data.gp_history)) return data;
+    if ((data?.format === 1 || data?.format === 2) && Array.isArray(data.maps?.[data.active_map]?.layers) && Array.isArray(data.gp_history)) return data;
   } catch { /* An unreadable snapshot is skipped. */ }
   return null;
 }
