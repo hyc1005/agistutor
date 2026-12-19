@@ -58,6 +58,14 @@ export class CommandBudget {
       throw Error(this.blocked);
     }
   }
+  async confirm(matches:(project:RawProjectSnapshot)=>boolean) {
+    try {
+      await this.bridge.waitForProject(matches,this.signal);
+    } catch (err) {
+      this.blocked=err instanceof Error ? err.message : '工程状态未确认';
+      throw err;
+    }
+  }
   async runCommand(command:string,params:Params):Promise<unknown>{
     if(this.signal?.aborted)throw Error('已停止');
     const project=this.bridge.getProjectSnapshot().project;
@@ -74,6 +82,20 @@ export class CommandBudget {
       this.samples.push(Math.max(1,Date.now()-start));
       if(this.samples.length>30)this.samples.shift();
       this.completed.push(actionLabel(command));
+      // Only wait for observable effects. Reads and no-ops need no fresh notification.
+      if (this.bridge.getProjectSnapshot().revision !== undefined) {
+        if (command==='layer.addDataText'||command==='layer.addSample') {
+          const before=project?.maps?.[project.active_map??0]?.layers?.length??0;
+          await this.confirm(p=>(p.maps?.[p.active_map??0]?.layers?.length??0)>before);
+        } else if (['layer.visibility','map.basemap','layer.color','layer.outline'].includes(command) &&
+          (command==='map.basemap' ? params.name==='blank' && !!params.color :
+            command==='layer.visibility' ? typeof params.visible==='boolean' && !!targetLayer(project,params.layer) :
+            !!(targetLayer(project,params.layer)?.renderer as {Single?:unknown})?.Single &&
+            typeof params.color==='string' && /^#[a-f0-9]{6}$/i.test(params.color) &&
+            (command!=='layer.outline'||params.width!==undefined)) && !Object.keys(params).some(k=>!['name','layer','visible','color','width'].includes(k))) {
+          await this.confirm(p=>satisfied(p,command,params));
+        }
+      }
       return result;
     }catch(error){
       if(/超时|timeout/i.test(String(error))){

@@ -42,6 +42,7 @@ export function planTurn(input: string, paused?: PauseReport) {
 
 export function actionLabel(name: string, args: Record<string, unknown> = {}) {
   const labels:Record<string,string>={
+    inspect_layer_data:'核对字段值',highlight_features:'突出目标区域',
     inspect_project:'读取工程',list_engine_commands:'查询可用命令',open_workspace_panel:'打开画布',close_workspace_panel:'收起画布',
     list_workspace_panels:'查看可用画布',apply_publication_layout:'编排出版版面',
     load_sample_or_geojson:'加载图层',edit_layer_style:'调整图层样式',apply_thematic_map:'生成专题图',

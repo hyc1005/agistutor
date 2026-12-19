@@ -117,9 +117,10 @@
 /* Keep the product UI consistent when hosted fonts are unavailable. */
 :is(.studio-shell,.agent-modal-backdrop,.agent-model-bar,.compact-agent-drawer) {
   --studio-sans:"IBM Plex Sans","Segoe UI Variable Text","Segoe UI","Noto Sans SC","PingFang SC","Microsoft YaHei UI","Microsoft YaHei",sans-serif;
-  --font-display:var(--studio-sans);
   font-family:var(--studio-sans);
 }
+:is(.agent-modal-backdrop,.agent-model-bar,.compact-agent-drawer) {--font-display:var(--studio-sans)}
+html:lang(en) .studio-settings .agent-provider-items:empty:after {content:"No matching services"}
 .studio-settings :is(input,textarea,button,h2,h3),.agent-model-bar :is(button,input,.agent-picker-label) {
   font-family:var(--studio-sans);
   letter-spacing:normal;

@@ -384,6 +384,7 @@ export function ModelManagerModal({ open, onClose }: { open: boolean; onClose: (
 
               {selected.requiresApiKey && (
                 <div className="agent-editor-row">
+                  <small>{en ? 'Changing an endpoint clears the key. Browser storage is unencrypted and shared within this origin.' : '更改服务或目录地址后需重新输入密钥。浏览器存储未加密，同源页面可读取。'}</small>
                   <label htmlFor="pm-apikey">
                     {en ? (selected.rememberApiKey ? 'API key (this browser)' : 'API key (this session)') :
                       (selected.rememberApiKey ? 'API Key（仅保存在本机浏览器）' : 'API Key（仅保存在当前会话）')}
@@ -413,8 +414,12 @@ export function ModelManagerModal({ open, onClose }: { open: boolean; onClose: (
                   <input
                     id="pm-baseurl-quick"
                     type="url"
-                    value={selected.baseUrl}
-                    onChange={(e) => patchSelected({ baseUrl: e.target.value })}
+                    key={selected.id + ':' + (selected.baseUrl ?? '')}
+                    defaultValue={selected.baseUrl ?? ''}
+                    onBlur={e => {
+                      const next = e.currentTarget.value.trim();
+                      if (next !== (selected.baseUrl ?? '')) patchSelected({baseUrl: next});
+                    }}
                     placeholder="http://127.0.0.1:11434/v1"
                   />
                 </div>
@@ -505,8 +510,12 @@ export function ModelManagerModal({ open, onClose }: { open: boolean; onClose: (
                       <input
                         id="pm-baseurl"
                         type="url"
-                        value={selected.baseUrl}
-                        onChange={(e) => patchSelected({ baseUrl: e.target.value })}
+                        key={selected.id + ':' + (selected.baseUrl ?? '')}
+                        defaultValue={selected.baseUrl ?? ''}
+                        onBlur={e => {
+                          const next = e.currentTarget.value.trim();
+                          if (next !== (selected.baseUrl ?? '')) patchSelected({baseUrl: next});
+                        }}
                         placeholder="https://api.deepseek.com/v1"
                       />
                     </div>
@@ -517,8 +526,12 @@ export function ModelManagerModal({ open, onClose }: { open: boolean; onClose: (
                     <input
                       id="pm-modelsurl"
                       type="url"
-                      value={selected.modelsUrl ?? ''}
-                      onChange={(e) => patchSelected({ modelsUrl: e.target.value || undefined })}
+                      key={selected.id + ':' + (selected.modelsUrl ?? '')}
+                      defaultValue={selected.modelsUrl ?? ''}
+                      onBlur={e => {
+                        const next = e.currentTarget.value.trim();
+                        if (next !== (selected.modelsUrl ?? '')) patchSelected({modelsUrl: next || undefined});
+                      }}
                       placeholder={en ? 'e.g. https://opencode.ai/inference/go/v1/models' : '如 https://opencode.ai/inference/go/v1/models'}
                     />
                   </div>

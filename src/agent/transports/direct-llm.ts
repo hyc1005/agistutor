@@ -30,10 +30,11 @@ function safeParseArgs(raw: unknown): Record<string, unknown> {
         return parsed as Record<string, unknown>;
       }
     } catch {
-      return {};
+      throw new Error('工具参数 JSON 无效，未执行命令');
     }
   }
-  return {};
+  if (raw === undefined) return {};
+  throw new Error('工具参数必须是 JSON 对象，未执行命令');
 }
 
 function toOpenAiTools(tools: ToolDefinition[]) {

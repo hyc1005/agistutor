@@ -1,10 +1,19 @@
+import {allowTarget, allowedHeaders} from './dev-proxy-policy.ts';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { defineConfig, type Plugin } from 'vite';
 
 function readJsonBody(req: IncomingMessage): Promise<Record<string, unknown>> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
-    req.on('data', (chunk: Buffer) => chunks.push(chunk));
+    let size=0;
+    req.on('data', (chunk: Buffer) => {
+      size+=chunk.length;
+      if(size>16*1024*1024) {
+        reject(new RangeError('Request too large'));
+        return;
+      }
+      chunks.push(chunk);
+    });
     req.on('end', () => {
       try {
         const raw = Buffer.concat(chunks).toString('utf8');
@@ -39,6 +48,12 @@ function devLlmProxyPlugin(): Plugin {
           return;
         }
 
+        if (!req.headers['content-type']?.toLowerCase().startsWith('application/json') ||
+            (req.headers.origin && !['http://'+req.headers.host,'https://'+req.headers.host].includes(req.headers.origin))) {
+          res.statusCode=403;
+          res.end();
+          return;
+        }
         try {
           const payload = await readJsonBody(req);
           const endpoint = typeof payload.endpoint === 'string' ? payload.endpoint.trim() : '';
@@ -49,7 +64,7 @@ function devLlmProxyPlugin(): Plugin {
               : {};
           const body = payload.body;
 
-          if (!endpoint || !/^https?:\/\//i.test(endpoint)) {
+          if (!allowTarget(endpoint,method,process.env.AGIS_LLM_PROXY_ORIGINS)) {
             res.statusCode = 400;
             res.setHeader('content-type', 'application/json');
             res.end(JSON.stringify({ error: 'Invalid target endpoint URL' }));
@@ -60,14 +75,14 @@ function devLlmProxyPlugin(): Plugin {
           for (const [k, v] of Object.entries(rawHeaders)) {
             if (typeof v !== 'string') continue;
             const lower = k.toLowerCase();
-            if (lower === 'host' || lower === 'origin' || lower === 'referer' || lower === 'content-length') {
+            if (!allowedHeaders.has(lower)) {
               continue;
             }
             forwardHeaders[k] = v;
           }
 
           const controller = new AbortController();
-          req.on('close', () => controller.abort());
+          res.on('close', () => controller.abort());
 
           const upstream = await fetch(endpoint, {
             method,
@@ -78,7 +93,8 @@ function devLlmProxyPlugin(): Plugin {
                 : typeof body === 'string'
                   ? body
                   : JSON.stringify(body),
-            signal: controller.signal,
+            redirect:'error',
+            signal: AbortSignal.any([controller.signal, AbortSignal.timeout(180000)]),
           });
 
           res.statusCode = upstream.status;
@@ -109,7 +125,7 @@ function devLlmProxyPlugin(): Plugin {
           }
         } catch (err) {
           if (!res.headersSent) {
-            res.statusCode = 502;
+            res.statusCode = err instanceof RangeError ? 413 : err instanceof SyntaxError ? 400 : 502;
             res.setHeader('content-type', 'application/json');
             res.end(
               JSON.stringify({

@@ -1,7 +1,7 @@
 import { usePreferences } from './preferences';
 import { Keyline } from '../agent/ui/Keyline';
 import {AgentStatus,PauseCard} from '../agent/ui/AgentStatus';
-import {planTurn,type PauseReport} from '../agent/studio-policy';
+import {actionLabel,planTurn,type PauseReport} from '../agent/studio-policy';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { assetUrl } from '../base-url';
 import { useLocale } from '../i18n';
@@ -91,7 +91,14 @@ function groupTimelineItems(
   > = [];
   for (const item of items) {
     if (item.kind === 'tool') {
-      const prev = out[out.length - 1];
+      let index = out.length - 1;
+      while (index >= 0) {
+        const entry = out[index];
+        if (entry.kind !== 'single' || entry.item.kind !== 'assistant' ||
+            entry.item.text.trim() || !entry.item.reasoning) break;
+        index--;
+      }
+      const prev = out[index];
       if (prev && prev.kind === 'tool-group') {
         prev.items.push(item);
       } else {
@@ -107,6 +114,7 @@ function groupTimelineItems(
 export default function StudioPage() {
   const prefs = usePreferences();
   const [locale] = useLocale();
+  const en = locale === 'en';
   const initialLocale = useRef(locale === 'en' ? 'en' : 'zh');
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -275,10 +283,7 @@ export default function StudioPage() {
     const detach = bridge.attach(el);
     const offStatus = bridge.onStatusChange((next) => {
       setBridgeStatus(next);
-      if (next === 'ready') {
 
-        void bridge.runCommand('ui.language', { code: locale === 'en' ? 'en' : 'zh' }).catch(() => {});
-      }
     });
     const offCap = bridge.onCapabilityChange(setCapability);
     const offProj = bridge.onProjectChange((proj) => {
@@ -294,7 +299,13 @@ export default function StudioPage() {
       offProj();
       detach();
     };
-  }, [mountedPanel, bridge, locale]);
+  }, [mountedPanel, bridge]);
+
+  useEffect(() => {
+    if (mountedPanel === 'rustgis' && bridgeStatus === 'ready') {
+      void bridge.runCommand('ui.language', {code: locale === 'en' ? 'en' : 'zh'}).catch(() => {});
+    }
+  }, [mountedPanel, bridge, bridgeStatus, locale]);
 
   useEffect(() => {
     listEndRef.current?.scrollIntoView({ behavior: running ? 'auto' : 'smooth' });
@@ -589,6 +600,13 @@ export default function StudioPage() {
   const isSplitOpen = mountedPanel === 'rustgis' && panelVisible;
   const isRustGisHidden = mountedPanel === 'rustgis' && !panelVisible;
 
+  const prompts = en ? [
+    {index:'01',label:'Plan a thematic map',text:'Recommend a projection, classification and color scheme for mapping population density in China.'},
+    {index:'02',label:'Open RustGIS',text:'Open RustGIS, load the countries sample, switch to Equal Earth and fit the map.'},
+    {index:'03',label:'Design a print layout',text:'Create an A4 landscape layout with a map frame, legend, scale bar and north arrow.'},
+  ] : STARTER_PROMPTS;
+  const turnTools = running ? items.slice(items.findLastIndex(i=>i.kind==='user')+1).filter(i=>i.toolTrace) : [];
+  const runningLabel = en ? (turnTools.at(-1)?.toolTrace?.status==='running' ? 'Working…' : 'Thinking…') : liveStatus;
   const iframeSrc = `${assetUrl('/rustgis/index.html')}?embed&lang=${initialLocale.current}&webgl`;
   const statusDotClass =
     bridgeStatus === 'error'
@@ -615,7 +633,7 @@ export default function StudioPage() {
         <header className="studio-header">
           <div className="studio-title-group">
             <a href="#/" className="studio-back-link">
-              <Keyline name="arrow-left"/> 首页
+              <Keyline name="arrow-left"/> {en?'Home':'首页'}
             </a>
             <span className="studio-header-sep" aria-hidden="true" />
             <h1 className="studio-title">AGISTutor Agent 工作台</h1>
@@ -631,23 +649,23 @@ export default function StudioPage() {
                 aria-expanded={historyOpen}
                 onClick={() => setHistoryOpen((prev) => !prev)}
               >
-                <Keyline name="history"/> 历史{historyList.length > 0 ? ` (${historyList.length})` : ''}
+                <Keyline name="history"/> {en?'History':'历史'}{historyList.length > 0 ? ` (${historyList.length})` : ''}
               </button>
               {historyOpen && (
                 <div className="studio-history-popover" role="dialog" aria-label="历史会话">
                   <div className="studio-history-head">
-                    <span>本地历史会话</span>
+                    <span>{en?'Local history':'本地历史会话'}</span>
                     <button
                       type="button"
                       className="agent-picker-inline-btn"
                       onClick={handleNewConversation}
                     >
-                      <Keyline name="plus"/> 新对话
+                      <Keyline name="plus"/> {en?'New chat':'新对话'}
                     </button>
                   </div>
                   <div className="studio-history-list agent-scroll">
                     {historyList.length === 0 ? (
-                      <p className="agent-picker-empty">暂无历史会话记录</p>
+                      <p className="agent-picker-empty">{en?'No conversations yet':'暂无历史会话记录'}</p>
                     ) : (
                       historyList.map((s) => (
                         <div
@@ -698,7 +716,7 @@ export default function StudioPage() {
                 }
               >
                 {isRustGisHidden && <span className="agent-dot is-ok" aria-hidden="true" />}
-                <Keyline name="map"/> {isRustGisHidden ? '恢复 RustGIS' : '打开 RustGIS 画布'}
+                <Keyline name="map"/> {en ? (isRustGisHidden ? 'Restore RustGIS' : 'Open RustGIS canvas') : isRustGisHidden ? '恢复 RustGIS' : '打开 RustGIS 画布'}
               </button>
             )}
             {items.length > 0 && (
@@ -714,12 +732,12 @@ export default function StudioPage() {
             {items.length === 0 ? (
               <div className="studio-empty">
                 <span className="studio-eyebrow">AGISTUTOR · CARTOGRAPHIC STUDIO</span>
-                <h2>有什么地理或制图任务需要一起完成？</h2>
+                <h2>{en?'What would you like to map or explore?':'有什么地理或制图任务需要一起完成？'}</h2>
                 <p>
-                  直接提问，或上传空间数据开始制图。需要编辑地图时，工作台会自动打开画布。
+                  {en?'Ask a question or upload spatial data. The canvas opens when a map needs editing.':'直接提问，或上传空间数据开始制图。需要编辑地图时，工作台会自动打开画布。'}
                 </p>
                 <div className="studio-prompts">
-                  {STARTER_PROMPTS.map((item) => (
+                  {prompts.map((item) => (
                     <button
                       key={item.label}
                       type="button"
@@ -781,10 +799,9 @@ export default function StudioPage() {
                 );
               })
             )}
-            {running && liveStatus && <AgentStatus phase={liveStatus.includes('未完成')?'error':items.at(-1)?.toolTrace?.status==='running'?'working':'thinking'} label={liveStatus}/>}
             {!running && pause && <PauseCard report={pause} onContinue={()=>void handleSend('继续执行剩余任务，先核对当前画布，保留手动修改。')}
               onEdit={()=>{setInput(value=>value||'调整任务：');editor.current?.focus();}} onEnd={finishPausedTask}/>}
-            {!running && !pause && outcome && <AgentStatus phase={outcome} label={outcome==='error'?'执行出现错误':'本轮已结束'}/>}
+            {!running && !pause && outcome && <AgentStatus phase={outcome} label={en?(outcome==='error'?'Execution error':'Turn finished'):outcome==='error'?'执行出现错误':'本轮已结束'}/>}
 
             <div ref={listEndRef} />
           </div>
@@ -796,6 +813,21 @@ export default function StudioPage() {
               void handleSend();
             }}
           >
+            {running && runningLabel && (
+              <details className="studio-turn-progress">
+                <summary>
+                  <AgentStatus phase={liveStatus?.includes('未完成')?'error':turnTools.at(-1)?.toolTrace?.status==='running'?'working':'thinking'} label={runningLabel}/>
+                  <span>{turnTools.length} {en?'tools':'次工具调用'} ▾</span>
+                </summary>
+                <ol>
+                  {turnTools.map(({id,toolTrace:t})=>t && <li key={id}>
+                    {t.status==='ok'?'✓':t.status==='running'?'…':'!'} {en?t.name:actionLabel(t.name,t.args)}
+                    {!!t.commands?.length && <small> · {t.commands.length} {en?'commands':'条命令'}</small>}
+                  </li>)}
+                  {!turnTools.length && <li>{en?'Waiting for the first operation':'等待首个操作'}</li>}
+                </ol>
+              </details>
+            )}
             <div className="studio-composer-box">
               {(rustgisLayers.length > 0 || pendingAttachments.length > 0 || uploadNotice) && (
                 <div className="studio-context-strip">
@@ -805,7 +837,7 @@ export default function StudioPage() {
                       title={`画布当前图层：${rustgisLayers.join('、')}（Agent 通过脱敏摘要自动读取）`}
                     >
                       <span className="agent-dot is-ok" aria-hidden="true" />
-                      画布图层 · {rustgisLayers.slice(0, 2).join('、')}
+                      {en?'Layers':'画布图层'} · {rustgisLayers.slice(0, 2).join('、')}
                       {rustgisLayers.length > 2 ? ` 等 ${rustgisLayers.length} 个` : ''}
                     </span>
                   )}
@@ -842,7 +874,7 @@ export default function StudioPage() {
                     void handleSend();
                   }
                 }}
-                placeholder={running ? '可先输入调整要求，停止后发送…' : prefs.enter ? '输入地理问题或制图指令…（Enter 发送 · Shift+Enter 换行）' : '输入地理问题或制图指令…（Ctrl / ⌘ + Enter 发送）'}
+                placeholder={en?'Ask a question or describe a map…':running ? '可先输入调整要求，停止后发送…' : prefs.enter ? '输入地理问题或制图指令…（Enter 发送 · Shift+Enter 换行）' : '输入地理问题或制图指令…（Ctrl / ⌘ + Enter 发送）'}
               />
 
               <div className="studio-composer-bar">
@@ -862,7 +894,7 @@ export default function StudioPage() {
                     onClick={() => fileInputRef.current?.click()}
                     title="工程（.rgis.json）和空间文件（GeoJSON/KML/CSV）自动导入 RustGIS 画布；文档与图片作为本次对话参考附件"
                   >
-                    <Keyline name="paperclip"/> 上传数据
+                    <Keyline name="paperclip"/> {en?'Upload data':'上传数据'}
                   </button>
                   <SessionTelemetryPill
                     items={items}
@@ -885,7 +917,7 @@ export default function StudioPage() {
                         abortRef.current?.abort();
                       }}
                     >
-                      <Keyline name="square"/> 停止
+                      <Keyline name="square"/> {en?'Stop':'停止'}
                     </button>
                   ) : (
                     <button
@@ -893,7 +925,7 @@ export default function StudioPage() {
                       className="studio-send-btn"
                       disabled={!input.trim() && pendingAttachments.length === 0}
                     >
-                      <Keyline name="send"/> 发送
+                      <Keyline name="send"/> {en?'Send':'发送'}
                     </button>
                   )}
                 </div>
@@ -918,26 +950,26 @@ export default function StudioPage() {
             <button
               type="button"
               className="studio-float-btn"
-              disabled={bridgeStatus !== 'ready'}
+              disabled={bridgeStatus !== 'ready' || running}
               onClick={() => void handleUndoRedo('undo')}
             >
-              <Keyline name="undo"/> 撤销编辑
+              <Keyline name="undo"/> {en?'Undo edit':'撤销编辑'}
             </button>
             <button
               type="button"
               className="studio-float-btn"
-              disabled={bridgeStatus !== 'ready'}
+              disabled={bridgeStatus !== 'ready' || running}
               onClick={() => void handleUndoRedo('redo')}
             >
-              <Keyline name="redo"/> 重做
+              <Keyline name="redo"/> {en?'Redo':'重做'}
             </button>
             <button type="button" className="studio-float-btn" disabled={bridgeStatus !== 'ready' || running}
               onClick={() => void bridge.runCommand('map.prevExtent', {}).catch(() => flashNotice('没有可恢复的上一视图'))}>
-              <Keyline name="arrow-left"/> 上一视图
+              <Keyline name="arrow-left"/> {en?'Previous view':'上一视图'}
             </button>
             <button type="button" className="studio-float-btn" disabled={bridgeStatus !== 'ready' || running}
               onClick={downloadProject} title="下载可重新打开的 RustGIS 工程">
-              <Keyline name="database"/> 导出工程
+              <Keyline name="database"/> {en?'Export project':'导出工程'}
             </button>
             <span className="studio-float-sep" aria-hidden="true" />
             <button
@@ -946,7 +978,7 @@ export default function StudioPage() {
               onClick={handleHideRustGis}
               title="暂时隐藏画布，保留当前地图数据与状态"
             >
-              关闭
+              {en?'Hide':'关闭'}
             </button>
             <button
               type="button"
@@ -954,7 +986,7 @@ export default function StudioPage() {
               onClick={handleReleaseRustGis}
               title="彻底卸载画布并释放内存，下次重新打开将不保留当前数据"
             >
-              释放
+              {en?'Unload':'释放'}
             </button>
           </div>
 

@@ -40,7 +40,7 @@ export function ModelVisibility({state, query}: {state: ProviderState; query: st
             <Keyline name="chevron-right" size={14}/>
             {providerLabel(provider.name, en)}
             <small>{!provider.enabled && (en ? 'Disabled · ' : '服务已停用 · ')}
-              {models.filter(m => !provider.hiddenModelIds?.includes(m.id)).length} / {models.length} {en ? 'shown' : (en ? 'Show' : '显示')}
+              {models.filter(m => !provider.hiddenModelIds?.includes(m.id)).length} / {models.length} {en ? 'shown' : '显示'}
             </small>
           </summary>
           {models.map(m => {

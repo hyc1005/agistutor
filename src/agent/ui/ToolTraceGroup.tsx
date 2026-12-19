@@ -1,3 +1,4 @@
+import {useLocale} from '../../i18n';
 import { Keyline } from './Keyline';
 import { useState } from 'react';
 import type { SharedChatItem, ToolTraceEntry } from '../session-store';
@@ -24,6 +25,7 @@ export function ReasoningDisclosure({
   streaming?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const en=useLocale()[0]==='en';
   if (!reasoning.trim()) return null;
 
   return (
@@ -35,7 +37,7 @@ export function ReasoningDisclosure({
         onClick={() => setOpen((prev) => !prev)}
       >
         <span className={`agent-dot${streaming ? ' is-pulse' : ' is-muted'}`} aria-hidden="true" />
-        <span>{streaming ? '正在思考…' : '已思考过程'}</span>
+        <span>{en ? (streaming?'Thinking…':'Reasoning') : streaming ? '正在思考…' : '已思考过程'}</span>
         <span className="agent-chevron" aria-hidden="true">
           <Keyline name={open ? "chevron-down" : "chevron-right"} size={14} />
         </span>
@@ -56,6 +58,7 @@ export function ToolTraceRow({
   isError?: boolean;
   errorDetail?: string;
 }) {
+  const en=useLocale()[0]==='en';
   const [expanded, setExpanded] = useState(Boolean(isError));
   const [copied, setCopied] = useState(false);
 
@@ -81,7 +84,7 @@ export function ToolTraceRow({
               className="agent-trace-copy-btn"
               onClick={() => void copyError(errorDetail || fallbackText || '')}
             >
-              <Keyline name={copied ? "check" : "copy"} size={14} /> {copied ? '已复制' : '复制报错'}
+              <Keyline name={copied ? "check" : "copy"} size={14} /> {en?(copied?'Copied':'Copy error'):copied ? '已复制' : '复制报错'}
             </button>
           )}
         </div>
@@ -115,12 +118,12 @@ export function ToolTraceRow({
         {compactArgs && <span className="agent-trace-args">{compactArgs}</span>}
         <span className="agent-trace-meta">
           {trace.status === 'running'
-            ? '执行中…'
+            ? (en?'Running…':'执行中…')
             : durationMs !== null
               ? `${durationMs} ms`
               : trace.status === 'error'
-                ? '失败'
-                : '完成'}
+                ? (en?'Failed':'失败')
+                : (en?'Done':'完成')}
         </span>
         <span className="agent-chevron" aria-hidden="true">
           <Keyline name={expanded ? "chevron-down" : "chevron-right"} size={14} />
@@ -130,15 +133,15 @@ export function ToolTraceRow({
       {expanded && (
         <div className="agent-trace-details">
           <div className="agent-trace-section">
-            <span className="agent-trace-section-label">参数</span>
+            <span className="agent-trace-section-label">{en?'Arguments':'参数'}</span>
             <pre className="agent-trace-pre agent-scroll">{JSON.stringify(trace.args, null, 2)}</pre>
           </div>
-          {!!trace.commands?.length && <p>引擎命令 · {trace.commands.join(' → ')}</p>}
+          {!!trace.commands?.length && <p>{en?'Commands':'引擎命令'} · {trace.commands.join(' → ')}</p>}
           {trace.resultText && (
             <div className="agent-trace-section">
               <div className="agent-trace-section-head">
                 <span className="agent-trace-section-label">
-                  {trace.status === 'error' ? '错误' : '返回'}
+                  {en?(trace.status==='error'?'Error':'Result'):trace.status === 'error' ? '错误' : '返回'}
                 </span>
                 {trace.status === 'error' && (
                   <button
@@ -159,7 +162,7 @@ export function ToolTraceRow({
                       )
                     }
                   >
-                    <Keyline name={copied ? "check" : "copy"} size={14} /> {copied ? '已复制' : '复制报错'}
+                    <Keyline name={copied ? "check" : "copy"} size={14} /> {en?(copied?'Copied':'Copy error'):copied ? '已复制' : '复制报错'}
                   </button>
                 )}
               </div>
@@ -179,6 +182,7 @@ export function AgentThinkingIndicator({label}:{label:string}){
 }
 
 export function ToolTraceBundle({ items }: { items: SharedChatItem[] }) {
+  const en=useLocale()[0]==='en';
   const waiting=items.some(i=>i.toolTrace?.waiting);
   const unchanged=items.every(i=>i.toolTrace?.commands?.length===0 && /edit_layer_style|run_rustgis_command/.test(i.toolTrace.name));
   const hasError = items.some((i) => !i.toolTrace?.waiting&&(i.isError || i.toolTrace?.status === 'error'));
@@ -207,8 +211,7 @@ export function ToolTraceBundle({ items }: { items: SharedChatItem[] }) {
   const timeLabel =
     totalMs >= 1000 ? `${(totalMs / 1000).toFixed(1)} s` : totalMs > 0 ? `${totalMs} ms` : '';
 
-  if(runningItem)return null;
-  const summaryLabel = waiting?'已暂停 · 查看执行记录':unchanged&&!hasError?'已符合要求，无需修改':hasError
+  const summaryLabel = en ? (runningItem?'Running':waiting?'Paused':hasError?'Errors':'Done')+' · '+items.length+' tool calls' : runningItem ? `正在执行 · 第 ${items.length} 项操作` : waiting?'已暂停 · 查看执行记录':unchanged&&!hasError?'已符合要求，无需修改':hasError
       ? `执行了 ${items.length} 步操作（含失败项）`
       : `已完成 ${items.length} 项操作${recovered?` · 自动修复 ${recovered} 项`:""}`;
 

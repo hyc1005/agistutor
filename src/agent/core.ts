@@ -136,7 +136,7 @@ export class AgentCore {
       this.onEvent?.({type:'paused',reason:kind,report:budget?report:undefined});
       return reason;
     };
-    let unresolved='';
+    const unresolved=new Map<string,string>();
     const initialCtx = await this.adapter.getContext();
     const contextPrefix =
       initialCtx.fingerprint !== this.lastFingerprint
@@ -154,7 +154,7 @@ export class AgentCore {
       .join('\n\n');
 
     const imageAttachments = (attachments ?? []).filter((a) => a.kind === 'image' && a.dataUrl);
-    const bodyParts = [contextPrefix.trim(), textAttachmentsBlock, trimmed].filter(Boolean);
+    const bodyParts = [plan?.prompt, contextPrefix.trim(), textAttachmentsBlock, trimmed].filter(Boolean);
 
     this.messages.push({
       id: uid('usr'),
@@ -175,21 +175,28 @@ export class AgentCore {
       if (this.messages[0]?.role === 'system') {
         this.messages[0] = {
           ...this.messages[0],
-          content: [this.adapter.systemPrompt,plan?.prompt].filter(Boolean).join('\n'),
+          content: this.adapter.systemPrompt,
         };
       }
-      const tools = plan?.readOnly ? [] : this.adapter.listTools();
+      const tools = this.adapter.listTools().filter(tool => !plan?.readOnly ||
+        (/图层|画布|字段|工程|地图|layer|canvas/i.test(trimmed) && ['inspect_project','list_engine_commands','inspect_layer_data'].includes(tool.name)));
       const toolMap = new Map<string, ToolDefinition>(tools.map((t) => [t.name, t]));
 
       const hostContext = step === 0 ? initialCtx : await this.adapter.getContext();
       if(budget && this.lastFingerprint!==hostContext.fingerprint){
-        this.messages[0].content+='\n最新画布状态（优先于历史）：'+hostContext.summary;
+        const last = this.messages.at(-1);
+        if (last?.role==='tool') {
+          let result:unknown = last.content;
+          try { result=JSON.parse(last.content); } catch { /* text result */ }
+          this.messages[this.messages.length-1]={...last,content:JSON.stringify({result,latestCanvas:hostContext.state})};
+          this.lastFingerprint=hostContext.fingerprint;
+        }
       }
       this.onEvent?.({ type: 'turn_start', step });
 
       const startedAt = Date.now();
       const reply = await this.transport.completeTurn({
-        messages: this.messages,
+        messages: this.messages.slice(),
         tools,
         hostContext,
         sessionId: this.sessionId,
@@ -208,8 +215,8 @@ export class AgentCore {
         ? { ...reply.usage, latencyMs }
         : { latencyMs };
 
-      if(budget && unresolved && !reply.toolCalls.length && !/未|无法|失败|异常|不成功|不能|缺少|请确认/.test(reply.content)){
-        reply.content='有操作未能完成：'+unresolved+'。请检查当前画布后再继续。';
+      if(budget && unresolved.size && !reply.toolCalls.length && !/未|无法|失败|异常|不成功|不能|缺少|请确认/.test(reply.content)){
+        reply.content='有操作未能完成：'+[...unresolved.values()].join('、')+'。请检查当前画布后再继续。';
       }
       const assistantMsg: AgentMessage = {
         id: uid('ast'),
@@ -249,8 +256,11 @@ export class AgentCore {
           timestamp: Date.now(),
         });
         if(budget?.blocked)result.waiting=true;
-        if(budget&&!result.ok)unresolved=actionLabel(call.name,call.args);
-        if(result.ok && unresolved===actionLabel(call.name,call.args))unresolved='';
+        const target=(call.args.params as Record<string,unknown>)?.layer ?? call.args.layer;
+        const operation=JSON.stringify([call.name,call.args.command,target,call.args.field,call.args.value,
+          call.name==='run_rustgis_batch'?call.args.steps:undefined]);
+        if(budget&&!result.ok)unresolved.set(operation,actionLabel(call.name,call.args));
+        if(result.ok)unresolved.delete(operation);
         this.onEvent?.({ type: 'tool_end', result });
 
         const label=actionLabel(call.name,call.args);
@@ -266,7 +276,7 @@ export class AgentCore {
         if (!result.ok) {
           const errText = `${result.error ?? ''} ${result.content ?? ''}`;
           const isUnknownCmd = /unknown-command|unknown command/i.test(errText);
-          const rawCmd = typeof call.args.command === 'string' ? call.args.command : '';
+          const rawCmd = result.failedCommand ?? (typeof call.args.command === 'string' ? call.args.command : '');
           const ns = rawCmd.includes('.') ? rawCmd.split('.')[0].toLowerCase() : '';
           if (isUnknownCmd && ns) {
             const nsKey = `unknown-ns:${ns}`;
@@ -277,7 +287,7 @@ export class AgentCore {
               return pause(`已暂停：连续 ${nsCount} 次调用不存在的 \`${ns}.*\` 命令，请先确认引擎可用命令后再继续。`, pending, 'repeated_failure');
             }
           }
-          const key = budget ? call.name+String(call.args.command??"") : `${call.name}:${JSON.stringify(call.args)}`;
+          const key = budget ? operation : `${call.name}:${JSON.stringify(call.args)}`;
           const count = (this.failureCounts.get(key) ?? 0) + 1;
           this.failureCounts.set(key, count);
           if (count >= this.sameFailureLimit) {
@@ -285,10 +295,11 @@ export class AgentCore {
             return pause(`已暂停：工具 \`${call.name}\` 连续失败 ${count} 次（${result.error ?? result.content}）。`,pending,"repeated_failure");
           }
         } else {
-          const rawCmd = typeof call.args.command === 'string' ? call.args.command : '';
-          const ns = rawCmd.includes('.') ? rawCmd.split('.')[0].toLowerCase() : '';
-          if (ns) this.failureCounts.delete(`unknown-ns:${ns}`);
-          const key = budget ? call.name+String(call.args.command??"") : `${call.name}:${JSON.stringify(call.args)}`;
+          const commands=result.commands?.length ? result.commands : [String(call.args.command??'')];
+          for(const command of commands) {
+            if(command.includes('.')) this.failureCounts.delete('unknown-ns:'+command.split('.')[0].toLowerCase());
+          }
+          const key = budget ? operation : `${call.name}:${JSON.stringify(call.args)}`;
           this.failureCounts.delete(key);
         }
       }

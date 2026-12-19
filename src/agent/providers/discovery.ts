@@ -130,7 +130,13 @@ export function discover(p:ProviderProfile) {
   attempted.set(p.id,Date.now());
   const job: Promise<ConnectionTestResult>=(async()=>{
     const result=await testProviderConnection(p,AbortSignal.timeout(15000));
-    if(result.ok && result.models?.length) await loadMetadata();
+    if(result.ok && result.models?.length && Date.now()>=freshUntil) {
+      void loadMetadata().then(()=>{
+        updateProviderState(prev=>({...prev,providers:prev.providers.map(current=>
+          sameConnection(current,p) ? {...current,models:mergeCatalog(current,current.models,prev.activeProviderId===p.id?prev.activeModelId:'')} : current
+        )}));
+      });
+    }
     updateProviderState(prev=>({...prev,providers:prev.providers.map(current=>{
       if (!sameConnection(current, p) || running.get(p.id)?.job !== job) return current;
       if(!result.ok)return {...current,healthStatus:'error' as const};

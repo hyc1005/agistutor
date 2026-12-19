@@ -29,6 +29,7 @@ export interface ToolCall {
 }
 
 export interface ToolResult {
+  failedCommand?: string;
   waiting?: boolean;
   recovered?: number;
   commands?: string[];

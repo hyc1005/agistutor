@@ -234,6 +234,12 @@
   padding: 8px 16px 14px;
 }
 
+.studio-turn-progress {font-size:13px; margin:0 0 8px; padding:4px 12px; background:var(--panel); border:1px solid var(--line); border-radius:16px}
+.studio-turn-progress summary {display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer}
+.studio-turn-progress summary>span {flex:none;color:var(--muted)}
+.studio-turn-progress .studio-progress {min-width:0;margin:0}
+.studio-turn-progress .studio-progress>span:nth-child(2) {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.studio-turn-progress ol {margin:6px 0;max-height:18vh;overflow:auto;line-height:1.8}
 .studio-composer-box {
   display: flex;
   flex-direction: column;
@@ -696,7 +702,7 @@
   color: var(--danger-ink, #991b1b);
 }
 
-/* RustGIS Canvas Pane — Full-bleed with center-top floating control bar (aligned with Lab.tsx) */
+/* RustGIS Canvas Pane — Dedicated toolbar above iframe */
 .studio-canvas-pane {
   position: relative;
   flex: 1;
@@ -711,11 +717,10 @@
 }
 
 .studio-canvas-float-bar {
-  position: absolute;
-  top: 8px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 6;
+  position: relative;
+  flex: none;
+  align-self: center;
+  margin: 4px 0;
   display: inline-flex;
   align-items: center;
   gap: 4px;

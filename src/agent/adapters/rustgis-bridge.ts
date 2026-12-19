@@ -56,6 +56,10 @@ export class RustGisBridge {
   private iframe: HTMLIFrameElement | null = null;
   private pending = new Map<string, PendingCall>();
   private reqSeq = 0;
+  private confirmed = false;
+  private revision = 0;
+  private epoch = 0;
+  private readonly cancelled = new Set<() => void>();
   private latestProjectText = '';
   private latestProject: RawProjectSnapshot | null = null;
   private statusListeners = new Set<(status: BridgeStatus) => void>();
@@ -68,6 +72,7 @@ export class RustGisBridge {
   private onMessageBound = (event: MessageEvent) => this.handleMessage(event);
 
   attach(iframe: HTMLIFrameElement): () => void {
+    this.epoch++;
     this.iframe = iframe;
     this.status = 'loading';
     this.capability = 'unknown';
@@ -75,8 +80,10 @@ export class RustGisBridge {
     return () => {
       window.removeEventListener('message', this.onMessageBound);
       this.rejectAll(new Error('RustGIS bridge detached'));
+      this.cancelWaiters();
       this.iframe = null;
       this.status = 'loading';
+      this.confirmed=false;
       this.latestProject=null;
       this.latestProjectText='';
     };
@@ -97,8 +104,40 @@ export class RustGisBridge {
     return () => this.capabilityListeners.delete(fn);
   }
 
-  getProjectSnapshot(): { project: RawProjectSnapshot | null; raw: string } {
-    return { project: this.latestProject, raw: this.latestProjectText };
+  private cancelWaiters() {
+    for (const cancel of this.cancelled) cancel();
+  }
+
+  waitForProject(matches:(project:RawProjectSnapshot)=>boolean, signal?:AbortSignal, timeout=3500):Promise<void> {
+    return new Promise((resolve,reject)=>{
+      const cancel = () => finish(new Error('工程已切换或操作已停止'));
+      const finish = (error?:Error) => {
+        clearTimeout(timer);
+        off();
+        this.cancelled.delete(cancel);
+        signal?.removeEventListener('abort',cancel);
+        if (error) reject(error);
+        else resolve();
+      };
+      const check = (project:RawProjectSnapshot|null) => {
+        try { if(this.confirmed && project && matches(project)) finish(); }
+        catch { finish(new Error('无法核对工程快照')); }
+      };
+      const off = this.onProjectChange(check);
+      const timer = setTimeout(()=>finish(new Error('工程状态确认超时，请核对画布')),timeout);
+      this.cancelled.add(cancel);
+      if (signal?.aborted) return cancel();
+      signal?.addEventListener('abort',cancel,{once:true});
+      check(this.latestProject);
+    });
+  }
+
+  frameSize() {
+    return this.iframe ? {width:this.iframe.clientWidth,height:this.iframe.clientHeight} : undefined;
+  }
+
+  getProjectSnapshot() {
+    return { project: this.latestProject, raw: this.latestProjectText, revision:this.revision, epoch:this.epoch, confirmed:this.confirmed };
   }
 
   postRaw(message: Record<string, unknown>): void {
@@ -108,14 +147,17 @@ export class RustGisBridge {
   }
 
   sendProjectText(text: string): void {
-    this.latestProjectText = text;
-    try {
-      this.latestProject = JSON.parse(text) as RawProjectSnapshot;
-    } catch {
-      this.latestProject = null;
-    }
+    this.cancelWaiters();
+    this.rejectAll(new Error('工程已切换'));
+    this.epoch++;
+    // Import has no acknowledgement echo. Keep it available for display/export,
+    // but only an engine-originated project notification can confirm a write.
+    const project=JSON.parse(text) as RawProjectSnapshot;
     this.postRaw({ rustgis: 'project', text });
-    this.projectListeners.forEach(fn=>fn(this.latestProject,text));
+    this.confirmed=false;
+    this.latestProject=project;
+    this.latestProjectText=text;
+    this.projectListeners.forEach(fn=>fn(project,text));
   }
 
   runCommand(command: string, params: Record<string, unknown> = {}, timeoutMs = 15000): Promise<unknown> {
@@ -195,11 +237,14 @@ export class RustGisBridge {
       return;
     }
     if (data.rustgis === 'project' && typeof data.text === 'string') {
+      this.revision++;
+      this.confirmed=true;
       this.latestProjectText = data.text;
       try {
         this.latestProject = JSON.parse(data.text) as RawProjectSnapshot;
       } catch {
         this.latestProject = null;
+        this.confirmed=false;
       }
       this.projectListeners.forEach((fn) => fn(this.latestProject, this.latestProjectText));
       return;

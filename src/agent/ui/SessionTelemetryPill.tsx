@@ -1,3 +1,4 @@
+import {useLocale} from '../../i18n';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { SharedChatItem } from '../session-store';
 
@@ -43,6 +44,7 @@ export function SessionTelemetryPill({
   providerName: string;
   sessionId: string;
 }) {
+  const en=useLocale()[0]==='en';
   const [open, setOpen] = useState(false);
   const [exported, setExported] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -165,26 +167,26 @@ export function SessionTelemetryPill({
           {formatCompactNum(metrics.activeContext)}/{formatCompactNum(metrics.contextWindow)}
         </span>
         {metrics.totalCached > 0 && (
-          <span className="dsh-pill-cache">缓存 {metrics.cacheHitRate}%</span>
+          <span className="dsh-pill-cache">{en?'Cached ':'缓存 '}{metrics.cacheHitRate}%</span>
         )}
       </button>
 
       {open && (
         <div className="dsh-popover" role="dialog" aria-label="会话评估与上下文监控">
           <div className="dsh-popover-head">
-            <span className="dsh-popover-title">会话上下文与缓存观测</span>
+            <span className="dsh-popover-title">{en?'Context and cache':'会话上下文与缓存观测'}</span>
             <button
               type="button"
               className="agent-picker-inline-btn"
               onClick={() => void handleExportTrajectory()}
             >
-              {exported ? '已复制轨迹' : '复制轨迹 JSON'}
+              {en?(exported?'Copied':'Copy trace JSON'):exported ? '已复制轨迹' : '复制轨迹 JSON'}
             </button>
           </div>
 
           <div className="dsh-section">
             <div className="dsh-row">
-              <span>上下文窗口占用{metrics.hasReportedUsage ? '' : '（估算）'}</span>
+              <span>{en?'Context used':'上下文窗口占用'}{metrics.hasReportedUsage ? '' : en?' (estimate)':'（估算）'}</span>
               <strong>
                 {metrics.activeContext.toLocaleString()} / {formatCompactNum(metrics.contextWindow)} ({metrics.contextPct}%)
               </strong>
@@ -199,26 +201,26 @@ export function SessionTelemetryPill({
 
           <div className="dsh-grid">
             <div className="dsh-stat">
-              <span>累计输入</span>
+              <span>{en?'Input tokens':'累计输入'}</span>
               <strong>{metrics.totalPrompt.toLocaleString()}</strong>
             </div>
             <div className="dsh-stat">
-              <span>累计输出</span>
+              <span>{en?'Output tokens':'累计输出'}</span>
               <strong>{metrics.totalCompletion.toLocaleString()}</strong>
             </div>
             <div className="dsh-stat">
-              <span>缓存命中 (Hit)</span>
+              <span>{en?'Cache hits':'缓存命中 (Hit)'}</span>
               <strong className="is-accent">{metrics.totalCached.toLocaleString()}</strong>
             </div>
             <div className="dsh-stat">
-              <span>未命中 (Miss)</span>
+              <span>{en?'Cache misses':'未命中 (Miss)'}</span>
               <strong>{metrics.cacheMiss.toLocaleString()}</strong>
             </div>
           </div>
 
           <div className="dsh-section">
             <div className="dsh-row">
-              <span>前缀缓存命中率</span>
+              <span>{en?'Prefix cache hit rate':'前缀缓存命中率'}</span>
               <strong>{metrics.cacheHitRate}%</strong>
             </div>
             <div className="dsh-meter">
@@ -227,13 +229,13 @@ export function SessionTelemetryPill({
           </div>
 
           <div className="dsh-foot">
-            <span>{metrics.userTurns} 轮对话</span>
+            <span>{metrics.userTurns} {en?'turns':'轮对话'}</span>
             <span>
-              工具 {metrics.toolOk} 成功{metrics.toolErr > 0 ? ` / ${metrics.toolErr} 失败` : ''}
+              {en?'Tools':'工具'} {metrics.toolOk} {en?'passed':'成功'}{metrics.toolErr > 0 ? ` / ${metrics.toolErr} ${en?'failed':'失败'}` : ''}
             </span>
             {metrics.avgLatencyMs > 0 && (
               <span>
-                均耗时 {metrics.avgLatencyMs >= 1000 ? `${(metrics.avgLatencyMs / 1000).toFixed(1)}s` : `${metrics.avgLatencyMs}ms`}
+                {en?'Average':'均耗时'} {metrics.avgLatencyMs >= 1000 ? `${(metrics.avgLatencyMs / 1000).toFixed(1)}s` : `${metrics.avgLatencyMs}ms`}
               </span>
             )}
           </div>

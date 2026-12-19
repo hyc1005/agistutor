@@ -1,3 +1,4 @@
+import {useLocale} from '../../i18n';
 import {useEffect,useRef,useState} from 'react';
 import type {PauseReport} from '../studio-policy';
 import {paths} from './keyline-paths';
@@ -87,11 +88,20 @@ export function AgentStatus({phase,label}:{phase:Phase;label:string}){
 }
 
 export function PauseCard({report,onContinue,onEdit,onEnd}:{report:PauseReport;onContinue:()=>void;onEdit:()=>void;onEnd:()=>void}){
+  const en=useLocale()[0]==='en';
+  if(en) return <section className="studio-pause" aria-label="Task paused">
+    <AgentStatus phase="waiting" label="Paused for your input"/>
+    <strong>{report.reason}</strong>
+    <p>Completed · {report.completed.join(', ')||'None confirmed'}</p>
+    <p>Check · {report.pending.join(', ')||'Current canvas'}</p>
+    <p>{(report.elapsed/1000).toFixed(1)} s · {report.commands} commands</p>
+    <div><button onClick={onContinue}>Continue</button><button onClick={onEdit}>Adjust</button><button onClick={onEnd}>End task</button></div>
+  </section>;
   return <section className="studio-pause" aria-label="任务暂停报告">
     <AgentStatus phase="waiting" label="已暂停，等待你的选择"/>
     <strong>{report.reason}</strong>
     <p>已完成 · {report.completed.join('、')||'暂无已确认的步骤'}</p>
-    <p>预计剩余 · {report.pending.length} 项已知步骤（{report.pending.join('、')}）</p>
+    <p>待核对 · {report.pending.join('、') || '当前画布'}</p>
     <p>本轮已用 {(report.elapsed/1000).toFixed(1)} 秒 · {report.commands} 条命令 · {report.estimate}</p>
     <div><button onClick={onContinue}>继续执行</button><button onClick={onEdit}>调整任务</button><button onClick={onEnd}>结束任务</button></div>
   </section>;

@@ -25,6 +25,14 @@ function read() {
 
 let current = read();
 const listeners = new Set<() => void>();
+if (typeof window!=='undefined') {
+  window.addEventListener('storage',event=>{
+    if (event.key!==null && event.key!==key && event.key!=='agistutor:theme') return;
+    current=read();
+    document.documentElement.dataset.theme=current.dark?'dark':'light';
+    listeners.forEach(fn=>fn());
+  });
+}
 export const preferences = () => current;
 export function usePreferences() {
   return useSyncExternalStore(listener => {
