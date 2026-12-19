@@ -1,14 +1,21 @@
 
-const BASE = "https://cdn.jsdelivr.net/npm/geolibre-wasm@1.7.0";
+const BASE = "./geolibre";
+let loaded = null;
 let ready = null;
-function tools() {
+async function tools(still = () => true) {
+  if (!still()) throw new Error("GeoLibre run cancelled before loading");
+  if (!loaded) {
+    loaded = import(`${BASE}/tools.mjs`);
+    loaded.catch(() => { loaded = null; });
+  }
+  const mod = await loaded;
+  if (!still()) throw new Error("GeoLibre run cancelled before initialization");
   if (!ready) {
     ready = (async () => {
-      const mod = await import(`${BASE}/tools.mjs/+esm`);
       await mod.initTools(`${BASE}/geolibre-cli.wasm`);
       return mod;
     })();
-    // A failed download can be retried.
+    // A failed initialization can be retried without importing the module again.
     ready.catch(() => { ready = null; });
   }
   return ready;
@@ -18,7 +25,10 @@ function tools() {
 // visits. The runner itself loads only when a tool runs.
 // The suffix changes when RustGIS reads the list differently.
 const MANIFESTS = `${BASE}/manifests.json?v=1`;
+// A pull request preview shares its origin, and so its caches, with unreviewed previews: it lists
+// the tools every visit instead of trusting a list another preview could have put there.
 async function manifestCache() {
+  if (document.querySelector('meta[name="rustgis-preview"]')) return null;
   try { return await caches.open("rustgis-geolibre"); } catch (_) { return null; }
 }
 export async function geolibre_manifests() {
@@ -50,8 +60,10 @@ export async function geolibre_manifests() {
   }
   return text;
 }
-export async function geolibre_run(tool, argv, names, datas) {
-  const t = await tools();
+export async function geolibre_run(tool, argv, names, datas, still) {
+  if (!still()) throw new Error("GeoLibre run cancelled before preparation");
+  const t = await tools(still);
+  if (!still()) throw new Error("GeoLibre run cancelled before starting");
   const input = {};
   for (let i = 0; i < names.length; i++) input[names[i]] = datas[i];
   const r = await t.runTool(tool, { args: argv, input });
