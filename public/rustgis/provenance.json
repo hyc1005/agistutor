@@ -1,25 +1,25 @@
 {
-  "source": "https://github.com/opengeos/RustGIS",
-  "distribution": "https://web.rustgis.app",
-  "bundle": "dc77ab7f40f8125",
+  "source": "https://github.com/hyc1005/RustGIS",
+  "distribution": "hyc1005/RustGIS@c914726 (Route B same-origin fork)",
+  "bundle": "5b70f1f73d59e40d",
   "assets": [
     {
-      "path": "rustgis-web-dc77ab7f40f8125.js",
-      "source": "https://web.rustgis.app/rustgis-web-dc77ab7f40f8125.js",
-      "bytes": 181018,
-      "sha256": "3e6118f488be4032acd2ca722cf4665f0746e4d2ab1ff463f5c0bfaec251783f"
+      "path": "rustgis-web-5b70f1f73d59e40d.js",
+      "source": "https://github.com/hyc1005/RustGIS/actions/workflows/fork-wasm-artifact.yml",
+      "bytes": 184031,
+      "sha256": "d2277d55aa987136c85c7cf2c71ab0804e8d8a45fdc2cd659df5ba9cf3a5bf14"
     },
     {
-      "path": "rustgis-web-dc77ab7f40f8125_bg.wasm",
-      "source": "https://web.rustgis.app/rustgis-web-dc77ab7f40f8125_bg.wasm",
-      "bytes": 41127775,
-      "sha256": "2cff89d0b292d12c19bca80fac4fd455a09f6400eae8359329fd3ecb0daf1e0c"
+      "path": "rustgis-web-5b70f1f73d59e40d_bg.wasm",
+      "source": "https://github.com/hyc1005/RustGIS/actions/workflows/fork-wasm-artifact.yml",
+      "bytes": 91125597,
+      "sha256": "b4340b45ff43f1db2502cb10fb0f07b063cb0dbbf21e999872b26f186408d72e"
     },
     {
-      "path": "snippets/rustgis-web-16bb2518e3b497a1/inline0.js",
-      "source": "https://web.rustgis.app/snippets/rustgis-web-16bb2518e3b497a1/inline0.js",
-      "bytes": 2346,
-      "sha256": "24d46663f6daed1a20b52375258df1428bf1661795bc3470a5f3bcffa6e07592"
+      "path": "snippets/rustgis-web-8aefce90e5259d4b/inline0.js",
+      "source": "https://github.com/hyc1005/RustGIS/actions/workflows/fork-wasm-artifact.yml",
+      "bytes": 3053,
+      "sha256": "5fe92a06bb5f8e774e132e8ddb489f58a201da76d9f28f715e7f3a4c235da2d0"
     },
     {
       "path": "fonts/NotoSansSC-Regular.otf",

@@ -1,3 +1,4 @@
+import { runAttributeQuery } from './helpers.mjs';
 import { readFile } from 'node:fs/promises';
 import { expect } from '@playwright/test';
 import { base, launch, report } from './helpers.mjs';
@@ -26,17 +27,7 @@ for (let index = 4; index <= 205; index += 1) {
   sites.features.push({ type: 'Feature', id: `site-${index}`, properties: { name: `巡检点${index}`, issue: '巡查', priority: 1 }, geometry: { type: 'Point', coordinates: [116.3014, 39.9003] } });
 }
 
-async function runNativeQuery(expression, target = page) {
-  // The card button opens the native tool with the query layer prefilled.
-  await target.getByRole('button', { name: '打开按属性查询', exact: true }).click();
-  await target.waitForTimeout(800);
-  await target.mouse.click(1270, 376);
-  await target.keyboard.press('ControlOrMeta+A');
-  await target.keyboard.insertText(expression);
-  // The live match-count row grows the dialog; wait for the reflow before Run.
-  await target.waitForTimeout(500);
-  await target.mouse.click(1380, 419);
-}
+const runNativeQuery = (expression, target = page) => runAttributeQuery(target, expression);
 
 try {
   await page.goto(`${base}/#/courses`, { waitUntil: 'networkidle' });

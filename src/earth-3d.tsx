@@ -8,6 +8,19 @@ import { feature } from 'topojson-client';
 import { assetUrl } from './base-url';
 import { prefersReducedMotion } from './motion';
 import { pickText, useLocale } from './i18n';
+import {
+  depthBandOf,
+  loadEarthSeismicData,
+  REGIME_BY_CODE,
+  type FeaturedQuake,
+  type PlateBoundaryFilter,
+  type PlateBoundaryKind,
+  type QuakeTuple,
+  type SeismicDepthBand,
+  type SeismicDepthFilter,
+} from './earth-seismic-data';
+
+export type { PlateBoundaryFilter, PlateBoundaryKind, SeismicDepthFilter, FeaturedQuake };
 
 export type EarthLayerId = 'crust' | 'moho' | 'mantle' | 'gutenberg' | 'outer-core' | 'inner-core';
 
@@ -69,118 +82,6 @@ export function EarthCutaway3D({
     </div>
   );
 }
-
-export type PlateBoundaryKind = 'subduction' | 'ridge' | 'transform';
-export type PlateBoundaryFilter = 'all' | PlateBoundaryKind;
-
-type QuakeEvent = {
-  id: string;
-  lon: number;
-  lat: number;
-  mag: number;
-  kind: PlateBoundaryKind;
-  featured?: boolean;
-};
-
-type PlateBoundary = {
-  kind: PlateBoundaryKind;
-  points: readonly [number, number][];
-};
-
-// Typed tectonic plate boundaries (lon, lat) in degrees
-const PLATE_BOUNDARIES: readonly PlateBoundary[] = [
-  // Western Pacific Ring of Fire (subduction)
-  {
-    kind: 'subduction',
-    points: [[162, 56], [150, 45], [142, 36], [132, 26], [126, 12], [134, 2], [150, -6], [168, -16], [178, -24], [175, -38], [166, -46]],
-  },
-  // Aleutian -> Alaska -> Cascadia -> Middle America -> Peru-Chile Trench (subduction)
-  {
-    kind: 'subduction',
-    points: [[168, 54], [-174, 51], [-152, 58], [-132, 54], [-125, 45]],
-  },
-  {
-    kind: 'transform',
-    points: [[-125, 42], [-122, 37], [-118, 34], [-114, 30], [-109, 23]],
-  },
-  {
-    kind: 'subduction',
-    points: [[-105, 19], [-92, 14], [-82, 7], [-79, -2], [-76, -12], [-71, -24], [-72, -38], [-74, -52]],
-  },
-  // Alpine-Himalayan & Sunda Collision/Subduction Belt
-  {
-    kind: 'subduction',
-    points: [[-6, 36], [14, 38], [28, 38], [46, 36], [62, 30], [78, 34], [92, 28], [97, 16], [95, 4], [106, -8], [124, -8]],
-  },
-  // Mid-Atlantic Ridge (divergent)
-  {
-    kind: 'ridge',
-    points: [[-18, 66], [-28, 52], [-34, 38], [-44, 22], [-38, 6], [-18, -4], [-14, -20], [-14, -38], [-6, -54]],
-  },
-  // East Pacific Rise (divergent)
-  {
-    kind: 'ridge',
-    points: [[-108, 20], [-104, 8], [-106, -6], [-112, -22], [-114, -38], [-124, -54]],
-  },
-  // East African Rift & Indian Ocean Ridge (divergent)
-  {
-    kind: 'ridge',
-    points: [[42, 12], [36, -2], [34, -14], [48, -32], [68, -26], [78, -42], [110, -48], [140, -52]],
-  },
-];
-
-// Curated iconic earthquakes along the three tectonic boundary types
-const FEATURED_QUAKES: readonly QuakeEvent[] = [
-  { id: 'wenchuan', lon: 103.4, lat: 31.0, mag: 7.9, kind: 'subduction', featured: true },
-  { id: 'tohoku', lon: 142.4, lat: 38.3, mag: 9.1, kind: 'subduction', featured: true },
-  { id: 'sumatra', lon: 95.9, lat: 3.3, mag: 9.1, kind: 'subduction', featured: true },
-  { id: 'valdivia', lon: -73.0, lat: -38.2, mag: 9.5, kind: 'subduction', featured: true },
-  { id: 'alaska', lon: -147.6, lat: 61.0, mag: 9.2, kind: 'subduction', featured: true },
-  { id: 'nepal', lon: 84.7, lat: 28.2, mag: 7.8, kind: 'subduction', featured: true },
-  { id: 'mexico', lon: -98.5, lat: 18.5, mag: 7.1, kind: 'subduction' },
-  { id: 'nz-kaikoura', lon: 173.0, lat: -42.7, mag: 7.8, kind: 'subduction', featured: true },
-  { id: 'san-francisco', lon: -122.4, lat: 37.8, mag: 7.9, kind: 'transform', featured: true },
-  { id: 'turkey', lon: 37.0, lat: 37.2, mag: 7.8, kind: 'transform', featured: true },
-  { id: 'iceland', lon: -21.0, lat: 64.0, mag: 6.5, kind: 'ridge', featured: true },
-  { id: 'mid-atlantic', lon: -32.0, lat: 10.5, mag: 6.8, kind: 'ridge', featured: true },
-  { id: 'east-africa', lon: 36.2, lat: -1.5, mag: 6.6, kind: 'ridge' },
-];
-
-// Deterministic belt density (~140 events) tracing the three plate boundary regimes
-function buildGlobalQuakeSwarm(): readonly QuakeEvent[] {
-  const list: QuakeEvent[] = [...FEATURED_QUAKES];
-  let seed = 20261215;
-  const rand = () => {
-    seed = (seed * 1664525 + 1013904223) >>> 0;
-    return seed / 0xffffffff;
-  };
-  let seq = 0;
-  for (const boundary of PLATE_BOUNDARIES) {
-    const pts = boundary.points;
-    for (let i = 0; i < pts.length - 1; i++) {
-      const [lon1, lat1] = pts[i];
-      const [lon2, lat2] = pts[i + 1];
-      const steps = boundary.kind === 'subduction' ? 3 : 2;
-      for (let s = 0; s < steps; s++) {
-        const t = (s + 0.25 + rand() * 0.5) / steps;
-        const jitterLon = (rand() - 0.5) * 2.8;
-        const jitterLat = (rand() - 0.5) * 2.2;
-        const lon = lon1 + (lon2 - lon1) * t + jitterLon;
-        const lat = Math.max(-75, Math.min(75, lat1 + (lat2 - lat1) * t + jitterLat));
-        list.push({
-          id: `swarm-${seq++}`,
-          lon,
-          lat,
-          mag: 6.2 + rand() * 1.6,
-          kind: boundary.kind,
-        });
-      }
-    }
-  }
-  return list;
-}
-
-export const GLOBAL_QUAKES: readonly QuakeEvent[] = buildGlobalQuakeSwarm();
 
 function lonLatToVec3(lon: number, lat: number, radius: number): THREE.Vector3 {
   const phi = ((lon + 180) * Math.PI) / 180;
@@ -274,17 +175,23 @@ function createEarthTexture(): { texture: THREE.CanvasTexture; loadRealCoastline
  */
 export function EarthTectonics3D({
   boundaryFilter = 'all',
+  depthFilter = 'all',
   showBoundaries = true,
+  selectedQuake = null,
+  onSelectQuake,
 }: {
   boundaryFilter?: PlateBoundaryFilter;
+  depthFilter?: SeismicDepthFilter;
   showBoundaries?: boolean;
+  selectedQuake?: FeaturedQuake | null;
+  onSelectQuake?: (quake: FeaturedQuake | null) => void;
 }) {
   const [locale] = useLocale();
   const hostRef = useRef<HTMLDivElement>(null);
   const [fallback, setFallback] = useState(false);
   const [hasDragged, setHasDragged] = useState(false);
-  const stateRef = useRef({ boundaryFilter, showBoundaries });
-  stateRef.current = { boundaryFilter, showBoundaries };
+  const stateRef = useRef({ boundaryFilter, depthFilter, showBoundaries, onSelectQuake });
+  stateRef.current = { boundaryFilter, depthFilter, showBoundaries, onSelectQuake };
 
   useEffect(() => {
     const host = hostRef.current;
@@ -378,92 +285,162 @@ export function EarthTectonics3D({
     disposables.push(atmoGeo, atmoMat);
     root.add(new THREE.Mesh(atmoGeo, atmoMat));
 
-    // 3. Color-coded glowing tectonic plate boundary tubes
+    // 3. Real PB2002 plate boundary LineSegments (3 draw calls) & USGS 2025 InstancedMesh (<= 9 draw calls)
     const boundaryGroup = new THREE.Group();
     root.add(boundaryGroup);
-    const boundaryMats: Record<PlateBoundary['kind'], THREE.MeshBasicMaterial> = {
-      subduction: new THREE.MeshBasicMaterial({ color: 0xfb7185, transparent: true, opacity: 0.78 }),
-      ridge: new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.65 }),
-      transform: new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.7 }),
+    const boundaryMats: Record<PlateBoundaryKind, THREE.LineBasicMaterial> = {
+      subduction: new THREE.LineBasicMaterial({ color: 0xfb7185, transparent: true, opacity: 0.72 }),
+      ridge: new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.62 }),
+      transform: new THREE.LineBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.68 }),
     };
     disposables.push(boundaryMats.subduction, boundaryMats.ridge, boundaryMats.transform);
 
-    for (const boundary of PLATE_BOUNDARIES) {
-      const pts: THREE.Vector3[] = [];
-      for (let i = 0; i < boundary.points.length - 1; i++) {
-        const a = lonLatToVec3(boundary.points[i][0], boundary.points[i][1], 1.008);
-        const b = lonLatToVec3(boundary.points[i + 1][0], boundary.points[i + 1][1], 1.008);
-        const segs = 5;
-        for (let s = 0; s < segs; s++) {
-          pts.push(a.clone().lerp(b, s / segs).normalize().multiplyScalar(1.008));
-        }
-      }
-      const last = boundary.points[boundary.points.length - 1];
-      pts.push(lonLatToVec3(last[0], last[1], 1.008));
-      const curve = new THREE.CatmullRomCurve3(pts);
-      const tubeGeo = new THREE.TubeGeometry(curve, Math.max(24, pts.length * 2), 0.0048, 5, false);
-      disposables.push(tubeGeo);
-      boundaryGroup.add(new THREE.Mesh(tubeGeo, boundaryMats[boundary.kind]));
-    }
-
-    // 4. Surface seismic belts color-coded by tectonic boundary regime
-    const kindColor: Record<PlateBoundaryKind, number> = {
-      subduction: 0xff4d5a,
-      ridge: 0x38bdf8,
-      transform: 0xfbbf24,
+    const depthColor: Record<SeismicDepthBand, number> = {
+      shallow: 0xfb7185,
+      intermediate: 0xfbbf24,
+      deep: 0x38bdf8,
     };
-    const markerGeo = new THREE.SphereGeometry(1, 12, 10);
-    const ringGeo = new THREE.RingGeometry(0.75, 1.0, 24);
-    disposables.push(markerGeo, ringGeo);
-
-    const kindMats: Record<PlateBoundaryKind, THREE.MeshBasicMaterial> = {
-      subduction: new THREE.MeshBasicMaterial({ color: kindColor.subduction, transparent: true, opacity: 0.96 }),
-      ridge: new THREE.MeshBasicMaterial({ color: kindColor.ridge, transparent: true, opacity: 0.94 }),
-      transform: new THREE.MeshBasicMaterial({ color: kindColor.transform, transparent: true, opacity: 0.96 }),
+    const depthRadius: Record<SeismicDepthBand, number> = {
+      shallow: 1.013,
+      intermediate: 1.0155,
+      deep: 1.018,
     };
-    disposables.push(kindMats.subduction, kindMats.ridge, kindMats.transform);
 
-    const pulseRings: { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial; phase: number; kind: PlateBoundaryKind }[] = [];
-    let phaseIdx = 0;
+    const markerGeo = new THREE.SphereGeometry(1, 8, 6);
+    const ringGeo = new THREE.RingGeometry(0.74, 1.0, 24);
+    const hitGeo = new THREE.SphereGeometry(0.044, 8, 6);
+    const hitMat = new THREE.MeshBasicMaterial({ visible: false });
+    disposables.push(markerGeo, ringGeo, hitGeo, hitMat);
 
-    for (const q of GLOBAL_QUAKES) {
-      const pos = lonLatToVec3(q.lon, q.lat, 1.015);
-      const mesh = new THREE.Mesh(markerGeo, kindMats[q.kind]);
-      mesh.position.copy(pos);
-      const baseScale = q.featured
-        ? 0.02 + Math.max(0, q.mag - 6.8) * 0.006
-        : 0.011 + Math.max(0, q.mag - 6.2) * 0.0038;
-      mesh.scale.setScalar(baseScale);
-      mesh.renderOrder = 3;
-      root.add(mesh);
-
-      if (q.featured) {
-        const ringMat = new THREE.MeshBasicMaterial({
-          color: kindColor[q.kind],
-          transparent: true,
-          opacity: 0.65,
-          side: THREE.DoubleSide,
-          depthWrite: false,
-        });
-        disposables.push(ringMat);
-        const ring = new THREE.Mesh(ringGeo, ringMat);
-        const surfPos = lonLatToVec3(q.lon, q.lat, 1.018);
-        ring.position.copy(surfPos);
-        ring.lookAt(surfPos.clone().multiplyScalar(2));
-        ring.renderOrder = 4;
-        root.add(ring);
-        pulseRings.push({ mesh: ring, mat: ringMat, phase: (phaseIdx++ * 0.43) % 1, kind: q.kind });
-      }
-    }
+    type QuakeBucket = {
+      kind: PlateBoundaryKind;
+      depthBand: SeismicDepthBand;
+      mesh: THREE.InstancedMesh;
+      mat: THREE.MeshBasicMaterial;
+    };
+    const quakeBuckets: QuakeBucket[] = [];
+    const pulseRings: {
+      mesh: THREE.Mesh;
+      mat: THREE.MeshBasicMaterial;
+      phase: number;
+      kind: PlateBoundaryKind;
+      depthBand: SeismicDepthBand;
+    }[] = [];
+    const hitTargets: { mesh: THREE.Mesh; quake: FeaturedQuake }[] = [];
 
     let alive = true;
     loadRealCoastlines(() => {
       if (alive) renderer.render(scene, camera);
     });
 
+    void loadEarthSeismicData().then(({ usgs, boundaries }) => {
+      if (!alive) return;
+
+      // Build 3 LineSegments meshes from PB2002 segments
+      const lineCoords: Record<PlateBoundaryKind, number[]> = {
+        subduction: [],
+        ridge: [],
+        transform: [],
+      };
+      for (const [regimeCode, pts] of boundaries.segments) {
+        const kind = REGIME_BY_CODE[regimeCode];
+        const arr = lineCoords[kind];
+        for (let i = 0; i < pts.length - 1; i++) {
+          const a = lonLatToVec3(pts[i][0], pts[i][1], 1.007);
+          const b = lonLatToVec3(pts[i + 1][0], pts[i + 1][1], 1.007);
+          const dist = a.distanceTo(b);
+          const steps = dist > 0.08 ? Math.min(8, Math.ceil(dist / 0.05)) : 1;
+          let prev = a;
+          for (let s = 1; s <= steps; s++) {
+            const next = s === steps ? b : a.clone().lerp(b, s / steps).normalize().multiplyScalar(1.007);
+            arr.push(prev.x, prev.y, prev.z, next.x, next.y, next.z);
+            prev = next;
+          }
+        }
+      }
+      for (const kind of ['subduction', 'ridge', 'transform'] as const) {
+        if (lineCoords[kind].length === 0) continue;
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(lineCoords[kind], 3));
+        disposables.push(geo);
+        const lines = new THREE.LineSegments(geo, boundaryMats[kind]);
+        lines.renderOrder = 2;
+        boundaryGroup.add(lines);
+      }
+
+      // Group all 2,129 USGS 2025 earthquakes into 3x3 (regime x depthBand) InstancedMesh buckets
+      const grouped = new Map<string, { kind: PlateBoundaryKind; depthBand: SeismicDepthBand; items: QuakeTuple[] }>();
+      for (const q of usgs.quakes) {
+        const kind = REGIME_BY_CODE[q[4]];
+        const depthBand = depthBandOf(q[2]);
+        const key = `${kind}:${depthBand}`;
+        let entry = grouped.get(key);
+        if (!entry) {
+          entry = { kind, depthBand, items: [] };
+          grouped.set(key, entry);
+        }
+        entry.items.push(q);
+      }
+
+      const dummy = new THREE.Object3D();
+      for (const { kind, depthBand, items } of grouped.values()) {
+        const mat = new THREE.MeshBasicMaterial({
+          color: depthColor[depthBand],
+          transparent: true,
+          opacity: 0.92,
+        });
+        disposables.push(mat);
+        const inst = new THREE.InstancedMesh(markerGeo, mat, items.length);
+        const r = depthRadius[depthBand];
+        items.forEach((q, idx) => {
+          dummy.position.copy(lonLatToVec3(q[0], q[1], r));
+          const magBoost = Math.pow(Math.max(0, q[3] - 5.0), 1.35) * 0.0042;
+          dummy.scale.setScalar(0.0075 + magBoost);
+          dummy.updateMatrix();
+          inst.setMatrixAt(idx, dummy.matrix);
+        });
+        inst.instanceMatrix.needsUpdate = true;
+        inst.renderOrder = depthBand === 'deep' ? 5 : depthBand === 'intermediate' ? 4 : 3;
+        root.add(inst);
+        quakeBuckets.push({ kind, depthBand, mesh: inst, mat });
+      }
+
+      // Add pulsing rings + click hit targets for M>=7.0 featured earthquakes
+      usgs.featured.forEach((fq, idx) => {
+        const kind = REGIME_BY_CODE[fq.regime];
+        const depthBand = depthBandOf(fq.depth);
+        const ringMat = new THREE.MeshBasicMaterial({
+          color: depthColor[depthBand],
+          transparent: true,
+          opacity: 0.72,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        });
+        disposables.push(ringMat);
+        const ring = new THREE.Mesh(ringGeo, ringMat);
+        const surfPos = lonLatToVec3(fq.lon, fq.lat, 1.02);
+        ring.position.copy(surfPos);
+        ring.lookAt(surfPos.clone().multiplyScalar(2));
+        ring.renderOrder = 6;
+        root.add(ring);
+        pulseRings.push({ mesh: ring, mat: ringMat, phase: (idx * 0.37) % 1, kind, depthBand });
+
+        const hitMesh = new THREE.Mesh(hitGeo, hitMat);
+        hitMesh.position.copy(surfPos);
+        root.add(hitMesh);
+        hitTargets.push({ mesh: hitMesh, quake: fq });
+      });
+
+      renderer.render(scene, camera);
+    }).catch(() => {});
+
     let dragging = false;
+    let downX = 0;
+    let downY = 0;
     let lastX = 0;
     let lastY = 0;
+    const raycaster = new THREE.Raycaster();
+    const pointerNdc = new THREE.Vector2();
     const dom = renderer.domElement;
     dom.style.cursor = 'grab';
     dom.style.touchAction = 'none';
@@ -471,8 +448,8 @@ export function EarthTectonics3D({
     const onDown = (e: PointerEvent) => {
       dragging = true;
       setHasDragged(true);
-      lastX = e.clientX;
-      lastY = e.clientY;
+      downX = lastX = e.clientX;
+      downY = lastY = e.clientY;
       dom.style.cursor = 'grabbing';
       dom.setPointerCapture?.(e.pointerId);
     };
@@ -485,9 +462,19 @@ export function EarthTectonics3D({
       root.rotation.y += dx * 0.008;
       root.rotation.x = Math.max(-1.05, Math.min(1.05, root.rotation.x + dy * 0.008));
     };
-    const onUp = () => {
+    const onUp = (e: PointerEvent) => {
+      const wasTap = dragging && Math.hypot(e.clientX - downX, e.clientY - downY) < 6;
       dragging = false;
       dom.style.cursor = 'grab';
+      if (wasTap && stateRef.current.onSelectQuake && hitTargets.length > 0) {
+        const rect = dom.getBoundingClientRect();
+        pointerNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointerNdc, camera);
+        const hits = raycaster.intersectObjects(hitTargets.map((t) => t.mesh), false);
+        const matched = hits[0] ? hitTargets.find((t) => t.mesh === hits[0].object)?.quake ?? null : null;
+        stateRef.current.onSelectQuake(matched);
+      }
     };
 
     dom.addEventListener('pointerdown', onDown);
@@ -524,23 +511,31 @@ export function EarthTectonics3D({
 
       const dark = document.documentElement.dataset.theme === 'dark';
       sphereMat.color.setHex(dark ? 0x91abc5 : 0xffffff);
-      kindMats.ridge.color.setHex(dark ? 0x6addff : 0x0284c7);
       keyLight.intensity = dark ? 1.24 : 1.96;
-      const { boundaryFilter: curFilter, showBoundaries: showB } = stateRef.current;
+      const { boundaryFilter: curFilter, depthFilter: curDepth, showBoundaries: showB } = stateRef.current;
 
-      // Smoothly highlight the active plate boundary regime
-      const fade = reduced ? 1 : 0.16;
+      // Smoothly highlight matching plate boundaries & seismic depth/regime buckets
+      const fade = reduced ? 1 : 0.18;
       for (const k of ['subduction', 'ridge', 'transform'] as const) {
         const match = curFilter === 'all' || curFilter === k;
-        kindMats[k].opacity += ((match ? 0.96 : 0.1) - kindMats[k].opacity) * fade;
-        boundaryMats[k].opacity += ((match ? 0.82 : 0.12) - boundaryMats[k].opacity) * fade;
+        boundaryMats[k].opacity += ((match ? 0.74 : 0.12) - boundaryMats[k].opacity) * fade;
+      }
+
+      for (const bucket of quakeBuckets) {
+        const matchBoundary = curFilter === 'all' || curFilter === bucket.kind;
+        const matchDepth = curDepth === 'all' || curDepth === bucket.depthBand;
+        const targetOpacity = matchBoundary && matchDepth ? 0.94 : curDepth !== 'all' && !matchDepth ? 0.02 : 0.08;
+        bucket.mat.opacity += (targetOpacity - bucket.mat.opacity) * fade;
+        bucket.mesh.visible = bucket.mat.opacity > 0.03;
       }
 
       boundaryGroup.visible = showB;
 
-      // Animate expanding shockwave pulse rings on featured quakes
+      // Animate expanding shockwave pulse rings on M>=7.0 featured quakes
       for (const ring of pulseRings) {
-        const active = curFilter === 'all' || curFilter === ring.kind;
+        const active =
+          (curFilter === 'all' || curFilter === ring.kind) &&
+          (curDepth === 'all' || curDepth === ring.depthBand);
         const p = reduced ? 0.35 : (clock * 0.55 + ring.phase) % 1;
         const scale = 0.024 + p * 0.068;
         ring.mesh.scale.setScalar(scale);
@@ -587,6 +582,15 @@ export function EarthTectonics3D({
         </svg>
         360°
       </span>
+      {selectedQuake && (
+        <div className="earth-quake-callout" role="status">
+          <strong>M{selectedQuake.mag.toFixed(1)} · {pickText(locale, selectedQuake.placeZh, selectedQuake.place)}</strong>
+          <span>{pickText(locale, `震源深 ${selectedQuake.depth} km · ${selectedQuake.date}`, `Depth ${selectedQuake.depth} km · ${selectedQuake.date}`)}</span>
+          {onSelectQuake && (
+            <button type="button" aria-label={pickText(locale, '关闭震中信息', 'Close earthquake details')} onClick={() => onSelectQuake(null)}>×</button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

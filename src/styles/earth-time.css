@@ -1,0 +1,345 @@
+/* Ch.05 Vertical ICS v2024/12 Chronostratigraphic Chart (oldest at bottom) */
+.earth-ics-split {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-columns: 192px minmax(0, 1fr);
+  gap: 10px;
+  min-height: 0;
+}
+
+.earth-ics-column {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 0;
+  padding: 6px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.earth-ics-col-head {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) 54px;
+  gap: 4px;
+  padding: 0 2px 3px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.earth-ics-col-head span:last-child {
+  text-align: right;
+}
+
+.earth-ics-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  grid-template-rows: repeat(13, minmax(0, 1fr));
+  gap: 3px 4px;
+}
+
+.earth-ics-era-bar {
+  grid-column: 1 / 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  letter-spacing: 0.08em;
+  font-size: 13px;
+  font-weight: 700;
+  border-radius: 5px;
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  user-select: none;
+}
+
+.earth-ics-era-bar.is-cenozoic { background: #f2f91d; color: #111827; }
+.earth-ics-era-bar.is-mesozoic { background: #67c5ca; color: #0f172a; }
+.earth-ics-era-bar.is-paleozoic { background: #99c08d; color: #0f172a; }
+/* Ch.05 Proportional geologic timeline */
+.earth-era-scale {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 4px;
+}
+
+.earth-era-scale-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.earth-era-scale-head strong {
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.earth-era-scale-ticks {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.earth-ics-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 6px;
+  font-size: 13px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  cursor: pointer;
+}
+.earth-ics-row span, .earth-era-nav span, .earth-era-jumps span {
+  font: 13px var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+.earth-ics-row[aria-pressed="true"] {
+  border-color: currentColor;
+  box-shadow: 0 0 0 1px var(--panel), 0 0 0 3px var(--accent);
+  z-index: 1;
+}
+@media (hover: hover) and (pointer: fine) {
+  .earth-ics-row:hover { border-color: currentColor; }
+}
+.earth-ics-row:focus-visible {
+  outline: 2px dashed var(--ink);
+  outline-offset: 1px;
+  z-index: 2;
+}
+.earth-era-hero {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 15px;
+  margin: 0;
+  min-width: 0;
+}
+.earth-painting-frame, .earth-painting {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 16/9;
+  border-radius: 10px;
+  background: var(--surface);
+}
+.earth-era-hero-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: inherit;
+}
+.earth-painting[aria-busy="true"] img { opacity: .15; }
+.earth-painting span { z-index: 1; font-size: 14px; }
+.earth-enlarge {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  border: none;
+  border-radius: inherit;
+  cursor: zoom-in;
+  background: transparent;
+  color: transparent;
+}
+.earth-enlarge::after {
+  content: '⛶';
+  font: 21px/32px system-ui;
+  width: 32px;
+  margin: 8px;
+  border-radius: 7px;
+  background: rgb(12 17 22 / 72%);
+  color: #fff;
+}
+.earth-painting-frame:has(> .button) .earth-enlarge { display: none; }
+.earth-era-hero-caption {
+  display: grid;
+  gap: 5px;
+  padding-inline: 2px;
+  color: var(--ink);
+  font-size: 16px;
+}
+.earth-era-hero-caption span { color: var(--muted); font-size: 14px; }
+.earth-era-nav, .earth-time-dialog header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+.earth-era-nav .button { padding-inline: 8px; }
+.earth-era-nav { border-top: 1px solid var(--line); padding-top: 12px; }
+.earth-time-dialog-backdrop {
+  position: fixed;
+  inset: 0 var(--agent-pane-w, 0px) 0 0;
+  z-index: 120;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgb(8 12 16 / 80%);
+  transition: inset-inline-end 220ms var(--ease-emil);
+}
+.earth-time-dialog {
+  width: min(100%, 1440px);
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+  color: var(--ink);
+  outline: none;
+}
+.earth-time-dialog .earth-painting { max-height: 70dvh; margin-block: 12px; }
+.earth-era-scale-bar {
+  position: relative;
+  display: flex;
+  height: 13px;
+  margin-top: 6px;
+}
+.earth-era-scale-bar b {
+  position: absolute;
+  top: -5px;
+  bottom: -3px;
+  width: 2px;
+  transform: translateX(-50%);
+  background: var(--ink);
+  box-shadow: 0 0 0 1px var(--panel);
+}
+.earth-era-jumps {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+.earth-era-jumps button {
+  display: grid;
+  gap: 3px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  font-size: 13px;
+  padding: 6px 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.earth-era-jumps button[aria-pressed="true"] {
+  border-color: var(--accent);
+  box-shadow: inset 0 -2px var(--accent);
+}
+@container deck (min-width: 821px) {
+  @container (max-width: 500px) {
+    .earth-ics-split { grid-template-columns: 180px minmax(0, 1fr); gap: 8px; }
+    .earth-era-nav { flex-wrap: wrap; }
+    .earth-era-nav span { order: -1; flex-basis: 100%; text-align: center; }
+  }
+}
+@container deck (max-width: 820px) {
+  .earth-ics-grid { grid-template-rows: repeat(13, minmax(32px, 1fr)); }
+}
+@container (max-width: 398px) {
+  .earth-ics-split { grid-template-columns: 1fr; height: auto; gap: 16px; }
+  .earth-era-hero { order: -1; gap: 10px; }
+  .earth-ics-grid { grid-template-rows: repeat(13, 40px); }
+  .earth-ics-row { padding-inline: 12px; }
+  .earth-era-nav .button { padding-inline: 4px; }
+  .earth-time .exhibit-frame-head { flex-wrap: wrap; }
+}
+@container deck (max-width: 440px) {
+  .earth-era-jumps { grid-template-columns: repeat(2, 1fr); }
+}
+
+.earth-ics-era-bar { cursor: pointer; padding: 0; }
+.earth-ics-era-bar[aria-pressed="true"] {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.earth-ics-row[data-in-group="true"] { border-color: currentColor; }
+.earth-ics-grid:has([data-in-group="true"]) .earth-ics-row[data-in-group="false"] {
+  filter: saturate(.25);
+  opacity: .58;
+}
+.earth-era-overview {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.earth-era-overview:not(:has(:nth-child(4))) { grid-template-columns: 1fr; }
+.earth-era-overview button {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  border-radius: 8px;
+  color: var(--ink);
+  cursor: pointer;
+  font-size: 14px;
+}
+.earth-era-overview img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+  border-radius: 5px;
+  background: var(--surface);
+  max-height: min(9vw, 94px);
+}
+.earth-era-overview:not(:has(:nth-child(4))) button {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+}
+.earth-era-overview:not(:has(:nth-child(4))) img { width: 63%; }
+.earth-up {
+  border: none;
+  background: transparent;
+  color: var(--accent);
+  font-size: 14px;
+  cursor: pointer;
+  padding: 4px;
+}
+.earth-era-scale-bar em {
+  position: absolute;
+  inset-block: -2px;
+  outline: 2px solid var(--ink);
+  box-shadow: 0 0 0 3px var(--panel);
+}
+.earth-time-dialog header { flex-wrap: wrap; gap: 8px; }
+.earth-time-dialog .earth-ask { margin-left: auto; color: var(--accent); }
+.earth-time-dialog p { margin: 8px 0; font-size: 14px; }
+.earth-time-dialog .earth-time-dialog-note {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+  text-align: center;
+}
+@container deck (max-width: 820px) {
+  .earth-era-overview img { max-height: 108px; }
+}
+@container deck (min-width: 821px) {
+  .earth-era-overview img { max-height: clamp(68px, calc(20vh - 75px), 96px); }
+}
+@media (hover: hover) and (pointer: fine) {
+  .earth-era-overview button:hover, .earth-ics-era-bar:hover { border-color: var(--accent); }
+  .earth-up:hover { text-decoration: underline; }
+}

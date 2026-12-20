@@ -1,0 +1,88 @@
+import { assetUrl } from './base-url';
+
+export const specimens = {
+  basalt: {
+    id: 'rock-basalt',
+    src: assetUrl('data/rocks/basalt.jpg'),
+    thumbnail: assetUrl('data/rocks/basalt-320.webp'),
+    title: '玄武岩',
+    subtitle: 'Basalt',
+    tag: '基性喷出岩',
+    caption: '地表淬火快冷，矿物晶体来不及长大，呈致密细粒/隐晶质结构，常伴气孔构造。',
+    facts: [
+      { label: '结构特征', value: '隐晶质 / 细粒致密 · 见气孔' },
+      { label: '冷却环境', value: '地表喷出快速淬火' },
+      { label: '主要矿物', value: '斜长石 + 辉石 + 橄榄石' },
+    ],
+  },
+  gabbro: {
+    id: 'rock-gabbro',
+    src: assetUrl('data/rocks/gabbro.jpg'),
+    thumbnail: assetUrl('data/rocks/gabbro-320.webp'),
+    title: '辉长岩',
+    subtitle: 'Gabbro',
+    tag: '基性侵入岩',
+    caption: '与玄武岩成分相近，但在地壳深部保温缓冷，晶体充分生长为肉眼可见的粗粒等粒结构。',
+    facts: [
+      { label: '结构特征', value: '粗粒显晶质（肉眼可见晶面）' },
+      { label: '冷却环境', value: '地壳深部缓慢结晶' },
+      { label: '主要矿物', value: '基性斜长石 + 辉石' },
+    ],
+  },
+  limestone: {
+    id: 'rock-limestone',
+    src: assetUrl('data/rocks/limestone.jpg'),
+    thumbnail: assetUrl('data/rocks/limestone-320.webp'),
+    title: '生物碎屑石灰岩',
+    subtitle: 'Fossiliferous Limestone',
+    tag: '化学/生物沉积岩',
+    caption: '浅海碳酸钙沉淀与贝壳、海百合茎等生物碎屑共同成岩，呈致密青灰色；高温高压变质后成大理岩。',
+    facts: [
+      { label: '结构特征', value: '青灰色泥晶基质 · 含海相化石碎屑' },
+      { label: '形成环境', value: '温暖浅海碳酸盐台地' },
+      { label: '主要成分', value: '方解石（CaCO₃）' },
+    ],
+  },
+  sandstone: {
+    id: 'rock-sandstone',
+    src: assetUrl('data/rocks/sandstone.jpg'),
+    thumbnail: assetUrl('data/rocks/sandstone-320.webp'),
+    title: '层状石英砂岩',
+    subtitle: 'Layered Sandstone',
+    tag: '碎屑沉积岩',
+    caption: '风化搬运的硅质砂粒经压实与胶结成岩，保留清晰水平沉积层理与颗粒磨圆特征。',
+    facts: [
+      { label: '结构特征', value: '砂状碎屑结构 · 平行层理' },
+      { label: '形成过程', value: '风化搬运 → 压实胶结成岩' },
+      { label: '主要成分', value: '石英砂粒 + 硅质/铁质胶结物' },
+    ],
+  },
+  marble: {
+    id: 'rock-marble',
+    src: assetUrl('data/rocks/marble.jpg'),
+    thumbnail: assetUrl('data/rocks/marble-320.webp'),
+    title: '大理岩',
+    subtitle: 'Marble',
+    tag: '碳酸盐变质岩',
+    caption: '由石灰岩在固态高温高压下重结晶形成，原沉积层理与化石消失，呈致密糖粒状块状构造。',
+    facts: [
+      { label: '结构构造', value: '粒状变晶结构 · 块状无片理' },
+      { label: '对应原岩', value: '石灰岩 / 白云岩（碳酸盐）' },
+      { label: '关键分界', value: '固态重结晶（未发生熔融）' },
+    ],
+  },
+  gneiss: {
+    id: 'rock-gneiss',
+    src: assetUrl('data/rocks/gneiss.jpg'),
+    thumbnail: assetUrl('data/rocks/gneiss-320.webp'),
+    title: '条带状片麻岩',
+    subtitle: 'Banded Gneiss',
+    tag: '硅酸盐变质岩',
+    caption: '由岩浆岩或碎屑沉积岩经中高级区域变质形成，暗色黑云母/角闪石与浅色长英质呈定向片麻理。',
+    facts: [
+      { label: '结构构造', value: '明暗相间定向片麻状构造' },
+      { label: '对应原岩', value: '岩浆岩 / 泥砂质碎屑岩' },
+      { label: '关键分界', value: '高于绿片岩相 · 低于深熔固相线' },
+    ],
+  },
+} as const;

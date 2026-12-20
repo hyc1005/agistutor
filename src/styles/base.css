@@ -280,3 +280,6 @@ nav a[aria-current] { color: var(--ink); background: var(--mint); border-color: 
 .lesson-preview .scene-list { margin-bottom: 10px; }
 .lesson-preview h2 { font-size: 18px; }
 
+
+.lesson-query input {display:block;width:100%;box-sizing:border-box;margin:6px 0;padding:8px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px}
+.lesson-query button {margin-right:8px}

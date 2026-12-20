@@ -79,15 +79,15 @@ export const ARCHIVE_SKIN_TOKENS: Record<ArchiveSkin, ArchiveSkinTokens> = {
     labelEn: 'Archival Light',
     bg: '#F4F1EA',
     ink: '#1A1C1B',
-    inkSoft: 'rgba(26, 28, 27, 0.56)',
-    inkFaint: 'rgba(26, 28, 27, 0.30)',
+    inkSoft: 'rgba(26, 28, 27, 0.73)',
+    inkFaint: 'rgba(26, 28, 27, 0.56)',
     rule: 'rgba(26, 28, 27, 0.11)',
     accent: '#1E3A5F',
     accentAlt: '#2E527D',
     ringInner: 'rgba(30, 58, 95, 0.28)',
     fillUnlocked: 'rgba(30, 58, 95, 0.035)',
-    ringLocked: 'rgba(26, 28, 27, 0.15)',
-    textLocked: 'rgba(26, 28, 27, 0.26)',
+    ringLocked: 'rgba(26, 28, 27, 0.29)',
+    textLocked: 'rgba(26, 28, 27, 0.52)',
   },
   obsidian: {
     id: 'obsidian',
@@ -96,15 +96,15 @@ export const ARCHIVE_SKIN_TOKENS: Record<ArchiveSkin, ArchiveSkinTokens> = {
     labelEn: 'Obsidian Brass',
     bg: '#0E1216',
     ink: '#EFECE4',
-    inkSoft: 'rgba(239, 236, 228, 0.58)',
-    inkFaint: 'rgba(239, 236, 228, 0.30)',
+    inkSoft: 'rgba(239, 236, 228, 0.74)',
+    inkFaint: 'rgba(239, 236, 228, 0.56)',
     rule: 'rgba(239, 236, 228, 0.11)',
     accent: '#C9A96E',
     accentAlt: '#A68852',
     ringInner: 'rgba(201, 169, 110, 0.34)',
     fillUnlocked: 'rgba(201, 169, 110, 0.055)',
-    ringLocked: 'rgba(239, 236, 228, 0.14)',
-    textLocked: 'rgba(239, 236, 228, 0.24)',
+    ringLocked: 'rgba(239, 236, 228, 0.28)',
+    textLocked: 'rgba(239, 236, 228, 0.54)',
   },
 };
 
@@ -199,11 +199,11 @@ export const ARCHIVE_ATLAS_24: readonly ArchiveScene[] = [
     style: 'duotone',
     epsgNum: '2056',
     epsg: 'EPSG:2056',
-    crsName: 'CH1903+ / LV95 Swiss National Grid',
+    crsName: 'CH1903+ / LV95',
     regionEn: 'SWITZERLAND · VALAIS ALPS',
     landmarkZh: '采尔马特 · 马特洪峰',
     coords: '45.9763°N  7.6586°E',
-    metaLine: 'HOTINE OBLIQUE MERCATOR · BESSEL 1841 · 4,478M',
+    metaLine: 'SWISS OBLIQUE MERCATOR · BESSEL 1841 · 4,478M',
   },
   {
     index: '06',
@@ -213,21 +213,21 @@ export const ARCHIVE_ATLAS_24: readonly ArchiveScene[] = [
     epsg: 'EPSG:4549',
     crsName: 'CGCS2000 / 3-degree Gauss-Kruger CM 120E',
     regionEn: 'CHINA · SHANGHAI',
-    landmarkZh: '上海 · 陆家嘴与黄浦江湾',
-    coords: '31.2397°N  121.4998°E',
+    landmarkZh: '上海 · 外滩与黄浦江湾',
+    coords: '31.2397°N  121.4900°E',
     metaLine: 'GAUSS-KRUGER 3° · CGCS2000 · HUANGPU BEND',
   },
   {
     index: '07',
-    id: '07-epsg-25833-fjord',
+    id: '07-epsg-25832-fjord',
     style: 'duotone',
-    epsgNum: '25833',
-    epsg: 'EPSG:25833',
-    crsName: 'ETRS89 / UTM zone 33N',
+    epsgNum: '25832',
+    epsg: 'EPSG:25832',
+    crsName: 'ETRS89 / UTM zone 32N',
     regionEn: 'NORWAY · VESTLAND',
     landmarkZh: '挪威 · 松恩 / 艾于兰峡湾',
     coords: '60.9300°N  7.0600°E',
-    metaLine: 'UTM ZONE 33N · GRS 1980 · FJORD',
+    metaLine: 'UTM ZONE 32N · GRS 1980 · FJORD',
   },
   {
     index: '08',
@@ -367,7 +367,7 @@ export const ARCHIVE_ATLAS_24: readonly ArchiveScene[] = [
     style: 'duotone',
     epsgNum: '2193',
     epsg: 'EPSG:2193',
-    crsName: 'NZGD2000 / New Zealand TM 2000',
+    crsName: 'NZGD2000 / New Zealand Transverse Mercator 2000',
     regionEn: 'NEW ZEALAND · FIORDLAND',
     landmarkZh: '新西兰 · 米尔福德峡湾',
     coords: '44.6331°S  167.8565°E',
@@ -391,7 +391,7 @@ export const ARCHIVE_ATLAS_24: readonly ArchiveScene[] = [
     style: 'duotone',
     epsgNum: '3413',
     epsg: 'EPSG:3413',
-    crsName: 'WGS 84 / NSIDC Polar Stereographic North',
+    crsName: 'WGS 84 / NSIDC Sea Ice Polar Stereographic North',
     regionEn: 'GREENLAND · ARCTIC CIRCLE',
     landmarkZh: '格陵兰 · 伊卢利萨特冰峡湾',
     coords: '69.2198°N  51.0986°W',
@@ -403,7 +403,7 @@ export const ARCHIVE_ATLAS_24: readonly ArchiveScene[] = [
     style: 'relief',
     epsgNum: '5179',
     epsg: 'EPSG:5179',
-    crsName: 'Korea 2000 / Unified CS',
+    crsName: 'KGD2002 / Unified CS',
     regionEn: 'SOUTH KOREA · SEOUL',
     landmarkZh: '首尔 · 汉江与南山首尔塔',
     coords: '37.5512°N  126.9882°E',
@@ -417,7 +417,7 @@ export const ARCHIVE_ATLAS_24: readonly ArchiveScene[] = [
     epsg: 'EPSG:3031',
     crsName: 'WGS 84 / Antarctic Polar Stereographic',
     regionEn: 'ANTARCTICA · ROSS SEA',
-    landmarkZh: '南极 · 罗斯冰架与极地冰山',
+    landmarkZh: '南极 · 罗斯岛与麦克默多湾',
     coords: '77.8419°S  166.6863°E',
     metaLine: 'POLAR STEREOGRAPHIC · WGS 84 · ANTARCTIC',
   },
@@ -440,18 +440,54 @@ const FORMAT_DIR_SUFFIX: Record<ArchiveFormat, string> = {
   mobile: 'mobile_9x16',
 };
 
+type PlateCaption = readonly [region: string, landmark: string];
+const CAPTIONS: Record<string, { zh: PlateCaption; en: PlateCaption }> = {
+  '01': { zh: ['日本', '富士山'], en: ['Japan', 'Mount Fuji'] },
+  '02': { zh: ['法国', '埃菲尔铁塔'], en: ['France', 'Eiffel Tower'] },
+  '03': { zh: ['中国', '桂林峰林'], en: ['China', 'Guilin Karst'] },
+  '04': { zh: ['中国', '北京故宫'], en: ['China', 'Forbidden City'] },
+  '05': { zh: ['瑞士', '马特洪峰'], en: ['Switzerland', 'Matterhorn'] },
+  '06': { zh: ['中国', '上海黄浦江'], en: ['China', 'Huangpu River'] },
+  '07': { zh: ['挪威', '艾于兰峡湾'], en: ['Norway', 'Aurlandsfjord'] },
+  '08': { zh: ['英国', '伦敦塔桥'], en: ['United Kingdom', 'Tower Bridge'] },
+  '09': { zh: ['中国', '拉萨'], en: ['China', 'Lhasa'] },
+  '10': { zh: ['美国', '曼哈顿'], en: ['United States', 'Manhattan'] },
+  '11': { zh: ['冰岛', '教会山'], en: ['Iceland', 'Kirkjufell'] },
+  '12': { zh: ['荷兰', '阿姆斯特丹'], en: ['Netherlands', 'Amsterdam'] },
+  '13': { zh: ['美国', '科罗拉多大峡谷'], en: ['United States', 'Grand Canyon'] },
+  '14': { zh: ['意大利', '威尼斯'], en: ['Italy', 'Venice'] },
+  '15': { zh: ['加拿大', '露易丝湖'], en: ['Canada', 'Lake Louise'] },
+  '16': { zh: ['中国', '维多利亚港'], en: ['China', 'Victoria Harbour'] },
+  '17': { zh: ['秘鲁', '马丘比丘'], en: ['Peru', 'Machu Picchu'] },
+  '18': { zh: ['澳大利亚', '悉尼港'], en: ['Australia', 'Sydney Harbour'] },
+  '19': { zh: ['新西兰', '米尔福德峡湾'], en: ['New Zealand', 'Milford Sound'] },
+  '20': { zh: ['埃及', '吉萨金字塔'], en: ['Egypt', 'Pyramids of Giza'] },
+  '21': { zh: ['格陵兰', '伊卢利萨特'], en: ['Greenland', 'Ilulissat'] },
+  '22': { zh: ['韩国', '首尔南山'], en: ['South Korea', 'Namsan'] },
+  '23': { zh: ['南极洲', '罗斯岛'], en: ['Antarctica', 'Ross Island'] },
+  '24': { zh: ['新加坡', '滨海湾'], en: ['Singapore', 'Marina Bay'] },
+};
+
+export function archiveCaption(scene: ArchiveScene, locale: Locale): PlateCaption {
+  return CAPTIONS[scene.index][locale === 'en' ? 'en' : 'zh'];
+}
+
 export function archivePlateUrl(
   scene: ArchiveScene,
   skin: ArchiveSkin,
   format: ArchiveFormat,
 ): string {
   const dir = `${skin}_${FORMAT_DIR_SUFFIX[format]}`;
-  return assetUrl(`/data/archive-plates/${dir}/${scene.id}-${skin}-${format}.webp`);
+  return assetUrl(`/data/archive-plates/bilingual/${dir}/${scene.id}-${skin}-${format}.webp`);
+}
+
+export function canonicalPlateId(id: string): string {
+  return id === '07-epsg-25833-fjord' ? '07-epsg-25832-fjord' : id;
 }
 
 export function findArchiveScene(idOrEpsg: string): ArchiveScene {
   return (
-    ARCHIVE_ATLAS_24.find((s) => s.id === idOrEpsg || s.epsgNum === idOrEpsg) ??
+    ARCHIVE_ATLAS_24.find((s) => s.id === canonicalPlateId(idOrEpsg) || s.epsgNum === idOrEpsg) ??
     ARCHIVE_ATLAS_24[7] // Default: 08-epsg-27700-london
   );
 }

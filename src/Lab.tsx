@@ -95,6 +95,10 @@ export default function Lab({ campus, custom, step, onAdvance, onReview, active 
   const [generation, setGeneration] = useState(0);
   const [open, setOpen] = useState(() => !custom?.startCollapsed || step >= custom.stageCount);
   const [full, setFull] = useState(Boolean(document.fullscreenElement));
+  const [toolUnavailable, setToolUnavailable] = useState(false);
+  const [where, setWhere] = useState('');
+  const [queryStatus, setQueryStatus] = useState<'idle'|'busy'|'failed'|'done'>('idle');
+  const queryLayer = custom?.query?.layerName ?? (areaLesson && step !== 1 ? LAYERS.buildings : undefined);
   const [feedback, setFeedback] = useState('');
   const [answer, setAnswer] = useState('');
   const [hint, setHint] = useState(false);
@@ -168,6 +172,7 @@ export default function Lab({ campus, custom, step, onAdvance, onReview, active 
         const initialProject = stored ?? custom?.initialProject ?? seedProject(campus!, lesson);
         send({ rustgis: 'project', text: JSON.stringify(initialProject) });
         receivingProject.current = true;
+        current.current = initialProject;
         setProject(initialProject);
         // The mapping belongs to the project created here; a saved project keeps
         // whatever mapping was recorded when it was created.
@@ -192,6 +197,10 @@ export default function Lab({ campus, custom, step, onAdvance, onReview, active 
         const updated = parseProject(message.text);
         if (!updated) return;
         storeProject(updated, message.text);
+      } else if (message?.rustgis === 'result' && message.id === 'lesson-tool') {
+        setToolUnavailable(message.ok === false);
+      } else if (message?.rustgis === 'result' && message.id === 'lesson-query') {
+        setQueryStatus(message.ok ? 'done' : 'failed');
       } else if (message?.rustgis === 'loadError') {
         clearTimeout(timer);
         setLoadError(true);
@@ -211,6 +220,9 @@ export default function Lab({ campus, custom, step, onAdvance, onReview, active 
   }, [language, dark]);
 
   useEffect(() => {
+    setToolUnavailable(false);
+    setWhere('');
+    setQueryStatus('idle');
     if (active) setHint(false);
     setFeedback('');
     setQueryReset(false);
@@ -554,6 +566,26 @@ export default function Lab({ campus, custom, step, onAdvance, onReview, active 
             {BUILDINGS.map(name => <label key={name}><input type="radio" name="building-area" checked={answer === name} onChange={() => setAnswer(name)} /> {name}</label>)}
           </fieldset>}
           {ready && !project && <p className="small-note" role="status">{language === 'zh' ? '正在等待 RustGIS 回传工程。' : 'Waiting for the project snapshot from RustGIS.'}</p>}
+          {toolUnavailable && (queryLayer ? (
+            <form className="task-section lesson-query" onSubmit={event => {
+              event.preventDefault();
+              if (!where.trim() || queryStatus === 'busy') return;
+              setQueryStatus('busy');
+              send({ rustgis:'run', id:'lesson-query', command:'select.byAttributes',
+                params:{ layer:queryLayer, where:where.trim(), mode:'new' } });
+            }}>
+              <label htmlFor="lesson-where">{language === 'zh' ? '查询条件' : 'Where clause'} · {queryLayer}</label>
+              <input id="lesson-where" autoFocus value={where} disabled={queryStatus === 'busy'}
+                onChange={event => { setWhere(event.target.value); setQueryStatus('idle'); }}/>
+              <button className="button" disabled={!ready || !where.trim() || queryStatus === 'busy'}>
+                {language === 'zh' ? '运行查询' : 'Run query'}
+              </button>
+              <span role="status" className="small-note">
+                {queryStatus === 'failed' && (language === 'zh' ? '查询失败，请检查字段和条件。' : 'Check the fields and condition.')}
+                {queryStatus === 'done' && (language === 'zh' ? '查询已执行' : 'Query complete')}
+              </span>
+            </form>
+          ) : <p role="status">{language === 'zh' ? '无法自动打开工具，请按上方路径手动打开。' : 'Open the tool manually using the path above.'}</p>)}
           <div className="task-buttons">
             {custom?.query ? <>
               <button type="button" className="button" disabled={!ready} onClick={openCustomQuery}>{queryCopy.open}</button>

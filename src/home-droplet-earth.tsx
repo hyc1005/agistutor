@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { requestAgentAssist } from './agent-context';
 import { geoBounds, geoCircle, geoContains, geoGraticule, geoOrthographic, geoPath } from 'd3-geo';
 import type { Feature, FeatureCollection, Geometry } from 'geojson';
 import { prefersReducedMotion } from './motion';
@@ -1470,8 +1471,9 @@ export function HomeEarthOrchestrator({
       nextSection?.scrollIntoView({ behavior: 'smooth' });
       return;
     }
-    setPopoverOpen((v) => !v);
+    setPopoverOpen(false);
     setDockRevealed(true);
+    requestAgentAssist({ intent: 'general' });
   };
 
   return (

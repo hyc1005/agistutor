@@ -1,8 +1,11 @@
 node_modules/
 dist/
 .verification/
+artifacts/
 .pnpm-store/
 .codegraph/
+.env.local
+.env.*.local
 
 # agent-local notes: stay in the working copy, never pushed
 /CHANGELOG.md

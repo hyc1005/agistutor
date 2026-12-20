@@ -458,6 +458,10 @@ export default function CurriculumHome() {
       <div className="split-intro">
         <h2>玩 · 30 秒看懂直觉</h2>
         <p>先动手拨一拨，建立核心空间概念。</p>
+        <a href="#course-route" onClick={event => {
+          event.preventDefault();
+          document.getElementById('course-route')?.focus();
+        }}>{pickText(locale, '查看课程路线', 'Explore the course path')}</a>
       </div>
       <div className="play-showcase">
         <LazyProjectionCard map={worldMap} />

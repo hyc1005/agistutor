@@ -1,0 +1,24 @@
+.studio-progress {font-size:13px;gap:9px;min-height:30px;line-height:1.5}
+.studio-progress small {font-variant-numeric:tabular-nums;opacity:.75}
+.studio-rose {display:grid;width:22px;height:22px;flex:none;color:var(--ink,currentColor)}
+.studio-rose>* {grid-area:1/1;width:100%;height:100%}
+.studio-rose canvas {transition:opacity 240ms}
+.studio-rose svg {fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;animation:studio-write 420ms ease-out 240ms both}
+.studio-progress:is([data-phase=done],[data-phase=error]) canvas {opacity:0}
+.studio-progress[data-phase=error] {color:var(--danger-ink,#bb4840)}
+.studio-progress[data-phase=error] .studio-rose {animation:studio-shake .24s .66s}
+.studio-progress:is([data-phase=thinking],[data-phase=working])>span:nth-child(2){
+ background:linear-gradient(105deg,currentColor 38%,color-mix(in srgb,currentColor 35%,transparent) 50%,currentColor 62%) 100% 0/250% 100%;
+ background-clip:text;-webkit-text-fill-color:transparent;animation:studio-shine 2.2s linear infinite
+}
+.studio-pause {padding:16px 18px;border:1px solid var(--line,#d7dce3);border-radius:15px;background:var(--surface);font-size:13px;line-height:1.65;overflow-wrap:anywhere}
+.studio-pause strong {display:block;margin:6px 0}
+.studio-pause p {margin:4px 0;color:var(--muted)}
+.studio-pause>div:last-child {display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.studio-pause button {border:1px solid var(--line);background:transparent;color:inherit;border-radius:9px;padding:7px 11px;font:inherit;cursor:pointer}
+.studio-pause button:first-child {background:var(--ink,#203333);color:var(--surface,#fff)}
+.studio-pause button:hover {opacity:.78}
+@keyframes studio-shine {to{background-position:-70% 0}}
+@keyframes studio-write {from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes studio-shake {25%{transform:translateX(-2px)}75%{transform:translateX(2px)}}
+@media(prefers-reduced-motion:reduce){.studio-progress *{animation:none!important;transition:none!important}}

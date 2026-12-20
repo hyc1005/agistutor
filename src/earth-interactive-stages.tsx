@@ -6,7 +6,9 @@ import { landscape, type Landscape } from './earth-landscape';
 import { tectonics, waterCycle } from './earth-model';
 import { pickText, useLocale } from './i18n';
 
-export type OuterSphereId = 'atmosphere' | 'hydrosphere' | 'biosphere' | 'lithosphere';
+import { OUTER_SPHERES } from './earth-content';
+
+export type OuterSphereId = 'cycle' | 'atmosphere' | 'hydrosphere' | 'biosphere' | 'lithosphere';
 export type TectonicSimMode = 'subduction' | 'collision';
 
 export type RockStateId = 'magma' | 'igneous' | 'sediment' | 'sedimentary' | 'metamorphic';
@@ -48,6 +50,14 @@ export const ROCK_TRANSITIONS: readonly RockTransition[] = [
   { from: 'metamorphic', process: 'weather', label: '抬升风化剥蚀', enLabel: 'Uplift & Weather', to: 'sediment' },
 ];
 
+const processes = {
+  cycle: '海洋蒸发 → 陆地降水 → 径流入海',
+  atmosphere: '水汽输送 → 抬升降水',
+  hydrosphere: '河流汇海 · 地下径流',
+  biosphere: '根系吸水 → 叶片蒸腾',
+  lithosphere: '地表下渗 → 地下水补给',
+};
+
 function Terrain(props: Landscape) {
   const [locale] = useLocale();
   const { ref, failed } = useStudio(landscape, props);
@@ -71,8 +81,18 @@ function Terrain(props: Landscape) {
       title={name}
       meta={meta}
       className="geo-exhibit"
+      footer={water && (
+        <div className="chapter-readout-buttons earth-modes" role="group" aria-label="流域观察模式">
+          {OUTER_SPHERES.map(item => (
+            <button key={item.id} type="button" className="button compact"
+              aria-pressed={props.focus === item.id} onClick={() => props.select?.(item.id)}>
+              {pickText(locale, item.name, item.enName)}
+            </button>
+          ))}
+        </div>
+      )}
       meter={
-        !failed ? (
+        !failed && (!water || props.focus === 'cycle') ? (
           <div className="geo-meter">
             <strong>
               {water ? waterCycle(props.value).snowlineM.toLocaleString() : collision ? himalayaMa : slabDepthKm}
@@ -101,6 +121,11 @@ function Terrain(props: Landscape) {
             role="img"
             style={{ cursor: water ? 'pointer' : 'default' }}
           />
+        )}
+        {water && props.focus && (
+          <div className="earth-process" role="status">
+            <span key={props.focus}>{processes[props.focus]}</span>
+          </div>
         )}
       </div>
     </ExhibitFrame>

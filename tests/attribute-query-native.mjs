@@ -1,3 +1,4 @@
+import { runAttributeQuery } from './helpers.mjs';
 import { expect } from '@playwright/test';
 import { base, launch } from './helpers.mjs';
 
@@ -26,16 +27,7 @@ async function selectedRecords(layerName) {
   }, layerName);
 }
 
-async function runBuildingQuery(expression) {
-  await page.getByRole('button', { name: '打开按属性查询', exact: true }).click();
-  await page.waitForTimeout(650);
-  // RustGIS is a canvas. These positions target Where and Run at the fixed viewport above.
-  await page.mouse.click(1270, 376);
-  await page.keyboard.press('ControlOrMeta+A');
-  await page.keyboard.insertText(expression);
-  await page.waitForTimeout(500);
-  await page.mouse.click(1380, 419);
-}
+const runBuildingQuery = expression => runAttributeQuery(page, expression);
 
 try {
   await page.goto(`${base}/#/lab/building-area`);
@@ -85,14 +77,7 @@ try {
   await expect(page.locator('.task-card h1')).toHaveText('按属性查询优先巡检点');
   await expect(page.locator('.lab-loading')).toHaveCount(0, { timeout: 120000 });
   await expect(page.locator('.task-card')).toContainText('priority = 3');
-  await page.getByRole('button', { name: '打开按属性查询', exact: true }).click();
-  await page.waitForTimeout(800);
-  await page.mouse.click(1270, 376);
-  await page.keyboard.press('ControlOrMeta+A');
-  await page.keyboard.insertText('priority = 3');
-  // The live match-count row increases the tool-panel height after typing.
-  await page.waitForTimeout(500);
-  await page.mouse.click(1380, 419);
+  await runBuildingQuery('priority = 3');
   await expect.poll(() => selectedRecords('巡检点'), { timeout: 20000 })
     .toEqual([{ name: '观景平台', issue: '护栏松动', priority: 3 }]);
   await page.screenshot({ path: '.verification/attribute-query-inspection.png' });

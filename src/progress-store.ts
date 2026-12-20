@@ -1,4 +1,5 @@
 import { CASES, COURSES, casePhase, readCaseProgress } from './curriculum.ts';
+import { canonicalPlateId } from './archive-atlas.ts';
 import {
   achievementById,
   evaluateAchievementDetails,
@@ -87,7 +88,11 @@ export function normalizeProgress(raw: unknown): CurriculumProgressSnapshot {
 
   const exportedRaw = Array.isArray(obj.exportedPlates) ? obj.exportedPlates : [];
   const exportedPlates = Array.from(
-    new Set(exportedRaw.filter((s): s is string => typeof s === 'string' && s.length > 0 && s.length <= 64)),
+    new Set(
+      exportedRaw
+        .filter((s): s is string => typeof s === 'string' && s.length > 0 && s.length <= 64)
+        .map(canonicalPlateId),
+    ),
   );
 
   const customCompleted: Record<string, CustomCourseCompletion> = {};
@@ -368,9 +373,10 @@ export function recordPlateExport(
   caseStatus: CaseStatusMap = readCaseStatusMap(),
 ): { unlocked: AchievementId[]; snapshot: CurriculumProgressSnapshot } {
   if (!sceneId) return { unlocked: [], snapshot: getCurriculumProgressSnapshot() };
+  const canonicalId = canonicalPlateId(sceneId);
   const current = readCurriculumProgress(storage);
   const prev = current.exportedPlates ?? [];
-  const nextPlates = prev.includes(sceneId) ? prev : [...prev, sceneId];
+  const nextPlates = prev.includes(canonicalId) ? prev : [...prev, canonicalId];
   if (nextPlates === prev) return { unlocked: [], snapshot: current };
   return persistAndNotify(
     { ...current, exportedPlates: nextPlates, updatedAt: Date.now() },
