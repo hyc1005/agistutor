@@ -77,15 +77,15 @@ export function reduceAgentEvent(
     const finalContent = event.message.content;
     const finalReasoning = event.message.reasoning;
     const hasVisible = Boolean(finalContent.trim() || finalReasoning?.trim());
+    if(!hasVisible){
+      const user=state.items.findLastIndex(item=>item.kind==='user');
+      const usage=event.usage;
+      const items=state.items.map((item,i)=>i===user&&usage
+        ?{...item,silentUsage:[...(item.silentUsage??[]),usage]}:item);
+      return {...state,items:targetId?items.filter(item=>item.id!==targetId):items,activeAssistantId:null};
+    }
 
     if (targetId) {
-      if (!hasVisible) {
-        return {
-          items: state.items.filter((item) => item.id !== targetId),
-          liveStatus: state.liveStatus,
-          activeAssistantId: null,
-        };
-      }
       return {
         items: state.items.map((item) =>
           item.id === targetId
@@ -104,13 +104,6 @@ export function reduceAgentEvent(
       };
     }
 
-    if (!hasVisible) {
-      return {
-        items: state.items,
-        liveStatus: state.liveStatus,
-        activeAssistantId: null,
-      };
-    }
     return {
       items: [
         ...state.items,

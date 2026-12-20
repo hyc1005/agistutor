@@ -61,4 +61,26 @@ test('testProviderConnection reports success, auth failure, and CORS/network err
   });
   assert.equal(cors.ok, false);
   assert.equal(cors.errorKind, 'cors');
+
+  // Local Vite proxy 502 with x-agis-proxy header must surface HTTP 502 instead of misreporting CORS
+  const prevWin = globalThis.window;
+  globalThis.window = { location: { protocol: 'http:' } };
+  try {
+    let calls = 0;
+    const proxy502 = await testProviderConnection(go, undefined, async (url) => {
+      calls++;
+      if (String(url) !== '/api/llm-proxy') throw new TypeError('Failed to fetch');
+      return new Response(JSON.stringify({ error: 'fetch failed · ETIMEDOUT' }), {
+        status: 502,
+        headers: { 'x-agis-proxy': 'vite-dev', 'content-type': 'application/json' },
+      });
+    });
+    assert.equal(calls, 2);
+    assert.equal(proxy502.ok, false);
+    assert.equal(proxy502.viaProxy, true);
+    assert.equal(proxy502.errorKind, 'http');
+    assert.match(proxy502.message, /HTTP 502/);
+  } finally {
+    globalThis.window = prevWin;
+  }
 });

@@ -296,6 +296,55 @@ test('history helpers derive title and aggregate cached token usage', () => {
     completionTokens: 200,
     cachedTokens: 700,
   });
+
+  // P0-2: aggregateSessionUsage must include silentUsage on user turns
+  const withSilent = [
+    {
+      id: 'u1',
+      kind: 'user',
+      text: '换色',
+      silentUsage: [{ promptTokens: 500, completionTokens: 50, cachedTokens: 400 }],
+    },
+    ...items,
+  ];
+  assert.deepEqual(aggregateSessionUsage(withSilent), {
+    promptTokens: 1500,
+    completionTokens: 250,
+    cachedTokens: 1100,
+  });
+});
+
+test('P0-2: DirectLlmTransport includes stream_options.include_usage for OpenAI streaming', async () => {
+  let sentBody;
+  const transport = new DirectLlmTransport(
+    () => ({
+      provider: {
+        id: 'openai-like',
+        name: 'OpenAI Like',
+        preset: 'deepseek',
+        protocol: 'openai-compatible',
+        baseUrl: 'https://api.example.invalid/v1',
+        apiKey: 'sk-test',
+        requiresApiKey: true,
+        enabled: true,
+        models: [{ id: 'demo-model' }],
+      },
+      modelId: 'demo-model',
+    }),
+    async (_url, init) => {
+      sentBody = JSON.parse(String(init?.body ?? '{}'));
+      return new Response('data: {"choices":[{"delta":{"content":"ok"}}]}\n\ndata: [DONE]\n\n', {
+        status: 200,
+        headers: { 'content-type': 'text/event-stream' },
+      });
+    },
+  );
+  await transport.completeTurn({
+    messages: [{ id: '1', role: 'user', content: 'hi', timestamp: 1 }],
+    tools: [],
+    hostContext: { hostId: 'test', summary: '', state: {}, fingerprint: '' },
+  });
+  assert.deepEqual(sentBody.stream_options, { include_usage: true });
 });
 
 test('publication A4 landscape templates have zero overlapping elements and safe margins', () => {

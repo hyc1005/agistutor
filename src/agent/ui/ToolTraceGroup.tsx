@@ -1,3 +1,4 @@
+import {describeFailure} from '../diagnostics';
 import {useLocale} from '../../i18n';
 import { Keyline } from './Keyline';
 import { useState } from 'react';
@@ -59,7 +60,7 @@ export function ToolTraceRow({
   errorDetail?: string;
 }) {
   const en=useLocale()[0]==='en';
-  const [expanded, setExpanded] = useState(Boolean(isError));
+  const [expanded, setExpanded] = useState(false);
   const [copied, setCopied] = useState(false);
 
   async function copyError(payload: string) {
@@ -187,19 +188,16 @@ export function ToolTraceBundle({ items }: { items: SharedChatItem[] }) {
   const unchanged=items.every(i=>i.toolTrace?.commands?.length===0 && /edit_layer_style|run_rustgis_command/.test(i.toolTrace.name));
   const hasError = items.some((i) => !i.toolTrace?.waiting&&(i.isError || i.toolTrace?.status === 'error'));
   const runningItem = items.find((i) => i.toolTrace?.status === 'running');
-  const [open, setOpen] = useState(hasError);
+  const [open, setOpen] = useState(false);
 
   const recovered=items.reduce((n,item)=>n+(item.toolTrace?.recovered??0),0);
   if (items.length === 1 && !items[0].toolTrace) {
-    const single = items[0];
-    return (
-      <ToolTraceRow
-        trace={single.toolTrace}
-        fallbackText={single.text}
-        isError={single.isError}
-        errorDetail={single.errorDetail}
-      />
-    );
+    const single=items[0];
+    if(single.isError) return <details className="agent-trace-bundle is-error">
+      <summary><span className="agent-dot is-error"/> {describeFailure(single.text,en)}</summary>
+      <pre className="agent-trace-pre agent-scroll">{single.errorDetail||single.text}</pre>
+    </details>;
+    return <ToolTraceRow fallbackText={single.text}/>;
   }
 
   let totalMs = 0;
@@ -211,7 +209,8 @@ export function ToolTraceBundle({ items }: { items: SharedChatItem[] }) {
   const timeLabel =
     totalMs >= 1000 ? `${(totalMs / 1000).toFixed(1)} s` : totalMs > 0 ? `${totalMs} ms` : '';
 
-  const summaryLabel = en ? (runningItem?'Running':waiting?'Paused':hasError?'Errors':'Done')+' · '+items.length+' tool calls' : runningItem ? `正在执行 · 第 ${items.length} 项操作` : waiting?'已暂停 · 查看执行记录':unchanged&&!hasError?'已符合要求，无需修改':hasError
+  const failure=items.find(i=>i.toolTrace?.status==='error' && !i.toolTrace.waiting);
+  const summaryLabel = failure && !runningItem ? describeFailure(failure.toolTrace?.resultText??failure.text,en) : en ? (runningItem?'Running':waiting?'Paused':hasError?'Errors':'Done')+' · '+items.length+' tool calls' : runningItem ? `正在执行 · 第 ${items.length} 项操作` : waiting?'已暂停 · 查看执行记录':unchanged&&!hasError?'已符合要求，无需修改':hasError
       ? `执行了 ${items.length} 步操作（含失败项）`
       : `已完成 ${items.length} 项操作${recovered?` · 自动修复 ${recovered} 项`:""}`;
 

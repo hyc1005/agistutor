@@ -1,4 +1,5 @@
-import {planTurn,actionLabel,type PauseReport} from './studio-policy.ts';
+import {planTurn,actionLabel,layoutMessage,type PauseReport} from './studio-policy.ts';
+import {diffCanvasState,modelHistory,StudioProgress} from './studio-progress.ts';
 import type {
   AgentAttachment,
   AgentCoreOptions,
@@ -32,13 +33,19 @@ export class AgentCore {
   private readonly adapter: HostAdapter;
   private transport: DecisionTransport;
   private readonly maxSteps: number;
+  private readonly remainingRequests?:()=>number;
   private readonly sameFailureLimit: number;
   private readonly confirmTool?: ConfirmToolHandler;
   private sessionId: string;
   private readonly onEvent?: (event: AgentEvent) => void;
 
   private messages: AgentMessage[] = [];
+  private summaries=new Map<string,AgentMessage[]>();
+  private archived=new Set<string>();
+  private needsFreshContext=false;
   private lastFingerprint = '';
+  private lastCanvasState?: Record<string, unknown>;
+  private readonly archiveThresholdBytes: number;
   private paused?:PauseReport;
   endTask(){
     if(this.paused) this.messages.push({role:'user',id:uid('usr'),content:'结束原任务，保留已有成果，不继续之前的操作。',timestamp:Date.now()});
@@ -49,7 +56,9 @@ export class AgentCore {
   constructor(options: AgentCoreOptions) {
     this.adapter = options.adapter;
     this.transport = options.transport;
-    this.maxSteps = options.maxSteps ?? DEFAULT_MAX_STEPS;
+    this.maxSteps = options.maxSteps ?? (this.adapter.budget ? 24 : DEFAULT_MAX_STEPS);
+    this.remainingRequests=options.remainingRequests;
+    this.archiveThresholdBytes=options.archiveThresholdBytes??48_000;
     this.sameFailureLimit = options.sameFailureLimit ?? DEFAULT_SAME_FAILURE_LIMIT;
     this.confirmTool = options.confirmTool;
     this.sessionId = options.sessionId || uid('ses');
@@ -67,9 +76,26 @@ export class AgentCore {
   reset(nextSessionId?: string): void {
     this.paused=undefined;
     this.messages = [];
+    this.summaries.clear();
+    this.archived.clear();
+    this.needsFreshContext=false;
     this.lastFingerprint = '';
+    this.lastCanvasState = undefined;
     this.failureCounts.clear();
     this.sessionId = nextSessionId || uid('ses');
+  }
+
+  private archiveIfNeeded(): void {
+    const view=modelHistory(this.messages,this.summaries,this.archived);
+    let size=JSON.stringify(view).length;
+    if(size<=this.archiveThresholdBytes)return;
+    for(const [id] of this.summaries){
+      if(this.archived.has(id))continue;
+      this.archived.add(id);
+      this.needsFreshContext=true;
+      size=JSON.stringify(modelHistory(this.messages,this.summaries,this.archived)).length;
+      if(size<=this.archiveThresholdBytes)break;
+    }
   }
 
   getSessionId(): string {
@@ -138,11 +164,14 @@ export class AgentCore {
     };
     const unresolved=new Map<string,string>();
     const initialCtx = await this.adapter.getContext();
+    const progress=plan&&!plan.readOnly?new StudioProgress(trimmed,initialCtx):undefined;
     const contextPrefix =
-      initialCtx.fingerprint !== this.lastFingerprint
+      initialCtx.fingerprint !== this.lastFingerprint || this.needsFreshContext
         ? `<host_context host="${initialCtx.hostId}">\n${initialCtx.summary}\n</host_context>\n\n`
         : '';
     this.lastFingerprint = initialCtx.fingerprint;
+    this.lastCanvasState = initialCtx.state;
+    this.needsFreshContext = false;
 
     const textAttachmentsBlock = (attachments ?? [])
       .filter((a) => a.kind === 'text' && a.textContent)
@@ -154,15 +183,17 @@ export class AgentCore {
       .join('\n\n');
 
     const imageAttachments = (attachments ?? []).filter((a) => a.kind === 'image' && a.dataUrl);
-    const bodyParts = [plan?.prompt, contextPrefix.trim(), textAttachmentsBlock, trimmed].filter(Boolean);
+    const turnGuidance = budget ? this.adapter.turnGuidance?.trim() : '';
+    const bodyParts = [turnGuidance, plan?.prompt, contextPrefix.trim(), textAttachmentsBlock, trimmed].filter(Boolean);
 
-    this.messages.push({
+    const userMessage:AgentMessage={
       id: uid('usr'),
       role: 'user',
       content: bodyParts.join('\n\n'),
       attachments: imageAttachments.length > 0 ? imageAttachments : undefined,
       timestamp: Date.now(),
-    });
+    };
+    this.messages.push(userMessage);
 
     for (let step = 0; step < maxSteps; step++) {
       if (signal?.aborted) {
@@ -178,9 +209,15 @@ export class AgentCore {
           content: this.adapter.systemPrompt,
         };
       }
+      const allowance=budget?this.remainingRequests?.():undefined;
+      const remaining=Math.min(maxSteps-step,allowance===undefined?Infinity:
+        Number.isSafeInteger(allowance)?allowance:0);
+      if(remaining<=0)return pause('模型请求额度已用完，已保留现有成果',['核对成果和未完成要求'],'budget');
+      const closing=!!budget&&remaining===1&&(maxSteps>3||allowance!==undefined);
       const tools = this.adapter.listTools().filter(tool => !plan?.readOnly ||
-        (/图层|画布|字段|工程|地图|layer|canvas/i.test(trimmed) && ['inspect_project','list_engine_commands','inspect_layer_data'].includes(tool.name)));
-      const toolMap = new Map<string, ToolDefinition>(tools.map((t) => [t.name, t]));
+        (/图层|画布|字段|工程|地图|版面|投影|图例|命令|参数|layer|canvas|layout|projection|legend|command/i.test(trimmed) && ['inspect_project','inspect_layout','list_engine_commands','inspect_layer_data'].includes(tool.name)));
+      const toolChoice:'auto'|'none'=closing?'none':'auto';
+      const toolMap = new Map<string, ToolDefinition>(closing?[]:tools.map((t) => [t.name, t]));
 
       const hostContext = step === 0 ? initialCtx : await this.adapter.getContext();
       if(budget && this.lastFingerprint!==hostContext.fingerprint){
@@ -188,20 +225,38 @@ export class AgentCore {
         if (last?.role==='tool') {
           let result:unknown = last.content;
           try { result=JSON.parse(last.content); } catch { /* text result */ }
-          this.messages[this.messages.length-1]={...last,content:JSON.stringify({result,latestCanvas:hostContext.state})};
+          const diff=diffCanvasState(this.lastCanvasState,hostContext.state);
+          this.messages[this.messages.length-1]={...last,content:JSON.stringify({result,latestCanvas:diff})};
           this.lastFingerprint=hostContext.fingerprint;
+          this.lastCanvasState=hostContext.state;
         }
       }
       this.onEvent?.({ type: 'turn_start', step });
 
+      const messages=budget?modelHistory(this.messages,this.summaries,this.archived):this.messages.slice();
+      const guide=progress?.guide(remaining)??(closing?'剩余决策次数 1，直接基于已有信息作答，不再调用工具。':'');
+      if(guide){
+        const last=messages.at(-1)!;
+        // Keep structured tool results valid and earlier cache prefixes stable.
+        let evidence:unknown=last.content;
+        try{evidence=JSON.parse(last.content)}catch{/* plain text */}
+        messages[messages.length-1]={...last,content:last.role==='tool'
+          ?JSON.stringify({evidence,workflow:guide}):last.content+'\n'+guide};
+      }
       const startedAt = Date.now();
+      const guardText=!!progress?.guarded&&progress.missing(hostContext).length>0;
       const reply = await this.transport.completeTurn({
-        messages: this.messages.slice(),
+        messages,
         tools,
+        toolChoice,
         hostContext,
         sessionId: this.sessionId,
         signal,
         onDelta: (delta) => {
+          if(guardText&&delta.textDelta){
+            if(delta.reasoningDelta)this.onEvent?.({type:'assistant_delta',step,reasoningDelta:delta.reasoningDelta});
+            return;
+          }
           this.onEvent?.({
             type: 'assistant_delta',
             step,
@@ -215,6 +270,25 @@ export class AgentCore {
         ? { ...reply.usage, latencyMs }
         : { latencyMs };
 
+      if(signal?.aborted){
+        this.onEvent?.({type:'paused',reason:'aborted'});
+        return '';
+      }
+      if(closing&&reply.toolCalls.length)return pause('已到收尾阶段，未执行新命令',['核对当前成果'],'max_steps');
+      let unverified=false;
+      if(progress?.guarded&&!reply.toolCalls.length&&!unresolved.size){
+        const current=await this.adapter.getContext();
+        const correction=progress.correct(current,reply.content,remaining>=3&&!budget?.blocked&&
+          current.fingerprint===hostContext.fingerprint);
+        if(correction==='retry'){
+          this.onEvent?.({type:'assistant_message',message:{id:uid('ast'),role:'assistant',content:'',timestamp:Date.now()},usage});
+          continue;
+        }
+        if(correction){
+          reply.content=correction;
+          unverified=true;
+        }
+      }
       if(budget && unresolved.size && !reply.toolCalls.length && !/未|无法|失败|异常|不成功|不能|缺少|请确认/.test(reply.content)){
         reply.content='有操作未能完成：'+[...unresolved.values()].join('、')+'。请检查当前画布后再继续。';
       }
@@ -230,7 +304,15 @@ export class AgentCore {
       this.onEvent?.({ type: 'assistant_message', message: assistantMsg, usage });
 
       if (reply.toolCalls.length === 0) {
-        this.onEvent?.({ type: 'done', finalText: reply.content });
+        if(budget&&!this.paused&&!textAttachmentsBlock&&!imageAttachments.length){
+          const receipt=progress?.receipt;
+          this.summaries.set(userMessage.id,[
+            {...userMessage,content:trimmed},
+            {...assistantMsg,reasoning:undefined,content:[reply.content,receipt].filter(Boolean).join('\n')},
+          ]);
+          this.archiveIfNeeded();
+        }
+        this.onEvent?.({ type: 'done', finalText: reply.content,...(unverified?{unverified:true}:{}) });
         return reply.content;
       }
 
@@ -246,10 +328,11 @@ export class AgentCore {
 
         const completedOffset=budget?.completed.length??0;
         const result = await this.executeCall(call, toolMap.get(call.name), signal);
+        const duplicate=progress?.observe(call,result,hostContext.fingerprint);
         this.messages.push({
           id: uid('tool'),
           role: 'tool',
-          content: result.content,
+          content: duplicate??(budget&&result.ok?layoutMessage(call.name,result.content):result.content),
           toolCallId: result.callId,
           toolName: result.name,
           isError: !result.ok,
@@ -303,6 +386,8 @@ export class AgentCore {
           this.failureCounts.delete(key);
         }
       }
+      progress?.finishStep();
+      if(progress?.stalled)return pause('连续操作未获得新证据，已停止重复尝试',progress.missing(hostContext).length?progress.missing(hostContext):['核对已有结果和剩余要求'],'repeated_failure');
     }
 
     return pause('已达到本轮 '+maxSteps+' 步上限',['核对当前成果与剩余要求'],'max_steps');

@@ -19,14 +19,7 @@ export const WORKSPACE_PANELS: readonly WorkspacePanelMeta[] = [
   },
 ];
 
-const WORKSPACE_SYSTEM_PROMPT = `你是 AGISTutor 独立 AI 制图工作台（#/studio）的主 Agent，擅长 GIS 原理讲解、空间分析方案规划以及按需调用画布工具完成出版级制图任务。
-
-核心规则：
-1. 普通 GIS 问答、概念推导、制图方案设计请直接作答，无需打开重型画布。
-2. 当用户需要实际操作图层、切换投影、符号化配色、标注、版面布局或导出地图，而 RustGIS 画布尚未打开时，先调用 open_workspace_panel({"panel": "rustgis"}) 挂载画布，再使用 RustGIS 制图工具完成操作。
-3. 必须通过工具返回结果确认操作成功，绝不臆造图层名、字段名或执行结果。
-
-结论优先，按任务详略作答。`;
+const WORKSPACE_SYSTEM_PROMPT = `你是 AGISTutor 独立 AI 制图工作台（#/studio）主 Agent：普通 GIS 问答直接作答；需操作地图而画布未打开时，先调 open_workspace_panel({"panel":"rustgis"}) 再执行。仅按工具回执报告成功，结论优先。`;
 
 /**
  * Composite HostAdapter for `#/studio`.
@@ -60,14 +53,19 @@ export class StudioWorkspaceAdapter implements HostAdapter {
   get systemPrompt(): string {
     const active = this.getActivePanel();
     const child = active ? this.getPanelAdapter(active) : null;
+    if (!child) return WORKSPACE_SYSTEM_PROMPT;
+    return `${WORKSPACE_SYSTEM_PROMPT}\n---\n${child.systemPrompt}`;
+  }
+
+  get turnGuidance(): string {
+    const active = this.getActivePanel();
+    const child = active ? this.getPanelAdapter(active) : null;
     const prefs = preferences();
-    const guidance = [
-      '优先使用已有图层。制图时在任务范围内主动完善视觉层级，局部修改保留无关样式，不重复加载底图或重建布局。简单操作一句话交代结果，分析给出结论与依据，未完成时说明影响和下一步。',
-      prefs.detail ? '制图完成时简述关键设计依据。' : '默认只说成果和关键变化，除非用户询问，不列命令和参数。',
-      prefs.preserve ? '局部修改默认保留视野，除非用户指定重新定位。' : '',
-    ].join('\n');
-    if (!child) return [WORKSPACE_SYSTEM_PROMPT, guidance].join('\n');
-    return `${WORKSPACE_SYSTEM_PROMPT}\n${guidance}\n---\n当前已挂载画布组件（${active}）操作规范：\n${child.systemPrompt}`;
+    return [
+      prefs.detail ? '制图完成时简述关键设计依据。' : '默认只说成果和关键变化，不列命令和参数。',
+      prefs.preserve ? '局部修改默认保留视野。' : '',
+      child?.turnGuidance ?? '',
+    ].filter(Boolean).join('\n');
   }
 
   async getContext(): Promise<HostContext> {
@@ -92,13 +90,13 @@ export class StudioWorkspaceAdapter implements HostAdapter {
     const baseTools: ToolDefinition[] = [
       {
         name: 'list_workspace_panels',
-        description: '列出当前独立工作台支持按需挂载的画布/工具组件（如 rustgis）。',
+        description: '列出可挂载画布组件。',
         parameters: { type: 'object', properties: {} },
         risk: 'safe',
       },
       {
         name: 'open_workspace_panel',
-        description: '按需挂载并展开一个工作台画布组件（例如打开 rustgis 进行制图与空间操作）。',
+        description: '挂载并打开画布组件（如 rustgis）。',
         parameters: {
           type: 'object',
           properties: {
@@ -110,7 +108,7 @@ export class StudioWorkspaceAdapter implements HostAdapter {
       },
       {
         name: 'close_workspace_panel',
-        description: '收起并卸载当前右侧画布组件，回到纯粹的 Agent 对话视图。',
+        description: '收起并卸载当前画布组件。',
         parameters: { type: 'object', properties: {} },
         risk: 'safe',
       },

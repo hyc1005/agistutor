@@ -24,7 +24,10 @@ export interface SharedChatItem {
   source?: 'local_kb' | 'main_agent';
   citations?: string[];
   attachmentNames?: string[];
+  timing?: {mode?:'quick'|'standard'|'refine'; reviewMs?:number; model:string; elapsedMs:number; status:'done'|'paused'|'error'|'stopped'};
   usage?: AgentUsageStats;
+  /** Model decisions without visible text, attached to the user's turn. */
+  silentUsage?: AgentUsageStats[];
   toolTrace?: ToolTraceEntry;
 }
 

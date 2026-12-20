@@ -14,6 +14,8 @@ export function CustomSelect<T extends string = string>({
   ariaLabel,
   id,
   className = '',
+  disabled = false,
+  placement = 'down',
 }: {
   value: T;
   options: readonly CustomSelectOption<T>[];
@@ -21,6 +23,8 @@ export function CustomSelect<T extends string = string>({
   ariaLabel?: string;
   id?: string;
   className?: string;
+  disabled?: boolean;
+  placement?: 'down' | 'up';
 }) {
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(() =>
@@ -80,17 +84,18 @@ export function CustomSelect<T extends string = string>({
   }
 
   return (
-    <div ref={rootRef} className={`agent-select${open ? ' is-open' : ''}${className ? ` ${className}` : ''}`}>
+    <div ref={rootRef} className={`agent-select${open ? ' is-open' : ''}${placement === 'up' ? ' is-up' : ''}${disabled ? ' is-disabled' : ''}${className ? ` ${className}` : ''}`}>
       <button
         id={id}
         type="button"
+        disabled={disabled}
         className="agent-select-trigger"
         aria-label={ariaLabel}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={listboxId}
-        onClick={() => setOpen((prev) => !prev)}
-        onKeyDown={handleTriggerKeyDown}
+        onClick={() => { if (!disabled) setOpen((prev) => !prev); }}
+        onKeyDown={(e) => { if (!disabled) handleTriggerKeyDown(e); }}
       >
         <span className="agent-select-value">{selected?.label ?? ''}</span>
         <span className="agent-select-caret" aria-hidden="true">

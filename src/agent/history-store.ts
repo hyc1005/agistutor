@@ -28,10 +28,10 @@ export function aggregateSessionUsage(items: SharedChatItem[]) {
   let completionTokens = 0;
   let cachedTokens = 0;
   for (const item of items) {
-    if (item.kind === 'assistant' && item.usage) {
-      promptTokens += item.usage.promptTokens ?? 0;
-      completionTokens += item.usage.completionTokens ?? 0;
-      cachedTokens += item.usage.cachedTokens ?? 0;
+    for (const usage of item.kind === 'assistant' && item.usage ? [item.usage] : (item.silentUsage ?? [])) {
+      promptTokens += usage.promptTokens ?? 0;
+      completionTokens += usage.completionTokens ?? 0;
+      cachedTokens += usage.cachedTokens ?? 0;
     }
   }
   return { promptTokens, completionTokens, cachedTokens };

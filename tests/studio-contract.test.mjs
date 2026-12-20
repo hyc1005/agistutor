@@ -5,7 +5,7 @@ import {viewportHealth} from '../src/agent/adapters/rustgis-viewport.ts';
 import {AgentCore} from '../src/agent/core.ts';
 import {RustGisBridge} from '../src/agent/adapters/rustgis-bridge.ts';
 import {RustGisStudioAdapter} from '../src/agent/adapters/rustgis-studio-adapter.ts';
-import {inspectLayer} from '../src/agent/adapters/rustgis-layer-data.ts';
+import {focusExtent,inspectLayer} from '../src/agent/adapters/rustgis-layer-data.ts';
 import {parseOpenAiSseStream} from '../src/agent/transports/direct-llm.ts';
 
 function setup(fail=false) {
@@ -38,6 +38,8 @@ test('local inspection limits samples and excludes geometry, coordinates and nul
   const {layer}=setup();
   const result=inspectLayer(layer,{field:'name',search:'北京'});
   assert.deepEqual(result.samples,[{value:'北京市',count:2}]);
+  assert.equal(result.exactMatches,0);
+  assert.equal(inspectLayer(layer,{field:'name',search:'北京市'}).exactMatches,2);
   assert.equal(result.missing,1);
   assert.equal(inspectLayer(layer,{field:'name',limit:1}).truncated,true);
   assert.deepEqual(inspectLayer(layer,{field:'center'}).samples,[]);
@@ -132,4 +134,106 @@ test('proxy permits builtins and explicitly configured exact origins only',()=>{
   assert.ok(!allowTarget('https://api.deepseek.com','DELETE'));
   assert.ok(allowTarget('http://localhost:11434/v1','POST','http://localhost:11434'));
   assert.ok(!allowTarget('http://localhost:11434/v1','POST'));
+});
+
+import {elementId,layoutReport,exportPath} from '../src/agent/adapters/publication.ts';
+import {diagnosticReport} from '../src/agent/diagnostics.ts';
+
+test('layout checks the entire box, ignores invisible items and allows frame nesting',()=>{
+  const box=(id,kind,x,w=10)=>({id,kind:{[kind]:{}},x,y:5,w,h:10});
+  const result=layoutReport({width:100,height:40,elements:[
+    box(1,'MapFrame',0,100),box(2,'Legend',85),box(3,'Text',91),
+    {...box(4,'Text',-20),visible:false},box(5,'ScaleBar',75)
+  ]});
+  assert.deepEqual(result.outside,[3]);
+  assert.deepEqual(result.review,[[2,3]]);
+  assert.equal(elementId({element:3}),3);
+  assert.equal(elementId({id:0}),0);
+  assert.equal(exportPath('北京/区位 图?'),'agistutor_北京区位_图.png');
+});
+
+test('turn diagnostics omit private payloads and prior turns',()=>{
+  const events=[{kind:'user'},{kind:'user',text:'private',timing:{model:'test',mode:'refine',reviewMs:123,elapsedMs:500,status:'done'}},{kind:'tool',toolTrace:{
+    name:'inspect_project',status:'error',resultText:'unknown projection private',
+    args:{secret:'private'},commands:['map.projection','private data']
+  }}];
+  const report=diagnosticReport(events,'turn','test');
+  assert.equal(report.events.length,2);
+  assert.equal(report.events[0].timing.reviewMs,123);
+  assert.equal(report.events[0].timing.mode,'refine');
+  assert.equal(report.events[1].failure,'projection');
+  assert.doesNotMatch(JSON.stringify(report),/private/);
+});
+
+test('Studio reads returned IDs before a write and still delivers after eight rounds',async()=>{
+  const {adapter,calls}=setup();
+  adapter.bridge.projectionIds=['equalEarth','demoProjection'];
+  let requests=0;
+  const agent=new AgentCore({adapter,transport:{async completeTurn({tools}){
+    assert.match(tools.find(t=>t.name==='list_engine_commands').description,/demoProjection/);
+    requests++;
+    if(requests===10)return {content:'已完成',toolCalls:[]};
+    const call=requests===9?{name:'run_rustgis_batch',args:{steps:[{command:'map.projection',params:{type:'demo_projection'}}]}}:
+      {name:'inspect_layer_data',args:{layer:'china',field:'name',limit:requests}};
+    return {content:'',toolCalls:[{id:String(requests),...call}]};
+  }}});
+  assert.equal(await agent.runTurn('制作专题图'),'已完成');
+  assert.equal(calls[0][1].type,'demoProjection');
+  assert.equal(requests,10);
+});
+test('focus uses all exact matches and ignores neighbouring regions',()=>{
+  const {layer}=setup();
+  layer.dataset.features.pop(); // Last fixture row has a null name but also matches 110000.
+  const rect=(x,y)=>({Polygon:[[{x,y},{x:x+1,y:y+1}]]});
+  layer.dataset.features.forEach((f,i)=>f.geometry=rect([100,125,102,123][i],30));
+  const target={field:'adcode',value:110000};
+  const [w,s,e,n]=focusExtent(layer,target);
+  assert.equal((w+e)/2,101.5);
+  assert.equal((s+n)/2,30.5);
+  assert.ok(w<100 && e>103 && e<125 && s<30 && n>31);
+  assert.throws(()=>focusExtent(layer,{...target,value:'11'}));
+  assert.throws(()=>focusExtent({...layer,visible:false},target));
+  assert.throws(()=>focusExtent({...layer,definition_query:'foo'},target));
+  layer.dataset.features[0].geometry=rect(-179,30);
+  assert.throws(()=>focusExtent(layer,target));
+  layer.dataset.features[0].geometry={Point:{x:NaN,y:1}};
+  assert.throws(()=>focusExtent(layer,target));
+});
+
+test('invalid focus never creates a partial layout',async()=>{
+  const {adapter,calls}=setup();
+  const focus={layer:'china',field:'name',value:'不存在'};
+  for(const options of [{focus},{focus,extent:[0,0,1,1]},{focus:null}]){
+    assert.equal((await adapter.callTool('publish_map',{title:'test',...options})).ok,false);
+  }
+  assert.deepEqual(calls,[]);
+});
+import {sheetGrid,textHeight} from '../src/agent/adapters/sheet-grid.ts';
+import {mapRecipe} from '../src/agent/adapters/map-recipes.ts';
+
+test('sheet grid aligns both scale rows and arrow outside the main frame',()=>{
+  const elements=['Map Frame','Panel Box','Locator','Title','Legend','Scale Box','Scale Bar','Scale','North Arrow','Sources'].map((name,id)=>({
+    id,name,x:id?202:15,y:15,w:id?80:182,h:id<2?176:8,kind:{}
+  }));
+  const grid=sheetGrid(elements);
+  const [bar,num,arrow]=[6,7,8].map(i=>grid.get(i));
+  assert.equal(bar.x,num.x);
+  assert.equal(bar.w,num.w);
+  assert.equal(arrow.y+arrow.h/2,(bar.y+num.y+num.h)/2);
+  assert.equal(arrow.x+arrow.w,grid.get(2).x+grid.get(2).w);
+  for(const rect of grid.values()) assert.ok(rect.x>=202 && rect.y>=15 && rect.y+rect.h<=191);
+  const long=sheetGrid(elements,['非常长的分类项目'.repeat(3),'其他类别']);
+  assert.ok(long.get(4).h>grid.get(4).h);
+  assert.ok(long.get(2).h<grid.get(2).h);
+  assert.throws(()=>sheetGrid(elements,Array(35).fill('分类')),/侧栏/);
+  elements[4].h=130;
+  assert.throws(()=>sheetGrid(elements),/侧栏/);
+  assert.ok(textHeight('长标题'.repeat(10),70,20)>textHeight('短标题',70,20));
+});
+test('map examples prefer a full study area over cropping and report map occlusion',()=>{
+  assert.match(mapRecipe('以北京为中心，完整展示全国'),/全域/);
+  assert.match(mapRecipe('人口密度分级设色'),/数值字段/);
+  assert.match(mapRecipe('制作地图集'),/页名/);
+  const map={x:0,y:0,w:100,h:80,id:1,kind:{MapFrame:{}}};
+  assert.deepEqual(layoutReport({elements:[map,{...map,id:2,kind:{NorthArrow:{}}}]}).overMap,[2]);
 });

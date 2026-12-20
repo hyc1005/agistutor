@@ -1,3 +1,4 @@
+import {diagnosticReport} from '../diagnostics';
 import {useLocale} from '../../i18n';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { SharedChatItem } from '../session-store';
@@ -46,6 +47,8 @@ export function SessionTelemetryPill({
 }) {
   const en=useLocale()[0]==='en';
   const [open, setOpen] = useState(false);
+  const turns=items.flatMap(item=>item.timing?[item.timing]:[]).slice(-5);
+  const longest=Math.max(1,...turns.map(t=>t.elapsedMs));
   const [exported, setExported] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -85,21 +88,21 @@ export function SessionTelemetryPill({
         if (item.toolTrace.status === 'ok') toolOk += 1;
         else if (item.toolTrace.status === 'error') toolErr += 1;
       }
-      if (item.kind === 'assistant' && item.usage) {
-        if (typeof item.usage.promptTokens === 'number') {
+      for(const usage of item.kind==='assistant'&&item.usage?[item.usage]:item.silentUsage??[]){
+        if (typeof usage.promptTokens === 'number') {
           hasReportedUsage = true;
-          totalPrompt += item.usage.promptTokens;
-          lastPrompt = item.usage.promptTokens;
+          totalPrompt += usage.promptTokens;
+          lastPrompt = usage.promptTokens;
         }
-        if (typeof item.usage.completionTokens === 'number') {
+        if (typeof usage.completionTokens === 'number') {
           hasReportedUsage = true;
-          totalCompletion += item.usage.completionTokens;
+          totalCompletion += usage.completionTokens;
         }
-        if (typeof item.usage.cachedTokens === 'number') {
-          totalCached += item.usage.cachedTokens;
+        if (typeof usage.cachedTokens === 'number') {
+          totalCached += usage.cachedTokens;
         }
-        if (typeof item.usage.latencyMs === 'number') {
-          totalLatency += item.usage.latencyMs;
+        if (typeof usage.latencyMs === 'number') {
+          totalLatency += usage.latencyMs;
           latencySamples += 1;
         }
       }
@@ -130,17 +133,21 @@ export function SessionTelemetryPill({
     };
   }, [items, modelId, contextLimit]);
 
-  const warnLevel = metrics.contextPct >= 80 ? 'is-danger' : metrics.contextPct >= 55 ? 'is-warn' : '';
+  const warnLevel = metrics.contextPct >= 80 ? 'is-danger' : metrics.contextPct >= 55 ? 'is-warn' : 'is-safe';
+  const pillSummary = `${formatCompactNum(metrics.activeContext)}/${formatCompactNum(metrics.contextWindow)} (${metrics.contextPct}%)${metrics.totalCached > 0 ? ` · ${en ? 'Cached' : '缓存'} ${metrics.cacheHitRate}%` : ''}`;
+
+  function download(scope:'turn'|'session') {
+    const report=diagnosticReport(items,scope,sessionId);
+    const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));
+    const anchor=document.createElement('a');
+    anchor.href=url;
+    anchor.download='agistutor_'+scope+'_'+report.exportedAt.slice(0,19).replace(/[-:]/g,'').replace('T','_')+'.json';
+    anchor.click();
+    setTimeout(()=>URL.revokeObjectURL(url),30000);
+  }
 
   async function handleExportTrajectory() {
-    const payload = {
-      sessionId,
-      provider: providerName,
-      modelId,
-      exportedAt: new Date().toISOString(),
-      telemetry: metrics,
-      trajectory: items,
-    };
+    const payload=diagnosticReport(items,'session',sessionId);
     try {
       await navigator.clipboard.writeText(JSON.stringify(payload, null, 2));
       setExported(true);
@@ -154,12 +161,13 @@ export function SessionTelemetryPill({
     <div ref={rootRef} className="dsh-telemetry">
       <button
         type="button"
-        className={`dsh-pill${warnLevel ? ` ${warnLevel}` : ''}`}
+        className={`dsh-pill ${warnLevel}`}
         aria-expanded={open}
         aria-label="查看会话上下文与缓存统计"
         onClick={() => setOpen((prev) => !prev)}
-        title="查看上下文占用、Token 消耗与前缀缓存命中（DeepSeek Harness 风格）"
+        title={en ? `Context & cache: ${pillSummary}` : `上下文与缓存：${pillSummary}`}
       >
+        <span className="dsh-pill-dot" aria-hidden="true" />
         <span className="dsh-pill-bar" aria-hidden="true">
           <span className="dsh-pill-bar-fill" style={{ width: `${Math.max(4, metrics.contextPct)}%` }} />
         </span>
@@ -184,6 +192,20 @@ export function SessionTelemetryPill({
             </button>
           </div>
 
+          <div className="dsh-row">
+            <button type="button" className="agent-picker-inline-btn" onClick={()=>download('turn')}>{en?'Export turn':'导出本轮诊断'}</button>
+            <button type="button" className="agent-picker-inline-btn" onClick={()=>download('session')}>{en?'Export session':'导出会话诊断'}</button>
+          </div>
+          {turns.length>0 && <div className="dsh-section">
+            <strong>{en?'Recent turns · elapsed':'最近各轮 · 总用时'}</strong>
+            {turns.map((t,i)=><div key={i} style={{marginBlock:5}}>
+              <div className="dsh-row"><span>{t.model} · {en?t.status:({done:'结束',paused:'暂停',error:'失败',stopped:'停止'})[t.status]}</span>
+                <strong>{(t.elapsedMs/1000).toFixed(2)} s</strong></div>
+              {t.mode&&<small>{en?t.mode:({quick:'快速',standard:'标准',refine:'精修'})[t.mode]} · {en?'Review':'审校'} {((t.reviewMs??0)/1000).toFixed(2)} s</small>}
+              <div style={{background:'currentColor',opacity:.45,height:3,width:(100*t.elapsedMs/longest)+'%'}}/>
+            </div>)}
+          </div>}
+          <small>{en?'Local JSON without messages, arguments or files.':'本地 JSON，不含对话正文、参数或文件。'}</small>
           <div className="dsh-section">
             <div className="dsh-row">
               <span>{en?'Context used':'上下文窗口占用'}{metrics.hasReportedUsage ? '' : en?' (estimate)':'（估算）'}</span>

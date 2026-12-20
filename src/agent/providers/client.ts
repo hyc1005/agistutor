@@ -156,6 +156,9 @@ export function formatHttpFailure(status: number, bodyText: string, endpoint: st
   if (status === 429) {
     return `请求触发限流（HTTP 429）：请稍后重试或切换其他模型。`;
   }
+  if (status === 502 || status === 504) {
+    return `本地代理连接上游失败（HTTP ${status}）：${snippet || '上游超时或网络波动，请稍后重试'}`;
+  }
   return `模型请求失败（HTTP ${status}）：${snippet || '上游服务返回异常'}`;
 }
 

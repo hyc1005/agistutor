@@ -46,10 +46,14 @@ export function ModelPickerPopover({
   state,
   onOpenManager,
   align = 'left',
+  placement = 'down',
+  className = '',
 }: {
   state: ProviderState;
   onOpenManager: () => void;
   align?: 'left' | 'right';
+  placement?: 'down' | 'up';
+  className?: string;
 }) {
   const [locale] = useLocale();
   const en = locale === 'en';
@@ -126,14 +130,14 @@ export function ModelPickerPopover({
   }
 
   return (
-    <div ref={rootRef} className={`agent-picker${open ? ' is-open' : ''}`}>
+    <div ref={rootRef} className={`agent-picker${open ? ' is-open' : ''}${placement === 'up' ? ' is-up' : ''}${className ? ` ${className}` : ''}`}>
       <button
         type="button"
         className="agent-picker-trigger"
         aria-label={en ? 'Choose active model' : '选择当前模型'}
         aria-haspopup="dialog"
         aria-expanded={open}
-        title={getProviderStatusTitle(activeProvider)}
+        title={`${triggerLabel} · ${getProviderStatusTitle(activeProvider)}`}
         onClick={() => setOpen((prev) => !prev)}
       >
         <span
@@ -148,7 +152,7 @@ export function ModelPickerPopover({
 
       {open && (
         <div
-          className={`agent-picker-popover${align === 'right' ? ' is-align-right' : ''}`}
+          className={`agent-picker-popover${align === 'right' ? ' is-align-right' : ''}${placement === 'up' ? ' is-up' : ''}`}
           role="dialog"
           aria-label={en ? 'Model picker' : '模型选择列表'}
         >

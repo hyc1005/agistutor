@@ -42,6 +42,15 @@ export type BridgeStatus = 'loading' | 'ready' | 'error';
 
 export type EngineCapability = 'unknown' | 'route-b-full' | 'ui-only';
 
+export interface LocalExportArtifact {
+  id: string;
+  fileName: string;
+  format: 'png' | 'svg' | 'pdf';
+  sizeBytes: number;
+  url: string;
+  createdAt: number;
+}
+
 interface PendingCall {
   resolve: (value: unknown) => void;
   reject: (err: Error) => void;
@@ -65,6 +74,8 @@ export class RustGisBridge {
   private statusListeners = new Set<(status: BridgeStatus) => void>();
   private projectListeners = new Set<(project: RawProjectSnapshot | null, raw: string) => void>();
   private capabilityListeners = new Set<(cap: EngineCapability) => void>();
+  private exportListeners = new Set<(artifact: LocalExportArtifact) => void>();
+  private detachExportObserver: (() => void) | null = null;
 
   public status: BridgeStatus = 'loading';
   public capability: EngineCapability = 'unknown';
@@ -73,11 +84,14 @@ export class RustGisBridge {
 
   attach(iframe: HTMLIFrameElement): () => void {
     this.epoch++;
+    this.projectionIds=[];
     this.iframe = iframe;
     this.status = 'loading';
     this.capability = 'unknown';
     window.addEventListener('message', this.onMessageBound);
     return () => {
+      this.detachExportObserver?.();
+      this.detachExportObserver = null;
       window.removeEventListener('message', this.onMessageBound);
       this.rejectAll(new Error('RustGIS bridge detached'));
       this.cancelWaiters();
@@ -102,6 +116,60 @@ export class RustGisBridge {
   onCapabilityChange(fn: (cap: EngineCapability) => void): () => void {
     this.capabilityListeners.add(fn);
     return () => this.capabilityListeners.delete(fn);
+  }
+
+  onLocalExport(fn: (artifact: LocalExportArtifact) => void): () => void {
+    this.exportListeners.add(fn);
+    return () => this.exportListeners.delete(fn);
+  }
+
+  // Mirror user-triggered or agent-triggered map exports locally in browser memory
+  // without interfering with normal browser downloads or internal review previews.
+  private installExportObserver() {
+    this.detachExportObserver?.();
+    this.detachExportObserver = null;
+    const win = this.iframe?.contentWindow as (Window & typeof globalThis) | null;
+    if (!win) return;
+    try {
+      const proto = win.HTMLAnchorElement.prototype;
+      const original = proto.click;
+      const own = Object.getOwnPropertyDescriptor(proto, 'click');
+      const listeners = this.exportListeners;
+      proto.click = function () {
+        const name = typeof this.download === 'string' ? this.download.trim() : '';
+        const href = typeof this.href === 'string' ? this.href : '';
+        const match = !name.startsWith('review_') ? /\.(png|svg|pdf)$/i.exec(name) : null;
+        if (match && href.startsWith('blob:' + location.origin + '/') && listeners.size > 0) {
+          const format = match[1].toLowerCase() as 'png' | 'svg' | 'pdf';
+          void fetch(href)
+            .then((r) => r.blob())
+            .then((blob) => {
+              const url = URL.createObjectURL(blob);
+              const artifact: LocalExportArtifact = {
+                id: `exp_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+                fileName: name,
+                format,
+                sizeBytes: blob.size,
+                url,
+                createdAt: Date.now(),
+              };
+              listeners.forEach((fn) => fn(artifact));
+            })
+            .catch(() => {});
+        }
+        return original.call(this);
+      };
+      this.detachExportObserver = () => {
+        try {
+          if (own) Object.defineProperty(proto, 'click', own);
+          else Reflect.deleteProperty(proto, 'click');
+        } catch {
+          /* iframe already navigated or unloaded */
+        }
+      };
+    } catch {
+      /* cross-origin or restricted realm */
+    }
   }
 
   private cancelWaiters() {
@@ -181,9 +249,61 @@ export class RustGisBridge {
     });
   }
 
+  private previewQueue: Promise<unknown> = Promise.resolve();
+
+  // The WASM exporter clicks a detached anchor. Consume only our nonce-named
+  // PNG in the engine realm, forwarding regular user downloads unchanged.
+  preview(run:(path:string)=>Promise<unknown>): Promise<string> {
+    const task = this.previewQueue.then(() => this.capturePreview(run));
+    this.previewQueue = task.catch(() => {});
+    return task;
+  }
+
+  private async capturePreview(run:(path:string)=>Promise<unknown>){
+    const win=this.iframe?.contentWindow as (Window & typeof globalThis)|null;
+    if(!win)throw Error('画布未就绪');
+    const path='review_'+crypto.randomUUID()+'.png';
+    const proto=win.HTMLAnchorElement.prototype;
+    const original=proto.click;
+    const own=Object.getOwnPropertyDescriptor(proto,'click');
+    let image:Promise<Blob>|undefined;
+    let blobHref='';
+    proto.click=function(){
+      if(this.download!==path||!this.href.startsWith('blob:'+location.origin+'/'))return original.call(this);
+      blobHref=this.href;
+      image=fetch(this.href).then(r=>r.blob());
+      void image.catch(()=>{});
+    };
+    try{
+      await run(path);
+    }finally{
+      if(own)Object.defineProperty(proto,'click',own);
+      else Reflect.deleteProperty(proto,'click');
+    }
+    if(!image)throw Error('没有收到预览');
+    const blob=await image;
+    if(blobHref)try{win.URL.revokeObjectURL(blobHref);}catch{/* ignore */}
+    const bitmap=await createImageBitmap(blob);
+    const canvas=document.createElement('canvas');
+    const ratio=Math.min(1,960/Math.max(bitmap.width,bitmap.height));
+    canvas.width=Math.round(bitmap.width*ratio);
+    canvas.height=Math.round(bitmap.height*ratio);
+    const ctx=canvas.getContext('2d')!;
+    ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+    bitmap.close();
+    const pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data;
+    if(!pixels.some((v,i)=>Math.abs(v-pixels[i%4])>12))throw Error('预览为空');
+    return canvas.toDataURL('image/png');
+  }
+
+  projectionIds:string[]=[];
+
   async probeCapability(): Promise<EngineCapability> {
     try {
-      await this.runCommand('map.projections', {}, 5000);
+      const presets=await this.runCommand('map.projections', {}, 5000);
+      const rows=Array.isArray(presets)?presets:(presets as {projections?:unknown[]})?.projections;
+      this.projectionIds=Array.isArray(rows)?rows.map(p=>p?.id).filter(id=>typeof id==='string'):[];
+
       this.setCapability('route-b-full');
       return 'route-b-full';
     } catch (err) {
@@ -232,6 +352,7 @@ export class RustGisBridge {
       return;
     }
     if (data.rustgis === 'ready') {
+      this.installExportObserver();
       this.setStatus('ready');
       void this.probeCapability();
       return;

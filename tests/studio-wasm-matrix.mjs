@@ -1,0 +1,170 @@
+import {createServer} from 'vite';
+import {mkdir,readFile} from 'node:fs/promises';
+import assert from 'node:assert/strict';
+import {launch} from './helpers.mjs';
+
+await mkdir('.verification', { recursive: true });
+
+// Real-WASM contract matrix: verifies getContext()/summarizeProject()/inspect_layer_data/publish_map
+// never throw across built-in RustGIS samples and every renderer type, and checks CustomSelect UI.
+const server = await createServer({ server: { host: '127.0.0.1', port: 5352, hmr: false, watch: null } });
+await server.listen();
+const { browser, page, errors } = await launch({ width: 1440, height: 960 });
+
+try {
+  await page.route('**/*', route => route.request().url().startsWith(server.resolvedUrls.local[0]) ? route.continue() : route.abort());
+  await page.goto(server.resolvedUrls.local[0] + '#/studio', { waitUntil: 'domcontentloaded', timeout: 60000 });
+
+  // 1. Verify CustomSelect replaces native <select> in Agent work-mode & visual-review controls inside ModelManagerModal
+  await page.getByRole('button', { name: '模型管理', exact: true }).click();
+  assert.equal(await page.locator('.studio-modal-review-section select').count(), 0, 'no native <select> in review section');
+  const modeBtn = page.getByRole('button', { name: '工作模式', exact: true });
+  await modeBtn.click();
+  await page.getByRole('option', { name: /精修/ }).click();
+  assert.equal((await modeBtn.textContent())?.trim(), '精修');
+  await modeBtn.click();
+  await page.getByRole('option', { name: /标准/ }).click();
+
+  const visionBtn = page.getByRole('button', { name: '视觉模型', exact: true });
+  assert.ok(await visionBtn.isVisible(), 'CustomSelect visual model trigger should be visible');
+  await page.getByRole('button', { name: '关闭', exact: true }).click();
+
+  // 2. Open real RustGIS WASM engine and exercise countries sample across all renderer types
+  await page.getByRole('button', { name: '打开 RustGIS 画布', exact: true }).click();
+  await page.getByText(/路线 B 同源引擎已就绪/).first().waitFor({ timeout: 60000 });
+
+  const downloads = [];
+  page.on('download', dl => downloads.push(dl));
+
+  const report = await page.evaluate(async () => {
+    const { RustGisBridge } = await import('/src/agent/adapters/rustgis-bridge.ts');
+    const { RustGisStudioAdapter } = await import('/src/agent/adapters/rustgis-studio-adapter.ts');
+    const bridge = new RustGisBridge();
+    bridge.attach(document.querySelector('iframe.studio-iframe'));
+    await bridge.probeCapability();
+    const adapter = new RustGisStudioAdapter(bridge);
+    const tool = async (name, args) => {
+      const r = await adapter.callTool(name, args);
+      if (!r.ok) throw Error(`${name}: ${r.content}`);
+      return JSON.parse(r.content);
+    };
+
+    await tool('load_sample_or_geojson', { kind: 'sample', name: 'countries' });
+    const ctxSingle = await adapter.getContext();
+    const layer = ctxSingle.state.layers[0];
+    const fields = layer.fields.map(f => {
+      const [name, ty] = f.split(':');
+      return { name, ty };
+    });
+    const textField = fields.find(f => /text|str/i.test(f.ty))?.name;
+    const numField = fields.find(f => /int|float|double|num/i.test(f.ty))?.name;
+
+    // Unfamiliar non-sensitive fields must return bounded samples / stats without allowlist maintenance
+    const textInspect = textField ? await tool('inspect_layer_data', { layer: layer.name, field: textField }) : null;
+    const numInspect = numField ? await tool('inspect_layer_data', { layer: layer.name, field: numField }) : null;
+
+    // Exercise Unique renderer -> getContext()
+    if (textField) {
+      await tool('run_rustgis_command', { command: 'layer.symbology', params: { layer: layer.name, type: 'unique', field: textField } });
+    }
+    const ctxUnique = await adapter.getContext();
+
+    // Exercise Graduated renderer -> getContext() (must not crash when classes is numeric!)
+    if (numField) {
+      await tool('apply_thematic_map', { layer: layer.name, field: numField, classes: 5, method: 'naturalBreaks', ramp: 'YlGnBu' });
+    }
+    const ctxGraduated = await adapter.getContext();
+
+    // Exercise Proportional renderer -> getContext()
+    let proportionalSummary = null;
+    if (numField) {
+      const propRes = await adapter.callTool('run_rustgis_command', { command: 'layer.symbology', params: { layer: layer.name, type: 'proportional', field: numField } });
+      const ctxProp = await adapter.getContext();
+      proportionalSummary = { ok: propRes.ok, renderer: ctxProp.state.layers[0]?.renderer };
+    }
+
+    // Back to Graduated + Equal Earth + publish_map + inspect_layout
+    if (numField) {
+      await tool('apply_thematic_map', { layer: layer.name, field: numField, classes: 4, method: 'quantile', ramp: 'OrRd' });
+    }
+    await tool('run_rustgis_command', { command: 'map.projection', params: { type: 'equalEarth' } });
+    const pub = await tool('publish_map', {
+      name: 'Countries_Matrix',
+      title: 'World Countries Thematic Test',
+      locator: 'none',
+      language: 'en',
+      sources: 'RustGIS Built-in Countries Sample',
+    });
+    const layoutCheck = await tool('inspect_layout', { layout: 'Countries_Matrix' });
+
+    // 3. Exercise native layer.diagram (bar chart) for Asian countries GDP comparison + export PNG
+    await tool('run_rustgis_command', { command: 'map.projection', params: { type: 'mercator' } });
+    await tool('run_rustgis_command', { command: 'map.basemap', params: { name: 'blank', color: '#eef2f6' } });
+    await tool('run_rustgis_command', { command: 'layer.symbology', params: { layer: layer.name, type: 'single' } });
+    await tool('edit_layer_style', { layer: layer.name, color: '#dbe7f3', outline: '#64748b', width: 0.6 });
+    await tool('run_rustgis_command', { command: 'layer.definitionQuery', params: { layer: layer.name, where: "continent = 'Asia'" } });
+    const diagramRes = await adapter.callTool('run_rustgis_command', {
+      command: 'layer.diagram',
+      params: {
+        layer: layer.name,
+        kind: 'bar',
+        fields: [{ field: 'gdp_md', color: '#0f766e' }],
+        size: { from: 8, to: 42 },
+        labels: 'value',
+        background: '#FFFFFFCC',
+        outline: { color: '#334155', width: 0.7 },
+      },
+    });
+    const pubBar = await tool('publish_map', {
+      name: 'Asia_GDP_Bar',
+      title: '亚洲主要国家 GDP 柱状图对比',
+      extent: [26, -11, 150, 56],
+      surrounds: 'inside',
+      legendTitle: 'GDP（百万美元）',
+      showLayerNames: false,
+    });
+    const barCheck = await tool('inspect_layout', { layout: 'Asia_GDP_Bar' });
+    await tool('run_rustgis_command', { command: 'layout.export', params: { layout: 'Asia_GDP_Bar', path: 'asia-gdp-bar.png', dpi: 150 } });
+
+    return {
+      layerName: layer.name,
+      textField,
+      numField,
+      textSamples: textInspect?.samples?.length ?? 0,
+      numStats: numInspect?.stats ?? null,
+      singleRenderer: ctxSingle.state.layers[0]?.renderer,
+      uniqueRenderer: ctxUnique.state.layers[0]?.renderer,
+      graduatedRenderer: ctxGraduated.state.layers[0]?.renderer,
+      proportionalSummary,
+      diagramOk: diagramRes.ok,
+      diagramContent: diagramRes.content.slice(0, 180),
+      barLayout: { outside: barCheck.outside, review: barCheck.review, overMap: barCheck.overMap, elements: pubBar.elements?.length },
+      layout: { outside: layoutCheck.outside, review: layoutCheck.review, overMap: layoutCheck.overMap, elements: pub.elements?.length },
+    };
+  });
+
+  for (let i = 0; downloads.length < 1 && i < 150; i++) await page.waitForTimeout(100);
+  assert.ok(downloads.length >= 1, 'expected asia-gdp-bar.png download');
+  const dl = downloads[0];
+  await dl.saveAs('.verification/asia-gdp-bar.png');
+  const pngBuf = await readFile('.verification/asia-gdp-bar.png');
+  assert.equal(pngBuf.subarray(0, 8).toString('hex'), '89504e470d0a1a0a', 'valid PNG header');
+
+  console.log('WASM Contract Matrix:', JSON.stringify(report, null, 2));
+  assert.deepEqual(errors, [], 'zero console/page errors');
+  assert.ok(report.textSamples > 0, 'unfamiliar text field returns bounded samples');
+  assert.ok(report.numStats && report.numStats.distinctCount > 1, 'numeric field returns aggregate stats');
+  assert.equal(report.singleRenderer?.type, 'Single');
+  assert.equal(report.uniqueRenderer?.type, 'Unique');
+  assert.equal(report.graduatedRenderer?.type, 'Graduated');
+  assert.equal(report.diagramOk, true, 'layer.diagram bar chart must succeed');
+  assert.deepEqual(report.barLayout.outside, []);
+  assert.deepEqual(report.barLayout.review, []);
+  assert.deepEqual(report.layout.outside, []);
+  assert.deepEqual(report.layout.review, []);
+  assert.deepEqual(report.layout.overMap, []);
+  console.log('Real-WASM Contract Matrix PASSED');
+} finally {
+  await browser.close();
+  await server.close();
+}

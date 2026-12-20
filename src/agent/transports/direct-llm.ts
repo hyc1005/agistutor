@@ -93,6 +93,7 @@ function toAnthropicPayload(
   tools: ToolDefinition[],
   model: string,
   stream: boolean,
+  toolChoice?: 'auto' | 'none',
 ) {
   const systemParts: string[] = [];
   const chatMessages: Array<{ role: 'user' | 'assistant'; content: unknown }> = [];
@@ -160,6 +161,7 @@ function toAnthropicPayload(
       description: t.description,
       input_schema: t.parameters,
     })),
+    ...(tools.length > 0 && toolChoice === 'none' ? { tool_choice: { type: 'none' } } : {}),
   };
 }
 
@@ -476,7 +478,7 @@ export class DirectLlmTransport implements DecisionTransport {
           {
             method: 'POST',
             headers,
-            body: JSON.stringify(toAnthropicPayload(request.messages, request.tools, modelId, true)),
+            body: JSON.stringify(toAnthropicPayload(request.messages, request.tools, modelId, true, request.toolChoice)),
             signal: request.signal,
           },
           this.fetchImpl,
@@ -542,9 +544,10 @@ export class DirectLlmTransport implements DecisionTransport {
           body: JSON.stringify({
             model: modelId,
             stream: true,
+            stream_options: { include_usage: true },
             messages: toOpenAiMessages(request.messages),
             tools: request.tools.length > 0 ? toOpenAiTools(request.tools) : undefined,
-            tool_choice: request.tools.length > 0 ? 'auto' : undefined,
+            tool_choice: request.tools.length > 0 ? (request.toolChoice ?? 'auto') : undefined,
           }),
           signal: request.signal,
         },

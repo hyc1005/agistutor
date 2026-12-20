@@ -87,6 +87,17 @@ export class CommandBudget {
         if (command==='layer.addDataText'||command==='layer.addSample') {
           const before=project?.maps?.[project.active_map??0]?.layers?.length??0;
           await this.confirm(p=>(p.maps?.[p.active_map??0]?.layers?.length??0)>before);
+        } else if (command==='labels.enable'&&typeof params.on==='boolean'&&targetLayer(project,params.layer)) {
+          await this.confirm(p=>(targetLayer(p,params.layer)?.labels as {enabled?:boolean})?.enabled===params.on);
+        } else if (command==='layer.symbology'&&typeof params.type==='string'&&targetLayer(project,params.layer)) {
+          const expected=params.type.toLowerCase();
+          const expectedField=typeof params.field==='string'?params.field:undefined;
+          await this.confirm(p=>{
+            const r=targetLayer(p,params.layer)?.renderer as Record<string,{field?:string}>|undefined;
+            const key=r?Object.keys(r)[0]:undefined;
+            if(!key||key.toLowerCase()!==expected)return false;
+            return !expectedField || r?.[key]?.field===expectedField;
+          });
         } else if (['layer.visibility','map.basemap','layer.color','layer.outline'].includes(command) &&
           (command==='map.basemap' ? params.name==='blank' && !!params.color :
             command==='layer.visibility' ? typeof params.visible==='boolean' && !!targetLayer(project,params.layer) :

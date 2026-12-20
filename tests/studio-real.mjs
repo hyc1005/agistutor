@@ -32,8 +32,8 @@ try {
         [],
         [['load_sample_or_geojson',{kind:'sample', name:'countries'}],['run_rustgis_command',{command:'layer.color',params:{color:'#ff0000'}}]],
         [['run_rustgis_command',{command:'layer.color',params:{color:'#ff0000'}}]],
-        [['apply_publication_layout',{name:'世界地图',title:'世界地图'}]],
-        [['run_rustgis_batch',{steps:Array(6).fill({command:'map.zoomFull'})}]],
+        [['publish_map',{name:'世界地图',title:'世界地图',locator:'none'}]],
+        [['run_rustgis_batch',{steps:Array(65).fill({command:'map.zoomFull'})}]],
         [],[]
       ][index];
       const step=calls[current.requests++];
@@ -71,7 +71,16 @@ try {
 
   assert.deepEqual(records[0].commands,[]);
   assert.deepEqual(records[2].commands,[]);
-  assert.equal(records[3].result.layouts[0][1],6);
+  assert.ok(records[3].result.layouts[0][1]>=10);
   assert.deepEqual(records.slice(4).flatMap(x=>x.commands),[]);
+  await page.getByRole('button',{name:'查看会话上下文与缓存统计'}).click();
+  await page.getByText('最近各轮 · 总用时').waitFor();
+  const download=page.waitForEvent('download');
+  await page.getByRole('button',{name:'导出会话诊断'}).click();
+  const {readFile}=await import('node:fs/promises');
+  const diagnostic=JSON.parse(await readFile(await (await download).path(),'utf8'));
+  const times=diagnostic.events.filter(e=>e.timing);
+  assert.equal(times.length,records.length);
+  assert.ok(times.every(e=>e.timing.elapsedMs>0 && e.timing.model));
   await import('./studio-e2e.mjs');
 } finally {await browser.close();await server.close();}

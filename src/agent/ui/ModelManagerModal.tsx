@@ -99,7 +99,15 @@ export function ModelPickerBar({
   );
 }
 
-export function ModelManagerModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function ModelManagerModal({
+  open,
+  onClose,
+  reviewSection,
+}: {
+  open: boolean;
+  onClose: () => void;
+  reviewSection?: React.ReactNode;
+}) {
   const [locale] = useLocale();
   const en = locale === 'en';
   const state = useProviderState();
@@ -652,6 +660,7 @@ export function ModelManagerModal({ open, onClose }: { open: boolean; onClose: (
                   </div>
                 )}
               </div>
+              {reviewSection}
             </div>
           )}
         </div>

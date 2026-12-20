@@ -5,7 +5,7 @@ type Point = {x:number; y:number};
 type Frame = {width:number; height:number};
 type Bounds = {left:number;right:number;bottom:number;top:number};
 
-function bounds(features:unknown[]):Bounds|undefined {
+export function bounds(features:unknown[]):Bounds|undefined {
   const box={left:Infinity,right:-Infinity,bottom:Infinity,top:-Infinity};
   function visit(points:unknown,depth:number):boolean {
     if(Array.isArray(points)) return depth>0 && points.length>0 && points.every(p=>visit(p,depth-1));

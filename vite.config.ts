@@ -36,6 +36,7 @@ function devLlmProxyPlugin(): Plugin {
     name: 'agistutor-dev-llm-proxy',
     configureServer(server) {
       server.middlewares.use('/api/llm-proxy', async (req: IncomingMessage, res: ServerResponse) => {
+        res.setHeader('x-agis-proxy', 'vite-dev');
         if (req.method === 'OPTIONS') {
           res.statusCode = 204;
           res.end();
@@ -124,12 +125,15 @@ function devLlmProxyPlugin(): Plugin {
             res.end();
           }
         } catch (err) {
+          const cause = err && typeof err === 'object' && 'cause' in err ? (err as { cause?: { code?: string; message?: string } }).cause : undefined;
+          const detail = [err instanceof Error ? err.message : String(err), cause?.code || cause?.message].filter(Boolean).join(' · ');
+          console.warn('[llm-proxy] upstream failed:', detail);
           if (!res.headersSent) {
             res.statusCode = err instanceof RangeError ? 413 : err instanceof SyntaxError ? 400 : 502;
             res.setHeader('content-type', 'application/json');
             res.end(
               JSON.stringify({
-                error: err instanceof Error ? err.message : String(err),
+                error: detail,
               }),
             );
           } else if (!res.writableEnded) {

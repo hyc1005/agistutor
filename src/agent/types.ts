@@ -56,6 +56,8 @@ export interface HostAdapter {
   readonly budget?: import('./adapters/command-budget').CommandBudget;
   readonly id: string;
   readonly systemPrompt: string;
+  /** Dynamic per-turn guidance (e.g. mode/preferences) placed at the message tail so systemPrompt stays cache-stable. */
+  readonly turnGuidance?: string;
   getContext(): Promise<HostContext>;
   listTools(): ToolDefinition[];
   callTool(name: string, args: Record<string, unknown>, signal?: AbortSignal): Promise<Omit<ToolResult, 'callId' | 'name'>>;
@@ -98,6 +100,8 @@ export interface AgentStreamDelta {
 export interface AgentTurnRequest {
   messages: AgentMessage[];
   tools: ToolDefinition[];
+  /** Explicit tool choice override ('none' keeps tools schema intact for KV prefix cache on closing steps). */
+  toolChoice?: 'auto' | 'none';
   hostContext: HostContext;
   /** Reserved extension slots for post-14-course Decision API & local KB. */
   knowledgeContext?: Record<string, unknown>;
@@ -135,7 +139,7 @@ export type AgentEvent =
   | { type: 'tool_start'; call: ToolCall; risk: ToolRiskLevel }
   | { type: 'tool_end'; result: ToolResult }
   | { type: 'paused'; report?: import('./studio-policy').PauseReport; reason: 'budget' | 'max_steps' | 'repeated_failure' | 'aborted' | 'declined' }
-  | { type: 'done'; finalText: string };
+  | { type: 'done'; finalText: string; unverified?:boolean };
 
 export interface ConfirmToolHandler {
   (call: ToolCall, tool: ToolDefinition): Promise<boolean>;
@@ -144,6 +148,10 @@ export interface ConfirmToolHandler {
 export interface AgentCoreOptions {
   adapter: HostAdapter;
   transport: DecisionTransport;
+  /** Optional host allowance across turns. Cannot increase the per-turn limit. */
+  remainingRequests?: () => number;
+  /** Byte threshold before archiving oldest completed turns in modelHistory. */
+  archiveThresholdBytes?: number;
   maxSteps?: number;
   sameFailureLimit?: number;
   confirmTool?: ConfirmToolHandler;
