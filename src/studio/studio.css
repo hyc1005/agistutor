@@ -183,6 +183,23 @@
   gap: 12px;
 }
 
+.studio-empty-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.studio-empty-title {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.studio-shell.has-panel .studio-empty-head {
+  gap: 10px;
+}
+
 .studio-shell.has-panel .studio-empty {
   margin: 0;
   padding: 8px 0 16px;

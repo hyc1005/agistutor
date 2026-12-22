@@ -1,6 +1,7 @@
 import { usePreferences } from './preferences';
 import { Keyline } from '../agent/ui/Keyline';
 import {AgentStatus,PauseCard} from '../agent/ui/AgentStatus';
+import { AgisGeoBot } from '../agent/ui/AgisGeoBot';
 import {planTurn,type PauseReport} from '../agent/studio-policy';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { assetUrl } from '../base-url';
@@ -956,8 +957,13 @@ export default function StudioPage() {
           <div {...logProps} className="studio-messages agent-scroll" role="log" aria-live="polite">
             {items.length === 0 ? (
               <div className="studio-empty">
-                <span className="studio-eyebrow">AGISTUTOR · CARTOGRAPHIC STUDIO</span>
-                <h2>{en?'What would you like to map or explore?':'有什么地理或制图任务需要一起完成？'}</h2>
+                <div className="studio-empty-head">
+                  <AgisGeoBot size={68} state={running ? 'thinking' : 'idle'} />
+                  <div className="studio-empty-title">
+                    <span className="studio-eyebrow">AGISTUTOR · CARTOGRAPHIC STUDIO</span>
+                    <h2>{en?'What would you like to map or explore?':'有什么地理或制图任务需要一起完成？'}</h2>
+                  </div>
+                </div>
                 <p>
                   {en?'Ask a question or upload spatial data. The canvas opens when a map needs editing.':'直接提问，或上传空间数据开始制图。需要编辑地图时，工作台会自动打开画布。'}
                 </p>

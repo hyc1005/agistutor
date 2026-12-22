@@ -1744,3 +1744,40 @@ html[data-reply-motion="off"] .agent-md.is-streaming .agent-md-h {
   padding: 6px 10px;
   font-variant-numeric: tabular-nums;
 }
+
+/* AgisGeoBot — Atlas Plate Earth Bot (light & dark tokens) */
+.agis-geo-bot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  --bot-ocean-light: #f8fcfb;
+  --bot-ocean-mid: #e6f4f1;
+  --bot-ocean-dark: #cde6e0;
+  --bot-moon-mid: #e2e8f0;
+  --bot-moon-crater: #94a3b8;
+}
+
+html[data-theme="dark"] .agis-geo-bot {
+  --bot-ocean-light: #1b2c35;
+  --bot-ocean-mid: #13222a;
+  --bot-ocean-dark: #0d181f;
+  --bot-moon-mid: #334155;
+  --bot-moon-crater: #64748b;
+}
+
+.compact-agent-empty {
+  margin: auto 0;
+  padding: 20px 10px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+}
+
+.compact-agent-empty .agent-muted-note {
+  max-width: 280px;
+  font-size: 13px;
+  line-height: 1.6;
+}

@@ -17,6 +17,7 @@ import {ReplyLabButton} from './ReplyLabButton';
 import {useReplyScroll} from './useReplyScroll';
 import { AgentMarkdown } from './AgentMarkdown';
 import { AgentStatus } from './AgentStatus';
+import { AgisGeoBot } from './AgisGeoBot';
 import { canSafelyRegenerate, ReplyActionBar } from './ReplyActionBar';
 import { SelectionExplainPopover } from './SelectionExplainPopover';
 import { ExecutionTimeline, ToolTraceRow } from './ToolTraceGroup';
@@ -329,9 +330,15 @@ function TeachingSession({ sessionKey }: { sessionKey: string }) {
 
         <div {...logProps} className="compact-agent-messages agent-scroll" role="log" aria-live="polite">
           {items.length === 0 ? (
-            <p className="agent-muted-note">
-              直接询问当前内容，或选中教材中的一段文字，点击“引用到助教”。发送后可展开问题下方的资料。
-            </p>
+            <div className="compact-agent-empty">
+              <AgisGeoBot
+                size={92}
+                state={running ? 'thinking' : selection || pending ? 'notify' : 'idle'}
+              />
+              <p className="agent-muted-note">
+                直接询问当前内容，或选中教材中的一段文字，点击“引用到助教”。发送后可展开问题下方的资料。
+              </p>
+            </div>
           ) : (() => {
             const entries = groupTimelineItems(items, running);
             const hasActiveChain = entries.some((e) => e.kind === 'chain' && e.active);
