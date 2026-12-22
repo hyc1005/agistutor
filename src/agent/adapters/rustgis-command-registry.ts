@@ -53,8 +53,8 @@ const STUDIO_TOOL_NAMES = new Set([
 
 /** Curated editorial cartographic palette for diagram bars/slices when caller omits explicit colors. */
 export const DIAGRAM_EDITORIAL_PALETTE = [
-  '#0F766E', // deep teal
-  '#D97706', // warm amber
+  '#096F73', // deep teal
+  '#CF681C', // warm amber
   '#2563EB', // cobalt blue
   '#BE123C', // crimson rose
   '#7C3AED', // muted violet
@@ -583,10 +583,10 @@ export function preflightNativeCommand(
       return entry;
     });
     if (params.outline === undefined) {
-      params.outline = { color: '#FFFFFF', width: 0.6 };
+      params.outline = { color: '#FFFFFF', width: 0.45 };
     }
     if (params.size === undefined) {
-      params.size = { from: 8, to: 38 };
+      params.size = params.kind === 'bar' ? { from: 5, to: 32 } : { from: 8, to: 38 };
     }
   }
 

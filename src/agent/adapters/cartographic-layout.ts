@@ -25,8 +25,8 @@ export const CARTOGRAPHIC_THEMES: Record<CartographicThemeId, CartographicThemeS
     label: '典藏纸感出版风',
     basemap: { name: 'paper' },
     defaultFill: '#2A7B76',
-    outlineColor: '#64748B',
-    outlineWidth: 0.45,
+    outlineColor: '#74899A',
+    outlineWidth: 0.35,
     graticule: true,
   },
   'atlas-clean': {
@@ -34,8 +34,8 @@ export const CARTOGRAPHIC_THEMES: Record<CartographicThemeId, CartographicThemeS
     label: '现代年鉴浅灰风',
     basemap: { name: 'blank', color: '#F6F8FA' },
     defaultFill: '#3B6E8C',
-    outlineColor: '#94A3B8',
-    outlineWidth: 0.45,
+    outlineColor: '#8198AB',
+    outlineWidth: 0.35,
     graticule: true,
   },
   'dark-screen': {

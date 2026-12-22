@@ -88,7 +88,8 @@ export async function publish(budget:CommandBudget,args:Record<string,unknown>) 
       }
       if(r?.Graduated){
         const classes=Array.isArray(r.Graduated.classes)?r.Graduated.classes:[];
-        if(classes.length)return classes.map(c=>typeof c?.label==='string'&&c.label?c.label:'0.0 – 100.0');
+        if(classes.length)return classes.map(c=>c?.label ||
+          (c?.min != null && c.max != null ? c.min+' – '+c.max : '0.0 – 100.0'));
         if(Array.isArray(r.Graduated.breaks)&&r.Graduated.breaks.length)return Array(r.Graduated.breaks.length).fill('0.0 – 100.0');
         if(typeof r.Graduated.classes==='number'&&r.Graduated.classes>0)return Array(Math.min(12,Math.round(r.Graduated.classes))).fill('0.0 – 100.0');
       }

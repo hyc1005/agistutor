@@ -101,25 +101,31 @@ try {
     await tool('run_rustgis_command', { command: 'map.projection', params: { type: 'mercator' } });
     await tool('run_rustgis_command', { command: 'map.basemap', params: { name: 'blank', color: '#eef2f6' } });
     await tool('run_rustgis_command', { command: 'layer.symbology', params: { layer: layer.name, type: 'single' } });
-    await tool('edit_layer_style', { layer: layer.name, color: '#dbe7f3', outline: '#64748b', width: 0.6 });
+    await tool('edit_layer_style', { layer: layer.name, outline: '#F8FAFC', width: 0.55 });
     await tool('run_rustgis_command', { command: 'layer.definitionQuery', params: { layer: layer.name, where: "continent = 'Asia'" } });
+    await tool('apply_thematic_map', {layer:layer.name, field:'gdp_md', classes:5, method:'quantile', ramp:'YlGnBu'});
+    await tool('publish_map', {name:'Asia_Graduated', title:'亚洲 GDP 分级设色', style:'minimal',
+      extent:[26,-11,150,56], legendTitle:'GDP（百万美元）', showLayerNames:false});
+    const graduated = await tool('inspect_layout',{layout:'Asia_Graduated'});
+    await tool('run_rustgis_command',{command:'layout.export',params:{layout:'Asia_Graduated',path:'asia-graduated.png',dpi:150}});
+    await tool('run_rustgis_command', { command:'layer.symbology', params:{layer:layer.name,type:'single'} });
+    await tool('edit_layer_style', { layer:layer.name, color:'#DCE8EE', outline:'#74899A', width:0.35 });
     const diagramRes = await adapter.callTool('run_rustgis_command', {
       command: 'layer.diagram',
       params: {
         layer: layer.name,
         kind: 'bar',
-        fields: [{ field: 'gdp_md', color: '#0f766e' }],
-        size: { from: 8, to: 42 },
-        labels: 'value',
-        background: '#FFFFFFCC',
-        outline: { color: '#334155', width: 0.7 },
+        fields: ['gdp_md'],
+        labels: 'none',
       },
     });
+    await tool('publish_map', {name:'Asia_Inside',title:'亚洲 GDP',surrounds:'inside',extent:[26,-11,150,56]});
+    const insideCheck = await tool('inspect_layout',{layout:'Asia_Inside'});
     const pubBar = await tool('publish_map', {
       name: 'Asia_GDP_Bar',
       title: '亚洲主要国家 GDP 柱状图对比',
       extent: [26, -11, 150, 56],
-      surrounds: 'inside',
+      surrounds: 'outside',
       legendTitle: 'GDP（百万美元）',
       showLayerNames: false,
     });
@@ -167,11 +173,13 @@ try {
       uniqueRenderer: ctxUnique.state.layers[0]?.renderer,
       graduatedRenderer: ctxGraduated.state.layers[0]?.renderer,
       proportionalSummary,
+      graduatedLayout:{outside:graduated.outside,review:graduated.review},
       diagramOk: diagramRes.ok,
       diagramContent: diagramRes.content.slice(0, 180),
       barRanking: pubBar.ranking ?? null,
       filteredFocusOk: Array.isArray(japanExtent) && japanExtent.length === 4,
       filteredOutRejected,
+      insideLayout:{outside:insideCheck.outside,review:insideCheck.review},
       barLayout: { outside: barCheck.outside, review: barCheck.review, overMap: barCheck.overMap, elements: pubBar.elements?.length },
       minimalLayout: {
         outside: minimalCheck.outside,
@@ -184,14 +192,15 @@ try {
     };
   });
 
-  for (let i = 0; downloads.length < 2 && i < 150; i++) await page.waitForTimeout(100);
-  assert.ok(downloads.length >= 2, 'expected asia-gdp-bar.png and asia-gdp-minimal.png downloads');
-  await downloads[0].saveAs('.verification/asia-gdp-bar.png');
-  await downloads[1].saveAs('.verification/asia-gdp-minimal.png');
-  const pngBuf = await readFile('.verification/asia-gdp-bar.png');
-  assert.equal(pngBuf.subarray(0, 8).toString('hex'), '89504e470d0a1a0a', 'valid PNG header');
-  const minPngBuf = await readFile('.verification/asia-gdp-minimal.png');
-  assert.equal(minPngBuf.subarray(0, 8).toString('hex'), '89504e470d0a1a0a', 'valid minimal PNG header');
+  for (let i = 0; downloads.length < 3 && i < 150; i++) await page.waitForTimeout(100);
+  assert.deepEqual(report.graduatedLayout,{outside:[],review:[]});
+  for (const name of ['asia-graduated.png','asia-gdp-bar.png','asia-gdp-minimal.png']) {
+    const download = downloads.find(d=>d.suggestedFilename()===name);
+    assert.ok(download, 'missing '+name);
+    const path = '.verification/'+name;
+    await download.saveAs(path);
+    assert.equal((await readFile(path)).subarray(0, 8).toString('hex'), '89504e470d0a1a0a', name);
+  }
 
   console.log('WASM Contract Matrix:', JSON.stringify(report, null, 2));
   assert.deepEqual(errors, [], 'zero console/page errors');
@@ -204,6 +213,8 @@ try {
   assert.deepEqual(report.barRanking, { metricField: 'gdp_md', labelField: 'name', topCount: 5, bottomCount: 5 });
   assert.equal(report.filteredFocusOk, true, 'focusExtent must work on definition_query filtered layer');
   assert.equal(report.filteredOutRejected, true, 'focusExtent must reject features excluded by definition_query');
+  assert.deepEqual(report.insideLayout,{outside:[],review:[]});
+  assert.deepEqual(report.barLayout.overMap, []);
   assert.deepEqual(report.barLayout.outside, []);
   assert.deepEqual(report.barLayout.review, []);
   assert.deepEqual(report.minimalLayout.outside, []);

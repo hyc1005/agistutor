@@ -1,3 +1,5 @@
+import {actionLabel} from '../studio-policy';
+import type {ExecutionChain, TracePhase} from './chat-stream-reducer';
 import {describeFailure} from '../diagnostics';
 import {useLocale} from '../../i18n';
 import { Keyline } from './Keyline';
@@ -11,41 +13,72 @@ function formatArgsCompact(args: Record<string, unknown>): string {
     .slice(0, 3)
     .map((k) => {
       const val = args[k];
-      const str = typeof val === 'string' ? val : JSON.stringify(val);
+      const str = typeof val === 'string' ? val : JSON.stringify(val) ?? '';
       return `${k}=${str.length > 24 ? `${str.slice(0, 24)}…` : str}`;
     })
     .join(', ');
   return keys.length > 3 ? `${summary}, …` : summary;
 }
 
-export function ReasoningDisclosure({
-  reasoning,
-  streaming = false,
-}: {
-  reasoning: string;
-  streaming?: boolean;
-}) {
-  const [open, setOpen] = useState(false);
-  const en=useLocale()[0]==='en';
-  if (!reasoning.trim()) return null;
+function duration(ms?: number) {
+  if (ms == null || ms <= 0) return '';
+  return ms < 1000 ? ms + ' ms' : (ms / 1000).toFixed(1) + ' s';
+}
 
-  return (
-    <div className={`agent-reasoning${open ? ' is-open' : ''}`}>
-      <button
-        type="button"
-        className="agent-reasoning-toggle"
-        aria-expanded={open}
-        onClick={() => setOpen((prev) => !prev)}
-      >
-        <span className={`agent-dot${streaming ? ' is-pulse' : ' is-muted'}`} aria-hidden="true" />
-        <span>{en ? (streaming?'Thinking…':'Reasoning') : streaming ? '正在思考…' : '已思考过程'}</span>
-        <span className="agent-chevron" aria-hidden="true">
-          <Keyline name={open ? "chevron-down" : "chevron-right"} size={14} />
-        </span>
-      </button>
-      {open && <div className="agent-reasoning-body agent-scroll">{reasoning}</div>}
-    </div>
-  );
+function operationTitle(items: SharedChatItem[], en: boolean) {
+  const traces = items.flatMap(item => item.toolTrace ?? []);
+  const labels = new Set(traces.map(t => en ? String(t.args.command ?? t.name).replaceAll('_',' ') : actionLabel(t.name,t.args)));
+  if (labels.size === 1) return [...labels][0];
+  if (traces.every(t => /^(inspect|list|load)/.test(t.name))) return en ? 'Explore data and layout' : '核对数据与版面';
+  if (traces.some(t => /publish|layout/.test(t.name))) return en ? 'Prepare map layout' : '编排与检查版面';
+  return en ? 'Update map and styles' : '调整地图与样式';
+}
+
+export function ExecutionTimeline({chain}: {chain:ExecutionChain}) {
+  // Reset manual disclosure only when the turn settles, never on a token update.
+  return <ChainBody key={String(chain.active)} chain={chain}/>;
+}
+
+function ChainBody({chain}: {chain:ExecutionChain}) {
+  const en = useLocale()[0] === 'en';
+  const [open,setOpen] = useState(chain.active);
+  const tools = chain.phases.flatMap(p => p.kind === 'tools' ? p.items : []);
+  const paused = chain.status === 'paused' || tools.some(i => i.toolTrace?.waiting);
+  const failed = chain.status === 'error' || tools.some(i => i.isError && !i.toolTrace?.waiting);
+  const state = chain.active ? (en?'Working':'进行中') : chain.status==='stopped' ? (en?'Stopped':'已停止')
+    : paused ? (en?'Paused':'已暂停') : failed ? (en?'With errors':'含失败项') : (en?'Complete':'已完成');
+  const count = chain.phases.length;
+  return <div className="agent-chain">
+    <button type="button" className="agent-chain-toggle" aria-expanded={open} onClick={()=>setOpen(!open)}>
+      <span className={'agent-dot '+(chain.active?'is-pulse':paused?'is-warn':failed?'is-error':'is-ok')} aria-hidden="true"/>
+      <span>{state} · {en ? count+' phases · '+tools.length+' actions' : count+' 个阶段 · '+tools.length+' 项操作'}</span>
+      <span className="agent-trace-meta">{duration(chain.elapsedMs)}</span>
+      <Keyline name={open?'chevron-down':'chevron-right'} size={14}/>
+    </button>
+    {open && <ol className="agent-rail">
+      {chain.phases.map((phase,i) => <li key={i}>
+        {phase.kind === 'tools'
+          ? <ToolTraceBundle key={String(phase.items.some(item=>item.toolTrace?.status==='running'))} items={phase.items}/>
+          : <ReasoningDisclosure key={String(phase.active)} phase={phase} title={
+            i===0 ? (en?'Plan':'规划思路') : i===count-1 && !phase.active ? (en?'Synthesis':'整理结论') : (en?'Review':'阶段小结')
+          }/>}
+      </li>)}
+    </ol>}
+  </div>;
+}
+
+function ReasoningDisclosure({phase,title}: {phase:Extract<TracePhase,{kind:'thought'}>; title:string}) {
+  const [open,setOpen] = useState(phase.active);
+  const elapsed = phase.finishedAt != null && phase.startedAt != null ? phase.finishedAt-phase.startedAt : undefined;
+  return <div className="agent-reasoning">
+    <button type="button" className="agent-reasoning-toggle" aria-expanded={open} onClick={()=>setOpen(!open)}>
+      <span className={'agent-dot '+(phase.active?'is-pulse':'is-muted')} aria-hidden="true"/>
+      {title}
+      <span className="agent-trace-meta">{duration(elapsed)}</span>
+      <Keyline name={open?'chevron-down':'chevron-right'} size={14}/>
+    </button>
+    {open && <div className="agent-reasoning-body agent-scroll">{phase.text}</div>}
+  </div>;
 }
 
 export function ToolTraceRow({
@@ -188,7 +221,7 @@ export function ToolTraceBundle({ items }: { items: SharedChatItem[] }) {
   const unchanged=items.every(i=>i.toolTrace?.commands?.length===0 && /edit_layer_style|run_rustgis_command/.test(i.toolTrace.name));
   const hasError = items.some((i) => !i.toolTrace?.waiting&&(i.isError || i.toolTrace?.status === 'error'));
   const runningItem = items.find((i) => i.toolTrace?.status === 'running');
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(Boolean(runningItem));
 
   const recovered=items.reduce((n,item)=>n+(item.toolTrace?.recovered??0),0);
   if (items.length === 1 && !items[0].toolTrace) {
@@ -200,19 +233,12 @@ export function ToolTraceBundle({ items }: { items: SharedChatItem[] }) {
     return <ToolTraceRow fallbackText={single.text}/>;
   }
 
-  let totalMs = 0;
-  for (const i of items) {
-    if (i.toolTrace?.startedAt && i.toolTrace?.finishedAt) {
-      totalMs += Math.max(1, i.toolTrace.finishedAt - i.toolTrace.startedAt);
-    }
-  }
-  const timeLabel =
-    totalMs >= 1000 ? `${(totalMs / 1000).toFixed(1)} s` : totalMs > 0 ? `${totalMs} ms` : '';
-
-  const failure=items.find(i=>i.toolTrace?.status==='error' && !i.toolTrace.waiting);
-  const summaryLabel = failure && !runningItem ? describeFailure(failure.toolTrace?.resultText??failure.text,en) : en ? (runningItem?'Running':waiting?'Paused':hasError?'Errors':'Done')+' · '+items.length+' tool calls' : runningItem ? `正在执行 · 第 ${items.length} 项操作` : waiting?'已暂停 · 查看执行记录':unchanged&&!hasError?'已符合要求，无需修改':hasError
-      ? `执行了 ${items.length} 步操作（含失败项）`
-      : `已完成 ${items.length} 项操作${recovered?` · 自动修复 ${recovered} 项`:""}`;
+  const starts = items.flatMap(i=>i.toolTrace ? [i.toolTrace.startedAt] : []);
+  const ends = items.flatMap(i=>i.toolTrace?.finishedAt ?? []);
+  const timeLabel = !runningItem && ends.length ? duration(Math.max(...ends)-Math.min(...starts)) : '';
+  const summaryLabel = operationTitle(items,en) + ' · ' + items.length + (en?' actions':' 项操作');
+  const note = waiting ? (en?'Paused':'已暂停') : hasError ? (en?'With errors':'含失败项')
+    : unchanged ? (en?'Unchanged':'无需修改') : recovered ? (en?'Recovered '+recovered:'自动修复 '+recovered+' 项') : '';
 
   return (
     <div className={`agent-trace-bundle${open ? ' is-open' : ''}${hasError ? ' is-error' : ''}`}>
@@ -228,7 +254,7 @@ export function ToolTraceBundle({ items }: { items: SharedChatItem[] }) {
           }`}
           aria-hidden="true"
         />
-        <span className="agent-trace-bundle-label">{summaryLabel}</span>
+        <span className="agent-trace-bundle-label">{summaryLabel}{note && ' · '+note}</span>
         {timeLabel && <span className="agent-trace-meta">{timeLabel}</span>}
         <span className="agent-chevron" aria-hidden="true">
           <Keyline name={open ? "chevron-down" : "chevron-right"} size={14} />

@@ -18,6 +18,9 @@ export interface SharedChatItem {
   kind: 'user' | 'assistant' | 'tool';
   text: string;
   reasoning?: string;
+  reasoningStart?: number;
+  reasoningEnd?: number;
+  elapsedMs?: number;
   streaming?: boolean;
   isError?: boolean;
   errorDetail?: string;

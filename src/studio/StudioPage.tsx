@@ -34,11 +34,10 @@ import { CustomSelect } from '../agent/ui/CustomSelect';
 import { SessionTelemetryPill } from '../agent/ui/SessionTelemetryPill';
 import { AgentMarkdown } from '../agent/ui/AgentMarkdown';
 import {
-  ReasoningDisclosure,
-  ToolTraceBundle,
+  ExecutionTimeline, ToolTraceBundle,
 } from '../agent/ui/ToolTraceGroup';
-import type { SharedChatItem } from '../agent/session-store';
 import {
+  groupTimelineItems,
   INITIAL_CHAT_TIMELINE,
   reduceAgentEvent,
   type ChatTimelineState,
@@ -84,48 +83,6 @@ function readFileAsDataUrl(file: File): Promise<string> {
     reader.onerror = () => reject(reader.error ?? new Error('图片读取失败'));
     reader.readAsDataURL(file);
   });
-}
-
-function groupTimelineItems(
-  items: SharedChatItem[],
-): Array<{ kind: 'single'; item: SharedChatItem } | { kind: 'tool-group'; id: string; items: SharedChatItem[] }> {
-  const out: Array<
-    { kind: 'single'; item: SharedChatItem } | { kind: 'tool-group'; id: string; items: SharedChatItem[] }
-  > = [];
-  let reasoningIndex=-1;
-  for (const original of items) {
-    if(original.kind==='user') reasoningIndex=-1;
-    let item=original;
-    if(original.kind==='assistant' && original.reasoning){
-      if(reasoningIndex<0){
-        reasoningIndex=out.length;
-        out.push({kind:'single',item:{...original,id:'process_'+original.id,text:'',streaming:false}});
-      }else{
-        const entry=out[reasoningIndex];
-        if(entry.kind==='single') entry.item.reasoning+='\n\n'+original.reasoning;
-      }
-      if(!original.text.trim()) continue;
-      item={...original,reasoning:undefined};
-    }
-    if (item.kind === 'tool') {
-      let index = out.length - 1;
-      while (index >= 0) {
-        const entry = out[index];
-        if (entry.kind !== 'single' || entry.item.kind !== 'assistant' ||
-            entry.item.text.trim() || !entry.item.reasoning) break;
-        index--;
-      }
-      const prev = out[index];
-      if (prev && prev.kind === 'tool-group') {
-        prev.items.push(item);
-      } else {
-        out.push({ kind: 'tool-group', id: `tg_${item.id}`, items: [item] });
-      }
-    } else {
-      out.push({ kind: 'single', item });
-    }
-  }
-  return out;
 }
 
 export default function StudioPage() {
@@ -334,7 +291,8 @@ export default function StudioPage() {
           if(event.type==='paused'&&event.report)setPause(event.report);
           if(event.type==='done')setOutcome(turnStatus.current==='error'?'error':'done');
           if(event.type==='tool_end'&&!event.result.ok)setOutcome('error');
-          setTimeline((prev) => reduceAgentEvent(prev, event));
+          const now = Date.now();
+          setTimeline((prev) => reduceAgentEvent(prev, event, now));
         },
       }),
     [workspaceAdapter, transport],
@@ -924,11 +882,11 @@ export default function StudioPage() {
                 </div>
               </div>
             ) : (
-              groupTimelineItems(items).map((entry) => {
-                if (entry.kind === 'tool-group') {
+              groupTimelineItems(items, running).map((entry) => {
+                if (entry.kind === 'chain') {
                   return (
                     <div key={entry.id} className="studio-msg">
-                      <ToolTraceBundle items={entry.items} />
+                      <ExecutionTimeline chain={entry} />
                     </div>
                   );
                 }
@@ -965,14 +923,9 @@ export default function StudioPage() {
                         )}
                       </>
                     )}
+                    {item.kind === 'tool' && <ToolTraceBundle items={[item]} />}
                     {item.kind === 'assistant' && (
                       <div className="studio-msg-assistant">
-                        {item.reasoning && (
-                          <ReasoningDisclosure
-                            reasoning={item.reasoning}
-                            streaming={Boolean(item.streaming && !item.text)}
-                          />
-                        )}
                         {(item.text || item.streaming) && (
                           <AgentMarkdown
                             content={item.text}

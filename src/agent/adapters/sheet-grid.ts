@@ -102,7 +102,7 @@ export function sheetGrid(
   }
   const shortPanel=(bottom-top)<130;
   const title=byName.get('Title');
-  const titlePt=shortPanel?15:20;
+  const titlePt=shortPanel?15:19;
   const titleTop=shortPanel?top+2:top+4;
   const titleHeight=Math.max(shortPanel?8:11,(title?.h??8)*(shortPanel?1.0:1.18),textHeight(caption(title),w,titlePt,true));
   set('Title',titleTop,titleHeight,{size:titlePt,bold:true,wrap:true});
@@ -132,7 +132,7 @@ export function sheetGrid(
   for(const tier of tiers){
     const rowHeight=legendLabels.reduce((sum,label)=>sum+textHeight(label,legendWrap,tier.textSize)+tier.gap,0);
     const legendHeight=legend?Math.max(shortPanel?18:22,legend.h*tier.legendScale,tier.headerPad+rowHeight):0;
-    const legendY=hasLocator?legendBottom-legendHeight:locatorTop+(shortPanel?2:6);
+    const legendY=hasLocator?legendBottom-legendHeight:locatorTop+(shortPanel?2:4);
     const room=legendY-locatorTop-6;
     if((!hasLocator || room>=tier.minLocator) && legendY>=locatorTop && legendY+legendHeight<=legendBottom+0.01){
       fitted={legendHeight,legendY,room,textSize:tier.textSize};
@@ -281,7 +281,7 @@ export function minimalGrid(
 
   // Clean top title
   const title = byName.get('Title');
-  const titlePt = 18;
+  const titlePt = 21;
   const titleY = 8;
   const titleH = title
     ? Math.max(9.5, Math.min(20, textHeight(caption(title), contentW, titlePt, true)))
@@ -303,38 +303,41 @@ export function minimalGrid(
 
   const pad = 5;
   const cardFill = darkPaper ? '#0F172AE0' : '#FFFFFFE8';
-  const scaleFill = darkPaper ? '#0F172AD9' : '#FFFFFFE0';
+  const scaleFill = cardFill;
 
   // Floating translucent Legend card (bottom-left inside Map Frame)
   const legend = byName.get('Legend');
   const legendBox = byName.get('Legend Box');
-  const legendCardW = 62;
-  const legendInnerW = legendCardW - 6;
+  const compact = legendLabels.length <= 1 && legendLabels.every(label => textHeight(label, 36, 10) < 5)
+    && textHeight(String((legend?.kind.Legend as {title?:string})?.title ?? ''), 44, 12, true) < 6;
+  const legendCardW = compact ? 52 : 64;
+  const legendInnerW = legendCardW - 8;
   const legendWrap = Math.min(Math.max(24, legendInnerW - 8), 48);
   const maxLegendH = Math.min(mapH * 0.56, mapH - 22);
   if (legend) {
     const tiers = [
-      { textSize: 9.5, gap: 0.7, headerPad: 7.5, legendScale: 1.05 },
+      { textSize: 10, gap: 0.65, headerPad: 7, legendScale: 1 },
       { textSize: 8.5, gap: 0.5, headerPad: 6.5, legendScale: 0.95 },
       { textSize: 7.5, gap: 0.3, headerPad: 5.5, legendScale: 0.85 },
     ];
-    let fitted = { legendH: Math.min(maxLegendH, Math.max(18, legend.h)), textSize: 7.5 };
+    let fitted: {legendH:number; textSize:number} | undefined;
     for (const tier of tiers) {
       const rowH = legendLabels.reduce((sum, label) => sum + textHeight(label, legendWrap, tier.textSize) + tier.gap, 0);
-      const h = Math.max(18, legend.h * tier.legendScale, tier.headerPad + rowH);
+      const h = Math.max(13, legend.h * tier.legendScale, tier.headerPad + rowH);
       if (h <= maxLegendH) {
         fitted = { legendH: h, textSize: tier.textSize };
         break;
       }
     }
-    const boxH = fitted.legendH + 4;
+    if (!fitted) throw Error('悬浮图例过高，请减少类别或缩短标签');
+    const boxH = fitted.legendH + 6;
     const boxX = mapX + pad;
     const boxY = mapY + mapH - pad - boxH;
     if (legendBox) {
       patches.set(legendBox.id, { x: boxX, y: boxY, w: legendCardW, h: boxH, fill: cardFill, visible: true });
     }
     patches.set(legend.id, {
-      x: boxX + 3, y: boxY + 2, w: legendInnerW, h: fitted.legendH,
+      x: boxX + 4, y: boxY + 3, w: legendInnerW, h: fitted.legendH,
       textSize: fitted.textSize, wrapWidth: legendWrap,
     });
   } else {
@@ -347,16 +350,16 @@ export function minimalGrid(
   const scaleBar = byName.get('Scale Bar');
   const scaleText = byName.get('Scale');
   const arrowW = northArrow ? 11 : 0;
-  const barW = 48;
+  const barW = 44;
   const innerW = barW + (arrowW ? arrowW + 4 : 0);
-  const sBoxW = innerW + 6;
-  const sBoxH = 16;
+  const sBoxW = innerW + 8;
+  const sBoxH = 19;
   const sBoxX = mapX + mapW - pad - sBoxW;
   const sBoxY = mapY + mapH - pad - sBoxH;
   if (scaleBox) patches.set(scaleBox.id, { x: sBoxX, y: sBoxY, w: sBoxW, h: sBoxH, fill: scaleFill, visible: true });
-  if (scaleBar) patches.set(scaleBar.id, { x: sBoxX + 3, y: sBoxY + 1.5, w: barW, h: 8 });
-  if (scaleText) patches.set(scaleText.id, { x: sBoxX + 3, y: sBoxY + 10, w: barW, h: 4.5, size: 7.5 });
-  if (northArrow) patches.set(northArrow.id, { x: sBoxX + 3 + barW + 4, y: sBoxY, w: arrowW, h: 16 });
+  if (scaleBar) patches.set(scaleBar.id, { x: sBoxX + 4, y: sBoxY + 3, w: barW, h: 8 });
+  if (scaleText) patches.set(scaleText.id, { x: sBoxX + 4, y: sBoxY + 11.5, w: barW, h: 4.5, size: 7.5 });
+  if (northArrow) patches.set(northArrow.id, { x: sBoxX + 4 + barW + 4, y: sBoxY + 1.5, w: arrowW, h: 16 });
 
   // Optional Locator inset (top-right inside Map Frame, well clear of bottom Legend & Scale)
   const locator = byName.get('Locator');

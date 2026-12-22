@@ -889,6 +889,7 @@
   flex-direction: column;
   gap: 12px;
   font-size: 14.5px;
+  letter-spacing: .015em;
   color: var(--ink, #111827);
   word-break: break-word;
 }
@@ -913,11 +914,11 @@
 }
 
 .agent-md-h1 {
-  font-size: 17px;
+  font-size: 19px;
 }
 
 .agent-md-h2 {
-  font-size: 15.5px;
+  font-size: 17px;
 }
 
 .agent-md-h3,
@@ -927,7 +928,7 @@
 
 .agent-md-list {
   margin: 0;
-  padding-left: 20px;
+  padding-left: 1.55em;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -935,12 +936,15 @@
 }
 
 .agent-md-list li::marker {
-  color: var(--subtle, #8892a2);
+  color: var(--accent, #0f766e);
+  font-weight: 600;
 }
 
 .agent-md-quote {
   margin: 0;
-  padding: 4px 0 4px 14px;
+  padding: 10px 14px;
+  background: color-mix(in srgb, var(--accent, #0f766e) 6%, transparent);
+  border-radius: 2px 10px 10px 2px;
   border-left: 2.5px solid var(--accent, #0f766e);
   color: var(--muted, #525d6e);
   line-height: 1.7;
@@ -1067,37 +1071,71 @@
 }
 
 /* Reasoning Disclosure & Collapsible Tool Traces (No boxes inside boxes) */
-.agent-reasoning {
-  margin-bottom: 6px;
+.agent-chain {
+  --rail-color: color-mix(in srgb, var(--accent, #0f766e) 22%, transparent);
+  border: 1px solid var(--line, #e2e8f0);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent, #0f766e) 3%, transparent);
+  font-size: 12px;
+  overflow-wrap: anywhere;
 }
 
-.agent-reasoning-toggle {
-  border: none;
-  background: transparent;
-  padding: 2px 0;
-  color: var(--muted, #525d6e);
-  font-size: 12px;
-  display: inline-flex;
+.agent-chain-toggle, .agent-reasoning-toggle, .agent-rail .agent-trace-bundle-toggle {
+  display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+  width: 100%;
+  min-height: 34px;
   cursor: pointer;
-  transition: color 150ms ease;
-}
-
-.agent-reasoning-toggle:hover {
-  color: var(--ink, #111827);
-}
-
-.agent-reasoning-body {
-  margin-top: 4px;
-  padding: 4px 0 4px 12px;
-  border-left: 2px solid var(--line, #e2e8f0);
+  font: inherit;
   color: var(--muted, #525d6e);
-  font-size: 12px;
-  line-height: 1.55;
+  text-align: left;
+  background: transparent;
+  border: none;
+  padding: 6px 12px;
+  border-radius: 9px;
+}
+
+.agent-chain-toggle {
+  color: var(--ink, #111827);
+  font-weight: 550;
+  min-height: 40px;
+}
+
+.agent-chain button:hover { background: color-mix(in srgb, currentColor 5%, transparent); }
+.agent-rail {
+  list-style: none;
+  margin: 0 10px 8px;
+  padding: 5px 0 0;
+  border-top: 1px solid var(--rail-color);
+}
+.agent-rail li { position: relative; }
+.agent-rail li:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  left: 9px;
+  top: 24px;
+  bottom: -10px;
+  width: 1px;
+  background: var(--rail-color);
+}
+.agent-rail .agent-reasoning-toggle, .agent-rail .agent-trace-bundle-toggle { padding-inline: 6px 2px; }
+.agent-rail .agent-trace-bundle-toggle { color: var(--ink, #111827); }
+.agent-rail .agent-trace-name { flex-shrink: 1; min-width: 0; }
+.agent-rail .agent-trace-bundle-list { padding: 0 0 6px 21px; }
+.agent-rail .agent-trace-row { border: 0; padding: 0; min-width: 0; }
+.agent-rail .agent-dot { flex: 0 0 7px; height: 7px; }
+.agent-chain .agent-trace-meta { font-variant-numeric: tabular-nums; color: var(--muted, #525d6e); }
+.agent-reasoning-body {
+  margin: 0 10px 8px 21px;
+  color: var(--muted, #525d6e);
+  line-height: 1.75;
   white-space: pre-wrap;
   max-height: 180px;
   overflow-y: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  .agent-chain .agent-dot.is-pulse { animation: none; }
 }
 
 .agent-trace-row {
@@ -1247,32 +1285,6 @@
   flex-direction: column;
   gap: 8px;
 }
-
-.agent-trace-bundle-toggle {
-  align-self: flex-start;
-  appearance: none;
-  border: 1px solid var(--line, #e2e8f0);
-  background: var(--surface, #f8fafc);
-  color: var(--muted, #525d6e);
-  font-size: 12px;
-  font-weight: 500;
-  height: 28px;
-  padding: 0 10px;
-  border-radius: 999px;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  cursor: pointer;
-  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
-}
-
-.agent-trace-bundle-toggle:hover {
-  background: var(--surface-hover, #f1f5f9);
-  border-color: var(--line-strong, #cbd5e1);
-  color: var(--ink, #111827);
-}
-
-
 
 .agent-trace-bundle-list {
   display: flex;

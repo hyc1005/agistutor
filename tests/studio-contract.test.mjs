@@ -396,6 +396,14 @@ test('minimalGrid hides clutter, expands map frame, and floats non-overlapping l
   const scaleBox=patches.get(4);
   assert.ok(legBox && scaleBox && legBox.x+legBox.w+20<scaleBox.x,'floating legend and scale bar stay well separated');
   assert.equal(legBox.fill,'#FFFFFFE8');
+  assert.equal(legBox.y+legBox.h,scaleBox.y+scaleBox.h);
+  assert.equal(legBox.h,scaleBox.h);
+  assert.equal(patches.get(3).x-legBox.x,4);
+  assert.equal(patches.get(3).y-legBox.y,3);
+  const multi=minimalGrid(els,['低','较低','中','较高','高'],true);
+  assert.ok(multi.get(2).w>legBox.w && multi.get(2).h>legBox.h);
+  assert.equal(multi.get(2).fill,multi.get(4).fill);
+  assert.throws(()=>minimalGrid(els,Array(60).fill('过多类别')),/图例过高/);
 
   // With explicit reference, a compact 1-line footnote appears below the map frame
   const withRef=minimalGrid(els,['GDP'],false,{showSources:false,showReference:true});
@@ -436,11 +444,11 @@ test('dockSidebarScaleBar removes overMap on editorial/modular two-column styles
 test('preflightNativeCommand enriches diagram and graduated defaults while preserving explicit overrides',()=>{
   const diag=preflightNativeCommand('layer.diagram',{layer:'Countries',kind:'bar',fields:['gdp_md','pop_est']});
   assert.deepEqual(diag.params.fields,[
-    {field:'gdp_md',color:'#0F766E'},
-    {field:'pop_est',color:'#D97706'},
+    {field:'gdp_md',color:'#096F73'},
+    {field:'pop_est',color:'#CF681C'},
   ]);
-  assert.deepEqual(diag.params.outline,{color:'#FFFFFF',width:0.6});
-  assert.deepEqual(diag.params.size,{from:8,to:38});
+  assert.deepEqual(diag.params.outline,{color:'#FFFFFF',width:0.45});
+  assert.deepEqual(diag.params.size,{from:5,to:32});
 
   const customDiag=preflightNativeCommand('layer.diagram',{
     layer:'Countries',kind:'bar',fields:[{field:'gdp_md',color:'#112233'}],outline:{color:'#000000',width:1},size:{from:4,to:20}

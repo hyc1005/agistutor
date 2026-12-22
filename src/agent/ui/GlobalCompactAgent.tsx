@@ -14,8 +14,9 @@ import { setStudioHandoff } from '../session-store';
 import type { AgentEvent } from '../types';
 import { ModelManagerModal, ModelPickerBar } from './ModelManagerModal';
 import { AgentMarkdown } from './AgentMarkdown';
-import { AgentThinkingIndicator, ReasoningDisclosure, ToolTraceRow } from './ToolTraceGroup';
+import { AgentThinkingIndicator, ExecutionTimeline, ToolTraceRow } from './ToolTraceGroup';
 import {
+  groupTimelineItems,
   INITIAL_CHAT_TIMELINE,
   reduceAgentEvent,
   type ChatTimelineState,
@@ -64,7 +65,8 @@ function TeachingSession() {
         adapter,
         transport,
         onEvent: (event: AgentEvent) => {
-          setTimeline((prev) => reduceAgentEvent(prev, event));
+          const now = Date.now();
+          setTimeline((prev) => reduceAgentEvent(prev, event, now));
         },
       }),
     [adapter, transport],
@@ -101,7 +103,8 @@ function TeachingSession() {
     const reading = page.lab ? { visible:[], neighbors:[], quote:undefined } : page.reading ?? readLesson(trimmed, quote || undefined);
     adapter.begin({ ...page, reading });
     if (page.activeMedia) setLastImageQuestion({ id:page.activeMedia.id, text:trimmed });
-    const id = 'question-' + Date.now();
+    const startedAt = Date.now();
+    const id = 'question-' + startedAt;
     setTimeline((prev) => ({
       items: [...prev.items, { id, kind: 'user', text: trimmed }],
       liveStatus: '正在思考…',
@@ -166,8 +169,9 @@ function TeachingSession() {
       adapter.end();
       abortRef.current = null;
       setRunning(false);
+      const elapsedMs = Date.now() - startedAt;
       setTimeline((prev) => ({
-        items: prev.items.map((item) => (item.streaming ? { ...item, streaming: false } : item)),
+        items: prev.items.map((item) => item.id === id ? {...item, elapsedMs} : (item.streaming ? { ...item, streaming: false } : item)),
         liveStatus: null,
         activeAssistantId: null,
       }));
@@ -286,41 +290,41 @@ function TeachingSession() {
               直接询问当前内容，或选中教材中的一段文字，点击“引用到助教”。发送后可展开问题下方的资料。
             </p>
           ) : (
-            items.map((item) => (
-              <div key={item.id} className="studio-msg">
-                {item.kind === 'user' && <div className="studio-msg-user">{item.text}</div>}
-                {item.kind === 'user' && sources[item.id] && <details className="teaching-sources">
-                  <summary>{sources[item.id][0]?.slice(0,45) || '暂无正文引用'}</summary>
-                  {sources[item.id].map((line,i) => <p key={i}>{line}</p>)}
-                </details>}
-                {item.kind === 'assistant' && (
-                  <div className="studio-msg-assistant">
-                    {item.reasoning && (
-                      <ReasoningDisclosure
-                        reasoning={item.reasoning}
-                        streaming={Boolean(item.streaming && !item.text)}
-                      />
-                    )}
-                    {(item.text || item.streaming) && (
-                      <AgentMarkdown
-                        content={item.text}
-                        streaming={Boolean(item.streaming)}
-                        citations={item.citations}
-                      />
-                    )}
-                  </div>
-                )}
-                {item.kind === 'tool' && (
-                  <ToolTraceRow
-                    trace={item.toolTrace}
-                    fallbackText={item.text}
-                    isError={item.isError}
-                  />
-                )}
-              </div>
-            ))
+            groupTimelineItems(items, running).map(entry => {
+              if (entry.kind === 'chain') return <div className="studio-msg" key={entry.id}>
+                <ExecutionTimeline chain={entry} />
+              </div>;
+              const item = entry.item;
+              return (
+                <div key={item.id} className="studio-msg">
+                  {item.kind === 'user' && <div className="studio-msg-user">{item.text}</div>}
+                  {item.kind === 'user' && sources[item.id] && <details className="teaching-sources">
+                    <summary>{sources[item.id][0]?.slice(0,45) || '暂无正文引用'}</summary>
+                    {sources[item.id].map((line,i) => <p key={i}>{line}</p>)}
+                  </details>}
+                  {item.kind === 'assistant' && (
+                    <div className="studio-msg-assistant">
+                      {(item.text || item.streaming) && (
+                        <AgentMarkdown
+                          content={item.text}
+                          streaming={Boolean(item.streaming)}
+                          citations={item.citations}
+                        />
+                      )}
+                    </div>
+                  )}
+                  {item.kind === 'tool' && (
+                    <ToolTraceRow
+                      trace={item.toolTrace}
+                      fallbackText={item.text}
+                      isError={item.isError}
+                    />
+                  )}
+                </div>
+              );
+            })
           )}
-          {running && liveStatus && <AgentThinkingIndicator label={liveStatus} />}
+          {running && liveStatus && !items.at(-1)?.streaming && items.at(-1)?.toolTrace?.status !== 'running' && <AgentThinkingIndicator label={liveStatus} />}
           <div ref={listEndRef} />
         </div>
 

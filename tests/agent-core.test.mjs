@@ -7,6 +7,7 @@ import {
   parseOpenAiSseStream,
 } from '../src/agent/transports/direct-llm.ts';
 import {
+  groupTimelineItems,
   INITIAL_CHAT_TIMELINE,
   reduceAgentEvent,
 } from '../src/agent/ui/chat-stream-reducer.ts';
@@ -359,4 +360,43 @@ test('publication A4 landscape templates have zero overlapping elements and safe
       );
     }
   }
+});
+
+test('timeline alternates phases, keeps final citations visible and isolates turns', () => {
+  const thought = (id, reasoning, text='') => ({id,kind:'assistant',reasoning,text});
+  const tool = id => ({id,kind:'tool',text:'inspect',toolTrace:{name:'inspect_layout',status:'ok'}});
+  const answer = {...thought('final','核对结果','正文'),citations:['来源']};
+  const items = [
+    {id:'u',kind:'user',text:'问题',timing:{elapsedMs:12400,status:'done'}},
+    thought('a','规划'),thought('b','补充'),tool('1'),tool('2'),
+    thought('c','整理','进度'),tool('3'),answer,
+    {id:'v',kind:'user',text:'追问'}, {...thought('d','检查'),streaming:true},
+  ];
+  const before = structuredClone(items);
+  const [,chain,body,,live] = groupTimelineItems(items,true);
+  assert.deepEqual(chain.phases.map(p=>p.kind==='thought'?p.text:p.items.length),
+    ['规划\n\n补充',2,'整理\n\n进度',1,'核对结果']);
+  assert.equal(chain.active,false);
+  assert.equal(chain.elapsedMs,12400);
+  assert.equal(body.item,answer);
+  assert.equal(live.phases[0].active,true);
+  assert.deepEqual(items,before);
+});
+
+test('stream reasoning ends at first answer token and interrupted calls settle', () => {
+  let state=reduceAgentEvent(INITIAL_CHAT_TIMELINE,{type:'assistant_delta',step:1,reasoningDelta:'规划'},100);
+  state=reduceAgentEvent(state,{type:'assistant_delta',step:1,textDelta:'答'},480);
+  state=reduceAgentEvent(state,{type:'assistant_message',message:{id:'a',content:'答'}},600);
+  const [chain,body]=groupTimelineItems(state.items);
+  assert.equal(chain.phases[0].finishedAt-chain.phases[0].startedAt,380);
+  assert.equal(body.item.text,'答');
+  state=reduceAgentEvent(state,{type:'tool_start',call:{id:'1',name:'inspect_layout',args:{}}},700);
+  state=reduceAgentEvent(state,{type:'paused',reason:'aborted'},900);
+  assert.equal(state.items.at(-1).toolTrace.finishedAt,900);
+  assert.equal(state.items.at(-1).toolTrace.status,'error');
+});
+
+test('plain answers and standalone error notices need no chain', () => {
+  const items=[{kind:'assistant',id:'a',text:'正文'},{kind:'tool',id:'e',text:'失败',isError:true}];
+  assert.deepEqual(groupTimelineItems(items),items.map(item=>({kind:'single',item})));
 });
