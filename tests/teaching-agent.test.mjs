@@ -24,6 +24,7 @@ test('one shot visual transport does not retain attachments or expose previous t
 
 test('unsupported, changed, cancelled and failed image requests cannot retry', async () => {
   assert.equal(recipient({...selection,modelId:'unknown'}),null);
+  assert.ok(recipient({...selection,modelId:'deepseek-v4.1-flash'}),'deepseek-v4.1-flash should be recognized as vision-capable');
   let count = 0;
   const fail = async () => { count++; throw new TypeError('Failed to fetch'); };
   await assert.rejects(visualTurn(attachment,()=>false,fail,selection).completeTurn(request));

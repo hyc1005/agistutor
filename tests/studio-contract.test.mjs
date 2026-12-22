@@ -218,7 +218,7 @@ test('invalid focus never creates a partial layout',async()=>{
   }
   assert.deepEqual(calls,[]);
 });
-import {sheetGrid,sidebarRankingSlot,textHeight} from '../src/agent/adapters/sheet-grid.ts';
+import {dockSidebarScaleBar,minimalGrid,sheetGrid,sidebarRankingSlot,textHeight} from '../src/agent/adapters/sheet-grid.ts';
 import {mapRecipe} from '../src/agent/adapters/map-recipes.ts';
 
 test('sheet grid aligns both scale rows and arrow outside the main frame',()=>{
@@ -370,4 +370,85 @@ test('local RustGIS command preflight normalizes aliases and blocks invalid comm
     {id:1,x:12,y:24,w:204,h:174,kind:{MapFrame:{scale:27000000,center:{x:10.4,y:51.2}}}}
   ]});
   assert.deepEqual(repWithCenter.boxes[0].center,[10.4,51.2]);
+});
+
+test('minimalGrid hides clutter, expands map frame, and floats non-overlapping legend + scale bar',()=>{
+  const els=[
+    {id:1,name:'Map Frame',x:15,y:27.4,w:267,h:147.1,kind:{MapFrame:{}}},
+    {id:2,name:'Legend Box',x:19,y:162.5,w:24,h:8,kind:{Rectangle:{}}},
+    {id:3,name:'Legend',x:21,y:164.5,w:20,h:4,kind:{Legend:{}}},
+    {id:4,name:'Scale Box',x:200,y:159,w:78,h:11.4,kind:{Rectangle:{}}},
+    {id:5,name:'Scale Bar',x:200,y:159,w:78,h:8,kind:{ScaleBar:{}}},
+    {id:6,name:'Scale',x:200,y:167,w:78,h:3.4,kind:{Text:{text:'1:50,000,000'}}},
+    {id:7,name:'Frame',x:10,y:10,w:277,h:190,kind:{Rectangle:{}}},
+    {id:8,name:'Title',x:15,y:15,w:267,h:9.4,kind:{Text:{text:'亚洲主要国家 GDP 分布'}}},
+    {id:9,name:'Reference Box',x:15,y:178.5,w:267,h:14.5,kind:{Rectangle:{}}},
+    {id:10,name:'Reference Heading',x:17.5,y:181,w:262,h:3.3,kind:{Text:{text:'制图参考'}}},
+    {id:11,name:'Reference',x:17.5,y:184.3,w:262,h:6.2,kind:{Text:{text:'WebMercator'}}},
+  ];
+  const patches=minimalGrid(els,['GDP（百万美元）'],false,{showSources:false,showReference:false});
+  assert.equal(patches.get(7)?.visible,false,'outer frame hidden');
+  assert.equal(patches.get(9)?.visible,false,'reference box hidden');
+  assert.equal(patches.get(11)?.visible,false,'default reference hidden');
+  const main=patches.get(1);
+  assert.ok(main && main.w>=275 && main.h>=170,'main map frame expanded to full width & height');
+  const legBox=patches.get(2);
+  const scaleBox=patches.get(4);
+  assert.ok(legBox && scaleBox && legBox.x+legBox.w+20<scaleBox.x,'floating legend and scale bar stay well separated');
+  assert.equal(legBox.fill,'#FFFFFFE8');
+
+  // With explicit reference, a compact 1-line footnote appears below the map frame
+  const withRef=minimalGrid(els,['GDP'],false,{showSources:false,showReference:true});
+  assert.equal(withRef.get(11)?.visible,true);
+  assert.ok(withRef.get(11).y > withRef.get(1).y + withRef.get(1).h, 'footnote stays cleanly below expanded map frame');
+});
+
+test('dockSidebarScaleBar removes overMap on editorial/modular two-column styles without touching classic',()=>{
+  const editorialEls=[
+    {id:1,name:'Map Frame',x:15,y:33.2,w:180.9,h:141.3,kind:{MapFrame:{}}},
+    {id:2,name:'Legend Box',x:201.9,y:18,w:80.1,h:28,kind:{Rectangle:{}}},
+    {id:3,name:'Legend',x:203.9,y:20,w:76.1,h:24,kind:{Legend:{}}},
+    {id:4,name:'Scale Box',x:153.2,y:159.2,w:38.7,h:11.4,kind:{Rectangle:{}}},
+    {id:5,name:'Scale Bar',x:153.2,y:159.2,w:38.7,h:8,kind:{ScaleBar:{}}},
+    {id:6,name:'Scale',x:153.2,y:167.2,w:38.7,h:3.4,kind:{Text:{text:'1:100M'}}},
+    {id:7,name:'Reference Box',x:15,y:178.5,w:267,h:14.5,kind:{Rectangle:{}}},
+  ];
+  const patches=dockSidebarScaleBar(editorialEls);
+  assert.ok(patches.size>=3,'scale bar group docked to right column');
+  const patchedEls=editorialEls.map(e=>{
+    const p=patches.get(e.id);
+    return p?{...e,x:p.x,y:p.y,w:p.w,h:p.h}:e;
+  });
+  const rep=layoutReport({width:297,height:210,elements:patchedEls});
+  assert.deepEqual(rep.overMap,[],'editorial overMap cleared');
+  assert.deepEqual(rep.outside,[],'editorial outside empty');
+  assert.deepEqual(rep.review,[],'editorial review empty');
+
+  // Single-column classic style has no right sidebar -> untouched
+  const classicEls=[
+    {id:1,name:'Map Frame',x:15,y:27.4,w:267,h:147.1,kind:{MapFrame:{}}},
+    {id:2,name:'Legend Box',x:19,y:162.5,w:24,h:8,kind:{Rectangle:{}}},
+    {id:5,name:'Scale Bar',x:200,y:159,w:78,h:8,kind:{ScaleBar:{}}},
+  ];
+  assert.equal(dockSidebarScaleBar(classicEls).size,0);
+});
+
+test('preflightNativeCommand enriches diagram and graduated defaults while preserving explicit overrides',()=>{
+  const diag=preflightNativeCommand('layer.diagram',{layer:'Countries',kind:'bar',fields:['gdp_md','pop_est']});
+  assert.deepEqual(diag.params.fields,[
+    {field:'gdp_md',color:'#0F766E'},
+    {field:'pop_est',color:'#D97706'},
+  ]);
+  assert.deepEqual(diag.params.outline,{color:'#FFFFFF',width:0.6});
+  assert.deepEqual(diag.params.size,{from:8,to:38});
+
+  const customDiag=preflightNativeCommand('layer.diagram',{
+    layer:'Countries',kind:'bar',fields:[{field:'gdp_md',color:'#112233'}],outline:{color:'#000000',width:1},size:{from:4,to:20}
+  });
+  assert.equal(customDiag.params.fields[0].color,'#112233');
+  assert.deepEqual(customDiag.params.outline,{color:'#000000',width:1});
+  assert.deepEqual(customDiag.params.size,{from:4,to:20});
+
+  const grad=preflightNativeCommand('layer.symbology',{layer:'Countries',type:'graduated',field:'gdp_md'});
+  assert.equal(grad.params.ramp,'YlGnBu');
 });

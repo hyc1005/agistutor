@@ -4,7 +4,7 @@ import type { AgentAttachment, DecisionTransport } from './types';
 
 export function recipient(selection = getActiveSelection()) {
   const {provider, modelId} = selection;
-  if (!provider || !/^(gpt-4o(-mini)?|gpt-4\.1(-mini|-nano)?|claude-3-5-sonnet|gemini-2\.5-(pro|flash))(-\d{4}-?\d{2}-?\d{2})?$/.test(modelId)) return null;
+  if (!provider || !/^(gpt-4o(-mini)?|gpt-4\.1(-mini|-nano)?|claude-3-5-sonnet|gemini-2\.5-(pro|flash)|deepseek-v4\.1-flash)(-\d{4}-?\d{2}-?\d{2})?$/.test(modelId)) return null;
   try {
     const url = new URL(provider.baseUrl);
     if (url.username || url.password || url.search || url.hash) return null;
@@ -46,13 +46,13 @@ export async function thumbnail(src: string): Promise<AgentAttachment> {
   img.src = url.href;
   await img.decode();
   const canvas = document.createElement('canvas');
-  const scale = Math.min(1, 1024 / Math.max(img.naturalWidth, img.naturalHeight));
+  const scale = Math.min(1, 768 / Math.max(img.naturalWidth, img.naturalHeight));
   canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
   canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('图片不可用');
   ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-  const dataUrl = canvas.toDataURL('image/jpeg',0.82);
+  const dataUrl = canvas.toDataURL('image/jpeg',0.78);
   return { id:'teaching-image', name:'lesson.jpg', kind:'image', mimeType:'image/jpeg',
     size:Math.floor(dataUrl.length * 0.75), fingerprint:'once', dataUrl };
 }

@@ -1,5 +1,18 @@
 # Studio 制图评测记录
 
+## 2026-12-22 v6.6（极简无侧栏悬浮图例样式、editorial 比例尺 overMap 修复与专题配色质感升级）
+
+纯离线完成出版排版与视觉审美升级（零新增 Studio 付费调用，4 份历史账本全部冻结未动）：
+
+- **新增极简无侧栏 / 悬浮图例出版样式（`style: "minimal"`）**：
+  - 在 `src/agent/adapters/sheet-grid.ts` 新增 `minimalGrid()`，并在 `src/agent/adapters/publication.ts` 与 `src/agent/adapters/rustgis-studio-adapter.ts` 接入 `publicationStyles`（默认样式保持 `aligned` 兼容既有回归）。
+  - 自动隐藏外层装饰框、灰底侧栏与默认来源/参考框（仅在显式传入 `sources`/`reference` 时于底部排入单行紧凑小字），主图框扩展至 **`277 × 179.5 mm`**（约占 A4 横版 80%，较 `aligned` 增大约 50%），左下角悬浮半透明图例卡、右下角悬浮紧凑比例尺栏（间距 > 150 mm，`outside/review` 为 0）；已通过真 WASM 导出 `.verification/asia-gdp-minimal.png` 视觉确认。
+- **修复非 `aligned` 双栏样式比例尺 `overMap` 冲突**：
+  - 在 `src/agent/adapters/sheet-grid.ts` 新增 `dockSidebarScaleBar()` 并在 `publication.ts` 接入非 `aligned` 路径：当 `editorial` / `modular` / `panel` 等双栏样式中 RustGIS 原生将 `Scale Bar` 压盖在 `Map Frame` 上时，自动将比例尺/指北针组停靠至右侧栏底部，真 WASM 实测 `editorial` 达成 `overMap: []`、`outside: []`、`review: []`。
+- **专题图默认配色与图表质感优化**：
+  - `apply_thematic_map` 色带扩展至 11 种经真 WASM 验证的 ColorBrewer / 感知均匀色带；`layer.symbology(graduated)` 未指定色带时默认注入 `YlGnBu`；`layer.diagram` 自动补齐低饱和出版配色 `DIAGRAM_EDITORIAL_PALETTE`、白边（`#FFFFFF / 0.6`）与均衡尺寸区间（`8..38`）；`CARTOGRAPHIC_THEMES` 收细轮廓线宽（`0.45`）。
+- **离线全绿验收**：`npm run test:studio` **74/74**、`npm test` **125/125**、`npm run build`、`node tests/studio-wasm-matrix.mjs` 全部通过。
+
 ## 2026-12-22 v6.5（本地命令预检门控、欧洲实测报错修复与设置/用量/交互升级）
 
 基于真实欧洲专题图交互实测暴露的报错与体验反馈，纯离线完成三项工程升级（零新增付费调用，全部离线单测与真 WASM 矩阵全绿）：

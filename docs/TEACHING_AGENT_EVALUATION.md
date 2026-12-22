@@ -70,3 +70,17 @@ Remove-Item Env:DEMO_URL
 - 390 × 844 深色页面验证减少动态效果、滑杆右端可操作、页底从球面滑动能滚动、轻点打开侧栏。触控使用 Edge 模拟，未做手机真机测试。
 - `npm.cmd run test:teaching` 在 14 门课程和 7 个实操入口通过。常规测试 125/125，Studio 测试 70/70，生产构建通过。
 - 教学入口使用共享 Canvas 2D 绘制和地图缓存。短页与实操保留小球。正文页按页尾进入视口的比例过渡。球心吸附在视口右侧中点，仅露出左半球。桌面半径 44 像素，窄屏半径 36 像素，遇到滑杆和任务卡沿右边缘避让。接近页底时沿右侧滑向页尾，再展开为俯瞰地球。侧栏打开或标签页隐藏时停止绘制。
+
+## 2026-12-22 真实模型小规模实测（OpenCode Go `deepseek-v4.1-flash`）
+
+经用户显式授权使用 OpenCode Go `deepseek/deepseek-v4.1-flash-1214`（独立账本 `.verification/teaching-eval-r1.sqlite`，实耗 **7/10**，含首次定位超时重试 2 次 + 完整 5 轮 5 次，未触碰任何 Studio 历史账本）执行 [tests/teaching-eval-real.mjs](../tests/teaching-eval-real.mjs)，并同步落地两项内置图优化：① `src/agent/teaching-vision.ts` 将 `deepseek-v4.1-flash` 加入视觉白名单并将按需读图缩略图上限收紧至 **768px (q=0.78)**；② 为 6 块内置岩石标本（`src/earth-specimens.ts`）补齐 ~55 字的客观视觉说明 `visualCues`，供纯文本与本地无视觉模型复用（有视觉模型仍可走单次授权读图一次看清细节）。
+
+| 轮次 | 场景 | 读图 | 耗时(s) | 输入 Token | 缓存命中 | 输出 Token | 实测结论 |
+| --- | --- | :---: | ---: | ---: | ---: | ---: | --- |
+| `1_concept_quote` | 地概选区引用概念解释 | 否 | 17.76 | 867 | 0 | 532 | 准确引用段落编号 `2.11`/`2.10`，首句直给核心直觉，无越级长篇说教 |
+| `2a_specimen_visual_cues_text` | 玄武岩纯文本（含 `visualCues`） | 否 | 8.51 | 1,630 | 768 | 648 | 基于标本视觉说明准确解释气孔构造与隐晶质，未谎称看到原始像素，命中前缀缓存 47.1% |
+| `2b_specimen_single_vision` | 授权单次读图（`basalt.jpg` 768px） | **是** | 12.43 | 1,034 | 0 | 929 | 单次发送 JPEG 准确辨识气孔构造与喷出快冷成因，单次读图输入仅 1,034 Token |
+| `2c_specimen_followup_no_image` | 玄武岩 vs 辉长岩追问 | 否 | 13.93 | 2,917 | 1,536 | 1,146 | 确认追问不重复附图，前缀缓存命中 52.7%，对比清晰准确 |
+| `3_lab_progressive` | `building-area` 实操首答 | 否 | 8.45 | 707 | 0 | 678 | 准确读取第 1/3 步初始状态，**首答仅给 1 条观察 + 1 个检查动作**，未越级泄题或改写进度，无敏感字段泄露 |
+
+- 零页面报错（`pageErrors: []`），完整脱敏记录见 `.verification/teaching-eval-*/summary.json`（不含密钥与原始图数据）。

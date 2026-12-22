@@ -17,6 +17,7 @@ export type SpecimenPreviewProps = {
   subtitle?: string;
   tag?: string;
   caption: string;
+  visualCues?: string;
   facts?: readonly SpecimenFact[];
 };
 
@@ -33,6 +34,7 @@ export function SpecimenPreview({
   subtitle,
   tag,
   caption,
+  visualCues,
   facts,
 }: SpecimenPreviewProps) {
   const [locale] = useLocale();
@@ -51,10 +53,11 @@ export function SpecimenPreview({
       tag,
       src,
       caption,
+      visualCues,
       facts,
       zoomed,
     });
-  }, [open, zoomed, mediaId, title, subtitle, tag, src, caption, facts]);
+  }, [open, zoomed, mediaId, title, subtitle, tag, src, caption, visualCues, facts]);
 
   useEffect(() => {
     if (!open) return;

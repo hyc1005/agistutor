@@ -135,6 +135,28 @@ try {
     const barCheck = await tool('inspect_layout', { layout: 'Asia_GDP_Bar' });
     await tool('run_rustgis_command', { command: 'layout.export', params: { layout: 'Asia_GDP_Bar', path: 'asia-gdp-bar.png', dpi: 150 } });
 
+    // 4. Exercise new `minimal` (no-sidebar / floating legend) style & verify `editorial` clears scale bar overMap
+    const pubMinimal = await tool('publish_map', {
+      name: 'Asia_GDP_Minimal',
+      title: '亚洲主要国家 GDP 分布（极简大图）',
+      style: 'minimal',
+      extent: [26, -11, 150, 56],
+      legendTitle: 'GDP（百万美元）',
+      showLayerNames: false,
+    });
+    const minimalCheck = await tool('inspect_layout', { layout: 'Asia_GDP_Minimal' });
+    await tool('run_rustgis_command', { command: 'layout.export', params: { layout: 'Asia_GDP_Minimal', path: 'asia-gdp-minimal.png', dpi: 150 } });
+
+    await tool('publish_map', {
+      name: 'Asia_GDP_Editorial',
+      title: '亚洲主要国家 GDP（Editorial）',
+      style: 'editorial',
+      extent: [26, -11, 150, 56],
+      legendTitle: 'GDP（百万美元）',
+      showLayerNames: false,
+    });
+    const editorialCheck = await tool('inspect_layout', { layout: 'Asia_GDP_Editorial' });
+
     return {
       layerName: layer.name,
       textField,
@@ -151,16 +173,25 @@ try {
       filteredFocusOk: Array.isArray(japanExtent) && japanExtent.length === 4,
       filteredOutRejected,
       barLayout: { outside: barCheck.outside, review: barCheck.review, overMap: barCheck.overMap, elements: pubBar.elements?.length },
+      minimalLayout: {
+        outside: minimalCheck.outside,
+        review: minimalCheck.review,
+        mainFrame: minimalCheck.boxes.find(b => b.kind === 'MapFrame'),
+        elements: pubMinimal.elements?.length,
+      },
+      editorialLayout: { outside: editorialCheck.outside, review: editorialCheck.review, overMap: editorialCheck.overMap },
       layout: { outside: layoutCheck.outside, review: layoutCheck.review, overMap: layoutCheck.overMap, elements: pub.elements?.length },
     };
   });
 
-  for (let i = 0; downloads.length < 1 && i < 150; i++) await page.waitForTimeout(100);
-  assert.ok(downloads.length >= 1, 'expected asia-gdp-bar.png download');
-  const dl = downloads[0];
-  await dl.saveAs('.verification/asia-gdp-bar.png');
+  for (let i = 0; downloads.length < 2 && i < 150; i++) await page.waitForTimeout(100);
+  assert.ok(downloads.length >= 2, 'expected asia-gdp-bar.png and asia-gdp-minimal.png downloads');
+  await downloads[0].saveAs('.verification/asia-gdp-bar.png');
+  await downloads[1].saveAs('.verification/asia-gdp-minimal.png');
   const pngBuf = await readFile('.verification/asia-gdp-bar.png');
   assert.equal(pngBuf.subarray(0, 8).toString('hex'), '89504e470d0a1a0a', 'valid PNG header');
+  const minPngBuf = await readFile('.verification/asia-gdp-minimal.png');
+  assert.equal(minPngBuf.subarray(0, 8).toString('hex'), '89504e470d0a1a0a', 'valid minimal PNG header');
 
   console.log('WASM Contract Matrix:', JSON.stringify(report, null, 2));
   assert.deepEqual(errors, [], 'zero console/page errors');
@@ -175,6 +206,12 @@ try {
   assert.equal(report.filteredOutRejected, true, 'focusExtent must reject features excluded by definition_query');
   assert.deepEqual(report.barLayout.outside, []);
   assert.deepEqual(report.barLayout.review, []);
+  assert.deepEqual(report.minimalLayout.outside, []);
+  assert.deepEqual(report.minimalLayout.review, []);
+  assert.ok(report.minimalLayout.mainFrame && report.minimalLayout.mainFrame.w >= 275 && report.minimalLayout.mainFrame.h >= 170, 'minimal style expands main map frame');
+  assert.deepEqual(report.editorialLayout.outside, []);
+  assert.deepEqual(report.editorialLayout.review, []);
+  assert.deepEqual(report.editorialLayout.overMap, [], 'editorial style must clear scale bar overMap');
   assert.deepEqual(report.layout.outside, []);
   assert.deepEqual(report.layout.review, []);
   assert.deepEqual(report.layout.overMap, []);

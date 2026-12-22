@@ -10,6 +10,8 @@ export type AgentMediaContext = {
   tag?: string;
   src: string;
   caption: string;
+  /** Compact pre-authored visual description of the built-in image (saves vision tokens). */
+  visualCues?: string;
   facts?: readonly { label: string; value: string }[];
   zoomed: boolean;
 };

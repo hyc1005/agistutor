@@ -51,6 +51,16 @@ const STUDIO_TOOL_NAMES = new Set([
   'load_sample_or_geojson',
 ]);
 
+/** Curated editorial cartographic palette for diagram bars/slices when caller omits explicit colors. */
+export const DIAGRAM_EDITORIAL_PALETTE = [
+  '#0F766E', // deep teal
+  '#D97706', // warm amber
+  '#2563EB', // cobalt blue
+  '#BE123C', // crimson rose
+  '#7C3AED', // muted violet
+  '#059669', // emerald
+] as const;
+
 /** Safe, unambiguous command-name aliases normalized locally before dispatch. */
 export const COMMAND_ALIASES: Record<string, string> = {
   'file.sample': 'layer.addSample',
@@ -551,6 +561,33 @@ export function preflightNativeCommand(
   if (spec.validate) {
     const customError = spec.validate(params);
     if (customError) throw contractErr(customError);
+  }
+
+  // Enrich layer.symbology(graduated) with a curated default ColorBrewer ramp when omitted
+  if (command === 'layer.symbology' && params.type === 'graduated' && !params.ramp) {
+    params.ramp = 'YlGnBu';
+  }
+
+  // Enrich layer.diagram with refined editorial defaults when omitted
+  if (command === 'layer.diagram' && Array.isArray(params.fields)) {
+    params.fields = params.fields.map((entry, idx) => {
+      if (typeof entry === 'string' && entry.trim()) {
+        return { field: entry.trim(), color: DIAGRAM_EDITORIAL_PALETTE[idx % DIAGRAM_EDITORIAL_PALETTE.length] };
+      }
+      if (entry && typeof entry === 'object' && !Array.isArray(entry)) {
+        const obj = entry as Record<string, unknown>;
+        if (!obj.color) {
+          return { ...obj, color: DIAGRAM_EDITORIAL_PALETTE[idx % DIAGRAM_EDITORIAL_PALETTE.length] };
+        }
+      }
+      return entry;
+    });
+    if (params.outline === undefined) {
+      params.outline = { color: '#FFFFFF', width: 0.6 };
+    }
+    if (params.size === undefined) {
+      params.size = { from: 8, to: 38 };
+    }
   }
 
   return { command, params };
