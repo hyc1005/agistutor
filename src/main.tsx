@@ -1,4 +1,5 @@
 import { configure, usePreferences } from './studio/preferences';
+import { initReplyPreferences } from './agent/ui/reply-prefs';
 import { Keyline } from './agent/ui/Keyline';
 import { DesktopPracticeNotice, isHandheldPractice } from './desktop-practice';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
@@ -127,6 +128,7 @@ try {
   const initialTheme = localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light';
   document.documentElement.dataset.theme = initialTheme;
 } catch { /* Ignore storage errors */ }
+initReplyPreferences();
 
 function useTheme() {
   const { dark } = usePreferences();

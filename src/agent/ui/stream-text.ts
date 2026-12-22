@@ -2,12 +2,21 @@ const graphemes = new Intl.Segmenter(undefined, {granularity:'grapheme'});
 const lagMs = 400;
 export const finishMs = 280;
 
+export const defaultStreamSpeed = 80;
+
 // Only advance through received text. Never guess digits or split an emoji.
-export function nextOffset(text:string, start:number, dt:number, remainingMs?:number) {
+export function nextOffset(
+  text:string,
+  start:number,
+  dt:number,
+  remainingMs?:number,
+  speed = defaultStreamSpeed,
+) {
   const backlog = text.length - start;
   if (backlog <= 0 || (remainingMs !== undefined && dt >= remainingMs)) return text.length;
+  const baseRate = Math.max(0.01, speed / 1000);
   const step = remainingMs === undefined
-    ? Math.max(1, Math.round(dt * Math.max(0.036, backlog / lagMs)))
+    ? Math.max(1, Math.round(dt * Math.max(baseRate, backlog / lagMs)))
     : Math.ceil(backlog * dt / remainingMs);
   if (step >= backlog) return text.length;
   const pending = text.slice(start);

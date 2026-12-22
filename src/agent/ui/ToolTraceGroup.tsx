@@ -3,8 +3,9 @@ import type {ExecutionChain, TracePhase} from './chat-stream-reducer';
 import {describeFailure} from '../diagnostics';
 import {useLocale} from '../../i18n';
 import { Keyline } from './Keyline';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { SharedChatItem, ToolTraceEntry } from '../session-store';
+import { AgentStatus } from './AgentStatus';
 
 function formatArgsCompact(args: Record<string, unknown>): string {
   const keys = Object.keys(args);
@@ -45,12 +46,21 @@ function ChainBody({chain}: {chain:ExecutionChain}) {
   const tools = chain.phases.flatMap(p => p.kind === 'tools' ? p.items : []);
   const paused = chain.status === 'paused' || tools.some(i => i.toolTrace?.waiting);
   const failed = chain.status === 'error' || tools.some(i => i.isError && !i.toolTrace?.waiting);
-  const state = chain.active ? (en?'Working':'进行中') : chain.status==='stopped' ? (en?'Stopped':'已停止')
-    : paused ? (en?'Paused':'已暂停') : failed ? (en?'With errors':'含失败项') : (en?'Complete':'已完成');
+  const runningTools = tools.filter(i => i.toolTrace?.status === 'running');
+  const state = chain.active
+    ? runningTools.length > 1
+      ? (en ? `Running ${runningTools.length} actions` : `并行执行 ${runningTools.length} 项操作`)
+      : (en ? 'Working' : '进行中')
+    : chain.status === 'stopped' ? (en ? 'Stopped' : '已停止')
+    : paused ? (en ? 'Paused' : '已暂停')
+    : failed ? (en ? 'With errors' : '含失败项')
+    : (en ? 'Complete' : '已完成');
   const count = chain.phases.length;
+  // At most one active animation per turn: only pulse the chain header when collapsed.
+  const headerPulse = chain.active && !open;
   return <div className="agent-chain">
     <button type="button" className="agent-chain-toggle" aria-expanded={open} onClick={()=>setOpen(!open)}>
-      <span className={'agent-dot '+(chain.active?'is-pulse':paused?'is-warn':failed?'is-error':'is-ok')} aria-hidden="true"/>
+      <span className={'agent-dot '+(headerPulse?'is-pulse':chain.active?'is-ready-soft':paused?'is-warn':failed?'is-error':'is-ok')} aria-hidden="true"/>
       <span>{state} · {en ? count+' phases · '+tools.length+' actions' : count+' 个阶段 · '+tools.length+' 项操作'}</span>
       <span className="agent-trace-meta">{duration(chain.elapsedMs)}</span>
       <Keyline name={open?'chevron-down':'chevron-right'} size={14}/>
@@ -95,6 +105,18 @@ export function ToolTraceRow({
   const en=useLocale()[0]==='en';
   const [expanded, setExpanded] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [liveSec, setLiveSec] = useState(0);
+
+  useEffect(() => {
+    if (!trace || trace.status !== 'running') {
+      setLiveSec(0);
+      return;
+    }
+    const sync = () => setLiveSec(Math.max(0, Math.floor((Date.now() - trace.startedAt) / 1000)));
+    sync();
+    const id = window.setInterval(sync, 1000);
+    return () => window.clearInterval(id);
+  }, [trace?.status, trace?.startedAt]);
 
   async function copyError(payload: string) {
     try {
@@ -152,12 +174,14 @@ export function ToolTraceRow({
         {compactArgs && <span className="agent-trace-args">{compactArgs}</span>}
         <span className="agent-trace-meta">
           {trace.status === 'running'
-            ? (en?'Running…':'执行中…')
+            ? liveSec >= 1
+              ? (en ? `Running ${liveSec}s` : `执行中 ${liveSec}s`)
+              : (en ? 'Running…' : '执行中…')
             : durationMs !== null
               ? `${durationMs} ms`
               : trace.status === 'error'
-                ? (en?'Failed':'失败')
-                : (en?'Done':'完成')}
+                ? (en ? 'Failed' : '失败')
+                : (en ? 'Done' : '完成')}
         </span>
         <span className="agent-chevron" aria-hidden="true">
           <Keyline name={expanded ? "chevron-down" : "chevron-right"} size={14} />
@@ -209,10 +233,8 @@ export function ToolTraceRow({
   );
 }
 
-export function AgentThinkingIndicator({label}:{label:string}){
-  return <div className="agent-thinking-bar" role="status" aria-live="polite">
-    <span className="agent-dot is-pulse" aria-hidden="true"/><span>{label}</span>
-  </div>;
+export function AgentThinkingIndicator({label, startedAt}:{label:string; startedAt?:number}){
+  return <AgentStatus phase="thinking" label={label} startedAt={startedAt}/>;
 }
 
 export function ToolTraceBundle({ items }: { items: SharedChatItem[] }) {
@@ -220,7 +242,8 @@ export function ToolTraceBundle({ items }: { items: SharedChatItem[] }) {
   const waiting=items.some(i=>i.toolTrace?.waiting);
   const unchanged=items.every(i=>i.toolTrace?.commands?.length===0 && /edit_layer_style|run_rustgis_command/.test(i.toolTrace.name));
   const hasError = items.some((i) => !i.toolTrace?.waiting&&(i.isError || i.toolTrace?.status === 'error'));
-  const runningItem = items.find((i) => i.toolTrace?.status === 'running');
+  const runningItems = items.filter((i) => i.toolTrace?.status === 'running');
+  const runningItem = runningItems[0];
   const [open, setOpen] = useState(Boolean(runningItem));
 
   const recovered=items.reduce((n,item)=>n+(item.toolTrace?.recovered??0),0);
@@ -236,7 +259,9 @@ export function ToolTraceBundle({ items }: { items: SharedChatItem[] }) {
   const starts = items.flatMap(i=>i.toolTrace ? [i.toolTrace.startedAt] : []);
   const ends = items.flatMap(i=>i.toolTrace?.finishedAt ?? []);
   const timeLabel = !runningItem && ends.length ? duration(Math.max(...ends)-Math.min(...starts)) : '';
-  const summaryLabel = operationTitle(items,en) + ' · ' + items.length + (en?' actions':' 项操作');
+  const summaryLabel = runningItems.length > 1
+    ? (en ? `Running ${runningItems.length} actions in parallel` : `并行执行 ${runningItems.length} 项操作`)
+    : operationTitle(items,en) + ' · ' + items.length + (en?' actions':' 项操作');
   const note = waiting ? (en?'Paused':'已暂停') : hasError ? (en?'With errors':'含失败项')
     : unchanged ? (en?'Unchanged':'无需修改') : recovered ? (en?'Recovered '+recovered:'自动修复 '+recovered+' 项') : '';
 
@@ -250,7 +275,7 @@ export function ToolTraceBundle({ items }: { items: SharedChatItem[] }) {
       >
         <span
           className={`agent-dot${
-            waiting ? ' is-muted' : runningItem ? ' is-pulse' : hasError ? ' is-error' : ' is-ok'
+            waiting ? ' is-warn' : runningItem ? (open ? ' is-ready-soft' : ' is-pulse') : hasError ? ' is-error' : ' is-ok'
           }`}
           aria-hidden="true"
         />

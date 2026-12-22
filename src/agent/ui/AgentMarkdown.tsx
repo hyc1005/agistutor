@@ -243,13 +243,15 @@ export function AgentMarkdown({
   streaming = false,
   citations,
   onProgress,
+  streamSpeed,
 }: {
   onProgress?: () => void;
   content: string;
   streaming?: boolean;
   citations?: string[];
+  streamSpeed?: number;
 }) {
-  const {text,busy} = useStreamText(content,streaming);
+  const {text,busy} = useStreamText(content,streaming,streamSpeed);
   const blocks = parseMarkdownBlocks(text);
   const wasBusy = useRef(false);
   useLayoutEffect(() => {

@@ -16,7 +16,10 @@ import { ModelManagerModal, ModelPickerBar } from './ModelManagerModal';
 import {ReplyLabButton} from './ReplyLabButton';
 import {useReplyScroll} from './useReplyScroll';
 import { AgentMarkdown } from './AgentMarkdown';
-import { AgentThinkingIndicator, ExecutionTimeline, ToolTraceRow } from './ToolTraceGroup';
+import { AgentStatus } from './AgentStatus';
+import { canSafelyRegenerate, ReplyActionBar } from './ReplyActionBar';
+import { SelectionExplainPopover } from './SelectionExplainPopover';
+import { ExecutionTimeline, ToolTraceRow } from './ToolTraceGroup';
 import {
   groupTimelineItems,
   INITIAL_CHAT_TIMELINE,
@@ -24,17 +27,22 @@ import {
   type ChatTimelineState,
 } from './chat-stream-reducer';
 import './agent-ui.css';
+import './agent-progress.css';
 
 function isExcludedRoute(hash: string): boolean {
   return hash === '#/studio';
 }
 
+// In-memory session-isolated draft store for Teaching Assistant.
+const teachingDrafts = new Map<string, string>();
+
 export default function GlobalCompactAgent() {
   const pageCtx = useAgentContext();
-  return <TeachingSession key={JSON.stringify([pageCtx.route, pageCtx.courseId, pageCtx.chapterId, !!pageCtx.lab])} />;
+  const sessionKey = JSON.stringify([pageCtx.route, pageCtx.courseId, pageCtx.chapterId, !!pageCtx.lab]);
+  return <TeachingSession key={sessionKey} sessionKey={sessionKey} />;
 }
 
-function TeachingSession() {
+function TeachingSession({ sessionKey }: { sessionKey: string }) {
   const pageCtx = useAgentContext();
   const hash = pageCtx.route;
   const [queue, setQueue] = useState<AgentAssistRequest[]>([]);
@@ -51,12 +59,26 @@ function TeachingSession() {
   }, []);
   const [open, setOpen] = useState(false);
   const [modelModalOpen, setModelModalOpen] = useState(false);
-  const [input, setInput] = useState('');
+  const [input, setInput] = useState(() => teachingDrafts.get(sessionKey) ?? '');
   const [running, setRunning] = useState(false);
+  const [turnStartedAt, setTurnStartedAt] = useState<number | undefined>(undefined);
   const [timeline, setTimeline] = useState<ChatTimelineState>(INITIAL_CHAT_TIMELINE);
   const { items, liveStatus } = timeline;
   const abortRef = useRef<AbortController | null>(null);
+  const composerRef = useRef<HTMLTextAreaElement>(null);
   const {logProps, showLatest, followLatest, scrollToLatest, jumpToLatest} = useReplyScroll();
+
+  useEffect(() => {
+    if (input) teachingDrafts.set(sessionKey, input);
+    else teachingDrafts.delete(sessionKey);
+  }, [sessionKey, input]);
+
+  useEffect(() => {
+    const el = composerRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(140, Math.max(44, el.scrollHeight))}px`;
+  }, [input, open]);
 
   const adapter = useMemo(() => new CoursePageAdapter(), []);
   const transport = useMemo(() => new DirectLlmTransport(), []);
@@ -94,7 +116,7 @@ function TeachingSession() {
     };
   }, [open, excluded]);
 
-  async function submitQuestion(text: string, page = getAgentContext(), consent?: ImageConsent) {
+  async function submitQuestion(text: string, page = getAgentContext(), consent?: ImageConsent, quoteOverride?: string) {
     const trimmed = text.trim();
     if (!trimmed || page.route !== (location.hash || '#/')) return;
     if (abortRef.current) {
@@ -102,11 +124,13 @@ function TeachingSession() {
       setQueue(list => [...list, { intent:'general', prompt:text, context:page }]);
       return;
     }
-    const reading = page.lab ? { visible:[], neighbors:[], quote:undefined } : page.reading ?? readLesson(trimmed, quote || undefined);
+    const effectiveQuote = quoteOverride !== undefined ? quoteOverride : quote;
+    const reading = page.lab ? { visible:[], neighbors:[], quote:effectiveQuote || undefined } : page.reading ?? readLesson(trimmed, effectiveQuote || undefined);
     adapter.begin({ ...page, reading });
     if (page.activeMedia) setLastImageQuestion({ id:page.activeMedia.id, text:trimmed });
     followLatest(true);
     const startedAt = Date.now();
+    setTurnStartedAt(startedAt);
     const id = 'question-' + startedAt;
     setTimeline((prev) => ({
       items: [...prev.items, { id, kind: 'user', text: trimmed }],
@@ -218,11 +242,25 @@ function TeachingSession() {
   }
 
   if (excluded) return null;
+  const explainPopover = (
+    <SelectionExplainPopover
+      allowLesson={!excluded}
+      busy={running}
+      onBusyNotice={() => toast.info('当前回复进行中，请等待本轮完成后再解释')}
+      onExplain={(sel) => {
+        setOpen(true);
+        const prompt = sel.kind === 'reply'
+          ? `请只读解释这段内容：「${sel.text}」${sel.context ? `\n局部上下文：${sel.context}` : ''}`
+          : `请解释一下选中的教材内容：「${sel.text}」`;
+        void submitQuestion(prompt, getAgentContext(), undefined, sel.text);
+      }}
+    />
+  );
   const globe = hash === '#/' ? null : (
     <TeachingGlobe open={open} selection={!!selection} lab={!!pageCtx.lab}
       activate={selection ? pinSelection : () => setOpen(true)} />
   );
-  if (!open) return <>{globe}</>;
+  if (!open) return <>{explainPopover}{globe}</>;
 
   const contextLabel =
     pageCtx.activeMedia?.title ??
@@ -243,6 +281,7 @@ function TeachingSession() {
 
   return (
     <>
+      {explainPopover}
       {globe}
       <aside className="compact-agent-drawer" onKeyDown={event => {
         if (event.key === 'Escape' && !event.nativeEvent.isComposing) {
@@ -293,43 +332,80 @@ function TeachingSession() {
             <p className="agent-muted-note">
               直接询问当前内容，或选中教材中的一段文字，点击“引用到助教”。发送后可展开问题下方的资料。
             </p>
-          ) : (
-            groupTimelineItems(items, running).map(entry => {
-              if (entry.kind === 'chain') return <div className="studio-msg" key={entry.id}>
-                <ExecutionTimeline chain={entry} />
-              </div>;
-              const item = entry.item;
-              return (
-                <div key={item.streamKey ?? item.id} className="studio-msg">
-                  {item.kind === 'user' && <div className="studio-msg-user">{item.text}</div>}
-                  {item.kind === 'user' && sources[item.id] && <details className="teaching-sources">
-                    <summary>{sources[item.id][0]?.slice(0,45) || '暂无正文引用'}</summary>
-                    {sources[item.id].map((line,i) => <p key={i}>{line}</p>)}
-                  </details>}
-                  {item.kind === 'assistant' && (
-                    <div className="studio-msg-assistant">
-                      {(item.text || item.streaming) && (
-                        <AgentMarkdown
-                          content={item.text}
-                          onProgress={scrollToLatest}
-                          streaming={Boolean(item.streaming)}
-                          citations={item.citations}
-                        />
-                      )}
-                    </div>
-                  )}
-                  {item.kind === 'tool' && (
-                    <ToolTraceRow
-                      trace={item.toolTrace}
-                      fallbackText={item.text}
-                      isError={item.isError}
-                    />
-                  )}
-                </div>
-              );
-            })
-          )}
-          {running && liveStatus && !items.at(-1)?.streaming && items.at(-1)?.toolTrace?.status !== 'running' && <AgentThinkingIndicator label={liveStatus} />}
+          ) : (() => {
+            const entries = groupTimelineItems(items, running);
+            const hasActiveChain = entries.some((e) => e.kind === 'chain' && e.active);
+            const lastItem = items.at(-1);
+            const hasVisibleReply = Boolean(lastItem?.kind === 'assistant' && lastItem.streaming && lastItem.text.trim());
+            const runningTools = items.filter((i) => i.toolTrace?.status === 'running');
+            const showWaiting = running && liveStatus && !hasActiveChain && !hasVisibleReply;
+            return <>
+              {entries.map(entry => {
+                if (entry.kind === 'chain') return <div className="studio-msg" key={entry.id}>
+                  <ExecutionTimeline chain={entry} />
+                </div>;
+                const item = entry.item;
+                return (
+                  <div key={item.streamKey ?? item.id} className="studio-msg">
+                    {item.kind === 'user' && <div className="studio-msg-user">{item.text}</div>}
+                    {item.kind === 'user' && sources[item.id] && <details className="teaching-sources">
+                      <summary>{sources[item.id][0]?.slice(0,45) || '暂无正文引用'}</summary>
+                      {sources[item.id].map((line,i) => <p key={i}>{line}</p>)}
+                    </details>}
+                    {item.kind === 'assistant' && (() => {
+                      const idx = items.findIndex((i) => i.id === item.id);
+                      let turnUser: typeof item | undefined;
+                      for (let k = idx - 1; k >= 0; k--) {
+                        if (items[k].kind === 'user') { turnUser = items[k]; break; }
+                      }
+                      const usedVision = Boolean(turnUser && sources[turnUser.id]?.some((s) => s.startsWith('已发送图片 · ') || s.startsWith('申请读图 · ')));
+                      const regenAllowed = canSafelyRegenerate(items, item.id, usedVision);
+                      return (
+                        <div className="studio-msg-assistant">
+                          {(item.text || item.streaming) && (
+                            <AgentMarkdown
+                              content={item.text}
+                              onProgress={scrollToLatest}
+                              streaming={Boolean(item.streaming)}
+                              citations={item.citations}
+                            />
+                          )}
+                          {!item.streaming && item.text && (
+                            <ReplyActionBar
+                              item={item}
+                              turnUser={turnUser}
+                              canRegenerate={regenAllowed}
+                              running={running}
+                              onRegenerate={
+                                turnUser
+                                  ? () => void submitQuestion(turnUser.text, getAgentContext())
+                                  : undefined
+                              }
+                              onQuote={(excerpt) => setQuote(excerpt)}
+                            />
+                          )}
+                        </div>
+                      );
+                    })()}
+                    {item.kind === 'tool' && (
+                      <ToolTraceRow
+                        trace={item.toolTrace}
+                        fallbackText={item.text}
+                        isError={item.isError}
+                      />
+                    )}
+                  </div>
+                );
+              })}
+              {showWaiting && (
+                <AgentStatus
+                  phase={runningTools.length > 0 ? 'working' : 'thinking'}
+                  label={runningTools.length > 1 ? `并行执行 ${runningTools.length} 项操作…` : liveStatus}
+                  startedAt={turnStartedAt}
+                />
+              )}
+            </>;
+          })()}
         </div>
         {showLatest && <button type="button" className="agent-return-latest"
           onClick={jumpToLatest}>
@@ -346,20 +422,22 @@ function TeachingSession() {
           }}
         >
           <textarea
+            ref={composerRef}
             aria-label="向助教提问"
             className="agent-scroll"
+            rows={1}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => {
               if (!e.nativeEvent.isComposing && e.keyCode !== 229 && e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault();
+                if (running) return;
                 const text = input;
                 setInput('');
                 void submitQuestion(text);
               }
             }}
-            placeholder="输入你的问题…"
-            disabled={running}
+            placeholder={running ? '可先编辑下一条草稿，停止或完成后发送…' : '输入你的问题…'}
           />
           <div className="compact-agent-composer-bar">
             {items.length > 0 ? (

@@ -401,17 +401,95 @@ test('plain answers and standalone error notices need no chain', () => {
   assert.deepEqual(groupTimelineItems(items),items.map(item=>({kind:'single',item})));
 });
 
-import {nextOffset,previewMarkdown,finishMs} from '../src/agent/ui/stream-text.ts';
+import {nextOffset,previewMarkdown,finishMs,defaultStreamSpeed} from '../src/agent/ui/stream-text.ts';
+import {
+  REPLY_PREF_DEFAULTS,
+  sanitizeReplyPreferences,
+} from '../src/agent/ui/reply-prefs.ts';
+import {
+  canSafelyRegenerate,
+  markdownToPlainText,
+} from '../src/agent/ui/reply-actions.ts';
 
 test('stream pacing preserves glyphs, punctuation and English words, catches up after bursts',()=>{
+  assert.equal(defaultStreamSpeed, 80);
   for(const unit of ['好！','👩‍💻','é','Resolution,']) {
-    assert.equal(nextOffset(unit+' 后文',0,32),unit.length);
+    assert.equal(nextOffset(unit+' 后文',0,12),unit.length);
   }
   const text='地理'.repeat(500);
+  const slowStep = nextOffset(text, 0, 40, undefined, 20);
+  const fastStep = nextOffset(text, 0, 40, undefined, 160);
+  assert.ok(fastStep >= slowStep);
   let offset=nextOffset(text,0,40);
   assert.ok(offset>1 && offset<text.length);
   for(let left=finishMs;left>0;left-=40) offset=nextOffset(text,offset,40,left);
   assert.equal(offset,text.length);
+});
+
+test('formal reply preferences enforce user defaults, bounds and version isolation', () => {
+  assert.deepEqual(REPLY_PREF_DEFAULTS, {
+    motion: true,
+    speed: 80,
+    size: 15,
+    leading: 1.45,
+    fade: 190,
+    blur: 1.2,
+    rise: 5.5,
+    heading: 240,
+  });
+  // Out-of-range or wrong-type fields fall back cleanly to defaults
+  const sanitized = sanitizeReplyPreferences({
+    version: 1,
+    motion: false,
+    speed: 999,
+    size: 17,
+    leading: 'bad',
+    fade: -10,
+    blur: 2.5,
+    rise: 5.5,
+    heading: 300,
+  });
+  assert.equal(sanitized.motion, false);
+  assert.equal(sanitized.speed, 80);
+  assert.equal(sanitized.size, 17);
+  assert.equal(sanitized.leading, 1.45);
+  assert.equal(sanitized.fade, 190);
+  assert.equal(sanitized.blur, 2.5);
+  assert.equal(sanitized.heading, 300);
+  // Unknown version resets to defaults
+  assert.deepEqual(sanitizeReplyPreferences({ version: 99, size: 20 }), REPLY_PREF_DEFAULTS);
+});
+
+test('reply action helpers differentiate plain text vs markdown and gate safe regeneration', () => {
+  const md = '## 标题\n\n这是 **加粗** 与 `EPSG:4326` 的 [链接](https://example.com)。\n\n| A | B |\n| --- | --- |\n| 1 | 2 |';
+  const plain = markdownToPlainText(md);
+  assert.notEqual(plain, md);
+  assert.ok(plain.includes('标题'));
+  assert.ok(plain.includes('加粗'));
+  assert.ok(plain.includes('EPSG:4326'));
+  assert.ok(plain.includes('链接'));
+  assert.ok(!plain.includes('**'));
+  assert.ok(!plain.includes('https://example.com'));
+
+  const pureItems = [
+    { id: 'u1', kind: 'user', text: '什么是投影？' },
+    { id: 'a1', kind: 'assistant', text: '地图投影是将椭球面映射到平面的方法。' },
+  ];
+  assert.equal(canSafelyRegenerate(pureItems, 'a1'), true);
+  assert.equal(canSafelyRegenerate(pureItems, 'a1', true), false);
+
+  const toolItems = [
+    { id: 'u1', kind: 'user', text: '换色' },
+    { id: 't1', kind: 'tool', text: 'edit_layer_style', toolTrace: { callId: '1', name: 'edit_layer_style', args: {}, status: 'ok', startedAt: 1 } },
+    { id: 'a1', kind: 'assistant', text: '已修改颜色' },
+  ];
+  assert.equal(canSafelyRegenerate(toolItems, 'a1'), false);
+
+  const attItems = [
+    { id: 'u1', kind: 'user', text: '分析附件', attachmentNames: ['a.png'] },
+    { id: 'a1', kind: 'assistant', text: '分析完成' },
+  ];
+  assert.equal(canSafelyRegenerate(attItems, 'a1'), false);
 });
 
 test('stream preview repairs only unfinished Markdown and preserves data',()=>{

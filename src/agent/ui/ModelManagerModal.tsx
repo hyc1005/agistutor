@@ -562,7 +562,7 @@ export function ModelManagerModal({
                       <div className="usage-card-top"><strong>{en ? 'Preferences' : '偏好设置'}</strong><span className="usage-mono">{searchResults.prefs.length}</span></div>
                       <div className="search-result-list">
                         {searchResults.prefs.map(([id, , title]) => (
-                          <button key={id} type="button" className="usage-session-row usage-session-btn" onClick={() => { setTab('prefs'); setShowKey(false); }}>
+                          <button key={id} type="button" className="usage-session-row usage-session-btn" onClick={() => { setTab('prefs'); setQuery(''); setShowKey(false); }}>
                             <div className="usage-session-main"><span className="usage-session-title">{title}</span></div>
                             <span className="usage-hit-pill">{en ? 'Preferences' : '前往偏好'}</span>
                           </button>
