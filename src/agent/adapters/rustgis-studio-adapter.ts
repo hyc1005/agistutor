@@ -2,6 +2,12 @@ import {elementId,exportPath,layoutReport,publish,publicationStyles} from './pub
 import {bounds,viewportHealth} from './rustgis-viewport.ts';
 import {focusExtent, highlight, inspectLayer, rendererSummary} from './rustgis-layer-data.ts';
 import {CommandBudget,targetLayer} from './command-budget.ts';
+import {
+  knownCommandHint,
+  listNamespaces,
+  preflightNativeCommand,
+  renderCommandCatalog,
+} from './rustgis-command-registry.ts';
 import type { HostAdapter, HostContext, ToolDefinition } from '../types';
 import type { RawProjectSnapshot, RustGisBridge } from './rustgis-bridge';
 import {
@@ -12,78 +18,6 @@ import {
   type LayoutRect,
   type PublicationTemplateId,
 } from './cartographic-layout.ts';
-
-const RUSTGIS_COMMAND_CATALOG: Record<string, string[]> = {
-  select: [
-    'select.byAttributes — 按属性表达式选择要素，示例: {"layer":"china","where":"name = \'北京市\'"}',
-    'select.clear — 清除选择集，示例: {"layer"?: "china"}',
-    'select.all — 全选要素，示例: {"layer"?: "china"}',
-    'select.invert — 反选要素，示例: {"layer"?: "china"}',
-  ],
-  layer: [
-    'layer.visibility — 显示/隐藏图层 {"layer","visible":true|false}',
-    'layer.color — 修改单色填充 {"layer","color":"#RRGGBB"}',
-    'layer.outline — 修改轮廓 {"layer","color":"#RRGGBB","width":0.8}',
-    'layer.transparency — 设置透明度 0..100 {"layer","value":30}',
-    'layer.symbology — 渲染器 {"layer","type":"single"|"unique"|"graduated"|"proportional","field"?,"classes"?,"method"?,"ramp"?}',
-    'layer.diagram — 要素统计图表/柱状图/饼图(chart/bar/pie，无独立频数histogram时可替代) {"layer","kind":"bar"|"pie","fields":["f1"]|[{"field":"f1","color":"#4A90D9"}],"size"?:{"from":6,"to":40},"labels"?:"none"|"value"|"percent"|"both"}',
-    'layer.clearDiagram — 清除要素统计图 {"layer"}',
-    'layer.classStyle — 唯一值样式 {"layer","field","value","create":true,"color":"#RRGGBBAA"} 或 {"layer","other":true,"color":"#RRGGBBAA"}',
-    'layer.definitionQuery — {"layer","where":"SQL"} 空字符串清除过滤',
-    'layer.copy {"layer"} / layer.paste {}',
-    'layer.rename {"layer","name"} / layer.move {"layer","index"} / layer.zoomTo {"layer"} / layer.remove {"layer"}',
-  ],
-  map: [
-    'map.projections — 列出可用投影 presets',
-    'map.projection — 切换投影 {"type":"mercator"|"globe"|"equalEarth"|<presetId>}',
-    'map.basemap — 切换底图 {"name":"paper"|"ocean"|"blank"|"midnight","color"?: "#RRGGBB"}',
-    'map.graticule — 开关经纬网 {"on":true|false}',
-    'map.zoomFull — 缩放到全图范围 {}',
-    'map.zoomToExtent — 缩放到指定范围 {"extent":[minLon,minLat,maxLon,maxLat]}',
-    'map.prevExtent / map.nextExtent — 撤销/重做视图相机',
-  ],
-  labels: [
-    'labels.enable — 开关标注 {"layer","on":true|false}',
-    'labels.field — 设置标注字段 {"layer","field":"name"}',
-    'labels.class.update — {"layer","where":"SQL"} 仅标注匹配项',
-    'labels.style — 设置标注样式 {"layer","size"?:11,"color"?:"#1e293b","haloColor"?:"#ffffff","haloWidth"?:1.5}',
-    'labels.scaleRange — {layer,min?,max?,clear?} 指定比例尺分母范围，避免定位图重复标注',
-  ],
-  layout: [
-    'layout.publication — 优先使用 publish_map，传 focus 以属性匹配方式居中目标，或指定 extent，自动编排主图、定位图、图例和页脚',
-    'layout.update — {layout,element,x?,y?,w?,h?} 左上角毫米；主图框可传 center:[经度,纬度],scale:比例尺分母；图例 title,showLayerNames,textSize,wrapWidth',
-    'layout.frameZoom — {layout,frame,to:"view"|"full"|"selection"|"layer",layer?}',
-    'layout.addFrame / layout.addElement — {layout,x,y,w,h,kind?,frame?} 返回 element ID',
-    'layout.new {"name","template"?: "blank","page"?: "a4","orientation"?: "landscape"} / layout.page {"layout","page","orientation"}',
-    'layout.activate {"layout"} / layout.export {"layout"?,"path":"map.png"|"map.pdf"|"map.svg","dpi"?:150}',
-  ],
-  share: [
-    'share.exportMap — 导出地图图片 {"path":"map.png","dpi"?:150}',
-  ],
-  edit: [
-    'edit.undo / edit.redo — 撤销/重做工程编辑（不含视图相机）',
-  ],
-  table: [
-    'table.statistics — 计算数值字段统计摘要 {"layer","field"}',
-  ],
-};
-
-function getCommandCatalog(namespace?: string): Record<string, string[]> {
-  const ns = namespace?.trim().toLowerCase().replace(/\.$/, '');
-  if (!ns) return RUSTGIS_COMMAND_CATALOG;
-  const hit = Object.hasOwn(RUSTGIS_COMMAND_CATALOG,ns) ? RUSTGIS_COMMAND_CATALOG[ns] : undefined;
-  return hit ? { [ns]: hit } : {};
-}
-
-function unknownCommandHint(command: string, errorMsg: string): string {
-  if (!/unknown-command|unknown command/i.test(errorMsg)) return errorMsg;
-  const ns = command.split('.')[0]?.toLowerCase();
-  const known = ns && Object.hasOwn(RUSTGIS_COMMAND_CATALOG,ns) ? RUSTGIS_COMMAND_CATALOG[ns] : undefined;
-  if (!known?.length) {
-    return `${errorMsg}（请先调用 list_engine_commands 查询可用命令，不要盲猜命令名）`;
-  }
-  return `${errorMsg}。该命名空间「${ns}.*」已知可用命令：\n- ${known.join('\n- ')}\n请直接选用上述命令，或向用户说明能力缺口。`;
-}
 
 const STUDIO_SYSTEM_PROMPT = `你是 AGISTutor 制图工作台（#/studio）的 AI 制图师，通过工具操控同源 RustGIS 引擎。
 铁律：
@@ -339,26 +273,19 @@ export class RustGisStudioAdapter implements HostAdapter {
       }
       const rawError=completed.length ? '已完成'+completed.join('、')+'。'+failed+' 失败：'+message : message;
       const attemptedCmd=typeof args.command==='string'?args.command:(failed??'');
-      const error=attemptedCmd?unknownCommandHint(attemptedCmd,rawError):rawError;
+      const error=attemptedCmd?knownCommandHint(attemptedCmd,rawError):rawError;
       return {ok:false,failedCommand:attemptedCmd,error,content:error,commands:this.budget.commands.slice(commands)};
     }
   }
 
   private async runNative(args:Record<string,unknown>) {
-    const command = typeof args.command === 'string' ? args.command.trim() : '';
-    if (!command) {
+    const rawCommand = typeof args.command === 'string' ? args.command.trim() : '';
+    if (!rawCommand) {
       return { ok: false, content: '缺少必填参数 command', error: 'missing command' };
     }
     if (args.params!==undefined && (!args.params || typeof args.params!=='object' || Array.isArray(args.params)))
       throw Error('命令参数必须为对象');
-    const params = {...(args.params as Record<string,unknown> | undefined)};
-
-    const alias = command==='layer.transparency' ? ['transparency','value'] :
-      command==='labels.enable' ? ['enabled','on'] : command==='map.graticule' ? ['visible','on'] : [];
-    if(alias.length && alias[0] in params){
-      params[alias[1]] ??= params[alias[0]];
-      delete params[alias[0]];
-    }
+    const { command, params } = preflightNativeCommand(rawCommand, (args.params as Record<string, unknown> | undefined) ?? {});
     const project = this.bridge.getProjectSnapshot().project;
     const map = project?.maps?.[project.active_map??0];
     const projection = command==='map.projection';
@@ -443,7 +370,10 @@ export class RustGisStudioAdapter implements HostAdapter {
       await this.budget.confirm(p=>{
         const updated=p.layouts?.find(l=>l.name===layout?.name);
         const box=updated&&layoutReport(updated).boxes.find(b=>b.id===params.element);
-        return !!box&&(['x','y','w','h'] as const).every(k=>params[k]===undefined||Math.abs(box[k]-Number(params[k]))<.05);
+        if(!box)return false;
+        const geomOk=(['x','y','w','h'] as const).every(k=>params[k]===undefined||Math.abs(box[k]-Number(params[k]))<.05);
+        const scaleOk=params.scale===undefined||(typeof box.scale==='number'&&Math.abs(box.scale-Number(params.scale))/Math.max(1,Number(params.scale))<.05);
+        return geomOk&&scaleOk;
       });
       this.review.commitPatch(beforePatch!);
     }
@@ -519,7 +449,7 @@ export class RustGisStudioAdapter implements HostAdapter {
     }
     if (name === 'list_engine_commands') {
       const ns = typeof args.namespace === 'string' ? args.namespace : undefined;
-      const commands = {...getCommandCatalog(ns)};
+      const commands = renderCommandCatalog(ns);
       if (commands.map && this.bridge.projectionIds?.length) {
         commands.map=[...commands.map,'当前 WASM 投影 ID: '+this.bridge.projectionIds.join(', ')];
       }
@@ -535,7 +465,7 @@ export class RustGisStudioAdapter implements HostAdapter {
         ok,
         content: ok
           ? JSON.stringify({ namespace: ns ?? 'all', commands })
-          : args.search ? '当前目录未匹配，请更换关键词或省略 search 查看目录' : `未收录命名空间「${ns}」，可用命名空间：${Object.keys(RUSTGIS_COMMAND_CATALOG).join(', ')}`,
+          : args.search ? '当前目录未匹配，请更换关键词或省略 search 查看目录' : `未收录命名空间「${ns}」，可用命名空间：${listNamespaces().join(', ')}`,
         data: commands,
       };
     }
@@ -715,7 +645,7 @@ export class RustGisStudioAdapter implements HostAdapter {
           completed.push({command:step.command,ok:true,value:result.data});
         } catch(err) {
           const failedCommand=step.command.trim();
-          const error=unknownCommandHint(failedCommand,err instanceof Error ? err.message : String(err));
+          const error=knownCommandHint(failedCommand,err instanceof Error ? err.message : String(err));
           return {ok:false,failedCommand,error,content:JSON.stringify({completed,failedCommand,error})};
         }
       }

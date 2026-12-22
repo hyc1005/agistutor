@@ -1,5 +1,70 @@
 # Studio 制图评测记录
 
+## 2026-12-22 v6.4（阶段 C · 真实多模态视觉审校闭环实测）
+
+经用户显式授权仅对公开内置样图（`countries` 亚洲 GDP 柱状图，严禁外发本地纽约数据）外发低清预览缩略图，接入 OpenCode Go 原生支持 `image/png` 的 `deepseek-v4.1-flash` 作为多模态视觉审校模型，使用独立账本 `.verification/studio-round3-vision.sqlite`（实耗 54/60，含首次超时诊断 15 次 + 优化后 `standard`/`refine` 各 19/20 次）完成真实视觉审校闭环实测：
+
+- **实测暴露并当场修复的工程问题**：
+  - 首次试跑中，推理型视觉模型默认输出 4,000–9,000 Token 长表格，耗时 30–78s 触发 `StudioReview` 原 25s 超时。
+  - 修复：[studio-review.ts](file:///c:/testfileplace/ai_repo/agistutor/agistutor/src/agent/studio-review.ts) 超时放宽至 **45s**，[StudioPage.tsx](file:///c:/testfileplace/ai_repo/agistutor/agistutor/src/studio/StudioPage.tsx) 审校提示词收紧为「最多 3 条、总计 150 字以内、不要表格」，视觉审校单次耗时由 30–78s 骤降至 **11.9–15.5s**（单次视觉输入仅 `477` Token、输出 `1,646–1,884` Token，零超时）。
+- **`standard` vs `refine` 实测数据与留存对比图**：
+
+| 模式 | 总请求（主+视觉） | 视觉轮次 | 视觉耗时(s) | 总耗时(s) | 审校核心建议 | 成图与留存文件 |
+| --- | :---: | :---: | ---: | ---: | --- | --- |
+| `standard` | 19（18+1） | 1 | 14.4 | 71.0 | 指出东亚右缘日本裁切、左侧留白过多、西亚/东南亚柱标叠压 | **delivered**（`outside/review/overMap` 全 0，收尾命中 96.1%）；留存首稿 `draft.png` vs 修订稿 `revised.png`（`.verification/eval-vision-1797899458793/standard__asia_gdp/`） |
+| `refine` | 20（18+2） | 2 | 30.8 | 133.4 | 两轮视觉检查分别指出密集区柱标叠压、图例缺大小标尺、页脚换行 | 触发 2 轮视觉复核，第 20 步达单次上限停在最终导出前；留存首稿 `draft.png` vs 1 轮修订后 `preview-2.png`（`.verification/eval-vision-1797899550576/refine__asia_gdp/`），亚洲居中 `1:80,000,000` 且侧栏 Top 5 / Bottom 5 排行完整 |
+
+- **人工主观评审与评分校准（已完成收口）**：
+  - 人工评审打分（满分 10 分）：`standard` 约 **5/10**（东亚右缘裁切、留白失衡、配色与柱状图观感一般）；`refine` 约 **7/10**（视野居中较佳，但右侧栏信息/数据说明偏繁杂、配色与柱状图美感仍有提升空间，未达 80 合格线）。
+  - **校准 [tests/studio-score.mjs](file:///c:/testfileplace/ai_repo/agistutor/agistutor/tests/studio-score.mjs)**：拉高视觉工艺权重（`presentation`: `intent 20 / gis 20 / standards 10 / layout 15 / hierarchy 15 / distance 20`；`publication`: `intent 20 / gis 20 / sources 5 / units 5 / dimensions 5 / layout 15 / hierarchy 15 / legibility 15`，保持 80 合格 / 90 优秀线）。校准后，`refine` 典型视觉分（`layout 0.5 / hierarchy 0.4 / distance 0.4`）对应 `69.5` 分（不合格），与人工 `7/10` 精准对齐；`standard` 因 `clipped: true` 触发硬淘汰（不合格）。
+  - **放开审校期主图视野微调**：改造 [studio-review.ts](file:///c:/testfileplace/ai_repo/agistutor/agistutor/src/agent/studio-review.ts) `patchBox()` 与 [rustgis-studio-adapter.ts](file:///c:/testfileplace/ai_repo/agistutor/agistutor/src/agent/adapters/rustgis-studio-adapter.ts)，审校期允许对 `MapFrame` 执行带经纬度/正比例尺校验的 `center`/`scale` 视野微调（仍严禁移动或缩放 `MapFrame` 框体尺寸）。
+  - **离线全绿验证**：`npm run test:studio` **70/70**、`npm test` **120/120**、`npm run build` 全部通过；`tests/studio-token-report.mjs` 已补齐 `vision / visionPasses / avgReviewSec` 视觉分项看板列。
+
+## 2026-12-21 v6.3（阶段 B · Round 3 真实模型评测与多模型横向基准）
+
+使用独立账本 `.verification/studio-round3.sqlite`（实耗 **98/150**，单案硬上限 15 次，禁用 `-fast` 与自动回退，纯文本不外发图片预览；历史账本 `.verification/studio-first-four.sqlite` 42/60 与 `.verification/studio-round2.sqlite` 20/24 均未触碰），通过参数化脚本 `tests/studio-eval-round3.mjs` 在 OpenCode Go 上对 **1 主测 + 2 对照** 共 3 个模型完成了同题 3 案横向评测（`edit` 4 轮连续修改、`asia_gdp` 内置 `countries` 亚洲 GDP 柱状图、`nyc_thematic` 本地纽约公园面积分级设色，原始坐标严禁外发）。
+
+### 按模型横向汇总（`node tests/studio-token-report.mjs`，v7）
+
+| 模型（canonical_id） | 交付率 | 总请求 | 总输入 | 缓存命中 | 未命中 | 总命中率 | 总输出 | 均耗时(s) | 重复调用 |
+| --- | :---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `deepseek/deepseek-v4.1-flash-1214`（主测） | **2/3 (67%)** | 34 | 177,755 | 139,776 | 37,979 | 78.6% | 7,462 | 83.4 | 3 |
+| `zhipuai/glm-5.3-flash`（对照 1） | **3/3 (100%)** | **29** | **111,145** | 77,280 | 33,865 | 69.5% | **1,740** | **52.0** | **0** |
+| `alibaba/qwen4-max`（对照 2） | **2/3 (67%)** | 35 | 166,705 | 137,984 | **28,721** | **82.8%** | 7,913 | 83.6 | 2 |
+
+### 逐案实测明细与核心发现
+
+| 模型 | 案例 | 请求 | 输入 | 缓存命中 | 命中率 | 收尾轮命中 | 输出 | 总耗时(s) | 结论与实测证据 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| `deepseek-v4.1-flash` | `edit` | 14 | 71,540 | 49,664 | 69.4% | **92.7%** (6,656/7,183) | 2,077 | 150.0 | 4 轮全执行并导出可读 PNG；因图例写 `北京（重点）` 未含 `北京市` 触发严格 `legend target` 断言（前 3 次冷缓存为 0 拉低均值） |
+| `deepseek-v4.1-flash` | `asia_gdp` | 13 | 73,861 | 64,512 | **87.3%** | **91.7%** (7,424/8,094) | 4,206 | 65.3 | **通过（delivered）**：`definition_query` 过滤亚洲 + `layer.diagram` 柱状图 + 导出 PNG（模型主动加了冗余 `locator: 'inset'`） |
+| `deepseek-v4.1-flash` | `nyc_thematic` | 7 | 32,354 | 25,600 | 79.1% | **94.5%** (5,376/5,688) | 1,179 | 34.9 | **通过（delivered）**：5 级自然断点分级设色 + **自动触发阶段 A 侧栏 Top 5 / Bottom 3 排行简表**，零重叠 |
+| `glm-5.3-flash` | `edit` | 13 | 52,675 | 41,440 | 78.7% | **85.0%** (4,480/5,270) | 626 | 61.6 | **通过（delivered）**：4 轮全过（改色/标注/图例/像素重心全通过），0 重复 |
+| `glm-5.3-flash` | `asia_gdp` | 10 | 36,442 | 24,640 | 67.6% | 69.9% (3,360/4,804) | 698 | 56.4 | **通过（delivered）**：10 次完成过滤 + 柱状图 + 出版导出，0 重复 |
+| `glm-5.3-flash` | `nyc_thematic` | 6 | 22,028 | 11,200 | 50.8% | 75.3% (3,360/4,465) | 416 | 38.1 | **通过（delivered）**：仅 6 次交付分级设色专题图，0 重复 |
+| `qwen4-max` | `edit` | 14 | 66,106 | 56,832 | **86.0%** | **93.5%** (6,400/6,846) | 1,848 | 77.1 | **通过（delivered）**：4 轮全过，整案命中率 86.0% |
+| `qwen4-max` | `asia_gdp` | 15 | 76,468 | 61,440 | 80.3% | 0%（耗尽前末轮） | 5,013 | 130.0 | 未交付：第 12–14 次连续重试 `publish_map` 耗尽 15 次单案上限，未导出 PNG |
+| `qwen4-max` | `nyc_thematic` | 6 | 24,131 | 19,712 | 81.7% | **87.6%** (4,352/4,967) | 1,052 | 43.7 | **通过（delivered）**：仅 6 次交付并自动排入侧栏 Top 5 / Bottom 3 排行简表 |
+
+- **核心结论**：
+  1. **`tool_choice: 'none'` 彻底消除收尾轮缓存断崖**：`deepseek-v4.1-flash` 收尾轮命中率从 Round 2 的 **5.8%** 跃升至 **91.7%–94.5%**；`qwen4-max` `edit` 整案命中率达 **86.0%**（收尾轮 **93.5%**）。
+  2. **多模型性价比与稳定性对比**：`glm-5.3-flash` 以 **3/3（100%）交付率、仅 29 次请求、111K 总输入、52.0s 均耗时、0 重复调用**表现最稳且最省；`qwen4-max` 缓存命中率最高（82.8%）但在陌生 `layer.diagram` 开放题上出现 `publish_map` 连续重试；`deepseek-v4.1-flash` 开放题（`asia_gdp`、`nyc_thematic`）全通过且侧栏排版质量优秀。
+  3. **实测暴露的待优化点（供阶段 C 审校参考）**：在 `asia_gdp` 中，真实模型仍倾向对洲际专题图显式传入 `locator: 'inset'`，导致右侧栏出现冗余亚洲定位图并挤掉了侧栏排行简表。
+
+## 2026-12-21 v6.2（阶段 A · 纯离线制图增强：定量侧栏排行简表与过滤图层自动定位）
+
+本轮全程纯离线（零付费 API 调用，未触碰 `.verification/studio-first-four.sqlite` 42/60 与 `.verification/studio-round2.sqlite` 20/24），完成阶段 A 两项核心制图增强：
+
+- **定量专题图侧栏 Top 5 / Bottom 5 排行简表**：
+  - 在 `src/agent/adapters/rustgis-layer-data.ts` 新增 `quantitativeRanking()` 与 `formatRankingText()`：面向 `layer.diagram`（适配 RustGIS WASM `diagram.categories` 契约）、`Graduated`、`Proportional` 等定量专题图，在本地基于过滤后真实要素聚合 Top 5 / Bottom 5，严格复用敏感字段黑名单 `SENSITIVE_FIELD` 与值正则过滤、自动避开常量分组字段（如 `continent = 'Asia'`）、严禁编造数据。
+  - 在 `src/agent/adapters/sheet-grid.ts` 新增 `sidebarRankingSlot()`，并在 `src/agent/adapters/publication.ts` 的 `aligned` 出版排版中自动接入：仅在无定位小图（`!Locator`）且图例下方剩余高度充足时，自适应排入 `Top 5 + Bottom 5`（空间中等时自动降级为仅 `Top 5`，空间不足时静默跳过，绝不溢出或遮挡图例/比例尺/来源）。
+- **`focusExtent` 兼容带 `definition_query` 的图层**：
+  - 在 `src/agent/adapters/rustgis-layer-data.ts` 实现零 `eval` 的纯递归下降 SQL `WHERE` 过滤器 `filterFeatures()`（支持 `=`/`!=`/`<>`/`<`/`<=`/`>`/`>=`、`AND`/`OR`/`NOT`、括号、`IN`/`NOT IN`、`LIKE`/`ILIKE`、`IS [NOT] NULL` 及引号转义；非法语法或未知字段仍显式报错）。
+  - `focusExtent()` 改为先按 `definition_query` 过滤可见要素再匹配目标并计算范围，不再粗暴拒绝已过滤图层；被过滤排除的目标要素则拒绝定位。
+- **离线全量验收结果**：
+  - `npm run test:studio` **70/70**、`npm test` **120/120**、`npm run build`（`tsc --noEmit && vite build`）全绿；
+  - `node tests/studio-wasm-matrix.mjs` 回归通过：`Asia_GDP_Bar` 自动生成 `gdp_md` 侧栏排行（`topCount: 5, bottomCount: 5`，`outside: []`、`review: []`），重出 `.verification/asia-gdp-bar.png` 实测侧栏排版均衡、数值与图面柱状标签完全一致；真 WASM `continent = 'Asia'` 过滤层上 `focusExtent('Japan')` 通过、`focusExtent('Brazil')` 正确拒绝。
+
 ## 2026-12-20 v6.1（P1 离线通用化、排版防溢出与 NYC 5 方向专题图实测）
 
 在 v6 与 Round 2 之后，本轮全部以**纯离线方式**（零付费 API 调用，不触碰 `.verification/studio-first-four.sqlite` 42/60 与 `.verification/studio-round2.sqlite` 20/24）修复了实测与评审暴露的通用化、排版容错与评测过拟合问题：

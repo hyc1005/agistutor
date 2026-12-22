@@ -1,7 +1,8 @@
-import {sheetGrid,type SheetElement} from './sheet-grid.ts';
+import {sheetGrid,sidebarRankingSlot,type SheetElement} from './sheet-grid.ts';
 import type {RawProjectSnapshot} from './rustgis-bridge';
 import type {CommandBudget} from './command-budget';
 import {rectsOverlap, type LayoutRect} from './cartographic-layout.ts';
+import {formatRankingText,quantitativeRanking,type QuantitativeRanking} from './rustgis-layer-data.ts';
 
 export const publicationStyles = ['aligned','classic','panel','editorial','modular','banner','poster','edge'];
 
@@ -59,16 +60,18 @@ export async function publish(budget:CommandBudget,args:Record<string,unknown>) 
   if(typeof style!=='string' || !publicationStyles.includes(style)) throw Error('未知出版样式');
   const aligned=style==='aligned';
   if(args.surrounds!==undefined && (!aligned || !['inside','outside'].includes(String(args.surrounds)))) throw Error('整饰位置仅适用于 aligned，请指定 inside 或 outside');
-  budget.reserve(aligned?20:3);
+  budget.reserve(aligned?22:3);
   const response=await budget.runCommand('layout.publication',{
     profile:'a4-landscape',style:aligned?'panel':style,legend:{title:caption},name:layout,title:title.trim(),extent,locator,grid:'none',author:'',
     sources,reference,headings:english?['Sources','Reference','Notes']:['数据来源','制图参考','说明']
   }) as {elements?:{kind:string;element:number}[];warnings?:unknown[];scale?:number};
   let elements:SheetElement[]=[];
   let patches=new Map<number,Record<string,unknown>>();
+  let rankingInfo:{metricField:string;labelField:string;topCount:number;bottomCount:number}|undefined;
   if(aligned){
     let labels:string[]=[];
     let darkPaper=false;
+    let ranking:QuantitativeRanking|null=null;
     await budget.confirm(project=>{
       const activeMap=project.maps?.[project.active_map??0];
       const paper=activeMap?.paper;
@@ -81,6 +84,7 @@ export async function publish(budget:CommandBudget,args:Record<string,unknown>) 
         ? isDarkRgb(panelFill)
         : (activeMap?.basemap==='Midnight'||isDarkRgb(paper));
       const layers=activeMap?.layers??[];
+      ranking=quantitativeRanking(layers,{language:english?'en':'zh'});
       labels=layers.filter(l=>l.visible!==false).flatMap(layer=>{
         const r=layer.renderer as {
           Unique?:{classes?:[string,unknown][];class_labels?:Record<string,string>;other_label?:string};
@@ -113,6 +117,33 @@ export async function publish(budget:CommandBudget,args:Record<string,unknown>) 
     for(const [element,patch] of patches) {
       await budget.runCommand('layout.update',{layout,element,...patch});
     }
+    if(ranking){
+      const r=ranking as QuantitativeRanking;
+      const slot=sidebarRankingSlot(
+        elements,
+        patches,
+        includeBottom=>formatRankingText(r,{language:english?'en':'zh',includeBottom}),
+        r.bottom.length>0,
+      );
+      if(slot){
+        const added=await budget.runCommand('layout.addElement',{
+          layout,kind:'text',text:slot.text,x:slot.x,y:slot.y,w:slot.w,h:slot.h,
+        });
+        const addedId=elementId(added);
+        if(addedId!==undefined){
+          await budget.runCommand('layout.update',{
+            layout,element:addedId,size:slot.size,wrap:true,bold:false,
+            color:darkPaper?'#E2E8F0':'#334155',
+          });
+        }
+        rankingInfo={
+          metricField:r.metricField,
+          labelField:r.labelField,
+          topCount:r.top.length,
+          bottomCount:slot.includeBottom?r.bottom.length:0,
+        };
+      }
+    }
     const inset=elements.find(e=>e.name==='Locator');
     if(inset && locator==='inset') await budget.runCommand('layout.frameZoom',{layout,frame:inset.id,to:'full'});
   }
@@ -132,5 +163,5 @@ export async function publish(budget:CommandBudget,args:Record<string,unknown>) 
       const key=e.kind?.Legend;
       return e.id===legend.element && key?.title===caption && (key?.show_layer_names??true)===(args.showLayerNames!==false);
     }))));
-  return {layout,style,scale:response?.scale,warnings:response?.warnings??[],elements:response?.elements};
+  return {layout,style,scale:response?.scale,warnings:response?.warnings??[],elements:response?.elements,...(rankingInfo?{ranking:rankingInfo}:{})};
 }

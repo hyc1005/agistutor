@@ -1,6 +1,11 @@
+import { TeachingGlobe } from './TeachingGlobe';
+import { TeachingImage, type ImageConsent } from './TeachingImage';
+import { recipient, visualTurn } from '../teaching-vision';
+import { quoteLimit, readLesson, selectedProse } from '../teaching-reading';
 import { Keyline } from './Keyline';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { type AgentAssistRequest, useAgentContext } from '../../agent-context';
+import { toast } from 'sonner';
+import { getAgentContext, type AgentAssistRequest, useAgentContext } from '../../agent-context';
 import { AgentCore } from '../core';
 import { CoursePageAdapter } from '../adapters/course-page-adapter';
 import { DirectLlmTransport } from '../transports/direct-llm';
@@ -18,16 +23,29 @@ import {
 import './agent-ui.css';
 
 function isExcludedRoute(hash: string): boolean {
-  if (hash === '#/studio') return true;
-  if (/^#\/lab(\/|$)/.test(hash)) return true;
-  if (/^#\/(remote|software|database|projection|cartography)\/lab/.test(hash)) return true;
-  if (/^#\/course\/[\w-]+\/lab$/.test(hash)) return true;
-  return false;
+  return hash === '#/studio';
 }
 
 export default function GlobalCompactAgent() {
   const pageCtx = useAgentContext();
-  const [hash, setHash] = useState(() => (typeof window !== 'undefined' ? window.location.hash || '#/' : '#/'));
+  return <TeachingSession key={JSON.stringify([pageCtx.route, pageCtx.courseId, pageCtx.chapterId, !!pageCtx.lab])} />;
+}
+
+function TeachingSession() {
+  const pageCtx = useAgentContext();
+  const hash = pageCtx.route;
+  const [queue, setQueue] = useState<AgentAssistRequest[]>([]);
+  const pending = queue[0];
+  const dequeue = () => setQueue(list => list.slice(1));
+  const [sources, setSources] = useState<Record<string, string[]>>({});
+  const [lastImageQuestion, setLastImageQuestion] = useState<{ id:string; text:string }>();
+  const [quote, setQuote] = useState('');
+  const [selection, setSelection] = useState('');
+  useEffect(() => {
+    const change = () => setSelection(selectedProse());
+    document.addEventListener('selectionchange', change);
+    return () => document.removeEventListener('selectionchange', change);
+  }, []);
   const [open, setOpen] = useState(false);
   const [modelModalOpen, setModelModalOpen] = useState(false);
   const [input, setInput] = useState('');
@@ -52,11 +70,7 @@ export default function GlobalCompactAgent() {
     [adapter, transport],
   );
 
-  useEffect(() => {
-    const onHash = () => setHash(window.location.hash || '#/');
-    window.addEventListener('hashchange', onHash);
-    return () => window.removeEventListener('hashchange', onHash);
-  }, []);
+  useEffect(() => () => abortRef.current?.abort(), []);
 
   const excluded = isExcludedRoute(hash);
 
@@ -64,11 +78,20 @@ export default function GlobalCompactAgent() {
     if (excluded) setOpen(false);
   }, [excluded]);
 
-  async function submitQuestion(text: string) {
+  async function submitQuestion(text: string, page = getAgentContext(), consent?: ImageConsent) {
     const trimmed = text.trim();
-    if (!trimmed || running) return;
+    if (!trimmed || page.route !== (location.hash || '#/')) return;
+    if (abortRef.current) {
+      if (consent) return;
+      setQueue(list => [...list, { intent:'general', prompt:text, context:page }]);
+      return;
+    }
+    const reading = page.lab ? { visible:[], neighbors:[], quote:undefined } : page.reading ?? readLesson(trimmed, quote || undefined);
+    adapter.begin({ ...page, reading });
+    if (page.activeMedia) setLastImageQuestion({ id:page.activeMedia.id, text:trimmed });
+    const id = 'question-' + Date.now();
     setTimeline((prev) => ({
-      items: [...prev.items, { id: `u_${Date.now()}`, kind: 'user', text: trimmed }],
+      items: [...prev.items, { id, kind: 'user', text: trimmed }],
       liveStatus: '正在思考…',
       activeAssistantId: null,
     }));
@@ -76,8 +99,24 @@ export default function GlobalCompactAgent() {
     abortRef.current = controller;
     setRunning(true);
     try {
+      if (consent) {
+        agent.setTransport(visualTurn(consent.image, () =>
+          recipient()?.key === consent.recipientKey && getAgentContext().activeMedia === page.activeMedia
+          && getAgentContext().route === page.route && !controller.signal.aborted));
+      }
       const ctx = await adapter.getContext();
-      const route = await getDecisionRouter().route(trimmed, ctx, controller.signal);
+      const supplied = ctx.state;
+      const evidence: string[] = [
+        supplied.quote && '引用 · ' + supplied.quote,
+        supplied.activeMedia && (consent ? '申请读图 · ' : '仅图文说明 · ') + supplied.activeMedia.title,
+        supplied.lab && '实验 · ' + supplied.lab.title + ' · ' + supplied.lab.step + '/' + supplied.lab.total,
+        supplied.lab?.feedback, supplied.lab?.result, supplied.chapterTitle,
+        ...supplied.visible, ...supplied.neighbors.map((line:string) => '补充 · ' + line),
+      ].filter((line): line is string => Boolean(line));
+      setSources(prev => ({...prev, [id]: evidence}));
+      const route = consent
+        ? { decision: 'llm' as const }
+        : await getDecisionRouter().route(trimmed, ctx, controller.signal);
       if (route.decision === 'local_kb') {
         setTimeline((prev) => ({
           items: [
@@ -95,10 +134,13 @@ export default function GlobalCompactAgent() {
         }));
       } else {
         await agent.runTurn(trimmed, controller.signal);
+        if (consent) setSources(prev => ({...prev, [id]: evidence.map(line => line.replace(/^申请读图 · /, '已发送图片 · '))}));
       }
     } catch (err) {
       if (controller.signal.aborted) return;
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = consent ? '本次读图未完成，无法核实图像细节。可继续依据图注提问。'
+        : err instanceof Error && /^(尚未配置|请先|引用资料过长)/.test(err.message) ? err.message
+        : '未能完成回答，请检查模型配置或网络后重试。';
       setTimeline((prev) => ({
         items: [
           ...prev.items.map((item) => (item.streaming ? { ...item, streaming: false } : item)),
@@ -108,6 +150,8 @@ export default function GlobalCompactAgent() {
         activeAssistantId: null,
       }));
     } finally {
+      agent.setTransport(transport);
+      adapter.end();
       abortRef.current = null;
       setRunning(false);
       setTimeline((prev) => ({
@@ -130,7 +174,7 @@ export default function GlobalCompactAgent() {
       setOpen(true);
       const prompt = custom.detail?.prompt?.trim();
       if (prompt) {
-        void submitRef.current(prompt);
+        void submitRef.current(prompt, custom.detail.context);
       }
     };
     window.addEventListener('agis:agent-assist', onAssist);
@@ -144,12 +188,33 @@ export default function GlobalCompactAgent() {
     listEndRef.current?.scrollIntoView({ behavior: running ? 'auto' : 'smooth' });
   }, [items, open, running, liveStatus]);
 
-  if (excluded || !open) return null;
+  function pinSelection() {
+    if (Array.from(selection).length > quoteLimit) {
+      toast.warning('请将选区缩短至 1000 字以内');
+      return;
+    }
+    setQuote(selection);
+    window.getSelection()?.removeAllRanges();
+    setOpen(true);
+  }
+
+  if (excluded) return null;
+  const globe = hash === '#/' ? null : (
+    <TeachingGlobe open={open} selection={!!selection} lab={!!pageCtx.lab}
+      activate={selection ? pinSelection : () => setOpen(true)} />
+  );
+  if (!open) return <>{globe}</>;
 
   const contextLabel =
     pageCtx.activeMedia?.title ??
+    (pageCtx.lab && pageCtx.lab.title + ' · ' + pageCtx.lab.step + '/' + pageCtx.lab.total) ??
     pageCtx.chapterTitle ??
-    (hash === '#/' ? '首页 · 水滴地球' : '当前教学页面');
+    document.querySelector<HTMLElement>('.course-detail h1, .lesson:not([hidden]) .scene-notes h2')?.innerText ??
+    (hash === '#/' ? '首页 · 水滴地球' : '当前页暂无可引用内容');
+
+  const visualQuestion = input.trim() ||
+    (lastImageQuestion && lastImageQuestion.id === pageCtx.activeMedia?.id ? lastImageQuestion.text : '') ||
+    '请根据图片和教材讲解这张图，说明看不清或无法确定的细节。';
 
   function handleOpenInStudio() {
     setStudioHandoff({ items, pendingPrompt: input.trim() || undefined });
@@ -159,7 +224,13 @@ export default function GlobalCompactAgent() {
 
   return (
     <>
-      <aside className="compact-agent-drawer" role="dialog" aria-label="AI 地理助教">
+      {globe}
+      <aside className="compact-agent-drawer" onKeyDown={event => {
+        if (event.key === 'Escape' && !event.nativeEvent.isComposing) {
+          event.stopPropagation();
+          setOpen(false);
+        }
+      }} role="dialog" aria-label="AI 地理助教">
         <header className="compact-agent-head">
           <h2>AI 地理助教</h2>
           <div className="compact-agent-head-actions">
@@ -176,17 +247,40 @@ export default function GlobalCompactAgent() {
           <ModelPickerBar onOpenManager={() => setModelModalOpen(true)} popoverAlign="left" />
         </div>
 
-        <div className="compact-agent-context">当前上下文：{contextLabel}</div>
+        <div className="compact-agent-context">当前上下文：{contextLabel}
+          {pageCtx.activeMedia && !running && <TeachingImage
+            key={pageCtx.activeMedia.id + pageCtx.activeMedia.src}
+            question={visualQuestion}
+            media={pageCtx.activeMedia}
+            onConfirm={consent => {
+              void submitQuestion(visualQuestion, pageCtx, consent);
+              setInput('');
+            }} />}
+          {quote && <div>引用：{quote}<button type="button" onClick={() => setQuote('')}>移除引用</button></div>}
+          {selection && <button type="button" onMouseDown={e => e.preventDefault()}
+            onClick={pinSelection}>引用到助教</button>}
+          {pending && <div role="status">另有提问待发送（{queue.length}） · {pending.context.activeMedia?.title ?? pending.prompt}
+            <button type="button" disabled={running} onClick={() => {
+              dequeue();
+              void submitQuestion(pending.prompt!, pending.context);
+            }}>发送待提问</button>
+            <button type="button" onClick={dequeue}>取消</button>
+          </div>}
+        </div>
 
         <div className="compact-agent-messages agent-scroll" role="log" aria-live="polite">
           {items.length === 0 ? (
             <p className="agent-muted-note">
-              围绕当前页面或图板直接提问；如需实际制图或空间分析，可点击右上角进入独立工作台。
+              直接询问当前内容，或选中教材中的一段文字，点击“引用到助教”。发送后可展开问题下方的资料。
             </p>
           ) : (
             items.map((item) => (
               <div key={item.id} className="studio-msg">
                 {item.kind === 'user' && <div className="studio-msg-user">{item.text}</div>}
+                {item.kind === 'user' && sources[item.id] && <details className="teaching-sources">
+                  <summary>{sources[item.id][0]?.slice(0,45) || '暂无正文引用'}</summary>
+                  {sources[item.id].map((line,i) => <p key={i}>{line}</p>)}
+                </details>}
                 {item.kind === 'assistant' && (
                   <div className="studio-msg-assistant">
                     {item.reasoning && (
@@ -228,6 +322,7 @@ export default function GlobalCompactAgent() {
           }}
         >
           <textarea
+            aria-label="向助教提问"
             className="agent-scroll"
             value={input}
             onChange={(e) => setInput(e.target.value)}
@@ -246,9 +341,13 @@ export default function GlobalCompactAgent() {
             {items.length > 0 ? (
               <button
                 type="button"
-                className="agent-ghost-btn"
+                className="agent-ghost-btn" disabled={running}
                 onClick={() => {
                   agent.reset();
+                  setSources({});
+                  setLastImageQuestion(undefined);
+                  setQueue([]);
+                  setQuote('');
                   setTimeline(INITIAL_CHAT_TIMELINE);
                 }}
               >

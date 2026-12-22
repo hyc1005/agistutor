@@ -1,3 +1,4 @@
+import { getAgentContext, updateAgentContext, type LabSummary } from './agent-context';
 import { useEffect, useRef, useState } from 'react';
 import { assetUrl } from './base-url';
 import { pickText, useLocale } from './i18n';
@@ -29,11 +30,26 @@ export default function RemoteLab() {
   const frame = useRef<HTMLIFrameElement>(null);
   const tasks = locale === 'en' ? tasksEn : tasksZh;
   const task = tasks[step];
+  const [status, setStatus] = useState<LabSummary['status']>('loading');
+  useEffect(() => {
+    const lab: LabSummary = {
+      title: task?.title ?? '遥感影像对照', task: task?.body,
+      step: Math.min(step + 1, tasks.length), total: tasks.length,
+      status: task ? status : 'complete', result: '仅有任务说明，未读取实际波段或影像',
+    };
+    updateAgentContext({lab});
+    return () => {
+      if (getAgentContext().lab === lab) updateAgentContext({lab:undefined});
+    };
+  }, [step, status, task, tasks.length]);
 
   useEffect(() => {
     function receive(event: MessageEvent) {
       if (event.origin !== location.origin || event.source !== frame.current?.contentWindow) return;
+      if (event.data?.rustgis === 'loading') setStatus('loading');
+      if (event.data?.rustgis === 'loadError') setStatus('error');
       if (event.data?.rustgis === 'ready') {
+        setStatus('ready');
         frame.current?.contentWindow?.postMessage({ rustgis: 'run', id: 'theme', command: 'ui.theme', params: { dark } }, location.origin);
       }
     }

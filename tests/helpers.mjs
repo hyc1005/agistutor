@@ -8,6 +8,10 @@ export async function launch(viewport = { width: 1440, height: 900 }, extra = {}
   const browser = await chromium.launch({ channel: 'msedge', headless: true, args: ['--use-angle=swiftshader', '--enable-webgl'] });
   const context = await browser.newContext({ viewport, ...extra });
   const page = await context.newPage();
+  if (['source','build'].includes(process.env.AGISTUTOR_OFFLINE)) {
+    const { offlineSite } = await import('./teaching-offline.mjs');
+    await offlineSite(page, browser, base);
+  }
   const errors = [];
   page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`));
   page.on('console', (message) => {

@@ -145,3 +145,66 @@ export function sheetGrid(
   set('Legend',fitted.legendY,fitted.legendHeight,{textSize:fitted.textSize,wrapWidth:legendWrap});
   return patches;
 }
+
+export interface SidebarRankingSlot {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  size: number;
+  text: string;
+  includeBottom: boolean;
+}
+
+/**
+ * Compute a non-overlapping sidebar slot below a short legend when no locator map is present.
+ * Returns null when the sidebar is already full or a locator is active (never throws).
+ */
+export function sidebarRankingSlot(
+  elements: SheetElement[],
+  patches: Map<number, Record<string, unknown>>,
+  renderText: (includeBottom: boolean) => string,
+  hasBottom = true,
+): SidebarRankingSlot | null {
+  const byName = new Map(elements.map(e => [e.name, e]));
+  if (byName.has('Locator')) return null;
+  const rectOf = (name: string): Box | undefined => {
+    const e = byName.get(name);
+    if (!e) return undefined;
+    const p = patches.get(e.id);
+    if (p && p.visible === false) return undefined;
+    return p
+      ? { x: Number(p.x ?? e.x), y: Number(p.y ?? e.y), w: Number(p.w ?? e.w), h: Number(p.h ?? e.h) }
+      : e;
+  };
+  const panel = rectOf('Panel Box');
+  const legend = rectOf('Legend');
+  if (!panel || !legend) return null;
+
+  const x = panel.x + 4;
+  const w = panel.w - 8;
+  const slotTop = legend.y + legend.h + 5;
+  let slotBottom = panel.y + panel.h - 5;
+  for (const name of ['Sources', 'Reference', 'Scale Box', 'Scale Bar', 'Scale', 'North Arrow']) {
+    const r = rectOf(name);
+    if (r && r.x >= panel.x - 1) {
+      slotBottom = Math.min(slotBottom, r.y - 5);
+    }
+  }
+  const availableH = slotBottom - slotTop;
+  if (availableH < 22) return null;
+
+  const modes = hasBottom ? [true, false] : [false];
+  const sizes = [8.5, 8, 7.5];
+  for (const includeBottom of modes) {
+    const text = renderText(includeBottom);
+    if (!text.trim()) continue;
+    for (const size of sizes) {
+      const h = Math.ceil((textHeight(text, w, size) + 2) * 10) / 10;
+      if (h <= availableH) {
+        return { x, y: slotTop, w, h, size, text, includeBottom };
+      }
+    }
+  }
+  return null;
+}

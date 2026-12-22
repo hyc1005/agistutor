@@ -114,6 +114,7 @@ export function EarthWorkbench() {
     setAgentActivity('earth', {
       chapterIdx,
       sphere,
+      sphereName: activeSphere.name,
       solarPower,
       layer,
       rockState,
@@ -129,6 +130,7 @@ export function EarthWorkbench() {
         ? `M${selectedQuake.mag.toFixed(1)} ${selectedQuake.placeZh} ${selectedQuake.depth}km`
         : '',
       eraId: activeEra.id,
+      eraName: activeEra.subEra,
       quizAnsweredCount,
       quizWrongIds,
     });

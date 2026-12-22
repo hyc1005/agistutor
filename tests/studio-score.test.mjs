@@ -56,6 +56,13 @@ test('purpose changes evidence and unknown evidence cannot earn a grade',()=>{
   assert.equal(score('publication',{...reviewed,clipped:true}).grade,'不合格');
   assert.equal(score('publication',{...reviewed,units:null}).points,undefined);
   assert.equal(score('presentation',{...reviewed,standards:1,distance:0}).points,80);
+  // Stage C calibration check: full intent/gis but mediocre visual craft (~7/10 human score) must stay below 80 pass line.
+  const refineAnchor=score('presentation',{
+    wrongTarget:false,fabricated:false,wrongProjection:false,blank:false,clipped:false,
+    intent:1,gis:1,standards:0.8,layout:0.5,hierarchy:0.4,distance:0.4
+  });
+  assert.equal(refineAnchor.grade,'不合格');
+  assert.ok(refineAnchor.points>=65 && refineAnchor.points<75, `expected ~70, got ${refineAnchor.points}`);
 });
 test('timing excludes inter-turn gaps and absent usage is unknown',()=>{
   assert.deepEqual(metrics({turns:[400,700],artifacts:[{turn:1,ms:800}],requests:[{ms:250}]}),

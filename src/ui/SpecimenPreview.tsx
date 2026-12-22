@@ -57,11 +57,9 @@ export function SpecimenPreview({
   }, [open, zoomed, mediaId, title, subtitle, tag, src, caption, facts]);
 
   useEffect(() => {
-    if (!open) {
-      setAgentActiveMedia(null);
-      return;
-    }
+    if (!open) return;
     const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof Element && e.target.closest('.compact-agent-drawer')) return;
       if (e.key === 'Escape') {
         setOpen(false);
         setZoomed(false);

@@ -99,6 +99,7 @@ export function EarthTimeGallery({ active, select }: Selection) {
     if (!expanded || overview) return;
     dialogPanel.current?.focus();
     const onKey = (event: KeyboardEvent) => {
+      if (event.target instanceof Element && event.target.closest('.compact-agent-drawer')) return;
       if (event.key === 'Escape') {
         event.preventDefault();
         closeLightbox();
