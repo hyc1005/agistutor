@@ -5,6 +5,7 @@ import { LessonView } from './lesson-view';
 import {
   courseHasTable, courseSceneLayers, customProject, readCourses, stageMapping, stageMappingKey, type CustomCourse,
 } from './custom-course';
+import { EARTH_SHOWCASE_ID, findBuiltinShowcaseCourse } from './earth-custom-showcase';
 import type { LessonScene, SceneLayer } from './scene-types';
 import { deriveLegend } from './scene-data';
 import { recordCustomCourseCompletion } from './progress-store';
@@ -46,7 +47,8 @@ function resolveView(course: CustomCourse | null, mode: 'auto' | 'learn' | 'lab'
 type Props = { id: string; mode: 'auto' | 'learn' | 'lab'; header: ReactNode };
 
 export default function CustomCoursePage({ id, mode, header }: Props) {
-  const [course] = useState(() => readCourses().find((item) => item.id === id) ?? null);
+  const [course] = useState(() => readCourses().find((item) => item.id === id) ?? findBuiltinShowcaseCourse(id) ?? null);
+  const isBuiltinShowcase = course?.id === EARTH_SHOWCASE_ID;
   const [view, setView] = useState<'learn' | 'lab'>(() => resolveView(course, mode));
   const scenes = course?.scenes ?? [];
   const [sceneIndex, setSceneIndex] = useState(() => sceneIndexOf(scenes, course ? readSceneId(course) : null));
@@ -146,7 +148,16 @@ export default function CustomCoursePage({ id, mode, header }: Props) {
   return <>
     {view === 'learn' && scenes.length > 0 && <LessonView
       header={header}
-      heading={<><a className="back" href="#/courses">← 课程目录</a><h1>{course.title}</h1></>}
+      heading={<>
+        <a className="back" href="#/courses">← 课程目录</a>
+        {isBuiltinShowcase && (
+          <div className="showcase-banner" role="note">
+            <span>正在体验官方地概示范样板（只读，不占用本地存储）。想改成自己的课程？</span>
+            <a href="#/courses">返回目录一键复制改写 →</a>
+          </div>
+        )}
+        <h1>{course.title}</h1>
+      </>}
       scenes={scenes}
       index={sceneIndex}
       onSelect={selectScene}
