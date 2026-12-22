@@ -6,6 +6,7 @@ import {AgentCore} from '../src/agent/core.ts';
 import {RustGisBridge} from '../src/agent/adapters/rustgis-bridge.ts';
 import {RustGisStudioAdapter} from '../src/agent/adapters/rustgis-studio-adapter.ts';
 import {focusExtent,filterFeatures,formatRankingText,inspectLayer,quantitativeRanking} from '../src/agent/adapters/rustgis-layer-data.ts';
+import {preflightNativeCommand,renderCommandCatalog,RUSTGIS_COMMANDS} from '../src/agent/adapters/rustgis-command-registry.ts';
 import {parseOpenAiSseStream} from '../src/agent/transports/direct-llm.ts';
 
 function setup(fail=false) {
@@ -83,7 +84,8 @@ test('unknown namespace breaker spans batch and single call with hints',async()=
     return {content:'',toolCalls:[{id:'a',name:'run_rustgis_batch',args:{steps:[{command:'select.fake'}]}}]};
   }}});
   assert.match(await agent.runTurn('制作专题图'),/select\.\*/);
-  assert.equal(calls.length,2);
+  // Preflight blocks unknown commands locally before hitting the RustGIS bridge.
+  assert.equal(calls.length,0);
 });
 test('context is appended once to final result and system prefix is stable',async()=>{
   const {adapter}=setup();
@@ -314,4 +316,43 @@ test('Stage A: filterFeatures SQL parser, quantitativeRanking, and sidebarRankin
   const withLoc=[...noLocElements,{id:99,name:'Locator',x:202,y:50,w:80,h:40,kind:{}}];
   const locPatches=sheetGrid(withLoc,['gdp_md'],true);
   assert.equal(sidebarRankingSlot(withLoc,locPatches,inc=>formatRankingText(ranking,{includeBottom:inc}),true),null);
+});
+
+test('local RustGIS command preflight normalizes aliases and blocks invalid commands before WASM',async()=>{
+  // Safe command alias & param alias normalization
+  assert.deepEqual(
+    preflightNativeCommand('file.sample',{name:'countries'}),
+    {command:'layer.addSample',params:{name:'countries'}},
+  );
+  assert.deepEqual(
+    preflightNativeCommand('layer.definitionQuery',{layer:'Countries',filter:"continent = 'Asia'"}),
+    {command:'layer.definitionQuery',params:{layer:'Countries',where:"continent = 'Asia'"}},
+  );
+  assert.deepEqual(
+    preflightNativeCommand('labels.enable',{layer:'china',enabled:true}),
+    {command:'labels.enable',params:{layer:'china',on:true}},
+  );
+
+  // Unknown command blocked with namespace catalog hint
+  assert.throws(()=>preflightNativeCommand('layer.bogus',{}),/layer\.\*/);
+
+  // Missing required param / invalid enum / numeric range / unsupported proportional renderer
+  assert.throws(()=>preflightNativeCommand('layer.diagram',{layer:'Countries',kind:'bar'}),/fields/);
+  assert.throws(()=>preflightNativeCommand('layer.diagram',{layer:'Countries',kind:'histogram',fields:['gdp_md']}),/bar \/ pie/);
+  assert.throws(()=>preflightNativeCommand('layer.transparency',{value:150}),/100/);
+  assert.throws(()=>preflightNativeCommand('layer.symbology',{layer:'Countries',type:'proportional',field:'pop_est'}),/proportional/);
+  assert.throws(()=>preflightNativeCommand('layer.symbology',{layer:'Countries',type:'graduated'}),/field/);
+
+  // Bridge never invoked when preflight rejects
+  const {adapter,calls}=setup();
+  const bad=await adapter.callTool('run_rustgis_command',{command:'layer.diagram',params:{layer:'china',kind:'histogram',fields:['a']}});
+  assert.equal(bad.ok,false);
+  assert.match(bad.content,/正确示例/);
+  assert.equal(calls.length,0);
+
+  // Single-source catalog covers all namespaces in RUSTGIS_COMMANDS
+  const catalog=renderCommandCatalog();
+  for(const spec of RUSTGIS_COMMANDS){
+    assert.ok(Array.isArray(catalog[spec.namespace])&&catalog[spec.namespace].length>0);
+  }
 });
