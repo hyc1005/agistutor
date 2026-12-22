@@ -1,0 +1,57 @@
+import assert from 'node:assert/strict';
+import {createServer} from 'vite';
+import {launch} from './helpers.mjs';
+
+const server=await createServer({server:{host:'127.0.0.1',hmr:false,watch:null}});
+await server.listen();
+const {browser,page,errors}=await launch({width:1440,height:900});
+try {
+  const base=server.resolvedUrls.local[0];
+  await page.route('**/*',route=>route.request().url().startsWith(base)?route.continue():route.abort());
+  await page.goto(base+'?replyLab=1#/studio',{waitUntil:'domcontentloaded'});
+  const lab=page.getByRole('dialog',{name:'回复动效调试'});
+  await lab.waitFor({timeout:12000});
+  const button=name=>lab.getByRole('button',{name,exact:true});
+  const sample=lab.getByLabel('示例内容');
+  const size=lab.getByRole('slider',{name:'正文字号'});
+  const md=lab.locator('.agent-md');
+  await sample.selectOption({label:'数据分析'});
+  await button('看全文').click();
+  await lab.locator('table').waitFor();
+  await lab.screenshot({path:'.verification/reply-lab-wide.png'});
+  await size.press('ArrowRight');
+  assert.equal(await size.inputValue(),'16.5');
+  await button('工作台宽度').click();
+  await button('重播').click();
+  await lab.locator('[aria-busy=true]').waitFor();
+  await lab.locator('[aria-busy=false]').waitFor({timeout:8000});
+  assert.equal(await md.evaluate(el=>getComputedStyle(el).fontSize),'15.5px');
+  await sample.selectOption({label:'操作步骤'});
+  await button('看全文').click();
+  assert.equal(await lab.locator('ol li').count(),3);
+  await lab.screenshot({path:'.verification/reply-lab-narrow.png'});
+  await sample.selectOption({label:'自定义'});
+  await lab.locator('textarea').fill('## 自定义\n\n**离线测试**\n|A|B|\n|---|---|\n|1|2|');
+  await button('看全文').click();
+  await lab.locator('table').waitFor();
+  await button('应用到本页').click();
+  await lab.waitFor({state:'hidden'});
+  assert.equal(await page.evaluate(()=>document.documentElement.style.getPropertyValue('--reply-size')),'16.5px');
+  await page.getByRole('button',{name:'回复动效调试'}).click();
+  await button('重置').click();
+  assert.equal(await size.inputValue(),'16');
+  await button('应用到本页').click();
+  await page.setViewportSize({width:390,height:844});
+  await page.getByRole('button',{name:'回复动效调试'}).click();
+  await sample.selectOption({label:'概念解释'});
+  await button('看全文').click();
+  assert.ok(await lab.evaluate(el=>el.scrollWidth<=el.clientWidth));
+  await page.screenshot({path:'.verification/reply-lab-mobile.png'});
+  await page.keyboard.press('Escape');
+  await lab.waitFor({state:'hidden'});
+  assert.deepEqual(errors,[]);
+  console.log('Reply lab passed');
+} finally {
+  await browser.close();
+  await server.close();
+}

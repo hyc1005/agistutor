@@ -21,7 +21,6 @@ const server = await createServer({server:{host:'127.0.0.1',hmr:false,watch:null
     const view = id.endsWith('StudioPage.tsx') ? 'studio' : 'teaching';
     return code.replace('useState<ChatTimelineState>(INITIAL_CHAT_TIMELINE)',
       `useState<ChatTimelineState>(window.fixture); window.update_${view} = (next,live) => { setRunning(live); setTimeline(next); }`)
-      .replace('[open, setOpen] = useState(false)', '[open, setOpen] = useState(true)')
       .replace('[running, setRunning] = useState(false)', '[running, setRunning] = useState(window.live)');
   },
 }]});
@@ -43,7 +42,15 @@ try {
     const url=view==='studio'?'#/studio':'#/curriculum/earth';
     const log=page.locator(view==='studio'?'.studio-messages':'.compact-agent-messages');
     const shot=state=>log.screenshot({path:`.verification/timeline-${view}-${state}.png`,animations:'disabled'});
-    await page.goto(base+url);
+    async function visit(query='') {
+      await page.goto(base+query+url);
+      if (view==='teaching') {
+        // Wait for the course session key before opening the drawer.
+        await page.locator('.chapter-readout p').first().waitFor({timeout:20000});
+        await page.locator('.teaching-launch').click({timeout:10000});
+      }
+    }
+    await visit();
     await log.locator('.agent-md').waitFor({timeout:10000});
     await page.waitForTimeout(500);
     const summary=log.locator('.agent-chain-toggle');
@@ -60,7 +67,7 @@ try {
     assert.match(await log.locator('.agent-reasoning-body').innerText(),/统计单位/);
     await summary.click();
     assert.equal(await log.locator('.agent-md').count(),1);
-    await page.goto(base+'?live'+url);
+    await visit('?live');
     await log.locator('.agent-reasoning-body').waitFor({timeout:10000});
     assert.equal(await log.locator('.agent-reasoning-body').count(),1);
     await shot('live');
@@ -93,7 +100,7 @@ try {
     await log.screenshot({path:`.verification/reply-${view}-complete.png`});
     assert.equal(await summary.getAttribute('aria-expanded'),'false');
     await page.emulateMedia({reducedMotion:'reduce'});
-    await page.goto(base+'?live&reduce'+url);
+    await visit('?live&reduce');
     await log.locator('.agent-reasoning-body').waitFor({timeout:10000});
     const long = '地图阅读与空间分析。\n\n'.repeat(60);
     await update(long+'第一段结束',true);

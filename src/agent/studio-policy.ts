@@ -59,7 +59,7 @@ export function planTurn(input: string, paused?: PauseReport) {
       question || clarify ? '' : mapRecipe(input),
       resume && !/继续|恢复|resume|continue/i.test(input)?'仅执行这次明确要求的改动，不自动恢复无关的旧步骤。':'',
       paused ? '暂停记录（以最新要求和画布为准，保留手动修改）：'+JSON.stringify(paused) : '',
-      '简单操作一句话。复杂制图只说结果与关键选择，分析给关键数据，问答按需展开。省略过程和固定建议。仅按工具结果报告成功，未解决的问题说明原因和处理办法。'
+      '简单操作一句话。先给结论，省略过程和固定建议。仅按工具结果报告成功，未解决的问题说明原因和处理办法。根据需要选用 Markdown：操作用编号步骤和一个检查点，分析先给关键发现与数据单位，多项比较用带表头的短表格，代码用带语言名的围栏。短答无需标题。'
     ].join('\n')
   };
 }

@@ -221,7 +221,8 @@ function parseMarkdownBlocks(source: string): ParsedBlock[] {
     while (
       i < lines.length &&
       lines[i].trim() &&
-      !/^```/.test(lines[i].trim()) &&
+      !/^```[\w.+-]*\s*$/.test(lines[i].trim()) &&
+      !(lines[i].includes('|') && i+1<lines.length && isTableSeparator(lines[i+1])) &&
       !/^(#{1,4})\s+/.test(lines[i].trim()) &&
       !/^[-*+]\s+/.test(lines[i].trim()) &&
       !/^\d+\.\s+/.test(lines[i].trim()) &&

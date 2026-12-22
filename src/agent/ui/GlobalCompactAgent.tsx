@@ -13,6 +13,7 @@ import { getDecisionRouter } from '../decision-router';
 import { setStudioHandoff } from '../session-store';
 import type { AgentEvent } from '../types';
 import { ModelManagerModal, ModelPickerBar } from './ModelManagerModal';
+import {ReplyLabButton} from './ReplyLabButton';
 import {useReplyScroll} from './useReplyScroll';
 import { AgentMarkdown } from './AgentMarkdown';
 import { AgentThinkingIndicator, ExecutionTimeline, ToolTraceRow } from './ToolTraceGroup';
@@ -252,6 +253,7 @@ function TeachingSession() {
         <header className="compact-agent-head">
           <h2>AI 地理助教</h2>
           <div className="compact-agent-head-actions">
+            {import.meta.env.DEV && <ReplyLabButton compact/>}
             <button type="button" className="agent-ghost-btn" onClick={handleOpenInStudio}>
               工作台继续 <Keyline name="arrow-up-right" />
             </button>

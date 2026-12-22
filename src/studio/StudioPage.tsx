@@ -32,6 +32,7 @@ import { ModelManagerModal, useProviderState } from '../agent/ui/ModelManagerMod
 import { ModelPickerPopover } from '../agent/ui/ModelPickerPopover';
 import { CustomSelect } from '../agent/ui/CustomSelect';
 import { SessionTelemetryPill } from '../agent/ui/SessionTelemetryPill';
+import {ReplyLabButton} from '../agent/ui/ReplyLabButton';
 import {useReplyScroll} from '../agent/ui/useReplyScroll';
 import { AgentMarkdown } from '../agent/ui/AgentMarkdown';
 import {
@@ -742,6 +743,7 @@ export default function StudioPage() {
           </div>
 
           <div className="studio-header-right">
+            {import.meta.env.DEV && <ReplyLabButton/>}
             <button
               type="button"
               className="agent-ghost-btn"
