@@ -14,7 +14,7 @@ try {
   await page.route('https://api.deepseek.com/v1/models',route=>route.fulfill(fail?
     {status:401,json:{}}:{json:{data:[{id:'deepseek-chat'},{id:'deepseek-new'},{id:'other'}]}}));
   await page.goto(server.resolvedUrls.local[0]+'#/studio');
-  await page.getByRole('button',{name:'模型管理'}).click();
+  await page.getByRole('button',{name:'设置'}).click();
   await page.locator('#pm-apikey').fill('test-placeholder');
   await page.getByText('高级配置',{exact:true}).click();
   await page.locator('#pm-include').fill('deepseek-*');
@@ -62,7 +62,7 @@ try {
   await expect(list).toBeVisible();
   await expect(list).not.toContainText('deepseek-new');
   await page.keyboard.press('Escape');
-  await page.getByRole('button',{name:'模型管理'}).click();
+  await page.getByRole('button',{name:'设置'}).click();
   await visibility.click();
   await expect(hidden).not.toBeChecked();
   await hidden.click();
@@ -72,7 +72,7 @@ try {
   await page.locator('.agent-picker-label').click();
   await expect(list).toContainText('deepseek-new');
   await page.keyboard.press('Escape');
-  await page.getByRole('button',{name:'模型管理'}).click();
+  await page.getByRole('button',{name:'设置'}).click();
   await page.keyboard.press('Control+f');
 
   await expect(search).toBeFocused();
@@ -94,7 +94,7 @@ try {
   await input.fill('修改配色');
   await input.press('Enter');
   await expect(input).toHaveValue('修改配色\n');
-  await page.getByRole('button',{name:'模型管理'}).click();
+  await page.getByRole('button',{name:'设置'}).click();
   await page.getByRole('button',{name:'偏好',exact:true}).click();
   await expect(dark).toBeChecked();
   page.once('dialog',dialog=>dialog.accept());
@@ -116,7 +116,7 @@ try {
   await page.getByRole('button',{name:/历史/}).first().click();
   await expect(page.getByRole('dialog',{name:'历史会话'})).toContainText('修改配色');
   await page.keyboard.press('Escape');
-  const manager=page.getByRole('button',{name:'模型管理'});
+  const manager=page.getByRole('button',{name:'设置'});
   await manager.click();
   await expect(page.getByRole('button',{name:'服务连接'})).toBeFocused();
   await page.getByRole('button',{name:'添加服务'}).click();

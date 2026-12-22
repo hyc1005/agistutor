@@ -48,6 +48,8 @@
 
 ## Key Features
 
+- **Teaching assistant**. Click the half-visible globe on the right edge of a lesson to open the sidebar. Select a passage first to quote it. Expand a question to see which text, captions or lab feedback the assistant received. Sending an image thumbnail requires confirmation each time. See the [offline evaluation guide in Chinese](docs/TEACHING_AGENT_EVALUATION.md).
+
 - **Beginner-Friendly Three-Act WebGL Droplet Homepage**: Zero-dependency WebGL shaders render a translucent meniscus ceiling and a suspended crystal-clear teardrop encapsulating the spinning dot-matrix Earth (with phase-lagged meniscus coupling, tip-aiming tilt, and damped capillary surface ripples). On scroll, the teardrop morphs into a right-edge magnetic "AI GIS Tutor" orb, then plunges into the footer's North Pole Earth lake with real-time 2D wave-equation refraction ripples before auto-sleeping at 0% GPU.
 - **14-Course Structured Route**: Organized across **Foundations (3) → Core (5) → Extension (4) → Practice (2)** with zero intra-column backtracking, graph/list toggle, bidirectional hover highlights (upstream prerequisites + downstream unlocks), and filtering across 4 orthogonal GIS capability domains (Geodesy & Datums / Remote Sensing & Cartography / Spatial Data & Analysis / Algorithms & Engineering).
 - **Learning Archive & 24-Plate EPSG Export Studio**: Features a 16-seal cartographic achievement vault (including 4 encrypted hidden easter eggs and custom-course guest seals), tiered stamp-unlock animations, custom 8-seal curation, and high-resolution bilingual PNG poster export across 24 curated EPSG plates (Archival Light / Obsidian Dark × Desktop 16:9 / Mobile 9:16).
@@ -77,7 +79,7 @@
 
 - **Frontend**: `React 19` · `TypeScript` · `Vite 8` · `Base UI` · `Motion` · `Sonner` · Native `WebGL` Fluid & Wave Shaders · `d3-geo` · `MapLibre GL` · `Three.js`
 - **GIS Workbench Engine**: Powered by open-source [RustGIS](https://github.com/opengeos/RustGIS) (Rust → WebAssembly, Apache-2.0)
-- **Testing & CI**: `node:test` (116 unit tests covering geoscience & property invariants, handbook schema, archive atlas & RustGIS protocol checks) · `Playwright` E2E (`test:earth` zero-jump & WebGL fallback + 12-route dual-theme smoke suite) · GitHub Actions deployment to GitHub Pages
+- **Testing & CI**: `node:test` (unit tests covering the teaching assistant, geoscience & property invariants, handbook schema, archive atlas & RustGIS protocol checks) · `Playwright` E2E (`test:earth` zero-jump & WebGL fallback + 12-route dual-theme smoke suite) · GitHub Actions deployment to GitHub Pages
 
 > **Workbench Attribution (RustGIS)**: AGISTutor does not build its own GIS engine — it **embeds and builds upon the open-source [RustGIS](https://github.com/opengeos/RustGIS) project (Apache-2.0)** as the in-browser GIS workbench (pinned WASM bundle in `public/rustgis/`, integrated via same-origin `iframe` + `postMessage`; you can also try its standalone hosted build at [web.rustgis.app](https://web.rustgis.app)). See [provenance.json](public/rustgis/provenance.json) and [LICENSE.txt](public/rustgis/LICENSE.txt).
 
@@ -107,7 +109,7 @@ Open `http://127.0.0.1:5183/`.
 
 ```bash
 npm run build          # TypeScript check + Vite production build
-npm test               # Run 116 unit tests
+npm test               # Run the regular unit tests
 npm run test:earth     # Run 01-earth dual-theme, zero-jump & WebGL fallback regression
 npm run test:theme     # Run light/dark dual-theme Playwright smoke check (requires dev server)
 npm run test:browser   # Run full Playwright suite (requires dev server on :5183)

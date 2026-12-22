@@ -5,7 +5,8 @@ import {viewportHealth} from '../src/agent/adapters/rustgis-viewport.ts';
 import {AgentCore} from '../src/agent/core.ts';
 import {RustGisBridge} from '../src/agent/adapters/rustgis-bridge.ts';
 import {RustGisStudioAdapter} from '../src/agent/adapters/rustgis-studio-adapter.ts';
-import {focusExtent,inspectLayer} from '../src/agent/adapters/rustgis-layer-data.ts';
+import {focusExtent,filterFeatures,formatRankingText,inspectLayer,quantitativeRanking} from '../src/agent/adapters/rustgis-layer-data.ts';
+import {preflightNativeCommand,renderCommandCatalog,RUSTGIS_COMMANDS} from '../src/agent/adapters/rustgis-command-registry.ts';
 import {parseOpenAiSseStream} from '../src/agent/transports/direct-llm.ts';
 
 function setup(fail=false) {
@@ -83,7 +84,8 @@ test('unknown namespace breaker spans batch and single call with hints',async()=
     return {content:'',toolCalls:[{id:'a',name:'run_rustgis_batch',args:{steps:[{command:'select.fake'}]}}]};
   }}});
   assert.match(await agent.runTurn('制作专题图'),/select\.\*/);
-  assert.equal(calls.length,2);
+  // Preflight blocks unknown commands locally before hitting the RustGIS bridge.
+  assert.equal(calls.length,0);
 });
 test('context is appended once to final result and system prefix is stable',async()=>{
   const {adapter}=setup();
@@ -194,6 +196,14 @@ test('focus uses all exact matches and ignores neighbouring regions',()=>{
   assert.throws(()=>focusExtent(layer,{...target,value:'11'}));
   assert.throws(()=>focusExtent({...layer,visible:false},target));
   assert.throws(()=>focusExtent({...layer,definition_query:'foo'},target));
+  // Valid definition_query filters visible features before computing focus extent.
+  const filteredLayer={...layer,definition_query:"adcode = '110000' AND name = '北京市'"};
+  const [fw,fs,fe,fn]=focusExtent(filteredLayer,target);
+  assert.equal((fw+fe)/2,101.5);
+  assert.equal((fs+fn)/2,30.5);
+  // Target excluded by definition_query must throw rather than focusing invisible features.
+  assert.throws(()=>focusExtent({...layer,definition_query:"adcode = '130000'"},target),/未匹配/);
+  assert.throws(()=>focusExtent({...layer,definition_query:"unknown_col = '110000'"},target),/未知字段/);
   layer.dataset.features[0].geometry=rect(-179,30);
   assert.throws(()=>focusExtent(layer,target));
   layer.dataset.features[0].geometry={Point:{x:NaN,y:1}};
@@ -208,7 +218,7 @@ test('invalid focus never creates a partial layout',async()=>{
   }
   assert.deepEqual(calls,[]);
 });
-import {sheetGrid,textHeight} from '../src/agent/adapters/sheet-grid.ts';
+import {dockSidebarScaleBar,minimalGrid,sheetGrid,sidebarRankingSlot,textHeight} from '../src/agent/adapters/sheet-grid.ts';
 import {mapRecipe} from '../src/agent/adapters/map-recipes.ts';
 
 test('sheet grid aligns both scale rows and arrow outside the main frame',()=>{
@@ -236,4 +246,217 @@ test('map examples prefer a full study area over cropping and report map occlusi
   assert.match(mapRecipe('制作地图集'),/页名/);
   const map={x:0,y:0,w:100,h:80,id:1,kind:{MapFrame:{}}};
   assert.deepEqual(layoutReport({elements:[map,{...map,id:2,kind:{NorthArrow:{}}}]}).overMap,[2]);
+});
+
+test('Stage A: filterFeatures SQL parser, quantitativeRanking, and sidebarRankingSlot',()=>{
+  const rows=[
+    ['China','Asia',14342903,'a@b.com'],
+    ['Japan','Asia',5081770,'b@b.com'],
+    ['India','Asia',2875142,'c@b.com'],
+    ['South Korea','Asia',1646739,'d@b.com'],
+    ['Indonesia','Asia',1119190,'e@b.com'],
+    ['Bhutan','Asia',2530,'f@b.com'],
+    ['Timor-Leste','Asia',2017,'g@b.com'],
+    ['United States','North America',21433226,'h@b.com'],
+  ];
+  const layer={
+    name:'Countries',
+    visible:true,
+    definition_query:"continent = 'Asia' AND gdp_md >= 2000",
+    diagram:{kind:'bar',categories:[{field:'gdp_md',colour:[15,118,110,255]}]},
+    dataset:{
+      fields:[
+        {name:'name',ty:'Text'},
+        {name:'continent',ty:'Text'},
+        {name:'gdp_md',ty:'Integer'},
+        {name:'email',ty:'Text'},
+      ],
+      features:rows.map(([name,continent,gdp,email])=>({
+        attrs:[{Text:name},{Text:continent},{Int:gdp},{Text:email}],
+      })),
+    },
+  };
+  assert.equal(filterFeatures(layer).length,7);
+  assert.equal(filterFeatures({...layer,definition_query:"continent IN ('Asia', 'North America') AND NOT (name LIKE 'U%')"}).length,7);
+  assert.throws(()=>filterFeatures({...layer,definition_query:"continent = 'Asia"}),/引号/);
+
+  const ranking=quantitativeRanking([layer],{language:'zh'});
+  assert.ok(ranking);
+  assert.equal(ranking.metricField,'gdp_md');
+  assert.equal(ranking.labelField,'name');
+  assert.equal(ranking.top[0].label,'China');
+  assert.equal(ranking.top[0].formatted,'14.3M');
+  assert.equal(ranking.bottom[0].label,'Timor-Leste');
+  assert.equal(ranking.bottom[0].formatted,'2,017');
+  assert.ok(!ranking.top.some(e=>e.label==='United States'), 'filtered-out features must not enter ranking');
+
+  // Sensitive metric or label fields must be excluded.
+  const sensitiveLayer={
+    ...layer,
+    diagram:{kind:'bar',categories:[{field:'salary',colour:[0,0,0,255]}]},
+    dataset:{
+      fields:[{name:'name',ty:'Text'},{name:'salary',ty:'Integer'}],
+      features:rows.map(([name,,gdp])=>({attrs:[{Text:name},{Int:gdp}]})),
+    },
+  };
+  assert.equal(quantitativeRanking([sensitiveLayer]),null);
+
+  // Sidebar slot fits Top 5 + Bottom 5 when Locator is absent and Legend is short.
+  const noLocElements=['Map Frame','Panel Box','Title','Panel Rule','Legend Box','Legend','Scale Box','Scale Bar','Scale','North Arrow'].map((name,id)=>({
+    id,name,x:id?202:15,y:15,w:id?80:182,h:id<2?176:8,kind:{}
+  }));
+  const patches=sheetGrid(noLocElements,['gdp_md'],true);
+  const slot=sidebarRankingSlot(noLocElements,patches,inc=>formatRankingText(ranking,{language:'zh',includeBottom:inc}),true);
+  assert.ok(slot && slot.includeBottom, 'short legend without locator should fit Top 5 + Bottom 5');
+  const legendPatch=patches.get(5);
+  assert.ok(slot.y>=legendPatch.y+legendPatch.h+4.9, 'ranking slot must not overlap legend');
+  assert.ok(slot.y+slot.h<=191, 'ranking slot must stay within Panel Box');
+
+  // Sidebar slot is skipped when Locator is present.
+  const withLoc=[...noLocElements,{id:99,name:'Locator',x:202,y:50,w:80,h:40,kind:{}}];
+  const locPatches=sheetGrid(withLoc,['gdp_md'],true);
+  assert.equal(sidebarRankingSlot(withLoc,locPatches,inc=>formatRankingText(ranking,{includeBottom:inc}),true),null);
+});
+
+test('local RustGIS command preflight normalizes aliases and blocks invalid commands before WASM',async()=>{
+  // Safe command alias & param alias normalization
+  assert.deepEqual(
+    preflightNativeCommand('file.sample',{name:'countries'}),
+    {command:'layer.addSample',params:{name:'countries'}},
+  );
+  assert.deepEqual(
+    preflightNativeCommand('layer.definitionQuery',{layer:'Countries',filter:"continent = 'Asia'"}),
+    {command:'layer.definitionQuery',params:{layer:'Countries',where:"continent = 'Asia'"}},
+  );
+  assert.deepEqual(
+    preflightNativeCommand('labels.enable',{layer:'china',enabled:true}),
+    {command:'labels.enable',params:{layer:'china',on:true}},
+  );
+
+  // Unknown command blocked with namespace catalog hint
+  assert.throws(()=>preflightNativeCommand('layer.bogus',{}),/layer\.\*/);
+
+  // Missing required param / invalid enum / numeric range / unsupported proportional renderer
+  assert.throws(()=>preflightNativeCommand('layer.diagram',{layer:'Countries',kind:'bar'}),/fields/);
+  assert.throws(()=>preflightNativeCommand('layer.diagram',{layer:'Countries',kind:'histogram',fields:['gdp_md']}),/bar \/ pie/);
+  assert.throws(()=>preflightNativeCommand('layer.transparency',{value:150}),/100/);
+  assert.throws(()=>preflightNativeCommand('layer.symbology',{layer:'Countries',type:'proportional',field:'pop_est'}),/proportional/);
+  assert.throws(()=>preflightNativeCommand('layer.symbology',{layer:'Countries',type:'graduated'}),/field/);
+
+  // Bridge never invoked when preflight rejects
+  const {adapter,calls}=setup();
+  const bad=await adapter.callTool('run_rustgis_command',{command:'layer.diagram',params:{layer:'china',kind:'histogram',fields:['a']}});
+  assert.equal(bad.ok,false);
+  assert.match(bad.content,/正确示例/);
+  assert.equal(calls.length,0);
+
+  // Single-source catalog covers all namespaces in RUSTGIS_COMMANDS and accepts "all"
+  const catalog=renderCommandCatalog();
+  assert.deepEqual(renderCommandCatalog('all'),catalog);
+  for(const spec of RUSTGIS_COMMANDS){
+    assert.ok(Array.isArray(catalog[spec.namespace])&&catalog[spec.namespace].length>0);
+  }
+
+  // Top-level Studio tool mistakenly passed to run_rustgis_command gets clear redirect
+  assert.throws(()=>preflightNativeCommand('list_engine_commands',{}),/工作台顶层工具/);
+  assert.throws(()=>preflightNativeCommand('inspect_layout',{layout:'Map'}),/工作台顶层工具/);
+
+  // layout.update supports visible:false for hiding credits/decorations; layoutReport includes MapFrame center
+  assert.deepEqual(
+    preflightNativeCommand('layout.update',{layout:'Map',element:5,visible:false}),
+    {command:'layout.update',params:{layout:'Map',element:5,visible:false}},
+  );
+  const repWithCenter=layoutReport({width:297,height:210,elements:[
+    {id:1,x:12,y:24,w:204,h:174,kind:{MapFrame:{scale:27000000,center:{x:10.4,y:51.2}}}}
+  ]});
+  assert.deepEqual(repWithCenter.boxes[0].center,[10.4,51.2]);
+});
+
+test('minimalGrid hides clutter, expands map frame, and floats non-overlapping legend + scale bar',()=>{
+  const els=[
+    {id:1,name:'Map Frame',x:15,y:27.4,w:267,h:147.1,kind:{MapFrame:{}}},
+    {id:2,name:'Legend Box',x:19,y:162.5,w:24,h:8,kind:{Rectangle:{}}},
+    {id:3,name:'Legend',x:21,y:164.5,w:20,h:4,kind:{Legend:{}}},
+    {id:4,name:'Scale Box',x:200,y:159,w:78,h:11.4,kind:{Rectangle:{}}},
+    {id:5,name:'Scale Bar',x:200,y:159,w:78,h:8,kind:{ScaleBar:{}}},
+    {id:6,name:'Scale',x:200,y:167,w:78,h:3.4,kind:{Text:{text:'1:50,000,000'}}},
+    {id:7,name:'Frame',x:10,y:10,w:277,h:190,kind:{Rectangle:{}}},
+    {id:8,name:'Title',x:15,y:15,w:267,h:9.4,kind:{Text:{text:'亚洲主要国家 GDP 分布'}}},
+    {id:9,name:'Reference Box',x:15,y:178.5,w:267,h:14.5,kind:{Rectangle:{}}},
+    {id:10,name:'Reference Heading',x:17.5,y:181,w:262,h:3.3,kind:{Text:{text:'制图参考'}}},
+    {id:11,name:'Reference',x:17.5,y:184.3,w:262,h:6.2,kind:{Text:{text:'WebMercator'}}},
+  ];
+  const patches=minimalGrid(els,['GDP（百万美元）'],false,{showSources:false,showReference:false});
+  assert.equal(patches.get(7)?.visible,false,'outer frame hidden');
+  assert.equal(patches.get(9)?.visible,false,'reference box hidden');
+  assert.equal(patches.get(11)?.visible,false,'default reference hidden');
+  const main=patches.get(1);
+  assert.ok(main && main.w>=275 && main.h>=170,'main map frame expanded to full width & height');
+  const legBox=patches.get(2);
+  const scaleBox=patches.get(4);
+  assert.ok(legBox && scaleBox && legBox.x+legBox.w+20<scaleBox.x,'floating legend and scale bar stay well separated');
+  assert.equal(legBox.fill,'#FFFFFFE8');
+  assert.equal(legBox.y+legBox.h,scaleBox.y+scaleBox.h);
+  assert.equal(legBox.h,scaleBox.h);
+  assert.equal(patches.get(3).x-legBox.x,4);
+  assert.equal(patches.get(3).y-legBox.y,3);
+  const multi=minimalGrid(els,['低','较低','中','较高','高'],true);
+  assert.ok(multi.get(2).w>legBox.w && multi.get(2).h>legBox.h);
+  assert.equal(multi.get(2).fill,multi.get(4).fill);
+  assert.throws(()=>minimalGrid(els,Array(60).fill('过多类别')),/图例过高/);
+
+  // With explicit reference, a compact 1-line footnote appears below the map frame
+  const withRef=minimalGrid(els,['GDP'],false,{showSources:false,showReference:true});
+  assert.equal(withRef.get(11)?.visible,true);
+  assert.ok(withRef.get(11).y > withRef.get(1).y + withRef.get(1).h, 'footnote stays cleanly below expanded map frame');
+});
+
+test('dockSidebarScaleBar removes overMap on editorial/modular two-column styles without touching classic',()=>{
+  const editorialEls=[
+    {id:1,name:'Map Frame',x:15,y:33.2,w:180.9,h:141.3,kind:{MapFrame:{}}},
+    {id:2,name:'Legend Box',x:201.9,y:18,w:80.1,h:28,kind:{Rectangle:{}}},
+    {id:3,name:'Legend',x:203.9,y:20,w:76.1,h:24,kind:{Legend:{}}},
+    {id:4,name:'Scale Box',x:153.2,y:159.2,w:38.7,h:11.4,kind:{Rectangle:{}}},
+    {id:5,name:'Scale Bar',x:153.2,y:159.2,w:38.7,h:8,kind:{ScaleBar:{}}},
+    {id:6,name:'Scale',x:153.2,y:167.2,w:38.7,h:3.4,kind:{Text:{text:'1:100M'}}},
+    {id:7,name:'Reference Box',x:15,y:178.5,w:267,h:14.5,kind:{Rectangle:{}}},
+  ];
+  const patches=dockSidebarScaleBar(editorialEls);
+  assert.ok(patches.size>=3,'scale bar group docked to right column');
+  const patchedEls=editorialEls.map(e=>{
+    const p=patches.get(e.id);
+    return p?{...e,x:p.x,y:p.y,w:p.w,h:p.h}:e;
+  });
+  const rep=layoutReport({width:297,height:210,elements:patchedEls});
+  assert.deepEqual(rep.overMap,[],'editorial overMap cleared');
+  assert.deepEqual(rep.outside,[],'editorial outside empty');
+  assert.deepEqual(rep.review,[],'editorial review empty');
+
+  // Single-column classic style has no right sidebar -> untouched
+  const classicEls=[
+    {id:1,name:'Map Frame',x:15,y:27.4,w:267,h:147.1,kind:{MapFrame:{}}},
+    {id:2,name:'Legend Box',x:19,y:162.5,w:24,h:8,kind:{Rectangle:{}}},
+    {id:5,name:'Scale Bar',x:200,y:159,w:78,h:8,kind:{ScaleBar:{}}},
+  ];
+  assert.equal(dockSidebarScaleBar(classicEls).size,0);
+});
+
+test('preflightNativeCommand enriches diagram and graduated defaults while preserving explicit overrides',()=>{
+  const diag=preflightNativeCommand('layer.diagram',{layer:'Countries',kind:'bar',fields:['gdp_md','pop_est']});
+  assert.deepEqual(diag.params.fields,[
+    {field:'gdp_md',color:'#096F73'},
+    {field:'pop_est',color:'#CF681C'},
+  ]);
+  assert.deepEqual(diag.params.outline,{color:'#FFFFFF',width:0.45});
+  assert.deepEqual(diag.params.size,{from:5,to:32});
+
+  const customDiag=preflightNativeCommand('layer.diagram',{
+    layer:'Countries',kind:'bar',fields:[{field:'gdp_md',color:'#112233'}],outline:{color:'#000000',width:1},size:{from:4,to:20}
+  });
+  assert.equal(customDiag.params.fields[0].color,'#112233');
+  assert.deepEqual(customDiag.params.outline,{color:'#000000',width:1});
+  assert.deepEqual(customDiag.params.size,{from:4,to:20});
+
+  const grad=preflightNativeCommand('layer.symbology',{layer:'Countries',type:'graduated',field:'gdp_md'});
+  assert.equal(grad.params.ramp,'YlGnBu');
 });

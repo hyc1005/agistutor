@@ -7,6 +7,7 @@ import {
   parseOpenAiSseStream,
 } from '../src/agent/transports/direct-llm.ts';
 import {
+  groupTimelineItems,
   INITIAL_CHAT_TIMELINE,
   reduceAgentEvent,
 } from '../src/agent/ui/chat-stream-reducer.ts';
@@ -359,4 +360,150 @@ test('publication A4 landscape templates have zero overlapping elements and safe
       );
     }
   }
+});
+
+test('timeline alternates phases, keeps final citations visible and isolates turns', () => {
+  const thought = (id, reasoning, text='') => ({id,kind:'assistant',reasoning,text});
+  const tool = id => ({id,kind:'tool',text:'inspect',toolTrace:{name:'inspect_layout',status:'ok'}});
+  const answer = {...thought('final','核对结果','正文'),citations:['来源']};
+  const items = [
+    {id:'u',kind:'user',text:'问题',timing:{elapsedMs:12400,status:'done'}},
+    thought('a','规划'),thought('b','补充'),tool('1'),tool('2'),
+    thought('c','整理','进度'),tool('3'),answer,
+    {id:'v',kind:'user',text:'追问'}, {...thought('d','检查'),streaming:true},
+  ];
+  const before = structuredClone(items);
+  const [,chain,body,,live] = groupTimelineItems(items,true);
+  assert.deepEqual(chain.phases.map(p=>p.kind==='thought'?p.text:p.items.length),
+    ['规划\n\n补充',2,'整理\n\n进度',1,'核对结果']);
+  assert.equal(chain.active,false);
+  assert.equal(chain.elapsedMs,12400);
+  assert.equal(body.item,answer);
+  assert.equal(live.phases[0].active,true);
+  assert.deepEqual(items,before);
+});
+
+test('stream reasoning ends at first answer token and interrupted calls settle', () => {
+  let state=reduceAgentEvent(INITIAL_CHAT_TIMELINE,{type:'assistant_delta',step:1,reasoningDelta:'规划'},100);
+  state=reduceAgentEvent(state,{type:'assistant_delta',step:1,textDelta:'答'},480);
+  state=reduceAgentEvent(state,{type:'assistant_message',message:{id:'a',content:'答'}},600);
+  const [chain,body]=groupTimelineItems(state.items);
+  assert.equal(chain.phases[0].finishedAt-chain.phases[0].startedAt,380);
+  assert.equal(body.item.text,'答');
+  state=reduceAgentEvent(state,{type:'tool_start',call:{id:'1',name:'inspect_layout',args:{}}},700);
+  state=reduceAgentEvent(state,{type:'paused',reason:'aborted'},900);
+  assert.equal(state.items.at(-1).toolTrace.finishedAt,900);
+  assert.equal(state.items.at(-1).toolTrace.status,'error');
+});
+
+test('plain answers and standalone error notices need no chain', () => {
+  const items=[{kind:'assistant',id:'a',text:'正文'},{kind:'tool',id:'e',text:'失败',isError:true}];
+  assert.deepEqual(groupTimelineItems(items),items.map(item=>({kind:'single',item})));
+});
+
+import {nextOffset,previewMarkdown,finishMs,defaultStreamSpeed} from '../src/agent/ui/stream-text.ts';
+import {
+  REPLY_PREF_DEFAULTS,
+  sanitizeReplyPreferences,
+} from '../src/agent/ui/reply-prefs.ts';
+import {
+  canSafelyRegenerate,
+  markdownToPlainText,
+} from '../src/agent/ui/reply-actions.ts';
+
+test('stream pacing preserves glyphs, punctuation and English words, catches up after bursts',()=>{
+  assert.equal(defaultStreamSpeed, 80);
+  for(const unit of ['好！','👩‍💻','é','Resolution,']) {
+    assert.equal(nextOffset(unit+' 后文',0,12),unit.length);
+  }
+  const text='地理'.repeat(500);
+  const slowStep = nextOffset(text, 0, 40, undefined, 20);
+  const fastStep = nextOffset(text, 0, 40, undefined, 160);
+  assert.ok(fastStep >= slowStep);
+  let offset=nextOffset(text,0,40);
+  assert.ok(offset>1 && offset<text.length);
+  for(let left=finishMs;left>0;left-=40) offset=nextOffset(text,offset,40,left);
+  assert.equal(offset,text.length);
+});
+
+test('formal reply preferences enforce user defaults, bounds and version isolation', () => {
+  assert.deepEqual(REPLY_PREF_DEFAULTS, {
+    motion: true,
+    speed: 80,
+    size: 15,
+    leading: 1.45,
+    fade: 190,
+    blur: 1.2,
+    rise: 5.5,
+    heading: 240,
+  });
+  // Out-of-range or wrong-type fields fall back cleanly to defaults
+  const sanitized = sanitizeReplyPreferences({
+    version: 1,
+    motion: false,
+    speed: 999,
+    size: 17,
+    leading: 'bad',
+    fade: -10,
+    blur: 2.5,
+    rise: 5.5,
+    heading: 300,
+  });
+  assert.equal(sanitized.motion, false);
+  assert.equal(sanitized.speed, 80);
+  assert.equal(sanitized.size, 17);
+  assert.equal(sanitized.leading, 1.45);
+  assert.equal(sanitized.fade, 190);
+  assert.equal(sanitized.blur, 2.5);
+  assert.equal(sanitized.heading, 300);
+  // Unknown version resets to defaults
+  assert.deepEqual(sanitizeReplyPreferences({ version: 99, size: 20 }), REPLY_PREF_DEFAULTS);
+});
+
+test('reply action helpers differentiate plain text vs markdown and gate safe regeneration', () => {
+  const md = '## 标题\n\n这是 **加粗** 与 `EPSG:4326` 的 [链接](https://example.com)。\n\n| A | B |\n| --- | --- |\n| 1 | 2 |';
+  const plain = markdownToPlainText(md);
+  assert.notEqual(plain, md);
+  assert.ok(plain.includes('标题'));
+  assert.ok(plain.includes('加粗'));
+  assert.ok(plain.includes('EPSG:4326'));
+  assert.ok(plain.includes('链接'));
+  assert.ok(!plain.includes('**'));
+  assert.ok(!plain.includes('https://example.com'));
+
+  const pureItems = [
+    { id: 'u1', kind: 'user', text: '什么是投影？' },
+    { id: 'a1', kind: 'assistant', text: '地图投影是将椭球面映射到平面的方法。' },
+  ];
+  assert.equal(canSafelyRegenerate(pureItems, 'a1'), true);
+  assert.equal(canSafelyRegenerate(pureItems, 'a1', true), false);
+
+  const toolItems = [
+    { id: 'u1', kind: 'user', text: '换色' },
+    { id: 't1', kind: 'tool', text: 'edit_layer_style', toolTrace: { callId: '1', name: 'edit_layer_style', args: {}, status: 'ok', startedAt: 1 } },
+    { id: 'a1', kind: 'assistant', text: '已修改颜色' },
+  ];
+  assert.equal(canSafelyRegenerate(toolItems, 'a1'), false);
+
+  const attItems = [
+    { id: 'u1', kind: 'user', text: '分析附件', attachmentNames: ['a.png'] },
+    { id: 'a1', kind: 'assistant', text: '分析完成' },
+  ];
+  assert.equal(canSafelyRegenerate(attItems, 'a1'), false);
+});
+
+test('stream preview repairs only unfinished Markdown and preserves data',()=>{
+  assert.equal(previewMarkdown('先看 **图例'),'先看 **图例**');
+  assert.equal(previewMarkdown('先看 **'),'先看 ');
+  assert.equal(previewMarkdown('读取 `EPSG:4326'),'读取 `EPSG:4326`');
+  assert.equal(previewMarkdown('3.14，1,000.25 m²'),'3.14，1,000.25 m²');
+  assert.equal(previewMarkdown('```js\nx = 2 * 3;\ny='),'```js\nx = 2 * 3;');
+  assert.equal(previewMarkdown('|名称|数值|\n|---|---|\n|甲|1'),'|名称|数值|\n|---|---|');
+});
+
+test('the final assistant message keeps its live React key while adopting the canonical ID',()=>{
+  const state=reduceAgentEvent(INITIAL_CHAT_TIMELINE,{type:'assistant_delta',step:1,textDelta:'中'});
+  const final=reduceAgentEvent(state,{type:'assistant_message',message:{id:'canonical',content:'中文'}});
+  assert.equal(final.items[0].id,'canonical');
+  assert.equal(final.items[0].streamKey,state.items[0].id);
 });

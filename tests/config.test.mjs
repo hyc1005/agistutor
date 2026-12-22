@@ -1,7 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { courseConfigToJson, importCourse, resolveCourseData, validateCourseConfig } from '../src/custom-course.ts';
+import { courseConfigToJson, importCourse, MAX_PACKAGE, resolveCourseData, validateCourseConfig } from '../src/custom-course.ts';
 import { sampleCourse } from '../src/editor-sample.ts';
+import {
+  EARTH_SHOWCASE_ID,
+  earthShowcaseConfig,
+  earthShowcasePackageJson,
+  findBuiltinShowcaseCourse,
+} from '../src/earth-custom-showcase.ts';
+import {
+  EARTH_WORKBENCH_SHOWCASE_ID,
+  earthWorkbenchShowcase,
+  findBuiltinWorkbenchShowcase,
+} from '../src/earth-workbench-showcase.ts';
+import { isWorkbenchCourseJson, validateWorkbenchCourse } from '../src/workbench-course.ts';
 
 const legacy = {
   version: 1,
@@ -117,4 +129,54 @@ test('场景引用不存在的要素会被报告', () => {
   assert.ok(resolved.refErrors.some((message) => message.includes('重点对象')));
   assert.ok(resolved.refErrors.some((message) => message.includes('教学表格记录')));
   assert.throws(() => importCourse(courseConfigToJson(config), new Map()), /不存在/);
+});
+
+test('地概官方示范样板通过完整校验、往返一致且 SQL 预期对象精确匹配', () => {
+  const config = validateCourseConfig(earthShowcaseConfig);
+  assert.equal(config.layers.length, 3);
+  assert.equal(config.scenes.length, 4);
+  assert.equal(config.stages.length, 2);
+
+  const jsonText = earthShowcasePackageJson();
+  assert.ok(Buffer.byteLength(jsonText, 'utf8') < MAX_PACKAGE);
+  const roundTrip = validateCourseConfig(JSON.parse(jsonText));
+  assert.deepEqual(roundTrip, config);
+
+  const imported = importCourse(JSON.parse(jsonText), new Map());
+  assert.equal(imported.layers.length, 3);
+
+  const builtin = findBuiltinShowcaseCourse(EARTH_SHOWCASE_ID);
+  assert.ok(builtin);
+  assert.equal(builtin.id, EARTH_SHOWCASE_ID);
+  assert.equal(findBuiltinShowcaseCourse('non-existent'), null);
+
+  // 校验第 2 关 SQL 条件 depth_km >= 300 与预期对象完全一致
+  const quakesLayer = earthShowcaseConfig.layers.find((layer) => layer.id === 'major-quakes');
+  assert.ok(quakesLayer);
+  const deepIds = quakesLayer.data.features
+    .filter((feature) => feature.properties.depth_km >= 300)
+    .map((feature) => feature.id)
+    .sort();
+  const expectedIds = [...(config.stages[1].attributeQuery?.expectedFeatureIds ?? [])].sort();
+  assert.deepEqual(expectedIds, deepIds);
+  assert.equal(expectedIds.length, 6);
+});
+
+test('地概标准工作台样板（v2）覆盖分段按钮、滑条、下拉框与自测，且校验往返一致', () => {
+  assert.equal(isWorkbenchCourseJson(earthWorkbenchShowcase), true);
+  assert.equal(isWorkbenchCourseJson(earthShowcaseConfig), false);
+
+  const validated = validateWorkbenchCourse(earthWorkbenchShowcase);
+  assert.equal(validated.chapters.length, 4);
+  assert.deepEqual(
+    validated.chapters.map((c) => c.control.kind),
+    ['buttons', 'slider', 'select', 'buttons'],
+  );
+  assert.equal(validated.quiz.length, 3);
+  assert.equal(validated.glossary.length, 4);
+
+  const roundTrip = validateWorkbenchCourse(JSON.parse(JSON.stringify(validated)));
+  assert.deepEqual(roundTrip, validated);
+  assert.equal(findBuiltinWorkbenchShowcase(EARTH_WORKBENCH_SHOWCASE_ID)?.id, EARTH_WORKBENCH_SHOWCASE_ID);
+  assert.equal(findBuiltinWorkbenchShowcase('missing'), null);
 });

@@ -6,6 +6,7 @@ import { ExerciseDownloads } from './author-guide';
 import { displayName, findFeature, idKey, refKey } from './scene-data';
 import type { Problem, Resolved } from './editor-types';
 import { referencedBy } from './editor-types';
+import type { EditorFocusArea } from './editor-live-preview';
 
 type Update = (mutate: (config: CourseConfig) => CourseConfig) => void;
 
@@ -44,12 +45,15 @@ export type DataPanelProps = {
   onMoveLayer: (id: string, delta: number) => void;
   onReadConfig: (file: File) => void;
   onSample: () => void;
+  onEarthSample?: () => void;
+  onFocusArea?: (area: EditorFocusArea) => void;
   busy: boolean;
 };
 
-export function DataPanel({ config, resolved, fileErrors, update, onUpload, onRemoveLayer, onMoveLayer, onReadConfig, onSample, busy }: DataPanelProps) {
+export function DataPanel({ config, resolved, fileErrors, update, onUpload, onRemoveLayer, onMoveLayer, onReadConfig, onSample, onEarthSample, onFocusArea, busy }: DataPanelProps) {
   return <div className="editor-panel">
     <div className="panel-actions">
+      {onEarthSample && <button type="button" className="button primary compact" onClick={onEarthSample} disabled={busy}>载入地概示范课程</button>}
       <button type="button" className="button compact" onClick={onSample} disabled={busy}>使用示例课程</button>
       <label className="button compact">读取课程配置
         <input type="file" accept=".json,application/json" hidden onChange={(event) => {
@@ -61,10 +65,14 @@ export function DataPanel({ config, resolved, fileErrors, update, onUpload, onRe
     </div>
     <ExerciseDownloads />
     <Field label="课程名称">
-      <input value={config.title} maxLength={100} placeholder="例如：校园急救设施分布" onChange={(event) => update((draft) => ({ ...draft, title: event.currentTarget.value }))} />
+      <input value={config.title} maxLength={100} placeholder="例如：校园急救设施分布"
+        onFocus={() => onFocusArea?.('course-info')}
+        onChange={(event) => update((draft) => ({ ...draft, title: event.currentTarget.value }))} />
     </Field>
     <Field label="数据来源与署名" hint="会显示在学生端地图右下角与任务卡上。">
-      <input value={config.attribution} maxLength={300} placeholder="例如：教学用合成数据，非真实位置。" onChange={(event) => update((draft) => ({ ...draft, attribution: event.currentTarget.value }))} />
+      <input value={config.attribution} maxLength={300} placeholder="例如：教学用合成数据，非真实位置。"
+        onFocus={() => onFocusArea?.('course-info')}
+        onChange={(event) => update((draft) => ({ ...draft, attribution: event.currentTarget.value }))} />
     </Field>
     <Field label="GeoJSON 文件" hint="支持 .geojson / .json，WGS84，点线面分开放置。">
       <input type="file" multiple accept=".geojson,.json,application/geo+json,application/json" disabled={busy} onChange={(event) => {
@@ -78,7 +86,7 @@ export function DataPanel({ config, resolved, fileErrors, update, onUpload, onRe
     <h3 className="panel-title">已读取图层（{resolved.list.length}/{config.layers.length}）</h3>
     <p className="small-note">列表第一项绘制在最底层，末项绘制在最上层。用 ↑↓ 调整时，本关与各讲解步骤的已有图层引用会同步按新顺序整理，显隐不变。</p>
     {!config.layers.length && <p className="small-note">先上传至少一份 GeoJSON；也可以点击「读取课程配置」或「使用示例课程」。</p>}
-    <ul className="layer-list">
+    <ul className="layer-list" onFocus={() => onFocusArea?.('layers')}>
       {config.layers.map((source, position) => {
         const layer = resolved.map.get(source.id);
         const refs = referencedBy(config, source.id);
@@ -131,6 +139,7 @@ export type ScenePanelProps = {
   onRestoreView: () => void;
   hasSavedBounds: boolean;
   onUseSample: () => void;
+  onFocusArea?: (area: EditorFocusArea) => void;
 };
 
 function patchScene(update: Update, scene: LessonScene, change: (scene: LessonScene) => LessonScene) {
@@ -139,7 +148,7 @@ function patchScene(update: Update, scene: LessonScene, change: (scene: LessonSc
 
 export function ScenePanel({
   config, resolved, sceneId, onSelectScene, update, onAddScene, onRemoveScene, onMoveScene,
-  picking, onPicking, mapStatus, onFitBounds, onSaveView, onRestoreView, hasSavedBounds, onUseSample,
+  picking, onPicking, mapStatus, onFitBounds, onSaveView, onRestoreView, hasSavedBounds, onUseSample, onFocusArea,
 }: ScenePanelProps) {
   const index = config.scenes.findIndex((scene) => scene.id === sceneId);
   const scene = config.scenes[index];
@@ -195,15 +204,15 @@ export function ScenePanel({
     </details>
 
     <div className="form-grid">
-      <Field label="导航短标题"><input value={scene.label} maxLength={60} onChange={(event) => patchScene(update, scene, (item) => ({ ...item, label: event.currentTarget.value }))} /></Field>
-      <Field label="讲解标题"><input value={scene.title} maxLength={120} onChange={(event) => patchScene(update, scene, (item) => ({ ...item, title: event.currentTarget.value }))} /></Field>
+      <Field label="导航短标题"><input value={scene.label} maxLength={60} onFocus={() => onFocusArea?.('scene-label')} onChange={(event) => patchScene(update, scene, (item) => ({ ...item, label: event.currentTarget.value }))} /></Field>
+      <Field label="讲解标题"><input value={scene.title} maxLength={120} onFocus={() => onFocusArea?.('scene-title')} onChange={(event) => patchScene(update, scene, (item) => ({ ...item, title: event.currentTarget.value }))} /></Field>
     </div>
-    <Field label="正文"><textarea rows={4} value={scene.body} onChange={(event) => patchScene(update, scene, (item) => ({ ...item, body: event.currentTarget.value }))} /></Field>
-    <Field label="本步骤的问题（会加粗显示）"><input value={scene.question ?? ''} onChange={(event) => patchScene(update, scene, (item) => ({ ...item, question: event.currentTarget.value || undefined }))} /></Field>
-    <Field label="观察提示"><textarea rows={2} value={scene.observation ?? ''} onChange={(event) => patchScene(update, scene, (item) => ({ ...item, observation: event.currentTarget.value || undefined }))} /></Field>
+    <Field label="正文"><textarea rows={4} value={scene.body} onFocus={() => onFocusArea?.('scene-body')} onChange={(event) => patchScene(update, scene, (item) => ({ ...item, body: event.currentTarget.value }))} /></Field>
+    <Field label="本步骤的问题（会加粗显示）"><input value={scene.question ?? ''} onFocus={() => onFocusArea?.('scene-question')} onChange={(event) => patchScene(update, scene, (item) => ({ ...item, question: event.currentTarget.value || undefined }))} /></Field>
+    <Field label="观察提示"><textarea rows={2} value={scene.observation ?? ''} onFocus={() => onFocusArea?.('scene-observation')} onChange={(event) => patchScene(update, scene, (item) => ({ ...item, observation: event.currentTarget.value || undefined }))} /></Field>
 
     <h3 className="panel-title">地图配置</h3>
-    <fieldset className="check-list">
+    <fieldset className="check-list" onFocus={() => onFocusArea?.('scene-layers')}>
       <legend>本步骤包含的图层</legend>
       {!layerOptions.length && <p className="small-note">先到第一步上传数据。</p>}
       {layerOptions.map((layer) => {
@@ -342,7 +351,7 @@ export function ScenePanel({
     </div>
 
     <h3 className="panel-title">教学属性表</h3>
-    <label className="inline-check"><input type="checkbox" checked={!!table} onChange={(event) => {
+    <label className="inline-check" onFocus={() => onFocusArea?.('scene-table')}><input type="checkbox" checked={!!table} onChange={(event) => {
       patchScene(update, scene, (item) => ({
         ...item,
         table: event.currentTarget.checked
@@ -433,6 +442,7 @@ export type StagePanelProps = {
   onSetView: () => void;
   onClearView: () => void;
   mapStatus: { ready: boolean; failed: boolean };
+  onFocusArea?: (area: EditorFocusArea) => void;
 };
 
 function patchStage(update: Update, index: number, change: (stage: Stage) => Stage) {
@@ -440,7 +450,7 @@ function patchStage(update: Update, index: number, change: (stage: Stage) => Sta
 }
 
 export function StagePanel({
-  config, resolved, stageIndex, onSelectStage, update, onAddStage, onRemoveStage, onMoveStage, onSetView, onClearView, mapStatus,
+  config, resolved, stageIndex, onSelectStage, update, onAddStage, onRemoveStage, onMoveStage, onSetView, onClearView, mapStatus, onFocusArea,
 }: StagePanelProps) {
   const stage = config.stages[Math.min(stageIndex, config.stages.length - 1)];
   if (!stage) {
@@ -463,11 +473,11 @@ export function StagePanel({
     </div>
 
     <p className="small-note">每关从自己的初始状态开始，与上一关互不影响。</p>
-    <Field label="任务标题"><input value={stage.title} maxLength={100} onChange={(event) => patchStage(update, index, (item) => ({ ...item, title: event.currentTarget.value }))} /></Field>
-    <Field label="任务正文"><textarea rows={3} value={stage.body} onChange={(event) => patchStage(update, index, (item) => ({ ...item, body: event.currentTarget.value }))} /></Field>
+    <Field label="任务标题"><input value={stage.title} maxLength={100} onFocus={() => onFocusArea?.('stage-title')} onChange={(event) => patchStage(update, index, (item) => ({ ...item, title: event.currentTarget.value }))} /></Field>
+    <Field label="任务正文"><textarea rows={3} value={stage.body} onFocus={() => onFocusArea?.('stage-body')} onChange={(event) => patchStage(update, index, (item) => ({ ...item, body: event.currentTarget.value }))} /></Field>
 
     <h3 className="panel-title">操作提示</h3>
-    {stage.steps.map((step, position) => <div key={position} className="pending-row">
+    {stage.steps.map((step, position) => <div key={position} className="pending-row" onFocus={() => onFocusArea?.('stage-hints')}>
       <input aria-label={`提示 ${position + 1}`} value={step} onChange={(event) => {
         const value = event.currentTarget.value;
         patchStage(update, index, (item) => ({ ...item, steps: item.steps.map((entry, at) => (at === position ? value : entry)) }));
@@ -479,7 +489,7 @@ export function StagePanel({
     <h3 className="panel-title">本关图层与初始显隐</h3>
     {config.layers.map((layer) => {
       const ref = stage.layers.find((item) => item.id === layer.id);
-      return <div key={layer.id} className="layer-row">
+      return <div key={layer.id} className="layer-row" onFocus={() => onFocusArea?.('stage-layers')}>
         <label className="inline-check">
           <input type="checkbox" checked={!!ref} onChange={(event) => {
             patchStage(update, index, (item) => ({
@@ -498,7 +508,7 @@ export function StagePanel({
     })}
 
     <h3 className="panel-title">完成方式</h3>
-    <div className="check-list" role="radiogroup" aria-label="完成方式">
+    <div className="check-list" role="radiogroup" aria-label="完成方式" onFocus={() => onFocusArea?.('stage-query')}>
       <label className="inline-check">
         <input type="radio" name={`stage-mode-${index}`} checked={!stage.attributeQuery} onChange={() => patchStage(update, index, (item) => {
           const { attributeQuery: _removed, ...rest } = item;

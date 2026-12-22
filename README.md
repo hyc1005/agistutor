@@ -49,6 +49,7 @@
 ## 核心特性
 
 - **面向 GIS 初学者的三幕液态水滴首页**：原生零依赖 WebGL 着色器驱动首屏清透水膜弯月面与独立透明泪滴点阵地球（含相位滞后牵引、尖顶指向与水平面毛细微澜）；随滚动平滑收拢为右侧磁吸「AI 地理助教」水珠入口；滚至页尾重磅坠落北极俯视湖面并触发 2D 波动方程折射涟漪（静默后自动休眠归零 GPU 占用）。
+- **教学侧栏助教**。点击教学页右侧半露的地球打开助教，或先选中教材文字再点击地球。提问后可展开查看本轮引用的正文、图注或实操反馈。图片预览默认使用文字说明，发送缩略图前需逐次确认。详见[使用说明与离线评测](docs/TEACHING_AGENT_EVALUATION.md)。
 - **14 门系统化课程路线**：按 **基础（3）→ 核心（5）→ 拓展（4）→ 实战（2）** 零折返编排，支持关系图/列表切换、悬停双向高亮（上游先修 + 下游解锁）以及按四大 GIS 能力维度（测绘与基准 / 遥感与制图 / 数据与分析 / 算法与工程）筛选高亮。
 - **学习档案与 24 套 EPSG 双皮肤图谱导出**：内置 16 枚测绘检定印章总库（含 4 枚加密隐藏彩蛋与自定义课程客座印章）、分层落章解锁动效、自选 8 枚代表印章策展，以及基于 24 套 EPSG 双皮肤典藏底图（白昼典藏 / 暗黑铜版 × 桌面 16:9 / 手机 9:16）的中英文高清 PNG 导出。
 - **博物志级动态科学可视化（Editorial Diorama）**：以统一 `<CourseChapterDeck>`（60:40 锁高稳态双栏，切节零跳动 `<= 2px`）、`<ExhibitFrame>` 展品外壳、`<TactileSlider>`（无圆点精密游标滑条）与通用正交 Three.js + GLSL 矿物着色器底座（`src/ui/diorama-studio.ts`，零 `.riv` 专有依赖）为标准，将《地球科学概论》升级为全站标杆（海陆水循环 3D 流域切块、地球内部 P/S 波液态外核对照、52 级细分 3D 岩石标本与分支状态机、安第斯俯冲与喜马拉雅 70 Ma 造山切块），并沉淀 [课程硬约束模板](docs/COURSE_TEMPLATE.md) 指导全站 14 门课统一演进。
@@ -77,7 +78,7 @@
 
 - **前端**：`React 19` · `TypeScript` · `Vite 8` · `Base UI` · `Motion` · `Sonner` · 原生 `WebGL` 流体/波动方程着色器 · `d3-geo` · `MapLibre GL` · `Three.js`
 - **GIS 工作台引擎**：借用开源项目 [RustGIS](https://github.com/opengeos/RustGIS)（Rust → WebAssembly，Apache-2.0）
-- **测试与部署**：`node:test`（116 项单测，含地学物理不变量、属性不变量、手册结构、档案图谱与 RustGIS 协议校验）· `Playwright` 端到端（含 `test:earth` 切节零跳动与 WebGL 降级回归 + 12 路由双主题巡检）· GitHub Actions 自动部署至 GitHub Pages
+- **测试与部署**：`node:test`（含教学助手、地学物理不变量、属性不变量、手册结构、档案图谱与 RustGIS 协议校验）· `Playwright` 端到端（含 `test:earth` 切节零跳动与 WebGL 降级回归 + 12 路由双主题巡检）· GitHub Actions 自动部署至 GitHub Pages
 
 > **关于工作台（RustGIS）**：AGISTutor 不自研底层 GIS 引擎，而是直接**借用并内嵌开源项目 [RustGIS](https://github.com/opengeos/RustGIS)（Apache-2.0）** 作为浏览器端原生 GIS 工作台（`public/rustgis/` 固定发行版，通过同源 `iframe` + `postMessage` 联动，离线可用；也可前往 [web.rustgis.app](https://web.rustgis.app) 体验其独立在线版）。详情见 [provenance.json](public/rustgis/provenance.json) 与 [LICENSE.txt](public/rustgis/LICENSE.txt)。
 
@@ -107,7 +108,7 @@ npm run dev -- --port 5183 --strictPort
 
 ```bash
 npm run build          # TypeScript 类型检查 + Vite 生产构建
-npm test               # 运行 116 项单元测试
+npm test               # 运行常规单元测试
 npm run test:earth     # 运行 01-earth 日/夜双主题、切节零跳动与 WebGL 降级回归
 npm run test:theme     # 运行日/夜间双主题 Playwright 巡检（需先启动 dev server）
 npm run test:browser   # 运行完整 Playwright 浏览器回归（需先启动 :5183）

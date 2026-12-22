@@ -1,4 +1,5 @@
 import { configure, usePreferences } from './studio/preferences';
+import { initReplyPreferences } from './agent/ui/reply-prefs';
 import { Keyline } from './agent/ui/Keyline';
 import { DesktopPracticeNotice, isHandheldPractice } from './desktop-practice';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
@@ -34,6 +35,7 @@ const CurriculumDetail = lazy(() => import('./curriculum-detail'));
 
 const CustomCourses = lazy(() => import('./CustomCourses'));
 const CustomCoursePage = lazy(() => import('./custom-course-page'));
+const WorkbenchCoursePage = lazy(() => import('./workbench-course-page'));
 const RemoteLab = lazy(() => import('./remote-lab'));
 const SoftwareLab = lazy(() => import('./software-lab'));
 const InspectionLab = lazy(() => import('./inspection-lab'));
@@ -68,7 +70,8 @@ type Route =
   | { kind: 'cartography-lab'; fromAed: boolean }
   | { kind: 'studio' }
   | { kind: 'courses' }
-  | { kind: 'custom'; id: string; mode: 'auto' | 'learn' | 'lab' };
+  | { kind: 'custom'; id: string; mode: 'auto' | 'learn' | 'lab' }
+  | { kind: 'workbench-course'; id: string };
 
 const initialProgress: Progress = { page: 'learn', scene: 0, step: 0 };
 const DESKTOP_HINT_KEY = 'agistutor:desktop-hint-dismissed';
@@ -88,6 +91,8 @@ function currentRoute(): Route {
   if (hash === '#/studio') return { kind: 'studio' };
   const curriculum = /^#\/curriculum\/([\w-]+)$/.exec(hash);
   if (curriculum) return { kind: 'curriculum', id: curriculum[1] };
+  const wbCustom = /^#\/workbench-course\/([\w-]+)$/.exec(hash);
+  if (wbCustom) return { kind: 'workbench-course', id: wbCustom[1] };
   const custom = /^#\/course\/([\w-]+)(?:\/(learn|lab))?$/.exec(hash);
   if (custom) return { kind: 'custom', id: custom[1], mode: (custom[2] as 'learn' | 'lab' | undefined) ?? 'auto' };
   return { kind: 'home' };
@@ -127,6 +132,7 @@ try {
   const initialTheme = localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light';
   document.documentElement.dataset.theme = initialTheme;
 } catch { /* Ignore storage errors */ }
+initReplyPreferences();
 
 function useTheme() {
   const { dark } = usePreferences();
@@ -238,7 +244,6 @@ function Header({ active, gateOnHero = false }: { active: 'home' | 'courses'; ga
   return <>
     {gateOnHero && !pastHero && (
       <div className="hero-floating-tools" aria-label="快捷工具">
-        <a className="button compact" href="#/studio">{pickText(locale, 'AI 制图', 'AI Studio')}</a>
         {tools}
       </div>
     )}
@@ -277,7 +282,7 @@ function Header({ active, gateOnHero = false }: { active: 'home' | 'courses'; ga
     >
       <div className="header-inner"><Brand /><nav aria-label={pickText(locale, '主要导航', 'Primary navigation')}>
         <a href="#/" aria-current={active === 'home' ? 'page' : undefined}>{pickText(locale, '学习首页', 'Home')}</a>
-        <a href="#/studio">{pickText(locale, 'AI 制图', 'AI Studio')}</a>
+        <a href="#/studio">{pickText(locale, 'Agent 工作台', 'Agent Workspace')}</a>
         <a href="#/courses" aria-current={active === 'courses' ? 'page' : undefined}>{pickText(locale, '自定义课程', 'Custom Courses')}</a>
       </nav>
       <div className="header-tools">
@@ -423,6 +428,9 @@ function App() {
   if (route.kind === 'curriculum') return <><Header active="home" /><Suspense fallback={<main className="scene-placeholder">正在加载课程…</main>}><CurriculumDetail id={route.id} /></Suspense></>;
   if (route.kind === 'courses') return <Suspense fallback={<main className="scene-placeholder">正在加载课程目录…</main>}>
     <CustomCourses header={<Header active="courses" />} />
+  </Suspense>;
+  if (route.kind === 'workbench-course') return <Suspense fallback={<main className="scene-placeholder">正在加载工作台课程…</main>}>
+    <WorkbenchCoursePage key={route.id} id={route.id} header={<Header active="courses" />} />
   </Suspense>;
   if (route.kind === 'custom') return <Suspense fallback={<main className="scene-placeholder">正在加载课程…</main>}>
     <CustomCoursePage key={route.id} id={route.id} mode={route.mode} header={<Header active="courses" />} />
