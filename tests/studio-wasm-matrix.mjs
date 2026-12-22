@@ -123,6 +123,15 @@ try {
       legendTitle: 'GDP（百万美元）',
       showLayerNames: false,
     });
+    const { focusExtent } = await import('/src/agent/adapters/rustgis-layer-data.ts');
+    const filteredCountries = bridge.getProjectSnapshot().project?.maps?.[0]?.layers?.[0];
+    const japanExtent = filteredCountries ? focusExtent(filteredCountries, { field: 'name', value: 'Japan' }) : null;
+    let filteredOutRejected = false;
+    try {
+      if (filteredCountries) focusExtent(filteredCountries, { field: 'name', value: 'Brazil' });
+    } catch {
+      filteredOutRejected = true;
+    }
     const barCheck = await tool('inspect_layout', { layout: 'Asia_GDP_Bar' });
     await tool('run_rustgis_command', { command: 'layout.export', params: { layout: 'Asia_GDP_Bar', path: 'asia-gdp-bar.png', dpi: 150 } });
 
@@ -138,6 +147,9 @@ try {
       proportionalSummary,
       diagramOk: diagramRes.ok,
       diagramContent: diagramRes.content.slice(0, 180),
+      barRanking: pubBar.ranking ?? null,
+      filteredFocusOk: Array.isArray(japanExtent) && japanExtent.length === 4,
+      filteredOutRejected,
       barLayout: { outside: barCheck.outside, review: barCheck.review, overMap: barCheck.overMap, elements: pubBar.elements?.length },
       layout: { outside: layoutCheck.outside, review: layoutCheck.review, overMap: layoutCheck.overMap, elements: pub.elements?.length },
     };
@@ -158,6 +170,9 @@ try {
   assert.equal(report.uniqueRenderer?.type, 'Unique');
   assert.equal(report.graduatedRenderer?.type, 'Graduated');
   assert.equal(report.diagramOk, true, 'layer.diagram bar chart must succeed');
+  assert.deepEqual(report.barRanking, { metricField: 'gdp_md', labelField: 'name', topCount: 5, bottomCount: 5 });
+  assert.equal(report.filteredFocusOk, true, 'focusExtent must work on definition_query filtered layer');
+  assert.equal(report.filteredOutRejected, true, 'focusExtent must reject features excluded by definition_query');
   assert.deepEqual(report.barLayout.outside, []);
   assert.deepEqual(report.barLayout.review, []);
   assert.deepEqual(report.layout.outside, []);

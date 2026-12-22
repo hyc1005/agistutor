@@ -443,7 +443,10 @@ export class RustGisStudioAdapter implements HostAdapter {
       await this.budget.confirm(p=>{
         const updated=p.layouts?.find(l=>l.name===layout?.name);
         const box=updated&&layoutReport(updated).boxes.find(b=>b.id===params.element);
-        return !!box&&(['x','y','w','h'] as const).every(k=>params[k]===undefined||Math.abs(box[k]-Number(params[k]))<.05);
+        if(!box)return false;
+        const geomOk=(['x','y','w','h'] as const).every(k=>params[k]===undefined||Math.abs(box[k]-Number(params[k]))<.05);
+        const scaleOk=params.scale===undefined||(typeof box.scale==='number'&&Math.abs(box.scale-Number(params.scale))/Math.max(1,Number(params.scale))<.05);
+        return geomOk&&scaleOk;
       });
       this.review.commitPatch(beforePatch!);
     }

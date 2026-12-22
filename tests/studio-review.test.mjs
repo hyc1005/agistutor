@@ -110,4 +110,12 @@ test('P0-1: local-only preview does not block normal layout.update, patchBox blo
   failOnce=true;
   assert.equal((await adapter.callTool('run_rustgis_command',{command:'layout.update',params:{layout:'L',element:2,y:30}})).ok,false);
   assert.equal((await adapter.callTool('run_rustgis_command',{command:'layout.update',params:{layout:'L',element:2,y:31}})).ok,true);
+
+  // Stage C: visual review allows MapFrame center/scale view adjustment while still blocking MapFrame x/y/w/h resize/move.
+  const viewPatched=patchBox(wideReport,{layout:'L',element:1,center:[95,32],scale:75000000});
+  assert.deepEqual(viewPatched.center,[95,32]);
+  assert.equal(viewPatched.scale,75000000);
+  assert.throws(()=>patchBox(wideReport,{layout:'L',element:1,x:20}),/视野微调/);
+  assert.throws(()=>patchBox(wideReport,{layout:'L',element:1,center:[200,10]}),/center/);
+  assert.throws(()=>patchBox(wideReport,{layout:'L',element:1,scale:-10}),/scale/);
 });

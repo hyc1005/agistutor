@@ -5,7 +5,7 @@ import {viewportHealth} from '../src/agent/adapters/rustgis-viewport.ts';
 import {AgentCore} from '../src/agent/core.ts';
 import {RustGisBridge} from '../src/agent/adapters/rustgis-bridge.ts';
 import {RustGisStudioAdapter} from '../src/agent/adapters/rustgis-studio-adapter.ts';
-import {focusExtent,inspectLayer} from '../src/agent/adapters/rustgis-layer-data.ts';
+import {focusExtent,filterFeatures,formatRankingText,inspectLayer,quantitativeRanking} from '../src/agent/adapters/rustgis-layer-data.ts';
 import {parseOpenAiSseStream} from '../src/agent/transports/direct-llm.ts';
 
 function setup(fail=false) {
@@ -194,6 +194,14 @@ test('focus uses all exact matches and ignores neighbouring regions',()=>{
   assert.throws(()=>focusExtent(layer,{...target,value:'11'}));
   assert.throws(()=>focusExtent({...layer,visible:false},target));
   assert.throws(()=>focusExtent({...layer,definition_query:'foo'},target));
+  // Valid definition_query filters visible features before computing focus extent.
+  const filteredLayer={...layer,definition_query:"adcode = '110000' AND name = '北京市'"};
+  const [fw,fs,fe,fn]=focusExtent(filteredLayer,target);
+  assert.equal((fw+fe)/2,101.5);
+  assert.equal((fs+fn)/2,30.5);
+  // Target excluded by definition_query must throw rather than focusing invisible features.
+  assert.throws(()=>focusExtent({...layer,definition_query:"adcode = '130000'"},target),/未匹配/);
+  assert.throws(()=>focusExtent({...layer,definition_query:"unknown_col = '110000'"},target),/未知字段/);
   layer.dataset.features[0].geometry=rect(-179,30);
   assert.throws(()=>focusExtent(layer,target));
   layer.dataset.features[0].geometry={Point:{x:NaN,y:1}};
@@ -208,7 +216,7 @@ test('invalid focus never creates a partial layout',async()=>{
   }
   assert.deepEqual(calls,[]);
 });
-import {sheetGrid,textHeight} from '../src/agent/adapters/sheet-grid.ts';
+import {sheetGrid,sidebarRankingSlot,textHeight} from '../src/agent/adapters/sheet-grid.ts';
 import {mapRecipe} from '../src/agent/adapters/map-recipes.ts';
 
 test('sheet grid aligns both scale rows and arrow outside the main frame',()=>{
@@ -236,4 +244,74 @@ test('map examples prefer a full study area over cropping and report map occlusi
   assert.match(mapRecipe('制作地图集'),/页名/);
   const map={x:0,y:0,w:100,h:80,id:1,kind:{MapFrame:{}}};
   assert.deepEqual(layoutReport({elements:[map,{...map,id:2,kind:{NorthArrow:{}}}]}).overMap,[2]);
+});
+
+test('Stage A: filterFeatures SQL parser, quantitativeRanking, and sidebarRankingSlot',()=>{
+  const rows=[
+    ['China','Asia',14342903,'a@b.com'],
+    ['Japan','Asia',5081770,'b@b.com'],
+    ['India','Asia',2875142,'c@b.com'],
+    ['South Korea','Asia',1646739,'d@b.com'],
+    ['Indonesia','Asia',1119190,'e@b.com'],
+    ['Bhutan','Asia',2530,'f@b.com'],
+    ['Timor-Leste','Asia',2017,'g@b.com'],
+    ['United States','North America',21433226,'h@b.com'],
+  ];
+  const layer={
+    name:'Countries',
+    visible:true,
+    definition_query:"continent = 'Asia' AND gdp_md >= 2000",
+    diagram:{kind:'bar',categories:[{field:'gdp_md',colour:[15,118,110,255]}]},
+    dataset:{
+      fields:[
+        {name:'name',ty:'Text'},
+        {name:'continent',ty:'Text'},
+        {name:'gdp_md',ty:'Integer'},
+        {name:'email',ty:'Text'},
+      ],
+      features:rows.map(([name,continent,gdp,email])=>({
+        attrs:[{Text:name},{Text:continent},{Int:gdp},{Text:email}],
+      })),
+    },
+  };
+  assert.equal(filterFeatures(layer).length,7);
+  assert.equal(filterFeatures({...layer,definition_query:"continent IN ('Asia', 'North America') AND NOT (name LIKE 'U%')"}).length,7);
+  assert.throws(()=>filterFeatures({...layer,definition_query:"continent = 'Asia"}),/引号/);
+
+  const ranking=quantitativeRanking([layer],{language:'zh'});
+  assert.ok(ranking);
+  assert.equal(ranking.metricField,'gdp_md');
+  assert.equal(ranking.labelField,'name');
+  assert.equal(ranking.top[0].label,'China');
+  assert.equal(ranking.top[0].formatted,'14.3M');
+  assert.equal(ranking.bottom[0].label,'Timor-Leste');
+  assert.equal(ranking.bottom[0].formatted,'2,017');
+  assert.ok(!ranking.top.some(e=>e.label==='United States'), 'filtered-out features must not enter ranking');
+
+  // Sensitive metric or label fields must be excluded.
+  const sensitiveLayer={
+    ...layer,
+    diagram:{kind:'bar',categories:[{field:'salary',colour:[0,0,0,255]}]},
+    dataset:{
+      fields:[{name:'name',ty:'Text'},{name:'salary',ty:'Integer'}],
+      features:rows.map(([name,,gdp])=>({attrs:[{Text:name},{Int:gdp}]})),
+    },
+  };
+  assert.equal(quantitativeRanking([sensitiveLayer]),null);
+
+  // Sidebar slot fits Top 5 + Bottom 5 when Locator is absent and Legend is short.
+  const noLocElements=['Map Frame','Panel Box','Title','Panel Rule','Legend Box','Legend','Scale Box','Scale Bar','Scale','North Arrow'].map((name,id)=>({
+    id,name,x:id?202:15,y:15,w:id?80:182,h:id<2?176:8,kind:{}
+  }));
+  const patches=sheetGrid(noLocElements,['gdp_md'],true);
+  const slot=sidebarRankingSlot(noLocElements,patches,inc=>formatRankingText(ranking,{language:'zh',includeBottom:inc}),true);
+  assert.ok(slot && slot.includeBottom, 'short legend without locator should fit Top 5 + Bottom 5');
+  const legendPatch=patches.get(5);
+  assert.ok(slot.y>=legendPatch.y+legendPatch.h+4.9, 'ranking slot must not overlap legend');
+  assert.ok(slot.y+slot.h<=191, 'ranking slot must stay within Panel Box');
+
+  // Sidebar slot is skipped when Locator is present.
+  const withLoc=[...noLocElements,{id:99,name:'Locator',x:202,y:50,w:80,h:40,kind:{}}];
+  const locPatches=sheetGrid(withLoc,['gdp_md'],true);
+  assert.equal(sidebarRankingSlot(withLoc,locPatches,inc=>formatRankingText(ranking,{includeBottom:inc}),true),null);
 });

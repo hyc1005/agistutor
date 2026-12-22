@@ -1,6 +1,14 @@
+// Calibrated 2026-12-22 against human visual review of Stage C drafts
+// (standard ~5/10 -> <60/hard-fail clipped; refine ~7/10 -> ~70 < 80 pass line;
+// visual craft: layout/hierarchy/distance|legibility now carries 45–50% weight).
+export const calibration={
+  date:'2026-12-22',
+  thresholds:{pass:80,excellent:90},
+  anchors:{standardClipped:50,refineVisualClutter:70},
+};
 export const profiles={
-  presentation:{intent:25,gis:25,standards:10,layout:10,hierarchy:10,distance:20},
-  publication:{intent:25,gis:25,sources:5,units:5,dimensions:5,layout:15,hierarchy:10,legibility:10}
+  presentation:{intent:20,gis:20,standards:10,layout:15,hierarchy:15,distance:20},
+  publication:{intent:20,gis:20,sources:5,units:5,dimensions:5,layout:15,hierarchy:15,legibility:15}
 };
 const hard=['wrongTarget','fabricated','wrongProjection','blank','clipped'];
 export function score(purpose,review={}){
