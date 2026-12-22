@@ -84,6 +84,7 @@ try {
   await expect(page).toHaveURL(/#\/course\/course-test-1\/lab/);
   await expect(page.locator('.task-card h1')).toHaveText('第一关：看图层', { timeout: 120000 });
   await expect(page.locator('.lab-loading')).toHaveCount(0, { timeout: 120000 });
+  await expect.poll(() => page.evaluate(() => window.__AGIS_AGENT_CONTEXT__?.lab?.title)).toBe('第一关：看图层');
   console.log('custom lab ready');
 
   // 窄桌面 + 英文 + 暗色
@@ -109,6 +110,10 @@ try {
   await expect(page.locator('.scene-list button[aria-current="step"]')).toHaveText('2看建筑');
   await expect(page.locator('.lab')).toHaveCount(1);
   expect(await page.locator('.lab').isVisible()).toBe(false);
+  const hidden = page.frames().find(frame => frame.url().includes('/rustgis/index.html'));
+  await hidden.evaluate(() => parent.postMessage({rustgis:'result', id:'lesson-query', ok:false},location.origin));
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  expect(await page.evaluate(() => Boolean(window.__AGIS_AGENT_CONTEXT__?.lab))).toBe(false);
   await page.screenshot({ path: '.verification/study-return-scene.png' });
 
   // 刷新后仍停在有效概念步骤
@@ -137,6 +142,7 @@ try {
   await expect(page.locator('.scene-list')).toHaveCount(0);
   await expect(page.locator('.task-card h1')).toHaveText('旧关卡', { timeout: 120000 });
   await page.screenshot({ path: '.verification/study-legacy-lab.png' });
+  await expect.poll(() => page.evaluate(() => window.__AGIS_AGENT_CONTEXT__?.lab?.title)).toBe('旧关卡');
   console.log('legacy course opens lab directly');
 
   // 不存在的课程给出提示与返回入口

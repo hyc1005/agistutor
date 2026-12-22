@@ -205,6 +205,8 @@ try {
   await expect(gallery.getByRole('status')).toContainText('前寒武');
   const assistant = page.getByRole('dialog', { name: 'AI 地理助教' });
   await expect(assistant).toBeVisible();
+  await assistant.locator('textarea').press('ArrowRight');
+  await expect(gallery.locator('img')).toHaveAttribute('src', /01-stromatolite\.jpg$/);
   await assistant.getByRole('button', { name: '关闭', exact: true }).click();
   await expect(assistant).toBeHidden();
   await page.keyboard.press('ArrowRight');

@@ -1,3 +1,4 @@
+import { readLesson } from './agent/teaching-reading.ts';
 import { useSyncExternalStore } from 'react';
 import { toast } from 'sonner';
 
@@ -13,12 +14,26 @@ export type AgentMediaContext = {
   zoomed: boolean;
 };
 
+export interface LabSummary {
+  title: string;
+  step: number;
+  total: number;
+  status: 'loading' | 'ready' | 'error' | 'complete';
+  task?: string;
+  feedback?: string;
+  query?: string;
+  hint?: string;
+  result?: string;
+}
+
 export type AgentPageContext = {
   route: string;
   courseId?: string;
   chapterId?: string;
   chapterCode?: string;
   chapterTitle?: string;
+  lab?: LabSummary;
+  reading?: ReturnType<typeof readLesson>;
   activityState?: Record<string, string | number | boolean>;
   activeMedia: AgentMediaContext | null;
   updatedAt: number;
@@ -58,6 +73,17 @@ function emit() {
 
 syncGlobal();
 
+function refreshRoute() {
+  if (typeof window === 'undefined') return;
+  const route = window.location.hash || '#/';
+  if (state.route !== route) {
+    state = { route, activeMedia: null, updatedAt: Date.now() };
+    emit();
+  }
+}
+
+if (typeof window !== 'undefined') window.addEventListener('hashchange', refreshRoute);
+
 export function getAgentContext(): AgentPageContext {
   return state;
 }
@@ -72,6 +98,7 @@ export function useAgentContext(): AgentPageContext {
 }
 
 export function updateAgentContext(patch: Partial<Omit<AgentPageContext, 'updatedAt'>>) {
+  refreshRoute();
   const route = typeof window !== 'undefined' ? window.location.hash || '#/' : state.route;
   state = {
     ...state,
@@ -93,16 +120,13 @@ export function setAgentActiveMedia(activeMedia: AgentMediaContext | null) {
   updateAgentContext({ activeMedia });
 }
 
-/**
- * Dispatches a structured `agis:agent-assist` event so the Stage 2 Push Split-Pane
- * Agent can intercept and answer with full page & specimen awareness.
- */
+/** Capture the teaching surface before the drawer or preview can change it. */
 export function requestAgentAssist(
   partial: Omit<AgentAssistRequest, 'context'>,
 ): AgentAssistRequest {
   const detail: AgentAssistRequest = {
     ...partial,
-    context: getAgentContext(),
+    context: { ...getAgentContext(), reading: readLesson(partial.prompt ?? '') },
   };
 
   if (typeof window !== 'undefined') {
@@ -112,11 +136,10 @@ export function requestAgentAssist(
     });
     window.dispatchEvent(evt);
 
-    // Non-blocking placeholder notice before Stage 2 Split-Pane Agent is mounted
     if (!window.__AGIS_AGENT_MOUNTED__ && !evt.defaultPrevented) {
       const target = detail.context.activeMedia?.title ?? detail.context.chapterTitle ?? '当前内容';
-      toast.info('AI 地理助教暂未接入，敬请期待', {
-        description: `后续将支持围绕「${target}」直接提问与讲解。`,
+      toast.info('助教尚未加载完成', {
+        description: `请稍后重新询问「${target}」。`,
       });
     }
   }
