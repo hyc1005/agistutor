@@ -400,3 +400,32 @@ test('plain answers and standalone error notices need no chain', () => {
   const items=[{kind:'assistant',id:'a',text:'正文'},{kind:'tool',id:'e',text:'失败',isError:true}];
   assert.deepEqual(groupTimelineItems(items),items.map(item=>({kind:'single',item})));
 });
+
+import {nextOffset,previewMarkdown,finishMs} from '../src/agent/ui/stream-text.ts';
+
+test('stream pacing preserves glyphs, punctuation and English words, catches up after bursts',()=>{
+  for(const unit of ['好！','👩‍💻','é','Resolution,']) {
+    assert.equal(nextOffset(unit+' 后文',0,32),unit.length);
+  }
+  const text='地理'.repeat(500);
+  let offset=nextOffset(text,0,40);
+  assert.ok(offset>1 && offset<text.length);
+  for(let left=finishMs;left>0;left-=40) offset=nextOffset(text,offset,40,left);
+  assert.equal(offset,text.length);
+});
+
+test('stream preview repairs only unfinished Markdown and preserves data',()=>{
+  assert.equal(previewMarkdown('先看 **图例'),'先看 **图例**');
+  assert.equal(previewMarkdown('先看 **'),'先看 ');
+  assert.equal(previewMarkdown('读取 `EPSG:4326'),'读取 `EPSG:4326`');
+  assert.equal(previewMarkdown('3.14，1,000.25 m²'),'3.14，1,000.25 m²');
+  assert.equal(previewMarkdown('```js\nx = 2 * 3;\ny='),'```js\nx = 2 * 3;');
+  assert.equal(previewMarkdown('|名称|数值|\n|---|---|\n|甲|1'),'|名称|数值|\n|---|---|');
+});
+
+test('the final assistant message keeps its live React key while adopting the canonical ID',()=>{
+  const state=reduceAgentEvent(INITIAL_CHAT_TIMELINE,{type:'assistant_delta',step:1,textDelta:'中'});
+  const final=reduceAgentEvent(state,{type:'assistant_message',message:{id:'canonical',content:'中文'}});
+  assert.equal(final.items[0].id,'canonical');
+  assert.equal(final.items[0].streamKey,state.items[0].id);
+});

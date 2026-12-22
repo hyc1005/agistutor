@@ -884,19 +884,40 @@
 }
 
 /* Markdown Typography inside Agent Messages (ChatGPT-grade scannable cadence) */
+/* Offline type stack: Latin first, native CJK faces for mixed-script replies. */
+.studio-msg {
+  --reply-font: "Inter", "Segoe UI Variable Text", "Segoe UI", -apple-system, "PingFang SC",
+    "Noto Sans SC", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+  font-family: var(--reply-font);
+}
+.agent-md {
+  --mono: "Cascadia Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  font-family: var(--reply-font);
+  font-kerning: normal;
+  line-break: strict;
+  overflow-wrap: anywhere;
+  text-spacing-trim: trim-start;
+}
+.compact-agent-messages .agent-md, .studio-shell.has-panel .agent-md { font-size: 15px; }
+.compact-agent-messages .studio-msg-user { font-size: 14px; }
+.studio-msg .agent-chain { font-size: 13px; }
+.studio-msg .agent-reasoning-body { font-size: 14px; }
+.agent-md-h:first-child { margin-top: 0; }
+.agent-md-pre code { font-family: inherit; }
+.agent-md-table td { font-variant-numeric: tabular-nums; }
 .agent-md {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  font-size: 14.5px;
-  letter-spacing: .015em;
+  font-size: 16px;
+  letter-spacing: 0;
   color: var(--ink, #111827);
   word-break: break-word;
 }
 
 .agent-md-p {
   margin: 0;
-  line-height: 1.76;
+  line-height: 1.8;
 }
 
 .agent-md-p strong,
@@ -909,21 +930,21 @@
   margin: 8px 0 0;
   font-weight: 650;
   line-height: 1.4;
-  letter-spacing: -0.015em;
+  letter-spacing: -.01em;
   color: var(--ink, #111827);
 }
 
 .agent-md-h1 {
-  font-size: 19px;
+  font-size: 1.32em;
 }
 
 .agent-md-h2 {
-  font-size: 17px;
+  font-size: 1.17em;
 }
 
 .agent-md-h3,
 .agent-md-h4 {
-  font-size: 14.5px;
+  font-size: 1.04em;
 }
 
 .agent-md-list {
@@ -1008,8 +1029,8 @@
   padding: 10px 12px;
   overflow-x: auto;
   font-family: var(--mono, ui-monospace, monospace);
-  font-size: 12px;
-  line-height: 1.55;
+  font-size: .875em;
+  line-height: 1.65;
 }
 
 .agent-md-table-wrap {
@@ -1019,7 +1040,7 @@
 .agent-md-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12px;
+  font-size: .875em;
 }
 
 .agent-md-table th,
@@ -1035,24 +1056,33 @@
   background: var(--table-head, #f4f7fa);
 }
 
-.agent-stream-cursor {
-  display: inline-block;
-  width: 6px;
-  height: 14px;
-  border-radius: 1px;
-  background: var(--accent, #0f766e);
-  vertical-align: -2px;
-  animation: agent-cursor-blink 0.9s steps(2, start) infinite;
-}
 
-@keyframes agent-cursor-blink {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.15;
-  }
+.agent-return-latest {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  align-self: center;
+  padding: 5px 12px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--panel);
+  color: var(--ink);
+  cursor: pointer;
+  font-size: 13px;
+}
+.agent-md.is-streaming + .studio-msg-actions { visibility: hidden; }
+@media (prefers-reduced-motion: no-preference) {
+  .agent-word { animation: agent-word-in 190ms ease-out both; }
+  .agent-md.is-streaming .agent-md-h { animation: agent-heading-in 240ms ease-out both; }
+}
+@keyframes agent-word-in {
+  from { opacity: .42; filter: blur(.9px); }
+  55% { filter: blur(0); }
+  to { opacity: 1; }
+}
+@keyframes agent-heading-in {
+  from { opacity: .55; transform: translateY(2px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 .agent-md-citations {

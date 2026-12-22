@@ -97,6 +97,7 @@ export function reduceAgentEvent(
             ? {
                 ...item,
                 id: event.message.id,
+                streamKey: item.id,
                 text: finalContent,
                 reasoningEnd: item.reasoningEnd ?? (item.reasoning ? now : undefined),
                 reasoning: finalReasoning ?? item.reasoning,

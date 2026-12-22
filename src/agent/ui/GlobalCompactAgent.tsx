@@ -13,6 +13,7 @@ import { getDecisionRouter } from '../decision-router';
 import { setStudioHandoff } from '../session-store';
 import type { AgentEvent } from '../types';
 import { ModelManagerModal, ModelPickerBar } from './ModelManagerModal';
+import {useReplyScroll} from './useReplyScroll';
 import { AgentMarkdown } from './AgentMarkdown';
 import { AgentThinkingIndicator, ExecutionTimeline, ToolTraceRow } from './ToolTraceGroup';
 import {
@@ -54,7 +55,7 @@ function TeachingSession() {
   const [timeline, setTimeline] = useState<ChatTimelineState>(INITIAL_CHAT_TIMELINE);
   const { items, liveStatus } = timeline;
   const abortRef = useRef<AbortController | null>(null);
-  const listEndRef = useRef<HTMLDivElement>(null);
+  const {logProps, showLatest, followLatest, scrollToLatest, jumpToLatest} = useReplyScroll();
 
   const adapter = useMemo(() => new CoursePageAdapter(), []);
   const transport = useMemo(() => new DirectLlmTransport(), []);
@@ -103,6 +104,7 @@ function TeachingSession() {
     const reading = page.lab ? { visible:[], neighbors:[], quote:undefined } : page.reading ?? readLesson(trimmed, quote || undefined);
     adapter.begin({ ...page, reading });
     if (page.activeMedia) setLastImageQuestion({ id:page.activeMedia.id, text:trimmed });
+    followLatest(true);
     const startedAt = Date.now();
     const id = 'question-' + startedAt;
     setTimeline((prev) => ({
@@ -201,7 +203,7 @@ function TeachingSession() {
   }, []);
 
   useEffect(() => {
-    listEndRef.current?.scrollIntoView({ behavior: running ? 'auto' : 'smooth' });
+    scrollToLatest();
   }, [items, open, running, liveStatus]);
 
   function pinSelection() {
@@ -284,7 +286,7 @@ function TeachingSession() {
           </div>}
         </div>
 
-        <div className="compact-agent-messages agent-scroll" role="log" aria-live="polite">
+        <div {...logProps} className="compact-agent-messages agent-scroll" role="log" aria-live="polite">
           {items.length === 0 ? (
             <p className="agent-muted-note">
               直接询问当前内容，或选中教材中的一段文字，点击“引用到助教”。发送后可展开问题下方的资料。
@@ -296,7 +298,7 @@ function TeachingSession() {
               </div>;
               const item = entry.item;
               return (
-                <div key={item.id} className="studio-msg">
+                <div key={item.streamKey ?? item.id} className="studio-msg">
                   {item.kind === 'user' && <div className="studio-msg-user">{item.text}</div>}
                   {item.kind === 'user' && sources[item.id] && <details className="teaching-sources">
                     <summary>{sources[item.id][0]?.slice(0,45) || '暂无正文引用'}</summary>
@@ -307,6 +309,7 @@ function TeachingSession() {
                       {(item.text || item.streaming) && (
                         <AgentMarkdown
                           content={item.text}
+                          onProgress={scrollToLatest}
                           streaming={Boolean(item.streaming)}
                           citations={item.citations}
                         />
@@ -325,8 +328,11 @@ function TeachingSession() {
             })
           )}
           {running && liveStatus && !items.at(-1)?.streaming && items.at(-1)?.toolTrace?.status !== 'running' && <AgentThinkingIndicator label={liveStatus} />}
-          <div ref={listEndRef} />
         </div>
+        {showLatest && <button type="button" className="agent-return-latest"
+          onClick={jumpToLatest}>
+          <Keyline name="chevron-down" size={14}/> 回到最新
+        </button>}
 
         <form
           className="compact-agent-composer"

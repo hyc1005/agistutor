@@ -1,4 +1,18 @@
-import { Fragment, useState, type ReactNode } from 'react';
+import { Fragment, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import {useStreamText} from './useStreamText';
+
+const words = new Intl.Segmenter(undefined, {granularity:'word'});
+
+// Animate only the trailing words. Stable offsets keep earlier words from replaying.
+function enteringText(text:string) {
+  const segments = words.segment(text);
+  const start = segments.containing(Math.max(0,text.length-64))?.index ?? 0;
+  return [text.slice(0,start), ...Array.from(words.segment(text.slice(start)), part =>
+    part.isWordLike && !/\d/.test(part.segment)
+      ? <span key={start+part.index} className="agent-word">{part.segment}</span>
+      : part.segment
+  )];
+}
 
 function isSafeHref(href: string): boolean {
   const trimmed = href.trim();
@@ -9,7 +23,7 @@ function isSafeHref(href: string): boolean {
   );
 }
 
-function renderInline(text: string, keyPrefix: string): ReactNode[] {
+function renderInline(text: string, keyPrefix: string, entering=false): ReactNode[] {
   const nodes: ReactNode[] = [];
   // Match inline code, links, bold, italic
   const pattern = /(`[^`]+`|\[[^\]]+\]\([^)]+\)|\*\*[^*]+\*\*|\*[^*\n]+\*)/g;
@@ -58,7 +72,8 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
   }
 
   if (lastIndex < text.length) {
-    nodes.push(text.slice(lastIndex));
+    const rest = text.slice(lastIndex);
+    nodes.push(entering ? enteringText(rest) : rest);
   }
   return nodes;
 }
@@ -226,17 +241,26 @@ export function AgentMarkdown({
   content,
   streaming = false,
   citations,
+  onProgress,
 }: {
+  onProgress?: () => void;
   content: string;
   streaming?: boolean;
   citations?: string[];
 }) {
-  const blocks = parseMarkdownBlocks(content);
+  const {text,busy} = useStreamText(content,streaming);
+  const blocks = parseMarkdownBlocks(text);
+  const wasBusy = useRef(false);
+  useLayoutEffect(() => {
+    if (busy || wasBusy.current) onProgress?.();
+    wasBusy.current = busy;
+  }, [text,busy,onProgress]);
 
   return (
-    <div className={`agent-md${streaming ? ' is-streaming' : ''}`}>
+    <div aria-busy={busy} className={`agent-md${busy ? ' is-streaming' : ''}`}>
       {blocks.map((block, index) => {
         const key = `b_${index}`;
+        const entering = busy && index === blocks.length-1;
         if (block.type === 'code') {
           return <CodeBlock key={key} lang={block.lang ?? ''} code={block.text ?? ''} />;
         }
@@ -267,7 +291,7 @@ export function AgentMarkdown({
           return (
             <ul key={key} className="agent-md-list">
               {(block.items ?? []).map((item, li) => (
-                <li key={`${key}_ul_${li}`}>{renderInline(item, `${key}_ul_${li}`)}</li>
+                <li key={`${key}_ul_${li}`}>{renderInline(item, `${key}_ul_${li}`, entering && li===block.items!.length-1)}</li>
               ))}
             </ul>
           );
@@ -276,7 +300,7 @@ export function AgentMarkdown({
           return (
             <ol key={key} className="agent-md-list">
               {(block.items ?? []).map((item, li) => (
-                <li key={`${key}_ol_${li}`}>{renderInline(item, `${key}_ol_${li}`)}</li>
+                <li key={`${key}_ol_${li}`}>{renderInline(item, `${key}_ol_${li}`, entering && li===block.items!.length-1)}</li>
               ))}
             </ol>
           );
@@ -312,13 +336,12 @@ export function AgentMarkdown({
             {lines.map((line, li) => (
               <Fragment key={`${key}_p_${li}`}>
                 {li > 0 && <br />}
-                {renderInline(line, `${key}_p_${li}`)}
+                {renderInline(line, `${key}_p_${li}`, entering && li===lines.length-1)}
               </Fragment>
             ))}
           </p>
         );
       })}
-      {streaming && <span className="agent-stream-cursor" aria-hidden="true" />}
       {citations && citations.length > 0 && (
         <div className="agent-md-citations">
           {citations.map((c) => (

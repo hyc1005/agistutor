@@ -20,7 +20,7 @@ const server = await createServer({server:{host:'127.0.0.1',hmr:false,watch:null
     if (!/\/(StudioPage|GlobalCompactAgent)\.tsx$/.test(id)) return;
     const view = id.endsWith('StudioPage.tsx') ? 'studio' : 'teaching';
     return code.replace('useState<ChatTimelineState>(INITIAL_CHAT_TIMELINE)',
-      `useState<ChatTimelineState>(window.fixture); window.finish_${view} = () => { setRunning(false); setTimeline(window.complete); }`)
+      `useState<ChatTimelineState>(window.fixture); window.update_${view} = (next,live) => { setRunning(live); setTimeline(next); }`)
       .replace('[open, setOpen] = useState(false)', '[open, setOpen] = useState(true)')
       .replace('[running, setRunning] = useState(false)', '[running, setRunning] = useState(window.live)');
   },
@@ -31,7 +31,7 @@ try {
   const base=server.resolvedUrls.local[0];
   await page.route('**/*',route=>route.request().url().startsWith(base)?route.continue():route.abort());
   await page.addInitScript(items=>{
-    window.live=location.search==='?live';
+    window.live=location.search.startsWith('?live');
     window.complete={items:structuredClone(items),liveStatus:null,activeAssistantId:null};
     if(window.live) {
       delete items[0].timing;
@@ -65,9 +65,49 @@ try {
     assert.equal(await log.locator('.agent-reasoning-body').count(),1);
     await shot('live');
     assert.ok(await log.evaluate(e=>e.scrollWidth<=e.clientWidth));
-    await page.evaluate(view=>window['finish_'+view](),view);
-    await log.locator('.agent-md').waitFor({timeout:5000});
+    const reply = '## 空间分辨率 · Spatial resolution\n\n像元大小为 **10 m**，每个像元覆盖 100 m²。'
+      + ' Sentinel-2 imagery captures changes in land cover.\n\n'
+      + '- 比较同一区域的影像时，先确认投影和时间。\n- 读取 `EPSG:4326` 时注意经纬度单位。\n\n'
+      + '| 指标 | Value |\n| --- | --- |\n| 面积 | 1,000.25 m² |\n\n```js\nconst area = 10 * 10;\n```';
+    const update = (text,live) => page.evaluate(({view,text,live})=>{
+      const next=structuredClone(window.complete);
+      next.items[0].text='10 米空间分辨率是什么意思？';
+      Object.assign(next.items.at(-1),{text,streaming:live});
+      if(live) delete next.items[0].timing;
+      window['update_'+view](next,live);
+    },{view,text,live});
+    const md = log.locator('.agent-md');
+    await update(reply.slice(0,42),true);
+    await md.locator('.agent-md-h').waitFor({timeout:3000});
+    await update(reply.slice(0,90),true);
+    await page.waitForTimeout(110);
+    await update(reply,true);
+    await md.locator('.agent-word').first().waitFor({timeout:3000});
+    assert.ok(!(await md.innerText()).includes('const area'));
+    await log.screenshot({path:`.verification/reply-${view}-stream.png`});
+    await update(reply,false);
+    await log.locator('.agent-md[aria-busy="false"]').waitFor({timeout:1500});
+    assert.equal(await md.locator('pre').innerText(),'const area = 10 * 10;');
+    assert.match(await md.locator('table').innerText(),/1,000.25/);
+    assert.equal(await md.locator('.agent-word').count(),0);
+    await log.screenshot({path:`.verification/reply-${view}-complete.png`});
     assert.equal(await summary.getAttribute('aria-expanded'),'false');
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await page.goto(base+'?live&reduce'+url);
+    await log.locator('.agent-reasoning-body').waitFor({timeout:10000});
+    const long = '地图阅读与空间分析。\n\n'.repeat(60);
+    await update(long+'第一段结束',true);
+    await md.getByText('第一段结束').waitFor({timeout:1500});
+    assert.ok(await log.evaluate(e=>e.scrollTop>100));
+    await log.evaluate(e=>{e.scrollTop=0});
+    const jump = page.getByRole('button',{name:'回到最新'});
+    await jump.waitFor({timeout:3000});
+    await update(long+'第一段结束。新增文字',true);
+    await md.getByText(/新增文字/).waitFor({timeout:1500});
+    assert.equal(await log.evaluate(e=>e.scrollTop),0);
+    await jump.click();
+    assert.ok(await log.evaluate(e=>e.scrollTop>100));
+    await page.emulateMedia({reducedMotion:'no-preference'});
   }
   assert.deepEqual(errors,[]);
 } finally { await browser.close(); await server.close(); }

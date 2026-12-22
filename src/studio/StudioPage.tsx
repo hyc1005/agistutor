@@ -32,6 +32,7 @@ import { ModelManagerModal, useProviderState } from '../agent/ui/ModelManagerMod
 import { ModelPickerPopover } from '../agent/ui/ModelPickerPopover';
 import { CustomSelect } from '../agent/ui/CustomSelect';
 import { SessionTelemetryPill } from '../agent/ui/SessionTelemetryPill';
+import {useReplyScroll} from '../agent/ui/useReplyScroll';
 import { AgentMarkdown } from '../agent/ui/AgentMarkdown';
 import {
   ExecutionTimeline, ToolTraceBundle,
@@ -262,16 +263,7 @@ export default function StudioPage() {
   const { items, liveStatus } = timeline;
   const abortRef = useRef<AbortController | null>(null);
   const spatialUploadsRef = useRef<SpatialUploadRecord[]>([]);
-  const messagesRef = useRef<HTMLDivElement>(null);
-  const follow=useRef(true);
-  const [showLatest,setShowLatest]=useState(false);
-  function followLatest(value:boolean) {
-    follow.current=value;
-    setShowLatest(!value);
-  }
-  function scrollToLatest() {
-    if(follow.current && messagesRef.current) messagesRef.current.scrollTop=messagesRef.current.scrollHeight;
-  }
+  const {logProps, showLatest, followLatest, scrollToLatest, jumpToLatest} = useReplyScroll();
 
   const turnStatus=useRef<'done'|'paused'|'error'|'stopped'>('done');
   const agent = useMemo(
@@ -381,7 +373,6 @@ export default function StudioPage() {
   }, [mountedPanel, bridge, bridgeStatus, locale]);
 
   useEffect(() => {
-    if(!follow.current)return;
     const frame=requestAnimationFrame(scrollToLatest);
     return ()=>cancelAnimationFrame(frame);
   }, [items, running, liveStatus,pause]);
@@ -851,14 +842,7 @@ export default function StudioPage() {
 
         <div className="studio-chat-container">
           <div className="studio-messages-wrap">
-          <div ref={messagesRef} className="studio-messages agent-scroll" role="log" aria-live="polite"
-            onWheel={e=>{if(e.deltaY<0)followLatest(false)}}
-            onScroll={e=>{
-              const el=e.currentTarget;
-              const gap=el.scrollHeight-el.clientHeight-el.scrollTop;
-              if(gap<=2) followLatest(true);
-              else if(gap>48) followLatest(false);
-            }}>
+          <div {...logProps} className="studio-messages agent-scroll" role="log" aria-live="polite">
             {items.length === 0 ? (
               <div className="studio-empty">
                 <span className="studio-eyebrow">AGISTUTOR · CARTOGRAPHIC STUDIO</span>
@@ -892,7 +876,7 @@ export default function StudioPage() {
                 }
                 const item = entry.item;
                 return (
-                  <div key={item.id} className="studio-msg">
+                  <div key={item.streamKey ?? item.id} className="studio-msg">
                     {item.kind === 'user' && (
                       <>
                         <div className="studio-msg-user">
@@ -929,6 +913,7 @@ export default function StudioPage() {
                         {(item.text || item.streaming) && (
                           <AgentMarkdown
                             content={item.text}
+                            onProgress={scrollToLatest}
                             streaming={Boolean(item.streaming)}
                             citations={item.citations}
                           />
@@ -982,7 +967,7 @@ export default function StudioPage() {
               type="button"
               aria-label={en ? 'Jump to latest' : '回到最新'}
               title={en ? 'Jump to latest' : '回到最新'}
-              onClick={() => { followLatest(true); scrollToLatest(); }}
+              onClick={jumpToLatest}
             >
               <Keyline name="chevron-down" size={16} />
             </button>
