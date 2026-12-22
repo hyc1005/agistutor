@@ -19,7 +19,7 @@ try {
     });
   });
   await page.goto(server.resolvedUrls.local[0]+'#/studio');
-  await page.getByRole('button',{name:'模型管理'}).click();
+  await page.getByRole('button',{name:'设置'}).click();
   await page.locator('#pm-apikey').fill('test-placeholder');
   await page.getByRole('button',{name:'关闭',exact:true}).click();
   await page.getByRole('button',{name:'打开 RustGIS 画布',exact:true}).click();

@@ -350,9 +350,24 @@ test('local RustGIS command preflight normalizes aliases and blocks invalid comm
   assert.match(bad.content,/正确示例/);
   assert.equal(calls.length,0);
 
-  // Single-source catalog covers all namespaces in RUSTGIS_COMMANDS
+  // Single-source catalog covers all namespaces in RUSTGIS_COMMANDS and accepts "all"
   const catalog=renderCommandCatalog();
+  assert.deepEqual(renderCommandCatalog('all'),catalog);
   for(const spec of RUSTGIS_COMMANDS){
     assert.ok(Array.isArray(catalog[spec.namespace])&&catalog[spec.namespace].length>0);
   }
+
+  // Top-level Studio tool mistakenly passed to run_rustgis_command gets clear redirect
+  assert.throws(()=>preflightNativeCommand('list_engine_commands',{}),/工作台顶层工具/);
+  assert.throws(()=>preflightNativeCommand('inspect_layout',{layout:'Map'}),/工作台顶层工具/);
+
+  // layout.update supports visible:false for hiding credits/decorations; layoutReport includes MapFrame center
+  assert.deepEqual(
+    preflightNativeCommand('layout.update',{layout:'Map',element:5,visible:false}),
+    {command:'layout.update',params:{layout:'Map',element:5,visible:false}},
+  );
+  const repWithCenter=layoutReport({width:297,height:210,elements:[
+    {id:1,x:12,y:24,w:204,h:174,kind:{MapFrame:{scale:27000000,center:{x:10.4,y:51.2}}}}
+  ]});
+  assert.deepEqual(repWithCenter.boxes[0].center,[10.4,51.2]);
 });

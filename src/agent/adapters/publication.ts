@@ -21,8 +21,14 @@ export function layoutReport(layout:Layout) {
     if(!e || e.visible===false || ![e.x,e.y,e.w,e.h].every(Number.isFinite)) return [];
     const {id,x,y,w,h}=e;
     const kind=Object.keys(e.kind??{})[0];
-    const frame=e.kind?.MapFrame as {scale?:number}|undefined;
-    return [{id,kind,x,y,w,h,...(frame?.scale?{scale:frame.scale}:{})}];
+    const frame=e.kind?.MapFrame as {scale?:number;center?:{x?:number;y?:number}|[number,number]}|undefined;
+    const rawCenter=frame?.center;
+    const center=Array.isArray(rawCenter)&&rawCenter.length>=2&&Number.isFinite(rawCenter[0])&&Number.isFinite(rawCenter[1])
+      ? [Number(rawCenter[0].toFixed(4)), Number(rawCenter[1].toFixed(4))]
+      : rawCenter&&typeof rawCenter==='object'&&Number.isFinite((rawCenter as {x?:number}).x)&&Number.isFinite((rawCenter as {y?:number}).y)
+        ? [Number(((rawCenter as {x:number}).x).toFixed(4)), Number(((rawCenter as {y:number}).y).toFixed(4))]
+        : undefined;
+    return [{id,kind,x,y,w,h,...(frame?.scale?{scale:frame.scale}:{}),...(center?{center}:{})}];
   });
   const outside=boxes.filter(e=>e.x<0||e.y<0||e.w<=0||e.h<=0 ||
     (layout.width!=null && e.x+e.w>layout.width+0.01) ||

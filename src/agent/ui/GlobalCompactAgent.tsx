@@ -78,6 +78,18 @@ function TeachingSession() {
     if (excluded) setOpen(false);
   }, [excluded]);
 
+  useEffect(() => {
+    const root = document.documentElement;
+    if (open && !excluded) {
+      root.dataset.agentDrawer = 'open';
+    } else {
+      delete root.dataset.agentDrawer;
+    }
+    return () => {
+      delete root.dataset.agentDrawer;
+    };
+  }, [open, excluded]);
+
   async function submitQuestion(text: string, page = getAgentContext(), consent?: ImageConsent) {
     const trimmed = text.trim();
     if (!trimmed || page.route !== (location.hash || '#/')) return;

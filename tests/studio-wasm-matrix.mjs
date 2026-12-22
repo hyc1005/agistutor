@@ -15,8 +15,8 @@ try {
   await page.route('**/*', route => route.request().url().startsWith(server.resolvedUrls.local[0]) ? route.continue() : route.abort());
   await page.goto(server.resolvedUrls.local[0] + '#/studio', { waitUntil: 'domcontentloaded', timeout: 60000 });
 
-  // 1. Verify CustomSelect replaces native <select> in Agent work-mode & visual-review controls inside ModelManagerModal
-  await page.getByRole('button', { name: '模型管理', exact: true }).click();
+  // 1. Verify CustomSelect replaces native <select> in Agent work-mode & visual-review controls inside Settings modal
+  await page.getByRole('button', { name: '设置', exact: true }).click();
   assert.equal(await page.locator('.studio-modal-review-section select').count(), 0, 'no native <select> in review section');
   const modeBtn = page.getByRole('button', { name: '工作模式', exact: true });
   await modeBtn.click();

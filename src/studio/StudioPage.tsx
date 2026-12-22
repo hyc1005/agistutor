@@ -796,11 +796,11 @@ export default function StudioPage() {
             <button
               type="button"
               className="agent-ghost-btn"
-              aria-label={en ? 'Model settings' : '模型管理'}
-              title={en ? 'Model settings' : '模型管理'}
+              aria-label={en ? 'Settings' : '设置'}
+              title={en ? 'Settings' : '设置'}
               onClick={() => setModelModalOpen(true)}
             >
-              <Keyline name="settings" size={14}/> <span className="studio-btn-label">{en ? 'Models' : '模型管理'}</span>
+              <Keyline name="settings" size={14}/> <span className="studio-btn-label">{en ? 'Settings' : '设置'}</span>
             </button>
 
             <div ref={historyRef} className="studio-history-wrap">

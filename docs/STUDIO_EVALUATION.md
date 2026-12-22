@@ -1,5 +1,17 @@
 # Studio 制图评测记录
 
+## 2026-12-22 v6.5（本地命令预检门控、欧洲实测报错修复与设置/用量/交互升级）
+
+基于真实欧洲专题图交互实测暴露的报错与体验反馈，纯离线完成三项工程升级（零新增付费调用，全部离线单测与真 WASM 矩阵全绿）：
+
+- **单一事实源 RustGIS 命令注册表与调用前本地预检门控**（`src/agent/adapters/rustgis-command-registry.ts`）：
+  - 在每次原生命令发往 WASM 前本地执行 `< 0.1ms`、0 额外往返预检：归一化安全命令/参数别名（`file.sample→layer.addSample`、`filter/sql→where`、`transparency→value`、`enabled→on`），拦截未知命令、缺必填项、非法枚举与已知 WASM 缺口（`proportional`）。
+  - 针对欧洲实测暴露的 4 类报错完成定点修复：① `list_engine_commands({ namespace: 'all' })` 支持返回全目录；② 误将工作台顶层工具（如 `list_engine_commands`/`inspect_layout`/`publish_map`）传入 `run_rustgis_command` 时即时提示直调顶层工具；③ `layout.update` 补齐 `visible: false` 参数契约，支持隐藏数据来源/编制信息等版面元素；④ `layoutReport()` 新增返回 `MapFrame` 的 `center` 经纬度坐标，补齐主图中心可验证证据。
+- **工作台「设置」与导航/教学交互升级**：
+  - 开屏顶部移除「AI 制图」按钮；主导航更名为「Agent 工作台」；桌面端教学页打开侧栏助教时平滑水平推开页面（`data-agent-drawer="open"`）。
+  - 「模型管理」更名为「设置」，搜索置于首位并在右侧主栏以分组卡片展示跨分类（服务连接/模型/免费指引/偏好/用量）搜索结果；新增「用量」面板，支持按 `1天 / 7天 / 30天 / 全部` 汇总总消耗并点击任意会话下钻查看上下文峰值与逐轮明细；新访客默认仅保留本地 Ollama，列表底部提供「智谱 GLM · 通义千问 · OpenRouter（`openrouter/free`）」3 个已验证接入路径的免费可用模型一键指引。
+- **离线验收**：`npm run test:studio` **71/71**、`npm test` **125/125**、`npm run build`、`node tests/studio-wasm-matrix.mjs` 全部通过。
+
 ## 2026-12-22 v6.4（阶段 C · 真实多模态视觉审校闭环实测）
 
 经用户显式授权仅对公开内置样图（`countries` 亚洲 GDP 柱状图，严禁外发本地纽约数据）外发低清预览缩略图，接入 OpenCode Go 原生支持 `image/png` 的 `deepseek-v4.1-flash` 作为多模态视觉审校模型，使用独立账本 `.verification/studio-round3-vision.sqlite`（实耗 54/60，含首次超时诊断 15 次 + 优化后 `standard`/`refine` 各 19/20 次）完成真实视觉审校闭环实测：

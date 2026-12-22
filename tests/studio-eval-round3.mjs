@@ -382,8 +382,9 @@ async function runCase(page, id, runKey, spec, dir, log) {
   const button = name => page.getByRole('button', { name, exact: true });
   await page.goto(base + '#/studio');
   await page.evaluate(remaining => document.documentElement.dataset.studioRemainingRequests = String(remaining), db.remaining(runKey));
-  await button('模型管理').click();
-  await page.locator('.agent-provider-item').filter({ hasText: 'OpenCode Go' }).click();
+  await button('设置').click();
+  await page.getByRole('button', { name: '添加服务' }).click();
+  await page.locator('.agent-preset-chip').filter({ hasText: 'OpenCode Go' }).click();
   await page.locator('#pm-apikey').fill('session-only');
   const input = page.getByLabel('手动添加模型 ID');
   await input.fill(meta.id);

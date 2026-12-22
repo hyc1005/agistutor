@@ -1282,6 +1282,36 @@
 }
 
 /* Global Compact Agent Drawer (teaching pages) */
+:root {
+  --agent-drawer-w: min(400px, 42vw);
+}
+
+@keyframes agentDrawerSlideIn {
+  from {
+    transform: translateX(100%);
+    opacity: 0.72;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@media (min-width: 901px) {
+  body {
+    transition: padding-right 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .site-header {
+    transition: transform 240ms ease, right 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  html[data-agent-drawer="open"] body {
+    padding-right: var(--agent-drawer-w);
+  }
+  html[data-agent-drawer="open"] .site-header {
+    right: var(--agent-drawer-w);
+  }
+}
+
 .compact-agent-drawer {
   position: fixed;
   top: 0;
@@ -1295,6 +1325,22 @@
   color: var(--ink, #111827);
   border-left: 1px solid var(--line, #e2e8f0);
   box-shadow: var(--shadow-card, 0 4px 16px rgba(15, 23, 42, 0.08));
+  animation: agentDrawerSlideIn 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (min-width: 901px) {
+  .compact-agent-drawer {
+    width: var(--agent-drawer-w);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body,
+  .site-header,
+  .compact-agent-drawer {
+    transition: none !important;
+    animation: none !important;
+  }
 }
 
 .compact-agent-head {

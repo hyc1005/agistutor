@@ -1,5 +1,6 @@
 import { useLocale } from '../../i18n';
 import { StudioPreferences, matchingRows } from './StudioPreferences';
+import { UsagePanel } from './UsagePanel';
 import {Keyline} from './Keyline';
 import { ModelVisibility } from './ModelVisibility';
 import {sameConnection, checkDiscovery, discover, modelCaption, parseModelSpec, parseOverrides} from '../providers/discovery';
@@ -32,6 +33,48 @@ export function useProviderState() {
 }
 
 const PRESET_GROUPS: readonly ProviderPresetGroup[] = ['vendor', 'relay', 'local'];
+
+const FREE_TIER_GUIDES: readonly {
+  preset: ProviderPresetId;
+  titleZh: string;
+  titleEn: string;
+  badgeZh: string;
+  badgeEn: string;
+  descZh: string;
+  descEn: string;
+  keywords: string;
+}[] = [
+  {
+    preset: 'zhipu',
+    titleZh: '智谱 GLM · glm-4-flash',
+    titleEn: 'Zhipu GLM · glm-4-flash',
+    badgeZh: '长期免费',
+    badgeEn: 'Free tier',
+    descZh: '直连 open.bigmodel.cn，填智谱 API Key 即可免费调用 glm-4-flash',
+    descEn: 'Connects to open.bigmodel.cn · permanently free glm-4-flash with API key',
+    keywords: '智谱 glm zhipu 免费 free flash bigmodel',
+  },
+  {
+    preset: 'dashscope',
+    titleZh: '通义千问 · Qwen',
+    titleEn: 'DashScope · Qwen',
+    badgeZh: '新用户免费额度',
+    badgeEn: 'Starter quota',
+    descZh: '直连阿里云百炼 compatible-mode/v1，填 API Key 即可使用 qwen-plus / turbo',
+    descEn: 'Connects to DashScope OpenAI-compatible API with starter quota',
+    keywords: '通义 千问 qwen dashscope 阿里云 百炼 免费 free',
+  },
+  {
+    preset: 'openrouter',
+    titleZh: 'OpenRouter · openrouter/free',
+    titleEn: 'OpenRouter · openrouter/free',
+    badgeZh: '多模型免费路由',
+    badgeEn: 'Free auto-router',
+    descZh: '直连 openrouter.ai（浏览器免代理），填 Key 即用 openrouter/free 自动免费模型',
+    descEn: 'Browser-CORS native · uses openrouter/free auto-router with API key',
+    keywords: 'openrouter 免费 free 聚合 中转 router',
+  },
+];
 
 const protocolOptions = (en: boolean): CustomSelectOption<ProviderProfile['protocol']>[] => [
   {
@@ -93,7 +136,7 @@ export function ModelPickerBar({
         align={popoverAlign}
       />
       <button type="button" className="agent-ghost-btn" onClick={onOpenManager}>
-        <Keyline name="settings"/> {en ? 'Models' : '模型管理'}
+        <Keyline name="settings"/> {en ? 'Settings' : '设置'}
       </button>
     </div>
   );
@@ -120,7 +163,7 @@ export function ModelManagerModal({
   }, [open]);
   const [selectedId, setSelectedId] = useState<string>(() => state.activeProviderId);
   const [showPresetPicker, setShowPresetPicker] = useState(false);
-  const [tab, setTab] = useState<'services' | 'models' | 'prefs'>('services');
+  const [tab, setTab] = useState<'services' | 'models' | 'prefs' | 'usage'>('services');
   const visibility = tab === 'models';
   const [query, setQuery] = useState('');
   const [declaration,setDeclaration]=useState('');
@@ -198,6 +241,29 @@ export function ModelManagerModal({
     setModelFilter('');
     setShowAdvanced(selected ? isCustomEndpointPreset(selected.preset) : false);
   },[selected?.id,open]);
+  const searchNeedle = query.trim().toLowerCase();
+  const searchResults = useMemo(() => {
+    if (!searchNeedle) return null;
+    const providers = state.providers.filter((p) =>
+      [providerLabel(p.name, en), p.name, p.preset, p.baseUrl, p.protocol]
+        .some((v) => v?.toLowerCase().includes(searchNeedle)),
+    );
+    const models = state.providers.flatMap((p) =>
+      p.models
+        .filter((m) =>
+          [m.id, m.label, providerLabel(p.name, en)].some((v) => v?.toLowerCase().includes(searchNeedle)),
+        )
+        .map((m) => ({ provider: p, model: m })),
+    ).slice(0, 12);
+    const prefs = matchingRows(searchNeedle, en);
+    const freeGuides = FREE_TIER_GUIDES.filter((g) =>
+      [g.titleZh, g.titleEn, g.descZh, g.descEn, g.keywords].some((v) => v.toLowerCase().includes(searchNeedle)),
+    );
+    const matchUsage = /用量|统计|token|缓存|命中|上下文|历史|会话|usage|cache|context|history/i.test(searchNeedle);
+    const total = providers.length + models.length + prefs.length + freeGuides.length + (matchUsage ? 1 : 0);
+    return { providers, models, prefs, freeGuides, matchUsage, total };
+  }, [searchNeedle, state.providers, en]);
+
   if (!open) return null;
 
   const advancedVisible = showAdvanced;
@@ -232,6 +298,18 @@ export function ModelManagerModal({
     setShowKey(false);
     setShowPresetPicker(false);
     setShowAdvanced(isCustomEndpointPreset(created.preset));
+  }
+
+  function handleSelectOrAddPreset(presetId: ProviderPresetId) {
+    const existing = state.providers.find((p) => p.preset === presetId);
+    if (existing) {
+      setSelectedId(existing.id);
+      setTab('services');
+      setQuery('');
+      setShowPresetPicker(false);
+      return;
+    }
+    handleAddProviderPreset(presetId);
   }
 
   function handleDeleteProvider(id: string) {
@@ -294,30 +372,30 @@ export function ModelManagerModal({
 
         <div className="agent-modal-body">
           <div className="agent-provider-list agent-scroll">
-            <nav aria-label={en ? 'Workspace settings' : '工作台设置'}>
-              <button type="button" aria-pressed={tab === 'services'} onClick={() => {setTab('services'); setQuery('')}}>
-                <Keyline name="plug"/>{en ? 'Connections' : '服务连接'}
-              </button>
-              <button type="button" aria-pressed={visibility} onClick={() => {setTab('models'); setQuery(''); setShowKey(false)}}>
-                <Keyline name="cpu"/>{en ? 'Visibility' : '模型显示'}
-              </button>
-              <button type="button" aria-pressed={tab === 'prefs'} onClick={() => {setTab('prefs'); setQuery(''); setShowKey(false)}}>
-                <Keyline name="sliders-horizontal"/>{en ? 'Preferences' : '偏好'}
-              </button>
-            </nav>
             <label className="settings-search">
               <Keyline name="search"/>
               <input type="search" value={query} onChange={e => setQuery(e.target.value)}
-                aria-label={en ? 'Search settings' : '搜索设置'} placeholder={en ? 'Find settings, services or models' : '搜索设置、服务或模型'} />
+                aria-label={en ? 'Search settings' : '搜索设置'} placeholder={en ? 'Find settings, services or models' : '搜索设置、服务、模型或用量'} />
+              {query && (
+                <button type="button" className="settings-search-clear" aria-label={en ? 'Clear search' : '清空搜索'} onClick={() => setQuery('')}>
+                  <Keyline name="x" size={13}/>
+                </button>
+              )}
             </label>
-            {query.trim() && <div className="pref-matches">
-              {tab !== 'prefs' && matchingRows(query, en).map(([id,,title]) =>
-                <button type="button" key={id} onClick={() => {setTab('prefs'); setShowKey(false)}}>{title}</button>)}
-              {!visibility && state.providers.some(p => p.models.some(m => [m.id, m.label].some(v => v?.toLowerCase().includes(query.trim().toLowerCase())))) &&
-                <button type="button" onClick={() => {setTab('models'); setShowKey(false)}}>{en ? 'View matching models' : '查看匹配模型'}</button>}
-              {tab !== 'services' && state.providers.filter(p => providerLabel(p.name, en).toLowerCase().includes(query.trim().toLowerCase())).map(p =>
-                <button type="button" key={p.id} onClick={() => {setTab('services'); setSelectedId(p.id); setQuery('')}}>{providerLabel(p.name, en)}</button>)}
-            </div>}
+            <nav aria-label={en ? 'Workspace settings' : '工作台设置'}>
+              <button type="button" aria-pressed={!searchResults && tab === 'services'} onClick={() => {setTab('services'); setQuery('')}}>
+                <Keyline name="plug"/>{en ? 'Connections' : '服务连接'}
+              </button>
+              <button type="button" aria-pressed={!searchResults && visibility} onClick={() => {setTab('models'); setQuery(''); setShowKey(false)}}>
+                <Keyline name="cpu"/>{en ? 'Visibility' : '模型显示'}
+              </button>
+              <button type="button" aria-pressed={!searchResults && tab === 'prefs'} onClick={() => {setTab('prefs'); setQuery(''); setShowKey(false)}}>
+                <Keyline name="sliders-horizontal"/>{en ? 'Preferences' : '偏好'}
+              </button>
+              <button type="button" aria-pressed={!searchResults && tab === 'usage'} onClick={() => {setTab('usage'); setQuery(''); setShowKey(false)}}>
+                <Keyline name="history"/>{en ? 'Usage' : '用量'}
+              </button>
+            </nav>
             {tab === 'services' && <>
             <div className="agent-provider-add">
               <button
@@ -353,13 +431,14 @@ export function ModelManagerModal({
             )}
 
             <div className="agent-provider-items">
-              {state.providers.filter(p => providerLabel(p.name, en).toLowerCase().includes(query.trim().toLowerCase())).map((p) => (
+              {state.providers.map((p) => (
                 <button
                   key={p.id}
                   type="button"
                   className={`agent-provider-item${selected?.id === p.id ? ' is-selected' : ''}${!p.enabled ? ' is-disabled' : ''}`}
                   onClick={() => {
                     setSelectedId(p.id);
+                    setQuery('');
                     setModelFilter('');
                     setShowKey(false);
                   }}
@@ -380,10 +459,134 @@ export function ModelManagerModal({
                 </button>
               ))}
             </div>
+
+            <details className="free-models-guide">
+              <summary>{en ? 'Free-tier API models' : '免费可用模型（填 Key 即用）'}</summary>
+              <div className="free-models-list">
+                {FREE_TIER_GUIDES.map((item) => (
+                  <button
+                    key={item.preset}
+                    type="button"
+                    className="free-model-card"
+                    onClick={() => handleSelectOrAddPreset(item.preset)}
+                  >
+                    <span className="free-model-top">
+                      <strong>{en ? item.titleEn : item.titleZh}</strong>
+                      <em>{en ? item.badgeEn : item.badgeZh}</em>
+                    </span>
+                    <small>{en ? item.descEn : item.descZh}</small>
+                  </button>
+                ))}
+              </div>
+            </details>
             </>}
           </div>
 
-          {tab === 'prefs' ? <StudioPreferences query={query}/> : visibility ? <ModelVisibility state={state} query={query}/> : selected && (
+          {searchResults ? (
+            <div className="agent-provider-editor agent-scroll settings-models search-results-pane">
+              <div className="usage-head">
+                <div>
+                  <h3>{en ? `Search results for “${query.trim()}”` : `「${query.trim()}」的搜索结果`}</h3>
+                  <p>{en ? `${searchResults.total} matched items across settings, services and models.` : `共匹配 ${searchResults.total} 项（覆盖服务连接、模型、偏好、用量与免费指引）。`}</p>
+                </div>
+                <button type="button" className="agent-ghost-btn" onClick={() => setQuery('')}>
+                  <Keyline name="x" size={14}/> {en ? 'Clear' : '退出搜索'}
+                </button>
+              </div>
+              {searchResults.total === 0 ? (
+                <div className="usage-card">
+                  <p className="agent-muted-note">{en ? 'No matching settings, services or models found.' : '未找到匹配的设置项、服务或模型。可试试搜索：'}</p>
+                  <div className="search-quick-pills">
+                    {['Ollama', '智谱', '千问', 'OpenRouter', '用量', '缓存', '审校'].map((kw) => (
+                      <button key={kw} type="button" className="agent-ghost-btn" onClick={() => setQuery(kw)}>{kw}</button>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <>
+                  {searchResults.providers.length > 0 && (
+                    <section className="usage-card">
+                      <div className="usage-card-top"><strong>{en ? 'Connections' : '服务连接'}</strong><span className="usage-mono">{searchResults.providers.length}</span></div>
+                      <div className="search-result-list">
+                        {searchResults.providers.map((p) => (
+                          <button key={p.id} type="button" className="usage-session-row usage-session-btn" onClick={() => { setTab('services'); setSelectedId(p.id); setQuery(''); }}>
+                            <div className="usage-session-main">
+                              <span className="usage-session-title">{providerLabel(p.name, en)}</span>
+                              <small>{p.baseUrl}</small>
+                            </div>
+                            <span className="usage-hit-pill">{en ? 'Open' : '进入配置'}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </section>
+                  )}
+                  {searchResults.models.length > 0 && (
+                    <section className="usage-card">
+                      <div className="usage-card-top"><strong>{en ? 'Models' : '可用模型'}</strong><span className="usage-mono">{searchResults.models.length}</span></div>
+                      <div className="search-result-list">
+                        {searchResults.models.map(({ provider: p, model: m }) => (
+                          <button key={p.id + ':' + m.id} type="button" className="usage-session-row usage-session-btn" onClick={() => {
+                            updateProviderState((prev) => ({ ...prev, activeProviderId: p.id, activeModelId: m.id }));
+                            setTab('services');
+                            setSelectedId(p.id);
+                            setQuery('');
+                          }}>
+                            <div className="usage-session-main">
+                              <span className="usage-session-title">{m.label || m.id}</span>
+                              <small>{providerLabel(p.name, en)} · {m.id}</small>
+                            </div>
+                            <span className="usage-hit-pill">{en ? 'Use model' : '切换使用'}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </section>
+                  )}
+                  {searchResults.freeGuides.length > 0 && (
+                    <section className="usage-card">
+                      <div className="usage-card-top"><strong>{en ? 'Free-tier API models' : '免费可用模型（填 Key 即用）'}</strong><span className="usage-mono">{searchResults.freeGuides.length}</span></div>
+                      <div className="search-result-list">
+                        {searchResults.freeGuides.map((g) => (
+                          <button key={g.preset} type="button" className="usage-session-row usage-session-btn" onClick={() => handleSelectOrAddPreset(g.preset)}>
+                            <div className="usage-session-main">
+                              <span className="usage-session-title">{en ? g.titleEn : g.titleZh}</span>
+                              <small>{en ? g.descEn : g.descZh}</small>
+                            </div>
+                            <span className="usage-hit-pill">{en ? g.badgeEn : g.badgeZh}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </section>
+                  )}
+                  {searchResults.prefs.length > 0 && (
+                    <section className="usage-card">
+                      <div className="usage-card-top"><strong>{en ? 'Preferences' : '偏好设置'}</strong><span className="usage-mono">{searchResults.prefs.length}</span></div>
+                      <div className="search-result-list">
+                        {searchResults.prefs.map(([id, , title]) => (
+                          <button key={id} type="button" className="usage-session-row usage-session-btn" onClick={() => { setTab('prefs'); setShowKey(false); }}>
+                            <div className="usage-session-main"><span className="usage-session-title">{title}</span></div>
+                            <span className="usage-hit-pill">{en ? 'Preferences' : '前往偏好'}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </section>
+                  )}
+                  {searchResults.matchUsage && (
+                    <section className="usage-card">
+                      <div className="usage-card-top"><strong>{en ? 'Usage & Context' : '用量与上下文'}</strong></div>
+                      <div className="search-result-list">
+                        <button type="button" className="usage-session-row usage-session-btn" onClick={() => { setTab('usage'); setQuery(''); }}>
+                          <div className="usage-session-main">
+                            <span className="usage-session-title">{en ? 'Token usage overview & session breakdown' : '查看按时间段汇总的 Token 用量与会话明细'}</span>
+                          </div>
+                          <span className="usage-hit-pill">{en ? 'Open' : '前往用量'}</span>
+                        </button>
+                      </div>
+                    </section>
+                  )}
+                </>
+              )}
+            </div>
+          ) : tab === 'usage' ? <UsagePanel state={state} query={query}/> : tab === 'prefs' ? <StudioPreferences query={query}/> : visibility ? <ModelVisibility state={state} query={query}/> : selected && (
             <div key={selected.id} className="agent-provider-editor agent-scroll">
               <div className="connection-title"><strong>{providerLabel(selected.name, en)}</strong>
                 <span className="connection-health"><i className={'agent-dot '+getProviderDotClass(selected)}/>{selected.healthStatus === 'error' ? (en ? 'Connection failed' : '连接失败') : getProviderStatusTitle(selected)}</span>

@@ -35,6 +35,22 @@ export interface RustGisCommandSpec {
   validate?: (params: Record<string, unknown>) => string | null;
 }
 
+/** Top-level Studio tool names that models sometimes mistakenly pass to run_rustgis_command. */
+const STUDIO_TOOL_NAMES = new Set([
+  'inspect_layout',
+  'publish_map',
+  'inspect_layer_data',
+  'highlight_features',
+  'edit_layer_style',
+  'apply_thematic_map',
+  'list_engine_commands',
+  'inspect_project',
+  'run_rustgis_command',
+  'run_rustgis_batch',
+  'undo_redo',
+  'load_sample_or_geojson',
+]);
+
 /** Safe, unambiguous command-name aliases normalized locally before dispatch. */
 export const COMMAND_ALIASES: Record<string, string> = {
   'file.sample': 'layer.addSample',
@@ -342,10 +358,10 @@ export const RUSTGIS_COMMANDS: readonly RustGisCommandSpec[] = [
   {
     command: 'layout.update',
     namespace: 'layout',
-    catalogLine: 'layout.update — {layout,element,x?,y?,w?,h?} 左上角毫米；主图框可传 center:[经度,纬度],scale:比例尺分母；图例 title,showLayerNames,textSize,wrapWidth',
+    catalogLine: 'layout.update — {layout,element,x?,y?,w?,h?,visible?} 左上角毫米；设 visible:false 可隐藏整饰/数据来源；主图框可传 center:[经度,纬度],scale:比例尺分母；图例 title,showLayerNames,textSize,wrapWidth',
     required: ['element'],
-    params: { layout: { type: 'string' }, x: { type: 'number' }, y: { type: 'number' }, w: { type: 'number', min: 0.1 }, h: { type: 'number', min: 0.1 } },
-    example: '{"layout":"Map","element":2,"y":40}',
+    params: { layout: { type: 'string' }, x: { type: 'number' }, y: { type: 'number' }, w: { type: 'number', min: 0.1 }, h: { type: 'number', min: 0.1 }, visible: { type: 'boolean' } },
+    example: '{"layout":"Map","element":2,"visible":false}',
   },
   {
     command: 'layout.frameZoom',
@@ -450,7 +466,7 @@ export function listNamespaces(): string[] {
 
 export function renderCommandCatalog(namespace?: string): Record<string, string[]> {
   const ns = namespace?.trim().toLowerCase().replace(/\.$/, '');
-  if (!ns) {
+  if (!ns || ns === 'all' || ns === '*') {
     return Object.fromEntries(Object.entries(CATALOG_BY_NS).map(([k, v]) => [k, [...v]]));
   }
   const hit = Object.hasOwn(CATALOG_BY_NS, ns) ? CATALOG_BY_NS[ns] : undefined;
@@ -485,6 +501,9 @@ export function preflightNativeCommand(
   rawParams: Record<string, unknown>,
 ): { command: string; params: Record<string, unknown> } {
   const trimmed = rawCommand.trim();
+  if (STUDIO_TOOL_NAMES.has(trimmed)) {
+    throw Error(`「${trimmed}」是工作台顶层工具，请直接调用工具 ${trimmed}，不要通过 run_rustgis_command 执行。`);
+  }
   const command = Object.hasOwn(COMMAND_ALIASES, trimmed) ? COMMAND_ALIASES[trimmed] : trimmed;
   const spec = COMMAND_MAP.get(command);
   if (!spec) {

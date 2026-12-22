@@ -9,7 +9,7 @@ page.setDefaultNavigationTimeout(30000);
 try {
   await page.goto(`${base}/#/`, { waitUntil: 'networkidle' });
   const nav = page.locator('nav a');
-  await expect(nav).toHaveText(['学习首页', 'AI 制图', '自定义课程']);
+  await expect(nav).toHaveText(['学习首页', 'Agent 工作台', '自定义课程']);
   await expect(nav.first()).toHaveAttribute('aria-current', 'page');
   await expect(page.locator('.route-node')).toHaveCount(14);
   await expect(page.locator('.route-graph')).toBeVisible();

@@ -258,8 +258,9 @@ try {
   await page.evaluate(remaining => document.documentElement.dataset.studioRemainingRequests = String(remaining), db.remaining(runKey));
 
   // Configure OpenCode Go + work mode + multimodal vision reviewer + explicit consent
-  await button('模型管理').click();
-  await page.locator('.agent-provider-item').filter({ hasText: 'OpenCode Go' }).click();
+  await button('设置').click();
+  await page.getByRole('button', { name: '添加服务' }).click();
+  await page.locator('.agent-preset-chip').filter({ hasText: 'OpenCode Go' }).click();
   await page.locator('#pm-apikey').fill('session-only');
   const input = page.getByLabel('手动添加模型 ID');
   await input.fill(mainMeta.id);

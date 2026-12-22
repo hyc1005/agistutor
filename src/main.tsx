@@ -238,7 +238,6 @@ function Header({ active, gateOnHero = false }: { active: 'home' | 'courses'; ga
   return <>
     {gateOnHero && !pastHero && (
       <div className="hero-floating-tools" aria-label="快捷工具">
-        <a className="button compact" href="#/studio">{pickText(locale, 'AI 制图', 'AI Studio')}</a>
         {tools}
       </div>
     )}
@@ -277,7 +276,7 @@ function Header({ active, gateOnHero = false }: { active: 'home' | 'courses'; ga
     >
       <div className="header-inner"><Brand /><nav aria-label={pickText(locale, '主要导航', 'Primary navigation')}>
         <a href="#/" aria-current={active === 'home' ? 'page' : undefined}>{pickText(locale, '学习首页', 'Home')}</a>
-        <a href="#/studio">{pickText(locale, 'AI 制图', 'AI Studio')}</a>
+        <a href="#/studio">{pickText(locale, 'Agent 工作台', 'Agent Workspace')}</a>
         <a href="#/courses" aria-current={active === 'courses' ? 'page' : undefined}>{pickText(locale, '自定义课程', 'Custom Courses')}</a>
       </nav>
       <div className="header-tools">
