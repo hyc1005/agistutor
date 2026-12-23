@@ -1,4 +1,5 @@
 import { useLocale } from '../../i18n';
+import { TactileSlider } from '../../ui/TactileSlider';
 import { useState } from 'react';
 import { configure, defaults, usePreferences, type Preference } from '../../studio/preferences';
 import {
@@ -23,6 +24,7 @@ const rows = (en: boolean) => [
 const readingSearchEntries = (en: boolean) => [
   ['reading-motion', en ? 'Reading & Motion' : '阅读与动效', en ? 'Reply motion & streaming animations' : '回复动效与流式淡入', en ? 'Toggle animations, speed, font size, line height and density' : '动效开关、显示速度、正文字号、阅读密度与行高', 'sliders-horizontal'],
   ['reading-advanced', en ? 'Reading & Motion' : '阅读与动效', en ? 'Advanced motion timing' : '高级动效参数（淡入、模糊、标题上移与入场）', en ? 'Fade duration, initial blur, heading rise and entrance timing' : '正文淡入、初始模糊、标题上移与标题入场时长', 'sliders-horizontal'],
+  ['reading-gis-blocks', en ? 'Reading & Motion' : '阅读与动效', en ? 'GIS reply components (EPSG, formulas, coordinates, tables, terms, citations)' : 'GIS 专业回复组件（EPSG / 公式 / 经纬度 / 表格 / 术语 / 引用）', en ? 'Turn off to always display plain Markdown text' : '关闭后回复全部退回普通 Markdown 原文', 'sliders-horizontal'],
 ] as const;
 
 export function matchingRows(query: string, en: boolean) {
@@ -69,21 +71,10 @@ export function StudioPreferences({query}: {query: string}) {
     const def = REPLY_PREF_DEFAULTS[key];
     const label = en ? labelEn : labelZh;
     return (
-      <label key={key} className="reply-pref-range">
-        <span className="reply-pref-range-head">
-          <span>{label} <small>{en ? `Default ${def}` : `默认 ${def}`}</small></span>
-          <output>{replyPrefs[key]}{unit ? ` ${unit}` : ''}</output>
-        </span>
-        <input
-          type="range"
-          aria-label={label}
-          min={min}
-          max={max}
-          step={step}
-          value={replyPrefs[key]}
-          onChange={(e) => saveReply({ [key]: e.target.valueAsNumber })}
-        />
-      </label>
+      <div key={key} title={en ? `Default ${def}` : `默认 ${def}`}>
+        <TactileSlider {...{label,min,max,step}} value={replyPrefs[key]} valueText={replyPrefs[key]+' '+unit}
+          onChange={v=>saveReply({[key]:v})}/>
+      </div>
     );
   };
 
@@ -141,6 +132,24 @@ export function StudioPreferences({query}: {query: string}) {
           />
         </label>
 
+        <label className="settings-model-row">
+          <span>
+            {en ? 'GIS reply components' : 'GIS 专业回复组件'}
+            <small>
+              {en
+                ? 'Enhance EPSG codes, math formulas, coordinates, data tables, glossary terms and source citations after streaming. Turn off to keep plain Markdown.'
+                : '流式结束后增强 EPSG、数学公式、经纬度、数据表格、术语与引用；关闭后全部保持纯 Markdown 原文。'}
+            </small>
+          </span>
+          <button
+            type="button"
+            role="switch"
+            aria-label={en ? 'GIS reply components' : 'GIS 专业回复组件'}
+            aria-checked={replyPrefs.gisBlocks}
+            onClick={() => saveReply({ gisBlocks: !replyPrefs.gisBlocks })}
+          />
+        </label>
+
         <div className="reply-pref-grid">
           {renderRange('size', '正文字号', 'Font size')}
           {renderRange('speed', '显示速度', 'Display speed')}
@@ -164,7 +173,25 @@ export function StudioPreferences({query}: {query: string}) {
 
         <details className="reply-pref-advanced">
           <summary>{en ? 'Advanced motion parameters' : '高级动效参数'}</summary>
-          <div className="reply-pref-grid">
+          <label className="settings-model-row">
+          <span>
+            {en ? 'GIS reply components' : 'GIS 专业回复组件'}
+            <small>
+              {en
+                ? 'Enhance EPSG codes, math formulas, coordinates, data tables, glossary terms and source citations after streaming. Turn off to keep plain Markdown.'
+                : '流式结束后增强 EPSG、数学公式、经纬度、数据表格、术语与引用；关闭后全部保持纯 Markdown 原文。'}
+            </small>
+          </span>
+          <button
+            type="button"
+            role="switch"
+            aria-label={en ? 'GIS reply components' : 'GIS 专业回复组件'}
+            aria-checked={replyPrefs.gisBlocks}
+            onClick={() => saveReply({ gisBlocks: !replyPrefs.gisBlocks })}
+          />
+        </label>
+
+        <div className="reply-pref-grid">
             {renderRange('fade', '正文淡入', 'Word fade-in')}
             {renderRange('blur', '初始模糊', 'Initial blur')}
             {renderRange('rise', '标题上移', 'Heading rise')}

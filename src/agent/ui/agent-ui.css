@@ -963,6 +963,19 @@ ol.agent-md-list li { padding-left: .25em; }
   font-weight: 600;
 }
 
+.agent-md .agent-md-notice {
+  color: var(--muted, #525d6e);
+  line-height: 1.65;
+}
+.agent-md .agent-md-notice > strong:first-child {
+  color: var(--accent, #0f766e);
+  font-weight: 600;
+}
+.agent-md .agent-md-notice.is-important,
+.agent-md .agent-md-notice.is-important > strong:first-child {
+  color: var(--ink, #111827);
+}
+.agent-md .agent-md-notice.is-important > strong:first-child { font-weight: 750; }
 .agent-md-quote {
   margin: 0;
   padding: 10px 14px;

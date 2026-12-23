@@ -23,19 +23,22 @@
 .reply-lab small { color: var(--muted, #526270); font-size: 12px; }
 .reply-lab > header small { color: var(--accent, #147664); letter-spacing: .12em; font-weight: 650; }
 .reply-lab-grid { display: grid; grid-template-columns: minmax(0,1fr) 304px; }
+.reply-lab-grid.is-focus { grid-template-columns: minmax(0,1fr); }
+.reply-lab-grid.is-focus .reply-lab-preview { max-height: 76dvh; }
 .reply-lab-stage, .reply-lab-controls { display: flex; flex-direction: column; padding: 20px; gap: 14px; min-width: 0; }
 .reply-lab-stage { background: var(--surface, #f4f8f7); }
 .reply-lab-preview { flex: 1; min-height: 280px; max-height: 52dvh; overflow: auto; padding: 20px; background: var(--panel,white); border: 1px solid var(--line); border-radius: 12px; }
 .reply-lab-preview .studio-msg { margin-inline: auto; }
-.reply-lab-row :is(select,button), .reply-lab > header button, .reply-lab textarea {
+.reply-lab-row > button, .reply-lab > header button, .reply-lab textarea {
   background: var(--panel,white); border: 1px solid var(--line-strong,#bccacb); color: inherit;
-  padding: 7px 12px; border-radius: 8px; font: inherit; cursor: pointer;
+  padding: 7px 12px; border-radius: 8px; font: inherit; cursor: pointer; max-width: 100%;
 }
 .reply-lab textarea { width: 100%; min-height: 78px; resize: vertical; cursor: text; }
-.reply-lab-row button:hover, .reply-lab-row [aria-pressed=true] { border-color: var(--accent,#147664); }
-.reply-lab-controls label { display:grid; grid-template-columns: 1fr auto; gap: 5px; }
-.reply-lab-controls input { grid-column: 1/-1; width: 100%; margin: 0; accent-color: #147664; cursor: pointer; }
-.reply-lab-controls output { font-variant-numeric: tabular-nums; font-weight: 600; }
+.reply-lab-row > button:hover, .reply-lab-row [aria-pressed=true] { border-color: var(--accent,#147664); }
+.reply-lab-row .agent-select { flex:1 1 230px; max-width:100%; }
+.reply-lab-row .agent-select-menu { width:min(355px,82vw); }
+.reply-lab-row .agent-select-option-label { white-space:normal; text-align:left; }
+.reply-lab-controls .tactile-slider { max-width:none; }
 .reply-lab-controls .reply-lab-row { margin-top: auto; }
 .reply-lab-row .reply-apply { flex: 1; background: #126855; border-color: #126855; color: white; }
 @media (prefers-reduced-motion:no-preference) { .reply-reduced { display:none; } }

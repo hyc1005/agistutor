@@ -5,6 +5,7 @@ export const REPLY_PREF_VERSION = 1;
 
 export interface ReplyPreferences {
   motion: boolean;
+  gisBlocks: boolean;
   speed: number;
   size: number;
   leading: number;
@@ -14,10 +15,11 @@ export interface ReplyPreferences {
   heading: number;
 }
 
-export type NumericReplyPrefKey = Exclude<keyof ReplyPreferences, 'motion'>;
+export type NumericReplyPrefKey = Exclude<keyof ReplyPreferences, 'motion' | 'gisBlocks'>;
 
 export const REPLY_PREF_DEFAULTS: Readonly<ReplyPreferences> = {
   motion: true,
+  gisBlocks: true,
   speed: 80,
   size: 15,
   leading: 1.45,
@@ -48,6 +50,7 @@ export function sanitizeReplyPreferences(raw: unknown): ReplyPreferences {
   const obj = raw as Record<string, unknown>;
   if ('version' in obj && obj.version !== REPLY_PREF_VERSION) return result;
   if (typeof obj.motion === 'boolean') result.motion = obj.motion;
+  if (typeof obj.gisBlocks === 'boolean') result.gisBlocks = obj.gisBlocks;
   for (const k of NUMERIC_KEYS) {
     const val = obj[k];
     const { min, max } = REPLY_PREF_BOUNDS[k];
@@ -78,7 +81,7 @@ function recomputeSnapshot() {
   effectiveSnapshot = devOverride ? { ...formalPrefs, ...devOverride } : formalPrefs;
 }
 
-export function replyCssVariables(s: Omit<ReplyPreferences, 'motion'>): Record<string, string> {
+export function replyCssVariables(s: Omit<ReplyPreferences, 'motion' | 'gisBlocks'>): Record<string, string> {
   return {
     '--reply-size': `${s.size}px`,
     '--reply-leading': String(s.leading),

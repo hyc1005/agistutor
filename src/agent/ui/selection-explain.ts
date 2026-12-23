@@ -8,7 +8,7 @@ export interface ExplainSelection {
 }
 
 const REPLY_EXCLUDED =
-  'input,textarea,[contenteditable],.agent-md-codeblock,pre,.agent-trace-row,.agent-trace-details,.agent-chain,.agent-reasoning-body,.studio-msg-actions,.reply-action-bar,button,[data-private],[aria-hidden="true"]';
+  'input,textarea,[contenteditable],.agent-md-codeblock,pre,.agent-trace-row,.agent-trace-details,.agent-chain,.agent-reasoning-body,.studio-msg-actions,.reply-action-bar,.gis-block-card,[data-gis-block-ui="true"],button,[data-private],[aria-hidden="true"]';
 
 function nodeToElement(node: Node): Element | null {
   return node instanceof Element ? node : node.parentElement;

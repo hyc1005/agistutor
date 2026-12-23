@@ -429,6 +429,7 @@ test('stream pacing preserves glyphs, punctuation and English words, catches up 
 test('formal reply preferences enforce user defaults, bounds and version isolation', () => {
   assert.deepEqual(REPLY_PREF_DEFAULTS, {
     motion: true,
+    gisBlocks: true,
     speed: 80,
     size: 15,
     leading: 1.45,
