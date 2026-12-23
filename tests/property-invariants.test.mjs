@@ -547,15 +547,14 @@ test('Liquid outer core stops S at the boundary while P and hypothetical S emerg
   }
 });
 
-test('Issue #8: selecting biosphere also highlights hydrosphere without negative particle fade', () => {
+test('Issue #8: outer sphere channels stay orthogonal and particle fade stays safely clamped', () => {
   assert.deepEqual(outerSphereEmphasis('cycle'), [0, 0, 0, 0]);
   assert.deepEqual(outerSphereEmphasis('hydrosphere'), [1, 0, 0, 0]);
   assert.deepEqual(outerSphereEmphasis('atmosphere'), [0, 1, 0, 0]);
+  assert.deepEqual(outerSphereEmphasis('biosphere'), [0, 0, 1, 0]);
   assert.deepEqual(outerSphereEmphasis('lithosphere'), [0, 0, 0, 1]);
 
-  const bio = outerSphereEmphasis('biosphere');
-  assert.deepEqual(bio, [1, 0, 1, 0]);
-  const [water, , life, rock] = bio;
-  const fade = watershedParticleFade(water, life, rock);
-  assert.ok(fade >= 0.149 && fade <= 1, `expected clamped fade in [0.15, 1], got ${fade}`);
+  assert.ok(watershedParticleFade(1, 0, 0) >= 0.149);
+  assert.ok(watershedParticleFade(1, 1, 0) >= 0.149 && watershedParticleFade(1, 1, 0) <= 1);
+  assert.equal(watershedParticleFade(0, 0, 0), 1);
 });

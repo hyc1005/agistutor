@@ -86,7 +86,6 @@ function Terrain(props: Landscape) {
           {OUTER_SPHERES.map(item => (
             <button key={item.id} type="button" className="button compact"
               aria-pressed={props.focus === item.id}
-              data-linked-highlight={props.focus === 'biosphere' && item.id === 'hydrosphere' ? 'true' : undefined}
               onClick={() => props.select?.(item.id)}>
               {pickText(locale, item.name, item.enName)}
             </button>

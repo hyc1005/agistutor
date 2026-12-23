@@ -7,16 +7,18 @@ export function waterCycle(solar: number) {
 
 /**
  * Compute 3D watershed emphasis weights `[hydrosphere, atmosphere, biosphere, lithosphere]`.
- * Selecting biosphere also highlights hydrosphere because life spans oceans and freshwater systems.
+ * Each sphere owns an independent channel; biosphere renders its own photic-zone & riparian
+ * aquatic habitat highlight in the shader rather than borrowing hydrosphere runoff.
  */
 export function outerSphereEmphasis(
   focus?: 'cycle' | 'atmosphere' | 'hydrosphere' | 'biosphere' | 'lithosphere',
 ): readonly [water: number, air: number, life: number, rock: number] {
-  const water = focus === 'hydrosphere' || focus === 'biosphere' ? 1 : 0;
-  const air = focus === 'atmosphere' ? 1 : 0;
-  const life = focus === 'biosphere' ? 1 : 0;
-  const rock = focus === 'lithosphere' ? 1 : 0;
-  return [water, air, life, rock];
+  return [
+    focus === 'hydrosphere' ? 1 : 0,
+    focus === 'atmosphere' ? 1 : 0,
+    focus === 'biosphere' ? 1 : 0,
+    focus === 'lithosphere' ? 1 : 0,
+  ];
 }
 
 export function watershedParticleFade(water: number, life: number, rock: number): number {
