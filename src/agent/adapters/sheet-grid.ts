@@ -102,7 +102,7 @@ export function sheetGrid(
   }
   const shortPanel=(bottom-top)<130;
   const title=byName.get('Title');
-  const titlePt=shortPanel?15:20;
+  const titlePt=shortPanel?15:19;
   const titleTop=shortPanel?top+2:top+4;
   const titleHeight=Math.max(shortPanel?8:11,(title?.h??8)*(shortPanel?1.0:1.18),textHeight(caption(title),w,titlePt,true));
   set('Title',titleTop,titleHeight,{size:titlePt,bold:true,wrap:true});
@@ -132,7 +132,7 @@ export function sheetGrid(
   for(const tier of tiers){
     const rowHeight=legendLabels.reduce((sum,label)=>sum+textHeight(label,legendWrap,tier.textSize)+tier.gap,0);
     const legendHeight=legend?Math.max(shortPanel?18:22,legend.h*tier.legendScale,tier.headerPad+rowHeight):0;
-    const legendY=hasLocator?legendBottom-legendHeight:locatorTop+(shortPanel?2:6);
+    const legendY=hasLocator?legendBottom-legendHeight:locatorTop+(shortPanel?2:4);
     const room=legendY-locatorTop-6;
     if((!hasLocator || room>=tier.minLocator) && legendY>=locatorTop && legendY+legendHeight<=legendBottom+0.01){
       fitted={legendHeight,legendY,room,textSize:tier.textSize};
@@ -143,5 +143,304 @@ export function sheetGrid(
   set('Locator',locatorTop,fitted.room);
   set('Legend Box',fitted.legendY,fitted.legendHeight,{fill:'#ffffff00'});
   set('Legend',fitted.legendY,fitted.legendHeight,{textSize:fitted.textSize,wrapWidth:legendWrap});
+  return patches;
+}
+
+export interface SidebarRankingSlot {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  size: number;
+  text: string;
+  includeBottom: boolean;
+}
+
+/**
+ * Compute a non-overlapping sidebar slot below a short legend when no locator map is present.
+ * Returns null when the sidebar is already full or a locator is active (never throws).
+ */
+export function sidebarRankingSlot(
+  elements: SheetElement[],
+  patches: Map<number, Record<string, unknown>>,
+  renderText: (includeBottom: boolean) => string,
+  hasBottom = true,
+): SidebarRankingSlot | null {
+  const byName = new Map(elements.map(e => [e.name, e]));
+  if (byName.has('Locator')) return null;
+  const rectOf = (name: string): Box | undefined => {
+    const e = byName.get(name);
+    if (!e) return undefined;
+    const p = patches.get(e.id);
+    if (p && p.visible === false) return undefined;
+    return p
+      ? { x: Number(p.x ?? e.x), y: Number(p.y ?? e.y), w: Number(p.w ?? e.w), h: Number(p.h ?? e.h) }
+      : e;
+  };
+  const panel = rectOf('Panel Box');
+  const legend = rectOf('Legend');
+  if (!panel || !legend) return null;
+
+  const x = panel.x + 4;
+  const w = panel.w - 8;
+  const slotTop = legend.y + legend.h + 5;
+  let slotBottom = panel.y + panel.h - 5;
+  for (const name of ['Sources', 'Reference', 'Scale Box', 'Scale Bar', 'Scale', 'North Arrow']) {
+    const r = rectOf(name);
+    if (r && r.x >= panel.x - 1) {
+      slotBottom = Math.min(slotBottom, r.y - 5);
+    }
+  }
+  const availableH = slotBottom - slotTop;
+  if (availableH < 22) return null;
+
+  const modes = hasBottom ? [true, false] : [false];
+  const sizes = [8.5, 8, 7.5];
+  for (const includeBottom of modes) {
+    const text = renderText(includeBottom);
+    if (!text.trim()) continue;
+    for (const size of sizes) {
+      const h = Math.ceil((textHeight(text, w, size) + 2) * 10) / 10;
+      if (h <= availableH) {
+        return { x, y: slotTop, w, h, size, text, includeBottom };
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * Minimalist borderless / no-sidebar publication grid (A4 landscape 297 × 210 mm).
+ * Built on top of RustGIS's `classic` layout: hides outer frame, gray sidebar, and
+ * verbose default sources/reference boxes, expands the main map frame to ~80% of the sheet,
+ * and floats a translucent legend card (bottom-left) + compact scale bar (bottom-right).
+ */
+export function minimalGrid(
+  elements: SheetElement[],
+  legendLabels: string[] = [],
+  darkPaper = false,
+  creditOpts: { showSources?: boolean; showReference?: boolean } = { showSources: false, showReference: false },
+) {
+  const byName = new Map(elements.map(e => [e.name, e]));
+  const main = byName.get('Map Frame');
+  if (!main) throw Error('未找到主图框，保留原生版面供检查');
+
+  const pageW = 297;
+  const pageH = 210;
+  const marginX = 10;
+  const contentW = pageW - marginX * 2;
+  const patches = new Map<number, Patch>();
+
+  const hide = (item?: SheetElement) => {
+    if (item) patches.set(item.id, { x: item.x, y: item.y, w: item.w, h: item.h, visible: false });
+  };
+
+  // Hide decorative outer frame, cards, rules, and boxed credit containers
+  for (const item of elements) {
+    if (/^(?:Frame|Outer Border|Page Border|Panel Box|Panel Rule|Column Rule|Map Card|Banner|Sources Box|Reference Box|Sources Heading|Reference Heading|Footer Rule)$/i.test(item.name)) {
+      hide(item);
+    }
+  }
+
+  // Only render a compact single-line footnote when the user explicitly provided sources or reference
+  const creditColor = darkPaper ? '#94A3B8' : '#64748B';
+  const showSources = creditOpts.showSources === true && Boolean(caption(byName.get('Sources')).trim());
+  const showReference = creditOpts.showReference === true && Boolean(caption(byName.get('Reference')).trim());
+  const sourcesEl = byName.get('Sources');
+  const referenceEl = byName.get('Reference');
+  if (!showSources) hide(sourcesEl);
+  if (!showReference) hide(referenceEl);
+
+  let mapBottom = pageH - 10; // 200mm
+  if (showSources || showReference) {
+    const footY = pageH - 14.5;
+    mapBottom = footY - 2.5;
+    if (showSources && showReference && sourcesEl && referenceEl) {
+      const halfW = (contentW - 6) / 2;
+      patches.set(sourcesEl.id, {
+        x: marginX, y: footY, w: halfW, h: 4.5,
+        size: 7, wrap: true, bold: false, color: creditColor, visible: true,
+        text: caption(sourcesEl).trim(),
+      });
+      patches.set(referenceEl.id, {
+        x: marginX + halfW + 6, y: footY, w: halfW, h: 4.5,
+        size: 7, wrap: true, bold: false, color: creditColor, visible: true,
+        text: caption(referenceEl).trim(),
+      });
+    } else {
+      const active = showSources ? sourcesEl : referenceEl;
+      if (active) {
+        patches.set(active.id, {
+          x: marginX, y: footY, w: contentW, h: 4.5,
+          size: 7, wrap: true, bold: false, color: creditColor, visible: true,
+          text: caption(active).trim(),
+        });
+      }
+    }
+  }
+
+  // Clean top title
+  const title = byName.get('Title');
+  const titlePt = 21;
+  const titleY = 8;
+  const titleH = title
+    ? Math.max(9.5, Math.min(20, textHeight(caption(title), contentW, titlePt, true)))
+    : 0;
+  if (title) {
+    patches.set(title.id, {
+      x: marginX, y: titleY, w: contentW, h: titleH,
+      size: titlePt, bold: true, wrap: true,
+      color: darkPaper ? '#F8FAFC' : '#0F172A',
+    });
+  }
+
+  // Expanded main Map Frame
+  const mapX = marginX;
+  const mapY = title ? titleY + titleH + 3 : 10;
+  const mapW = contentW;
+  const mapH = Math.max(120, mapBottom - mapY);
+  patches.set(main.id, { x: mapX, y: mapY, w: mapW, h: mapH });
+
+  const pad = 5;
+  const cardFill = darkPaper ? '#0F172AE0' : '#FFFFFFE8';
+  const scaleFill = cardFill;
+
+  // Floating translucent Legend card (bottom-left inside Map Frame)
+  const legend = byName.get('Legend');
+  const legendBox = byName.get('Legend Box');
+  const compact = legendLabels.length <= 1 && legendLabels.every(label => textHeight(label, 36, 10) < 5)
+    && textHeight(String((legend?.kind.Legend as {title?:string})?.title ?? ''), 44, 12, true) < 6;
+  const legendCardW = compact ? 52 : 64;
+  const legendInnerW = legendCardW - 8;
+  const legendWrap = Math.min(Math.max(24, legendInnerW - 8), 48);
+  const maxLegendH = Math.min(mapH * 0.56, mapH - 22);
+  if (legend) {
+    const tiers = [
+      { textSize: 10, gap: 0.65, headerPad: 7, legendScale: 1 },
+      { textSize: 8.5, gap: 0.5, headerPad: 6.5, legendScale: 0.95 },
+      { textSize: 7.5, gap: 0.3, headerPad: 5.5, legendScale: 0.85 },
+    ];
+    let fitted: {legendH:number; textSize:number} | undefined;
+    for (const tier of tiers) {
+      const rowH = legendLabels.reduce((sum, label) => sum + textHeight(label, legendWrap, tier.textSize) + tier.gap, 0);
+      const h = Math.max(13, legend.h * tier.legendScale, tier.headerPad + rowH);
+      if (h <= maxLegendH) {
+        fitted = { legendH: h, textSize: tier.textSize };
+        break;
+      }
+    }
+    if (!fitted) throw Error('悬浮图例过高，请减少类别或缩短标签');
+    const boxH = fitted.legendH + 6;
+    const boxX = mapX + pad;
+    const boxY = mapY + mapH - pad - boxH;
+    if (legendBox) {
+      patches.set(legendBox.id, { x: boxX, y: boxY, w: legendCardW, h: boxH, fill: cardFill, visible: true });
+    }
+    patches.set(legend.id, {
+      x: boxX + 4, y: boxY + 3, w: legendInnerW, h: fitted.legendH,
+      textSize: fitted.textSize, wrapWidth: legendWrap,
+    });
+  } else {
+    hide(legendBox);
+  }
+
+  // Floating compact Scale Bar + North Arrow (bottom-right inside Map Frame)
+  const northArrow = byName.get('North Arrow');
+  const scaleBox = byName.get('Scale Box');
+  const scaleBar = byName.get('Scale Bar');
+  const scaleText = byName.get('Scale');
+  const arrowW = northArrow ? 11 : 0;
+  const barW = 44;
+  const innerW = barW + (arrowW ? arrowW + 4 : 0);
+  const sBoxW = innerW + 8;
+  const sBoxH = 19;
+  const sBoxX = mapX + mapW - pad - sBoxW;
+  const sBoxY = mapY + mapH - pad - sBoxH;
+  if (scaleBox) patches.set(scaleBox.id, { x: sBoxX, y: sBoxY, w: sBoxW, h: sBoxH, fill: scaleFill, visible: true });
+  if (scaleBar) patches.set(scaleBar.id, { x: sBoxX + 4, y: sBoxY + 3, w: barW, h: 8 });
+  if (scaleText) patches.set(scaleText.id, { x: sBoxX + 4, y: sBoxY + 11.5, w: barW, h: 4.5, size: 7.5 });
+  if (northArrow) patches.set(northArrow.id, { x: sBoxX + 4 + barW + 4, y: sBoxY + 1.5, w: arrowW, h: 16 });
+
+  // Optional Locator inset (top-right inside Map Frame, well clear of bottom Legend & Scale)
+  const locator = byName.get('Locator');
+  if (locator) {
+    const locW = 54;
+    const locH = 38;
+    patches.set(locator.id, {
+      x: mapX + mapW - pad - locW,
+      y: mapY + pad,
+      w: locW,
+      h: locH,
+    });
+  }
+
+  return patches;
+}
+
+/**
+ * Fix non-aligned two-column styles (editorial, modular, panel) where RustGIS natively places
+ * Scale Bar / North Arrow overlapping the main Map Frame despite an available right sidebar column.
+ * Moves the scale bar group cleanly into the bottom of the right column when space permits.
+ */
+export function dockSidebarScaleBar(elements: SheetElement[]): Map<number, Patch> {
+  const patches = new Map<number, Patch>();
+  const byName = new Map(elements.map(e => [e.name, e]));
+  const main = byName.get('Map Frame');
+  const scaleBar = byName.get('Scale Bar');
+  if (!main || !scaleBar) return patches;
+
+  const overlapsMain = (b?: Box) =>
+    Boolean(b && b.x < main.x + main.w && b.x + b.w > main.x && b.y < main.y + main.h && b.y + b.h > main.y);
+  const northArrow = byName.get('North Arrow');
+  if (!overlapsMain(scaleBar) && !overlapsMain(northArrow)) return patches;
+
+  // Detect a dedicated right sidebar column outside the main Map Frame
+  const panel = byName.get('Panel Box');
+  const legendBox = byName.get('Legend Box');
+  const columnRule = byName.get('Column Rule');
+  const colAnchor =
+    (panel && panel.x >= main.x + main.w + 1 ? panel : undefined)
+    ?? (legendBox && legendBox.x >= main.x + main.w + 1 ? legendBox : undefined)
+    ?? (columnRule && columnRule.x >= main.x + main.w + 1 ? columnRule : undefined);
+  if (!colAnchor || colAnchor.w < 40) return patches;
+
+  const inset = panel && colAnchor === panel ? 4 : 0;
+  const colX = colAnchor.x + inset;
+  const colW = colAnchor.w - inset * 2;
+
+  // Determine the lowest occupied element in the right column above the scale bar
+  let occupiedBottom = main.y;
+  for (const el of elements) {
+    if (el.x < colAnchor.x - 1) continue;
+    if (/^(?:Panel Box|Frame|Outer Border|Page Border|Background|Sources Box|Reference Box|Sources Heading|Sources|Reference Heading|Reference|Scale Box|Scale Bar|Scale|North Arrow)$/i.test(el.name)) {
+      continue;
+    }
+    occupiedBottom = Math.max(occupiedBottom, el.y + el.h);
+  }
+
+  // Determine the bottom limit of the right column (above any footer / sidebar credits)
+  let colBottom = panel && colAnchor === panel ? panel.y + panel.h - 4 : main.y + main.h;
+  for (const el of elements) {
+    if (/^(?:Sources Box|Reference Box)$/i.test(el.name)) {
+      colBottom = Math.min(colBottom, el.y - 3);
+    } else if (panel && colAnchor === panel && el.x >= panel.x - 1 && /^(?:Sources Heading|Sources|Reference Heading|Reference)$/i.test(el.name)) {
+      colBottom = Math.min(colBottom, el.y - 3);
+    }
+  }
+
+  const blockH = northArrow ? 18 : 14;
+  if (colBottom - occupiedBottom < blockH + 4) return patches;
+
+  const cy = colBottom - (northArrow ? 9 : 7);
+  const arrowW = northArrow ? 12 : 0;
+  const barW = colW - (arrowW ? arrowW + 6 : 0);
+  const scaleBox = byName.get('Scale Box');
+  const scaleText = byName.get('Scale');
+
+  if (scaleBox) patches.set(scaleBox.id, { x: colX, y: cy - 8, w: barW, h: 16, fill: '#ffffff00' });
+  patches.set(scaleBar.id, { x: colX, y: cy - 7, w: barW, h: 9 });
+  if (scaleText) patches.set(scaleText.id, { x: colX, y: cy + 2, w: barW, h: 5, size: 8 });
+  if (northArrow) patches.set(northArrow.id, { x: colX + colW - arrowW, y: cy - 9, w: arrowW, h: 18 });
+
   return patches;
 }

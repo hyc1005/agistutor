@@ -9,6 +9,7 @@ export const specimens = {
     subtitle: 'Basalt',
     tag: '基性喷出岩',
     caption: '地表淬火快冷，矿物晶体来不及长大，呈致密细粒/隐晶质结构，常伴气孔构造。',
+    visualCues: '白底孤立深灰黑色棱角状岩块，表面质地均匀细密、肉眼不见明显矿物晶体，中上部与右下部散布十余个圆形至椭圆形深色小气孔。',
     facts: [
       { label: '结构特征', value: '隐晶质 / 细粒致密 · 见气孔' },
       { label: '冷却环境', value: '地表喷出快速淬火' },
@@ -23,6 +24,7 @@ export const specimens = {
     subtitle: 'Gabbro',
     tag: '基性侵入岩',
     caption: '与玄武岩成分相近，但在地壳深部保温缓冷，晶体充分生长为肉眼可见的粗粒等粒结构。',
+    visualCues: '白底黑白花斑状粗粒岩块，墨绿色至黑色辉石晶体与灰白色斜长石晶体互相嵌合、边界清晰，呈典型“椒盐状”显晶质斑驳外观，无气孔。',
     facts: [
       { label: '结构特征', value: '粗粒显晶质（肉眼可见晶面）' },
       { label: '冷却环境', value: '地壳深部缓慢结晶' },
@@ -37,6 +39,7 @@ export const specimens = {
     subtitle: 'Fossiliferous Limestone',
     tag: '化学/生物沉积岩',
     caption: '浅海碳酸钙沉淀与贝壳、海百合茎等生物碎屑共同成岩，呈致密青灰色；高温高压变质后成大理岩。',
+    visualCues: '白底浅灰至中灰色块状岩石，断口呈阶梯状棱角，左中部可见弧形贝壳化石印痕，中右侧散布多处白色细小圆环状与短柱状海百合茎碎屑。',
     facts: [
       { label: '结构特征', value: '青灰色泥晶基质 · 含海相化石碎屑' },
       { label: '形成环境', value: '温暖浅海碳酸盐台地' },
@@ -51,6 +54,7 @@ export const specimens = {
     subtitle: 'Layered Sandstone',
     tag: '碎屑沉积岩',
     caption: '风化搬运的硅质砂粒经压实与胶结成岩，保留清晰水平沉积层理与颗粒磨圆特征。',
+    visualCues: '白底浅黄褐色至土黄色方棱状岩块，正面呈现多条近水平的深浅交替沉积纹层，表面颗粒感明显、呈细腻砂纸状粗糙质感。',
     facts: [
       { label: '结构特征', value: '砂状碎屑结构 · 平行层理' },
       { label: '形成过程', value: '风化搬运 → 压实胶结成岩' },
@@ -65,6 +69,7 @@ export const specimens = {
     subtitle: 'Marble',
     tag: '碳酸盐变质岩',
     caption: '由石灰岩在固态高温高压下重结晶形成，原沉积层理与化石消失，呈致密糖粒状块状构造。',
+    visualCues: '白底乳白色至浅灰白色不规则块体，表面遍布闪亮半透明糖粒状方解石晶面，夹杂少量柔和浅灰纹脉，无沉积层理与化石痕迹。',
     facts: [
       { label: '结构构造', value: '粒状变晶结构 · 块状无片理' },
       { label: '对应原岩', value: '石灰岩 / 白云岩（碳酸盐）' },
@@ -79,6 +84,7 @@ export const specimens = {
     subtitle: 'Banded Gneiss',
     tag: '硅酸盐变质岩',
     caption: '由岩浆岩或碎屑沉积岩经中高级区域变质形成，暗色黑云母/角闪石与浅色长英质呈定向片麻理。',
+    visualCues: '白底黑白粉相间条带状岩块，深灰黑色富暗色矿物带与浅粉白色长英质矿物带呈波状近平行交替排列，形成醒目的定向片麻理构造。',
     facts: [
       { label: '结构构造', value: '明暗相间定向片麻状构造' },
       { label: '对应原岩', value: '岩浆岩 / 泥砂质碎屑岩' },

@@ -6,7 +6,9 @@
 
 ## 1. 总体定位与三段式职责
 
-AGISTutor 前端（`#/studio` 与教学页水滴地球抽屉）已内置完整的客户端 Agent Core（`src/agent/core.ts`）、SSE 流式传输层（`src/agent/transports/direct-llm.ts`）与 `DecisionRouter` 契约（`src/agent/decision-router.ts`）。服务端仅承担前端无法或不宜在浏览器内完成的三项核心职责：
+**教学侧栏现状**。前端将选区、可见教学文字、图注或实操摘要固定为本轮快照。默认路由直达所选模型，未验证本地知识库命中或远程 Decision API。教学读图经单次确认后仅直连已选服务，禁止自动代理回退或重发附件。覆盖范围见[教学助手离线评测](TEACHING_AGENT_EVALUATION.md)。
+
+AGISTutor 前端（`#/studio` 与教学页地球助教侧栏）已内置完整的客户端 Agent Core（`src/agent/core.ts`）、SSE 流式传输层（`src/agent/transports/direct-llm.ts`）与 `DecisionRouter` 契约（`src/agent/decision-router.ts`）。服务端仅承担前端无法或不宜在浏览器内完成的三项核心职责：
 
 1. **逐问意图路由（Decision）**：在每次提问到达主 Agent 之前，快速判断问题是否落在全站 14 门课程知识库能力范围内且无需操作制图画布。
 2. **课程知识库检索与忠实快答（Local KB RAG）**：对知识库内概念问答直接检索课程证据块并生成带来源引用的简洁回答，降低主模型调用延迟与成本。

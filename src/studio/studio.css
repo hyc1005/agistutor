@@ -15,16 +15,31 @@
   background: var(--bg, #f4f6f8);
   container-type: inline-size;
   container-name: agent-pane;
-  transition: flex-basis 220ms var(--ease-emil, cubic-bezier(0.23, 1, 0.32, 1)),
-    max-width 220ms var(--ease-emil, cubic-bezier(0.23, 1, 0.32, 1));
 }
 
 .studio-shell.has-panel .studio-agent-pane {
   flex: 0 0 432px;
-  min-width: 340px;
-  max-width: min(680px, 55vw);
+  min-width: 320px;
+  max-width: min(680px, 60vw);
   background: var(--panel, #ffffff);
   border-right: 1px solid var(--line, #e2e8f0);
+}
+
+.studio-shell.is-narrow-overlay .studio-agent-pane {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: min(400px, 92vw);
+  max-width: 92vw;
+  z-index: 80;
+  box-shadow: 0 12px 36px rgba(15, 23, 42, 0.24);
+}
+
+.studio-shell.is-narrow-overlay.is-overlay-closed .studio-agent-pane {
+  display: none;
+}
+
+.studio-split-resizer:focus-visible::after {
+  background: var(--accent, #0f766e);
 }
 
 .studio-shell.is-resizing {
@@ -166,6 +181,23 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+.studio-empty-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.studio-empty-title {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.studio-shell.has-panel .studio-empty-head {
+  gap: 10px;
 }
 
 .studio-shell.has-panel .studio-empty {
@@ -962,6 +994,8 @@
   display: flex;
   flex-direction: column;
   background: var(--bg, #f4f6f8);
+  container-type: inline-size;
+  container-name: canvas-pane;
 }
 
 .studio-canvas-pane.is-hidden {
@@ -1177,10 +1211,24 @@
   background: #ef4444;
 }
 
-/* Medium-narrow Agent pane: keep header & composer strictly single-row */
-@container agent-pane (max-width: 519px) {
+/* 480-599px: concise labels */
+@container agent-pane (max-width: 599px) {
   .studio-header {
-    padding: 8px 12px;
+    padding: 9px 12px;
+    gap: 10px;
+  }
+  .studio-title {
+    font-size: 14.5px;
+  }
+  .studio-composer-left .dsh-pill-cache {
+    display: none;
+  }
+}
+
+/* 380-479px: compact toolbar */
+@container agent-pane (max-width: 479px) {
+  .studio-header {
+    padding: 8px 10px;
   }
   .studio-header .studio-btn-label,
   .studio-composer-tool-btn .studio-btn-label {
@@ -1193,18 +1241,15 @@
   .studio-title {
     font-size: 14px;
   }
-  .studio-composer-left .dsh-pill-cache {
-    display: none;
-  }
   .studio-composer-model .agent-picker-trigger {
     max-width: 118px;
   }
 }
 
-/* Ultra-narrow Agent pane (340-400px): icon-only upload, color-dot telemetry, dot+up-caret model picker */
-@container agent-pane (max-width: 400px) {
+/* 320-379px: ultra-compact icon-only toolbar */
+@container agent-pane (max-width: 379px) {
   .studio-composer {
-    padding: 4px 12px 14px;
+    padding: 4px 10px 12px;
   }
   .studio-composer-tool-btn {
     padding: 5px 7px;

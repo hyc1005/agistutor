@@ -14,6 +14,7 @@ artifacts/
 /LOCAL_REFS.md
 /src/examples.tsx
 /course-review.html
+/docs/cartography/
 
 # Pyodide runtime copied from node_modules by scripts/copy-pyodide.mjs
 public/pyodide/

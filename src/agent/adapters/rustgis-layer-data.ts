@@ -60,14 +60,15 @@ function column(layer:Layer, field:unknown) {
 
 /** Keep raw geometry and computed coordinates inside the local bridge. */
 export function focusExtent(layer:Layer, target:Args) {
-  if(layer.visible===false || (layer.transparency??0)>=100 || (layer as {definition_query?:string}).definition_query)
-    throw Error('定位图层已隐藏或有过滤条件，请先核对可见范围');
+  if(layer.visible===false || (layer.transparency??0)>=100)
+    throw Error('定位图层已隐藏，请先核对可见范围');
   const {index,type}=column(layer,target.field);
   const value=target.value;
   if(!(typeof value==='string' && value.trim()) && !(typeof value==='number' && Number.isFinite(value)))
     throw Error('请提供有效定位值');
+  const visibleFeatures=filterFeatures(layer);
   const key=type==='Text'?String(value):value;
-  const matched=layer.dataset?.features?.filter(f=>attribute(f,index)===key)??[];
+  const matched=visibleFeatures.filter(f=>attribute(f,index)===key);
   if(!matched.length) throw Error('定位值未匹配，请用 inspect_layer_data 核对');
   const box=bounds(matched);
   if(!box) throw Error('目标范围无法可靠计算，请提供明确 extent');
@@ -89,6 +90,438 @@ export function focusExtent(layer:Layer, target:Args) {
 
 const SENSITIVE_FIELD = /(?:email|phone|mobile|tel|ssn|passport|id_?card|password|secret|token|address|home|street|owner|person|customer|client|patient|salary|income|account|card|private|center|coord|geom|wkt|lat|lon|globalid)/i;
 const NUMERIC_TYPE = /(int|float|double|number|numeric|real|long|decimal|^[ifu]\d+)/i;
+const TEXT_TYPE = /(text|str|char|varchar)/i;
+
+type SqlToken =
+  | { kind: 'op'; value: string }
+  | { kind: 'punct'; value: '(' | ')' | ',' }
+  | { kind: 'string'; value: string }
+  | { kind: 'number'; value: number }
+  | { kind: 'ident'; value: string; quoted: boolean };
+
+function tokenizeSql(sql: string): SqlToken[] {
+  const tokens: SqlToken[] = [];
+  let i = 0;
+  while (i < sql.length) {
+    const ch = sql[i];
+    if (/\s/.test(ch)) { i++; continue; }
+    if (ch === '(' || ch === ')' || ch === ',') {
+      tokens.push({ kind: 'punct', value: ch });
+      i++;
+      continue;
+    }
+    const two = sql.slice(i, i + 2);
+    if (two === '!=' || two === '<>' || two === '<=' || two === '>=') {
+      tokens.push({ kind: 'op', value: two });
+      i += 2;
+      continue;
+    }
+    if (ch === '=' || ch === '<' || ch === '>') {
+      tokens.push({ kind: 'op', value: ch });
+      i++;
+      continue;
+    }
+    if (ch === "'") {
+      let s = '';
+      i++;
+      let closed = false;
+      while (i < sql.length) {
+        if (sql[i] === "'" && sql[i + 1] === "'") { s += "'"; i += 2; continue; }
+        if (sql[i] === "'") { i++; closed = true; break; }
+        s += sql[i++];
+      }
+      if (!closed) throw Error('定义查询引号未闭合，请核对过滤条件或指定 extent');
+      tokens.push({ kind: 'string', value: s });
+      continue;
+    }
+    if (ch === '"' || ch === '`') {
+      const q = ch;
+      let s = '';
+      i++;
+      let closed = false;
+      while (i < sql.length) {
+        if (sql[i] === q && sql[i + 1] === q) { s += q; i += 2; continue; }
+        if (sql[i] === q) { i++; closed = true; break; }
+        s += sql[i++];
+      }
+      if (!closed || !s) throw Error('定义查询字段标识符无效，请核对过滤条件或指定 extent');
+      tokens.push({ kind: 'ident', value: s, quoted: true });
+      continue;
+    }
+    if (/[0-9]/.test(ch) || (ch === '-' && /[0-9]/.test(sql[i + 1] ?? ''))) {
+      const match = sql.slice(i).match(/^-?\d+(?:\.\d+)?/);
+      if (!match) throw Error('定义查询数值格式无效，请核对过滤条件或指定 extent');
+      tokens.push({ kind: 'number', value: Number(match[0]) });
+      i += match[0].length;
+      continue;
+    }
+    const ident = sql.slice(i).match(/^[\p{L}_][\p{L}\p{N}_]*/u);
+    if (ident) {
+      tokens.push({ kind: 'ident', value: ident[0], quoted: false });
+      i += ident[0].length;
+      continue;
+    }
+    throw Error('定义查询包含不支持的符号，请核对过滤条件或指定 extent');
+  }
+  return tokens;
+}
+
+function compileWhere(layer: Layer, sql: string): (feature: unknown) => boolean {
+  const tokens = tokenizeSql(sql);
+  if (!tokens.length) return () => true;
+  let pos = 0;
+  const peek = () => tokens[pos];
+  const take = () => tokens[pos++];
+  const isKw = (t: SqlToken | undefined, kw: string) =>
+    t?.kind === 'ident' && !t.quoted && t.value.toUpperCase() === kw;
+
+  const parseLiteral = (): string | number | boolean | null => {
+    const t = take();
+    if (!t) throw Error('定义查询缺少字面量，请核对过滤条件或指定 extent');
+    if (t.kind === 'string' || t.kind === 'number') return t.value;
+    if (t.kind === 'ident' && !t.quoted) {
+      const up = t.value.toUpperCase();
+      if (up === 'NULL') return null;
+      if (up === 'TRUE') return true;
+      if (up === 'FALSE') return false;
+    }
+    throw Error('定义查询字面量无效，请核对过滤条件或指定 extent');
+  };
+
+  const parseOr = (): ((f: unknown) => boolean) => {
+    let left = parseAnd();
+    while (isKw(peek(), 'OR')) {
+      take();
+      const right = parseAnd();
+      const prev = left;
+      left = (f) => prev(f) || right(f);
+    }
+    return left;
+  };
+
+  const parseAnd = (): ((f: unknown) => boolean) => {
+    let left = parseNot();
+    while (isKw(peek(), 'AND')) {
+      take();
+      const right = parseNot();
+      const prev = left;
+      left = (f) => prev(f) && right(f);
+    }
+    return left;
+  };
+
+  const parseNot = (): ((f: unknown) => boolean) => {
+    if (isKw(peek(), 'NOT')) {
+      take();
+      const inner = parseNot();
+      return (f) => !inner(f);
+    }
+    return parsePrimary();
+  };
+
+  const parsePrimary = (): ((f: unknown) => boolean) => {
+    const t = peek();
+    if (t?.kind === 'punct' && t.value === '(') {
+      take();
+      const inner = parseOr();
+      const close = take();
+      if (!close || close.kind !== 'punct' || close.value !== ')') {
+        throw Error('定义查询括号不匹配，请核对过滤条件或指定 extent');
+      }
+      return inner;
+    }
+    if (!t || t.kind !== 'ident') {
+      throw Error('定义查询语法无效，请核对过滤条件或指定 extent');
+    }
+    take();
+    let col: { index: number; type?: string };
+    try {
+      col = column(layer, t.value);
+    } catch {
+      throw Error('定义查询包含未知字段，请核对过滤条件或指定 extent');
+    }
+    const { index } = col;
+
+    if (isKw(peek(), 'IS')) {
+      take();
+      const negated = isKw(peek(), 'NOT');
+      if (negated) take();
+      if (!isKw(take(), 'NULL')) throw Error('定义查询 IS 语法无效，请核对过滤条件或指定 extent');
+      return (f) => negated ? attribute(f, index) !== null : attribute(f, index) === null;
+    }
+
+    let negated = false;
+    if (isKw(peek(), 'NOT')) {
+      negated = true;
+      take();
+    }
+
+    if (isKw(peek(), 'IN')) {
+      take();
+      const open = take();
+      if (!open || open.kind !== 'punct' || open.value !== '(') {
+        throw Error('定义查询 IN 列表语法无效，请核对过滤条件或指定 extent');
+      }
+      const values: Array<string | number | boolean | null> = [];
+      values.push(parseLiteral());
+      while (peek()?.kind === 'punct' && (peek() as { value: string }).value === ',') {
+        take();
+        values.push(parseLiteral());
+      }
+      const close = take();
+      if (!close || close.kind !== 'punct' || close.value !== ')') {
+        throw Error('定义查询 IN 列表缺少右括号，请核对过滤条件或指定 extent');
+      }
+      return (f) => {
+        const v = attribute(f, index);
+        if (v === null) return false;
+        const hit = values.some(item => item !== null && (item === v || String(item) === String(v)));
+        return negated ? !hit : hit;
+      };
+    }
+
+    if (isKw(peek(), 'LIKE') || isKw(peek(), 'ILIKE')) {
+      const ci = isKw(take(), 'ILIKE');
+      const patTok = take();
+      if (!patTok || patTok.kind !== 'string') {
+        throw Error('定义查询 LIKE 需要字符串模式，请核对过滤条件或指定 extent');
+      }
+      const escaped = patTok.value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/%/g, '.*').replace(/_/g, '.');
+      const re = new RegExp('^' + escaped + '$', ci ? 'i' : '');
+      return (f) => {
+        const v = attribute(f, index);
+        if (v === null) return false;
+        const hit = re.test(String(v));
+        return negated ? !hit : hit;
+      };
+    }
+
+    if (negated) throw Error('定义查询 NOT 位置无效，请核对过滤条件或指定 extent');
+
+    const opTok = take();
+    if (!opTok || opTok.kind !== 'op') {
+      throw Error('定义查询缺少比较运算符，请核对过滤条件或指定 extent');
+    }
+    const rhs = parseLiteral();
+    if (rhs === null) return () => false;
+    return (f) => {
+      const lhs = attribute(f, index);
+      if (lhs === null) return false;
+      const bothNum = typeof lhs === 'number' && typeof rhs === 'number';
+      const a = bothNum ? lhs : String(lhs);
+      const b = bothNum ? rhs : String(rhs);
+      switch (opTok.value) {
+        case '=': return a === b;
+        case '!=':
+        case '<>': return a !== b;
+        case '<': return a < b;
+        case '<=': return a <= b;
+        case '>': return a > b;
+        case '>=': return a >= b;
+        default: return false;
+      }
+    };
+  };
+
+  const pred = parseOr();
+  if (pos !== tokens.length) {
+    throw Error('定义查询存在多余内容，请核对过滤条件或指定 extent');
+  }
+  return pred;
+}
+
+/** Return features passing the layer's definition_query (if any). */
+export function filterFeatures(layer: Layer): unknown[] {
+  const features = layer.dataset?.features ?? [];
+  const query = (layer as { definition_query?: unknown }).definition_query;
+  if (typeof query !== 'string' || !query.trim()) return features;
+  const pred = compileWhere(layer, query.trim());
+  return features.filter(pred);
+}
+
+export interface RankingEntry {
+  label: string;
+  value: number;
+  formatted: string;
+}
+
+export interface QuantitativeRanking {
+  layer: string;
+  metricField: string;
+  labelField: string;
+  total: number;
+  top: RankingEntry[];
+  bottom: RankingEntry[];
+}
+
+function diagramMetricField(layer: Layer): string | undefined {
+  const raw = (layer as { diagram?: unknown }).diagram;
+  if (!raw || typeof raw !== 'object') return undefined;
+  const d = raw as Record<string, unknown>;
+  const candidates = [
+    d.categories,
+    d.fields,
+    d.series,
+    (d.Bar as Record<string, unknown> | undefined)?.fields,
+    (d.Pie as Record<string, unknown> | undefined)?.fields,
+    (d.bar as Record<string, unknown> | undefined)?.fields,
+    (d.pie as Record<string, unknown> | undefined)?.fields,
+  ];
+  for (const list of candidates) {
+    if (!Array.isArray(list) || !list.length) continue;
+    const first = list[0];
+    if (typeof first === 'string' && first.trim()) return first.trim();
+    if (first && typeof first === 'object' && typeof (first as { field?: unknown }).field === 'string') {
+      return (first as { field: string }).field.trim();
+    }
+  }
+  return undefined;
+}
+
+export function formatCompactNumber(value: number): string {
+  const abs = Math.abs(value);
+  if (abs >= 1e9) return (value / 1e9).toFixed(abs >= 1e10 ? 1 : 2).replace(/\.?0+$/, '') + 'B';
+  if (abs >= 1e6) return (value / 1e6).toFixed(abs >= 1e7 ? 1 : 2).replace(/\.?0+$/, '') + 'M';
+  if (abs >= 1e4) return (value / 1e3).toFixed(abs >= 1e5 ? 0 : 1).replace(/\.?0+$/, '') + 'K';
+  if (Number.isInteger(value)) return value.toLocaleString('en-US');
+  return Number(value.toPrecision(3)).toString();
+}
+
+function truncateLabel(label: string, maxLen = 14): string {
+  const trimmed = label.trim();
+  if (trimmed.length <= maxLen) return trimmed;
+  return trimmed.slice(0, maxLen - 1).trimEnd() + '…';
+}
+
+function pickLabelField(layer: Layer, features: unknown[], metricField: string, language: 'zh' | 'en'): number {
+  const fields = layer.dataset?.fields ?? [];
+  const activeLabel = (layer.labels as Labels | undefined)?.field;
+  const scored: Array<{ index: number; score: number }> = [];
+  for (let i = 0; i < fields.length; i++) {
+    const f = fields[i];
+    const name = f.name ?? '';
+    if (!name || name === metricField || SENSITIVE_FIELD.test(name)) continue;
+    if (NUMERIC_TYPE.test(String(f.ty ?? '')) && !TEXT_TYPE.test(String(f.ty ?? ''))) continue;
+    const distinct = new Set<string>();
+    for (const feat of features) {
+      const v = attribute(feat, i);
+      if (typeof v !== 'string') continue;
+      const s = v.trim();
+      if (!s || /@|\d{11,}/.test(s) || !/^[\p{L}\p{N} ·.,'()\/&-]{1,40}$/u.test(s)) continue;
+      distinct.add(s);
+    }
+    if (distinct.size < 3) continue;
+    let score = distinct.size;
+    if (activeLabel && name === activeLabel) score += 10000;
+    if (language === 'zh' && /^(?:name_zh|name_cn|cname|中文名)$/i.test(name)) score += 5000;
+    if (/^(?:name|name_en|admin|country|province|city|county|state|region|borough|parkname|signname|stop_name|title|label)$/i.test(name)) {
+      score += 3000;
+    } else if (/name|title|label/i.test(name)) {
+      score += 1500;
+    }
+    scored.push({ index: i, score });
+  }
+  scored.sort((a, b) => b.score - a.score);
+  return scored[0]?.index ?? -1;
+}
+
+/**
+ * Compute real Top 5 / Bottom 5 ranking from the primary visible quantitative layer.
+ * Respects definition_query and excludes sensitive fields; never fabricates values.
+ */
+export function quantitativeRanking(
+  layers: Layer[],
+  opts: { language?: 'zh' | 'en'; maxPerSide?: number } = {},
+): QuantitativeRanking | null {
+  const language = opts.language === 'en' ? 'en' : 'zh';
+  const maxPerSide = Math.max(1, Math.min(5, opts.maxPerSide ?? 5));
+  const visible = layers.filter(l => l.visible !== false && (l.transparency ?? 0) < 100);
+  const candidates: Array<{ layer: Layer; metricField: string; priority: number }> = [];
+  for (const layer of visible) {
+    const diagField = diagramMetricField(layer);
+    if (diagField) {
+      candidates.push({ layer, metricField: diagField, priority: 3 });
+      continue;
+    }
+    const r = layer.renderer as Renderer | undefined;
+    if (r?.Graduated?.field) {
+      candidates.push({ layer, metricField: r.Graduated.field, priority: 2 });
+    } else if (r?.Proportional?.field) {
+      candidates.push({ layer, metricField: r.Proportional.field, priority: 1 });
+    }
+  }
+  candidates.sort((a, b) => b.priority - a.priority);
+
+  for (const { layer, metricField } of candidates) {
+    if (SENSITIVE_FIELD.test(metricField)) continue;
+    const fields = layer.dataset?.fields ?? [];
+    const metricIdx = fields.findIndex(f => f.name === metricField);
+    if (metricIdx < 0 || !NUMERIC_TYPE.test(String(fields[metricIdx].ty ?? ''))) continue;
+
+    let features: unknown[];
+    try {
+      features = filterFeatures(layer);
+    } catch {
+      continue;
+    }
+    if (features.length < 3) continue;
+
+    const labelIdx = pickLabelField(layer, features, metricField, language);
+    if (labelIdx < 0) continue;
+    const labelField = fields[labelIdx].name ?? '';
+
+    const byLabel = new Map<string, number>();
+    for (const feat of features) {
+      const rawLabel = attribute(feat, labelIdx);
+      const rawVal = attribute(feat, metricIdx);
+      if (typeof rawLabel !== 'string' || typeof rawVal !== 'number' || !Number.isFinite(rawVal)) continue;
+      const label = rawLabel.trim();
+      if (!label || /@|\d{11,}/.test(label) || !/^[\p{L}\p{N} ·.,'()\/&-]{1,40}$/u.test(label)) continue;
+      const prev = byLabel.get(label);
+      if (prev === undefined || rawVal > prev) byLabel.set(label, rawVal);
+    }
+    if (byLabel.size < 3) continue;
+
+    const sorted = [...byLabel.entries()]
+      .map(([label, value]) => ({ label, value, formatted: formatCompactNumber(value) }))
+      .sort((a, b) => (b.value - a.value) || a.label.localeCompare(b.label));
+
+    const top = sorted.slice(0, Math.min(maxPerSide, sorted.length));
+    const bottomCount = sorted.length >= 6 ? Math.min(maxPerSide, sorted.length - top.length) : 0;
+    const bottom = bottomCount > 0 ? sorted.slice(-bottomCount).reverse() : [];
+
+    return {
+      layer: layer.name ?? '',
+      metricField,
+      labelField,
+      total: sorted.length,
+      top,
+      bottom,
+    };
+  }
+  return null;
+}
+
+export function formatRankingText(
+  ranking: QuantitativeRanking,
+  opts: { language?: 'zh' | 'en'; includeBottom?: boolean } = {},
+): string {
+  const en = opts.language === 'en';
+  const includeBottom = opts.includeBottom !== false && ranking.bottom.length > 0;
+  const lines: string[] = [
+    en ? `Ranking (${ranking.metricField})` : `数据排行（${ranking.metricField}）`,
+    en ? `Top ${ranking.top.length} (Highest)` : `Top ${ranking.top.length}（最高）`,
+    ...ranking.top.map((e, i) => `${i + 1}. ${truncateLabel(e.label)} · ${e.formatted}`),
+  ];
+  if (includeBottom) {
+    lines.push(
+      '',
+      en ? `Bottom ${ranking.bottom.length} (Lowest)` : `Bottom ${ranking.bottom.length}（最低）`,
+      ...ranking.bottom.map((e, i) => `${i + 1}. ${truncateLabel(e.label)} · ${e.formatted}`),
+    );
+  }
+  return lines.join('\n');
+}
 
 export function inspectLayer(layer:Layer, args:Args) {
   const {field, search = '', limit = 10} = args;

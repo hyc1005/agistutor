@@ -15,8 +15,8 @@ try {
   await page.route('**/*', route => route.request().url().startsWith(server.resolvedUrls.local[0]) ? route.continue() : route.abort());
   await page.goto(server.resolvedUrls.local[0] + '#/studio', { waitUntil: 'domcontentloaded', timeout: 60000 });
 
-  // 1. Verify CustomSelect replaces native <select> in Agent work-mode & visual-review controls inside ModelManagerModal
-  await page.getByRole('button', { name: '模型管理', exact: true }).click();
+  // 1. Verify CustomSelect replaces native <select> in Agent work-mode & visual-review controls inside Settings modal
+  await page.getByRole('button', { name: '设置', exact: true }).click();
   assert.equal(await page.locator('.studio-modal-review-section select').count(), 0, 'no native <select> in review section');
   const modeBtn = page.getByRole('button', { name: '工作模式', exact: true });
   await modeBtn.click();
@@ -101,30 +101,67 @@ try {
     await tool('run_rustgis_command', { command: 'map.projection', params: { type: 'mercator' } });
     await tool('run_rustgis_command', { command: 'map.basemap', params: { name: 'blank', color: '#eef2f6' } });
     await tool('run_rustgis_command', { command: 'layer.symbology', params: { layer: layer.name, type: 'single' } });
-    await tool('edit_layer_style', { layer: layer.name, color: '#dbe7f3', outline: '#64748b', width: 0.6 });
+    await tool('edit_layer_style', { layer: layer.name, outline: '#F8FAFC', width: 0.55 });
     await tool('run_rustgis_command', { command: 'layer.definitionQuery', params: { layer: layer.name, where: "continent = 'Asia'" } });
+    await tool('apply_thematic_map', {layer:layer.name, field:'gdp_md', classes:5, method:'quantile', ramp:'YlGnBu'});
+    await tool('publish_map', {name:'Asia_Graduated', title:'亚洲 GDP 分级设色', style:'minimal',
+      extent:[26,-11,150,56], legendTitle:'GDP（百万美元）', showLayerNames:false});
+    const graduated = await tool('inspect_layout',{layout:'Asia_Graduated'});
+    await tool('run_rustgis_command',{command:'layout.export',params:{layout:'Asia_Graduated',path:'asia-graduated.png',dpi:150}});
+    await tool('run_rustgis_command', { command:'layer.symbology', params:{layer:layer.name,type:'single'} });
+    await tool('edit_layer_style', { layer:layer.name, color:'#DCE8EE', outline:'#74899A', width:0.35 });
     const diagramRes = await adapter.callTool('run_rustgis_command', {
       command: 'layer.diagram',
       params: {
         layer: layer.name,
         kind: 'bar',
-        fields: [{ field: 'gdp_md', color: '#0f766e' }],
-        size: { from: 8, to: 42 },
-        labels: 'value',
-        background: '#FFFFFFCC',
-        outline: { color: '#334155', width: 0.7 },
+        fields: ['gdp_md'],
+        labels: 'none',
       },
     });
+    await tool('publish_map', {name:'Asia_Inside',title:'亚洲 GDP',surrounds:'inside',extent:[26,-11,150,56]});
+    const insideCheck = await tool('inspect_layout',{layout:'Asia_Inside'});
     const pubBar = await tool('publish_map', {
       name: 'Asia_GDP_Bar',
       title: '亚洲主要国家 GDP 柱状图对比',
       extent: [26, -11, 150, 56],
-      surrounds: 'inside',
+      surrounds: 'outside',
       legendTitle: 'GDP（百万美元）',
       showLayerNames: false,
     });
+    const { focusExtent } = await import('/src/agent/adapters/rustgis-layer-data.ts');
+    const filteredCountries = bridge.getProjectSnapshot().project?.maps?.[0]?.layers?.[0];
+    const japanExtent = filteredCountries ? focusExtent(filteredCountries, { field: 'name', value: 'Japan' }) : null;
+    let filteredOutRejected = false;
+    try {
+      if (filteredCountries) focusExtent(filteredCountries, { field: 'name', value: 'Brazil' });
+    } catch {
+      filteredOutRejected = true;
+    }
     const barCheck = await tool('inspect_layout', { layout: 'Asia_GDP_Bar' });
     await tool('run_rustgis_command', { command: 'layout.export', params: { layout: 'Asia_GDP_Bar', path: 'asia-gdp-bar.png', dpi: 150 } });
+
+    // 4. Exercise new `minimal` (no-sidebar / floating legend) style & verify `editorial` clears scale bar overMap
+    const pubMinimal = await tool('publish_map', {
+      name: 'Asia_GDP_Minimal',
+      title: '亚洲主要国家 GDP 分布（极简大图）',
+      style: 'minimal',
+      extent: [26, -11, 150, 56],
+      legendTitle: 'GDP（百万美元）',
+      showLayerNames: false,
+    });
+    const minimalCheck = await tool('inspect_layout', { layout: 'Asia_GDP_Minimal' });
+    await tool('run_rustgis_command', { command: 'layout.export', params: { layout: 'Asia_GDP_Minimal', path: 'asia-gdp-minimal.png', dpi: 150 } });
+
+    await tool('publish_map', {
+      name: 'Asia_GDP_Editorial',
+      title: '亚洲主要国家 GDP（Editorial）',
+      style: 'editorial',
+      extent: [26, -11, 150, 56],
+      legendTitle: 'GDP（百万美元）',
+      showLayerNames: false,
+    });
+    const editorialCheck = await tool('inspect_layout', { layout: 'Asia_GDP_Editorial' });
 
     return {
       layerName: layer.name,
@@ -136,19 +173,34 @@ try {
       uniqueRenderer: ctxUnique.state.layers[0]?.renderer,
       graduatedRenderer: ctxGraduated.state.layers[0]?.renderer,
       proportionalSummary,
+      graduatedLayout:{outside:graduated.outside,review:graduated.review},
       diagramOk: diagramRes.ok,
       diagramContent: diagramRes.content.slice(0, 180),
+      barRanking: pubBar.ranking ?? null,
+      filteredFocusOk: Array.isArray(japanExtent) && japanExtent.length === 4,
+      filteredOutRejected,
+      insideLayout:{outside:insideCheck.outside,review:insideCheck.review},
       barLayout: { outside: barCheck.outside, review: barCheck.review, overMap: barCheck.overMap, elements: pubBar.elements?.length },
+      minimalLayout: {
+        outside: minimalCheck.outside,
+        review: minimalCheck.review,
+        mainFrame: minimalCheck.boxes.find(b => b.kind === 'MapFrame'),
+        elements: pubMinimal.elements?.length,
+      },
+      editorialLayout: { outside: editorialCheck.outside, review: editorialCheck.review, overMap: editorialCheck.overMap },
       layout: { outside: layoutCheck.outside, review: layoutCheck.review, overMap: layoutCheck.overMap, elements: pub.elements?.length },
     };
   });
 
-  for (let i = 0; downloads.length < 1 && i < 150; i++) await page.waitForTimeout(100);
-  assert.ok(downloads.length >= 1, 'expected asia-gdp-bar.png download');
-  const dl = downloads[0];
-  await dl.saveAs('.verification/asia-gdp-bar.png');
-  const pngBuf = await readFile('.verification/asia-gdp-bar.png');
-  assert.equal(pngBuf.subarray(0, 8).toString('hex'), '89504e470d0a1a0a', 'valid PNG header');
+  for (let i = 0; downloads.length < 3 && i < 150; i++) await page.waitForTimeout(100);
+  assert.deepEqual(report.graduatedLayout,{outside:[],review:[]});
+  for (const name of ['asia-graduated.png','asia-gdp-bar.png','asia-gdp-minimal.png']) {
+    const download = downloads.find(d=>d.suggestedFilename()===name);
+    assert.ok(download, 'missing '+name);
+    const path = '.verification/'+name;
+    await download.saveAs(path);
+    assert.equal((await readFile(path)).subarray(0, 8).toString('hex'), '89504e470d0a1a0a', name);
+  }
 
   console.log('WASM Contract Matrix:', JSON.stringify(report, null, 2));
   assert.deepEqual(errors, [], 'zero console/page errors');
@@ -158,8 +210,19 @@ try {
   assert.equal(report.uniqueRenderer?.type, 'Unique');
   assert.equal(report.graduatedRenderer?.type, 'Graduated');
   assert.equal(report.diagramOk, true, 'layer.diagram bar chart must succeed');
+  assert.deepEqual(report.barRanking, { metricField: 'gdp_md', labelField: 'name', topCount: 5, bottomCount: 5 });
+  assert.equal(report.filteredFocusOk, true, 'focusExtent must work on definition_query filtered layer');
+  assert.equal(report.filteredOutRejected, true, 'focusExtent must reject features excluded by definition_query');
+  assert.deepEqual(report.insideLayout,{outside:[],review:[]});
+  assert.deepEqual(report.barLayout.overMap, []);
   assert.deepEqual(report.barLayout.outside, []);
   assert.deepEqual(report.barLayout.review, []);
+  assert.deepEqual(report.minimalLayout.outside, []);
+  assert.deepEqual(report.minimalLayout.review, []);
+  assert.ok(report.minimalLayout.mainFrame && report.minimalLayout.mainFrame.w >= 275 && report.minimalLayout.mainFrame.h >= 170, 'minimal style expands main map frame');
+  assert.deepEqual(report.editorialLayout.outside, []);
+  assert.deepEqual(report.editorialLayout.review, []);
+  assert.deepEqual(report.editorialLayout.overMap, [], 'editorial style must clear scale bar overMap');
   assert.deepEqual(report.layout.outside, []);
   assert.deepEqual(report.layout.review, []);
   assert.deepEqual(report.layout.overMap, []);

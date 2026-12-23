@@ -1,3 +1,4 @@
+import { getAgentContext, updateAgentContext, type LabSummary } from './agent-context';
 import { useEffect, useRef, useState } from 'react';
 import { Collapsible } from '@base-ui/react/collapsible';
 import { AED_PROJECT_KEY, ATTRIBUTION, BUILDINGS, LAYERS, buildingAreaEvidence, lessonEvidence, parseProject, seedProject, type BuiltinLesson, type Campus, type RustProject } from './campus';
@@ -117,6 +118,32 @@ export default function Lab({ campus, custom, step, onAdvance, onReview, active 
   const done = step >= stageCount && !recap;
   const task = done ? undefined : custom?.task ?? (areaLesson ? areaCopy.tasks[step] : copy.tasks[step]);
   const instructions = !custom && !areaLesson && step === 2 ? copy.clipSteps(evidence.buffer) : task?.steps;
+
+  // Keep only the active lesson's teaching evidence. Never copy a project or query.
+  const published = useRef<LabSummary | undefined>(undefined);
+  const taskTitle = task?.title ?? custom?.title ?? copy.workspace;
+  const visibleHint = hint && open ? instructions?.join(' ').slice(0, 350) : undefined;
+  const result = !ready || custom ? undefined : areaLesson
+    ? (areas.selectionComplete ? '已完成选择' : '尚未完成选择')
+    : [evidence.layers.length + ' 个图层', evidence.buffer ? '有缓冲区' : '未检测到缓冲区',
+      evidence.clip ? '有裁剪结果' : '未检测到裁剪结果'].join('，');
+  useEffect(() => {
+    if (!active || labRef.current?.closest('[hidden]')) return;
+    const lab: LabSummary = {
+      title: taskTitle.slice(0, 120), step: Math.min(step + 1, stageCount), total: stageCount,
+      status: loadError ? 'error' : !ready ? 'loading' : done ? 'complete' : 'ready',
+      task: task?.body.slice(0, 360), hint: visibleHint,
+      feedback: open && feedback ? feedback.slice(0, 240) : passedStep === step ? '上一步已通过' : undefined,
+      query: queryStatus, result,
+    };
+    published.current = lab;
+    updateAgentContext({lab});
+  }, [active, step, stageCount, taskTitle, task?.body, done, ready, loadError, open, feedback,
+    passedStep, queryStatus, visibleHint, result, generation]);
+
+  useEffect(() => () => {
+    if (published.current && getAgentContext().lab === published.current) updateAgentContext({lab:undefined});
+  }, [active]);
 
   function send(message: Record<string, unknown>) {
     frame.current?.contentWindow?.postMessage(message, location.origin);

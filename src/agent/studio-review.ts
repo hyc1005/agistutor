@@ -13,7 +13,20 @@ type Reviewer=(image:string,signal:AbortSignal)=>Promise<string>;
 
 export function patchBox(report:Report,params:Record<string,unknown>){
   const box=report.boxes.find(b=>b.id===params.element);
-  if(!box||!['Legend','Text','DynamicText','ScaleBar','NorthArrow'].includes(box.kind))throw Error('仅可微调文字、图例、比例尺或指北针');
+  if(box?.kind==='MapFrame'){
+    const keys=Object.keys(params).filter(k=>!['layout','element'].includes(k));
+    if(!keys.length||keys.some(k=>!['center','scale'].includes(k)))
+      throw Error('主图框审校仅支持 center 或 scale 视野微调，不可移动或缩放图框尺寸');
+    if(params.center!==undefined){
+      const c=params.center;
+      if(!Array.isArray(c)||c.length!==2||!c.every(v=>typeof v==='number'&&Number.isFinite(v))||Math.abs(c[0])>180||Math.abs(c[1])>85)
+        throw Error('center 必须为有效经纬度 [lon, lat]');
+    }
+    if(params.scale!==undefined&&(typeof params.scale!=='number'||!Number.isFinite(params.scale)||params.scale<=0))
+      throw Error('scale 必须为正数比例尺分母');
+    return {x:box.x,y:box.y,w:box.w,h:box.h,...(params.center!==undefined?{center:params.center}:{}),...(params.scale!==undefined?{scale:params.scale}:{})};
+  }
+  if(!box||!['Legend','Text','DynamicText','ScaleBar','NorthArrow'].includes(box.kind))throw Error('仅可微调文字、图例、比例尺、指北针或主图视野');
   if(Object.keys(params).some(k=>!['layout','element','x','y','w','h'].includes(k)))throw Error('审校仅支持位置与尺寸');
   const {x,y,w,h}={...box,...params};
   if(![x,y,w,h].every(Number.isFinite)||x<0||y<0||w<=0||h<=0||x+w>(report.width??0)||y+h>(report.height??0))
@@ -80,7 +93,7 @@ export class StudioReview {
     const local=report.outside.length||report.review.length?'请检查越界或重叠':'纸面边界检查通过';
     let result=local+'，视觉未评';
     const controller=this.pending=new AbortController();
-    const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(25000),...(this.signal?[this.signal]:[])]);
+    const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(45000),...(this.signal?[this.signal]:[])]);
     const stale=()=>snapshot().epoch!==epoch||snapshot().raw!==raw||signal.aborted;
     if(this.mode!=='quick'){
       try{

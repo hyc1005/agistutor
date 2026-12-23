@@ -52,7 +52,11 @@ try {
 
   await expect(page.locator('.agent-md-h3')).toContainText('投影建议', { timeout: 10000 });
   await expect(page.locator('.agent-md-codeblock')).toContainText('ST_Transform(geom, 8857)');
-  await expect(page.locator('.agent-reasoning-toggle')).toBeVisible();
+  const chain = page.locator('.agent-chain-toggle').last();
+  await expect(chain).toHaveAttribute('aria-expanded','false');
+  await chain.click();
+  await page.locator('.agent-reasoning-toggle').last().click();
+  await expect(page.locator('.agent-reasoning-body').last()).toContainText('先分析投影选择');
 
   await page.screenshot({ path: '.verification/studio-v2-light.png' });
 

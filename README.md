@@ -49,11 +49,14 @@
 ## 核心特性
 
 - **面向 GIS 初学者的三幕液态水滴首页**：原生零依赖 WebGL 着色器驱动首屏清透水膜弯月面与独立透明泪滴点阵地球（含相位滞后牵引、尖顶指向与水平面毛细微澜）；随滚动平滑收拢为右侧磁吸「AI 地理助教」水珠入口；滚至页尾重磅坠落北极俯视湖面并触发 2D 波动方程折射涟漪（静默后自动休眠归零 GPU 占用）。
+- **AI 地理助教与 Cartographic Studio 工作台（`#/studio`）**：
+  - **教学侧栏助教**：点击教学页右侧半露地球打开，支持划词引用与「解释一下」浮窗、分阶段执行时间线与工具轨迹折叠、流式 Markdown 排版、正式设置中心（阅读与动效偏好），以及空态下的双主题 **AgisGeoBot** 地球伙伴（自由公转月球、视线追踪与语义状态切换）。提问后可展开核对本轮引用的正文、图注或实操反馈，读图前逐次确认授权，详见[使用说明与离线评测](docs/TEACHING_AGENT_EVALUATION.md)。
+  - **Agent 制图工作台**：在 `#/studio` 中通过自然语言协同内嵌 RustGIS WASM 引擎完成专题图方案规划、投影切换、分级设色、版面布局（图例/比例尺/指北针）与数据上传分析。
 - **14 门系统化课程路线**：按 **基础（3）→ 核心（5）→ 拓展（4）→ 实战（2）** 零折返编排，支持关系图/列表切换、悬停双向高亮（上游先修 + 下游解锁）以及按四大 GIS 能力维度（测绘与基准 / 遥感与制图 / 数据与分析 / 算法与工程）筛选高亮。
-- **学习档案与 24 套 EPSG 双皮肤图谱导出**：内置 16 枚测绘检定印章总库（含 4 枚加密隐藏彩蛋与自定义课程客座印章）、分层落章解锁动效、自选 8 枚代表印章策展，以及基于 24 套 EPSG 双皮肤典藏底图（白昼典藏 / 暗黑铜版 × 桌面 16:9 / 手机 9:16）的中英文高清 PNG 导出。
 - **博物志级动态科学可视化（Editorial Diorama）**：以统一 `<CourseChapterDeck>`（60:40 锁高稳态双栏，切节零跳动 `<= 2px`）、`<ExhibitFrame>` 展品外壳、`<TactileSlider>`（无圆点精密游标滑条）与通用正交 Three.js + GLSL 矿物着色器底座（`src/ui/diorama-studio.ts`，零 `.riv` 专有依赖）为标准，将《地球科学概论》升级为全站标杆（海陆水循环 3D 流域切块、地球内部 P/S 波液态外核对照、52 级细分 3D 岩石标本与分支状态机、安第斯俯冲与喜马拉雅 70 Ma 造山切块），并沉淀 [课程硬约束模板](docs/COURSE_TEMPLATE.md) 指导全站 14 门课统一演进。
+- **双轨自定义课程引擎 & Course SDK（`#/courses`）**：兼顾教师零代码建课与开发者扩展，提供**标准交互工作台建课**（内置精密滑条、分段控件、自测与速查，基于安全课程 SDK `AGISTutorCourseSDK`）与 **4 步 GeoJSON/RustGIS 地图实操建课**双轨；自带《地球科学概论》双轨官方示范样板、交互式课程结构解剖图、实时联动预览与 `.json` 课程包导入导出。
 - **内嵌 RustGIS WASM 原生工作台**：无需安装 QGIS/ArcGIS，通过同源 `iframe` + `postMessage` 在浏览器直接完成缓冲区分析、裁剪、遥感波段组合与 SQL 属性查询，并按对象身份自动核对结果。
-- **4 步自定义建课编辑器**：教师无需写代码即可上传 WGS84 GeoJSON、配置讲解场景与属性查询检查关卡，并导出/导入 `.json` 课程包。
+- **学习档案与 24 套 EPSG 双皮肤图谱导出**：内置 16 枚测绘检定印章总库（含 4 枚加密隐藏彩蛋与自定义课程客座印章）、分层落章解锁动效、自选 8 枚代表印章策展，以及基于 24 套 EPSG 双皮肤典藏底图（白昼典藏 / 暗黑铜版 × 桌面 16:9 / 手机 9:16）的中英文高清 PNG 导出。
 - **纯前端零后端 & 双主题**：课程、工程快照与学习进度保存在浏览器 `localStorage`，支持 Light Studio 与 Precision Obsidian Dark Mode 一键切换并同步至 RustGIS。
 
 ---
@@ -77,12 +80,15 @@
 
 - **前端**：`React 19` · `TypeScript` · `Vite 8` · `Base UI` · `Motion` · `Sonner` · 原生 `WebGL` 流体/波动方程着色器 · `d3-geo` · `MapLibre GL` · `Three.js`
 - **GIS 工作台引擎**：借用开源项目 [RustGIS](https://github.com/opengeos/RustGIS)（Rust → WebAssembly，Apache-2.0）
-- **测试与部署**：`node:test`（116 项单测，含地学物理不变量、属性不变量、手册结构、档案图谱与 RustGIS 协议校验）· `Playwright` 端到端（含 `test:earth` 切节零跳动与 WebGL 降级回归 + 12 路由双主题巡检）· GitHub Actions 自动部署至 GitHub Pages
+- **测试与部署**：`node:test`（含教学助手、地学物理不变量、属性不变量、手册结构、档案图谱与 RustGIS 协议校验）· `Playwright` 端到端（含 `test:earth` 切节零跳动与 WebGL 降级回归 + 12 路由双主题巡检）· GitHub Actions 自动部署至 GitHub Pages
 
 > **关于工作台（RustGIS）**：AGISTutor 不自研底层 GIS 引擎，而是直接**借用并内嵌开源项目 [RustGIS](https://github.com/opengeos/RustGIS)（Apache-2.0）** 作为浏览器端原生 GIS 工作台（`public/rustgis/` 固定发行版，通过同源 `iframe` + `postMessage` 联动，离线可用；也可前往 [web.rustgis.app](https://web.rustgis.app) 体验其独立在线版）。详情见 [provenance.json](public/rustgis/provenance.json) 与 [LICENSE.txt](public/rustgis/LICENSE.txt)。
 
 ```text
-src/                  React 应用（三幕 WebGL 水滴地球首页、课程路线、单屏交互工作台、RustGIS Lab、建课编辑器）
+src/                  React 应用（三幕 WebGL 水滴地球首页、课程路线、单屏交互工作台、RustGIS Lab、双轨建课器）
+src/agent/            AI 地理助教核心（分阶段时间线、划词解释、AgisGeoBot、RustGIS 指令协议与多模型适配）
+src/studio/           Cartographic Studio 工作台页面（自然语言制图、会话历史与可拖拽分屏面板）
+src/course-sdk/       安全自定义课程 SDK（供标准工作台自定义课程复用统一控件与主题）
 docs/handbook/        14 门课程结构化手册（面向阅读、未来 RAG 检索与小模型微调）
 public/rustgis/       固定版本 RustGIS WASM 发行包、校验清单与许可证
 public/data/          校园矢量、Landsat 影像、巡检合成数据与 96 张 v4 EPSG 典藏底图（WebP）
@@ -107,7 +113,9 @@ npm run dev -- --port 5183 --strictPort
 
 ```bash
 npm run build          # TypeScript 类型检查 + Vite 生产构建
-npm test               # 运行 116 项单元测试
+npm test               # 运行常规单元测试
+npm run test:studio    # 运行 Studio Agent 协议、预算与策略单测
+npm run test:teaching  # 运行教学助教端到端回归（14 门课程路由 + 7 个实验页）
 npm run test:earth     # 运行 01-earth 日/夜双主题、切节零跳动与 WebGL 降级回归
 npm run test:theme     # 运行日/夜间双主题 Playwright 巡检（需先启动 dev server）
 npm run test:browser   # 运行完整 Playwright 浏览器回归（需先启动 :5183）

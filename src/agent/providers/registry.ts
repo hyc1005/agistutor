@@ -214,6 +214,7 @@ export const PROVIDER_PRESETS: readonly ProviderPresetTemplate[] = [
     baseUrl: 'https://openrouter.ai/api/v1',
     requiresApiKey: true,
     defaultModels: [
+      { id: 'openrouter/free', label: 'OpenRouter Free Auto（自动免费路由）' },
       { id: 'google/gemini-2.0-flash-exp:free', label: 'Gemini 2.0 Flash (Free)' },
       { id: 'deepseek/deepseek-chat-v3-0324:free', label: 'DeepSeek V3 (Free)' },
     ],
@@ -270,14 +271,11 @@ export function createProviderFromPreset(presetId: ProviderPresetId, customId?: 
 }
 
 export function createDefaultProviderState(): ProviderState {
-  const deepseek = createProviderFromPreset('deepseek', 'deepseek');
-  const openrouter = createProviderFromPreset('openrouter', 'openrouter');
-  const opencodeGo = createProviderFromPreset('opencode-go', 'opencode-go');
   const ollama = createProviderFromPreset('local-ollama', 'local-ollama');
   return {
-    providers: [deepseek, openrouter, opencodeGo, ollama],
-    activeProviderId: deepseek.id,
-    activeModelId: deepseek.models[0]?.id ?? '',
+    providers: [ollama],
+    activeProviderId: ollama.id,
+    activeModelId: ollama.models[0]?.id ?? '',
   };
 }
 
