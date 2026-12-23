@@ -465,9 +465,12 @@ const COMMAND_MAP = new Map<string, RustGisCommandSpec>(
 );
 
 const CATALOG_BY_NS: Record<string, string[]> = {};
+const SPECS_BY_NS: Record<string, RustGisCommandSpec[]> = {};
 for (const spec of RUSTGIS_COMMANDS) {
   if (!CATALOG_BY_NS[spec.namespace]) CATALOG_BY_NS[spec.namespace] = [];
+  if (!SPECS_BY_NS[spec.namespace]) SPECS_BY_NS[spec.namespace] = [];
   if (spec.catalogLine) CATALOG_BY_NS[spec.namespace].push(spec.catalogLine);
+  SPECS_BY_NS[spec.namespace].push(spec);
 }
 
 export function listNamespaces(): string[] {
@@ -481,6 +484,94 @@ export function renderCommandCatalog(namespace?: string): Record<string, string[
   }
   const hit = Object.hasOwn(CATALOG_BY_NS, ns) ? CATALOG_BY_NS[ns] : undefined;
   return hit ? { [ns]: [...hit] } : {};
+}
+
+/**
+ * Render an ultra-compact, name-only command catalog grouped by namespace for the system prompt.
+ * Follows the all-or-count budget rule: a namespace is either listed in full or collapsed to its
+ * command count (never truncated mid-group) so the model never assumes a partial list is complete.
+ */
+export function renderCompactCommandCatalog(maxChars = 1200): string {
+  const lines: string[] = [];
+  let used = 0;
+  for (const [ns, specs] of Object.entries(SPECS_BY_NS)) {
+    const names = specs.map((s) =>
+      s.command.startsWith(`${ns}.`) ? s.command.slice(ns.length + 1) : s.command,
+    );
+    const fullLine = `- ${ns}.*: ${names.join(', ')}`;
+    const summaryLine = `- ${ns}.* (${names.length}条，按 namespace="${ns}" 查询)`;
+    const sep = lines.length > 0 ? 1 : 0;
+    const chosen = used + sep + fullLine.length <= maxChars ? fullLine : summaryLine;
+    lines.push(chosen);
+    used += sep + chosen.length;
+  }
+  return lines.join('\n');
+}
+
+function formatSpecCatalogLine(spec: RustGisCommandSpec): string {
+  return spec.catalogLine || `${spec.command} — 示例: ${spec.example}`;
+}
+
+/**
+ * Search the local RustGIS command catalog by exact command name, namespace, or multi-token keywords.
+ * Exact command names (including COMMAND_ALIASES) resolve deterministically before fuzzy filtering.
+ */
+export function searchCommandCatalog(options: {
+  command?: string;
+  namespace?: string;
+  search?: string;
+}): Record<string, string[]> {
+  const exactInput = (options.command ?? options.search)?.trim();
+  if (exactInput) {
+    const normalized = Object.hasOwn(COMMAND_ALIASES, exactInput)
+      ? COMMAND_ALIASES[exactInput]
+      : exactInput;
+    const exactSpec = COMMAND_MAP.get(normalized);
+    if (exactSpec) {
+      return { [exactSpec.namespace]: [formatSpecCatalogLine(exactSpec)] };
+    }
+    if (options.command) {
+      return {};
+    }
+  }
+
+  const ns = options.namespace?.trim().toLowerCase().replace(/\.$/, '');
+  const scopeEntries =
+    !ns || ns === 'all' || ns === '*'
+      ? Object.entries(SPECS_BY_NS)
+      : Object.hasOwn(SPECS_BY_NS, ns)
+        ? [[ns, SPECS_BY_NS[ns]] as const]
+        : [];
+
+  const rawSearch = options.search?.trim().toLowerCase();
+  if (!rawSearch) {
+    return Object.fromEntries(
+      scopeEntries
+        .map(([k, specs]) => [k, specs.map((s) => s.catalogLine).filter(Boolean)])
+        .filter(([, lines]) => (lines as string[]).length > 0),
+    );
+  }
+
+  const tokens = rawSearch.split(/[\s,，、/]+/).filter(Boolean);
+  const result: Record<string, string[]> = {};
+  for (const [k, specs] of scopeEntries) {
+    const matched = specs
+      .filter((spec) => {
+        const haystack = [
+          spec.command,
+          spec.catalogLine,
+          ...Object.keys(spec.aliases ?? {}),
+        ]
+          .join(' ')
+          .toLowerCase();
+        return tokens.every((tok) => haystack.includes(tok));
+      })
+      .map((spec) => formatSpecCatalogLine(spec));
+    if (matched.length > 0) {
+      result[k] = matched;
+    }
+  }
+  return result;
 }
 
 export function knownCommandHint(command: string, errorMsg: string): string {
