@@ -18,6 +18,8 @@ const GnssLabPanel = lazy(() => import('./gnss-modules').then(m => ({ default: m
 const GnssErrorQuiz = lazy(() => import('./gnss-modules').then(m => ({ default: m.GnssErrorQuiz })));
 const ProgrammingWorkbench = lazy(() => import('./programming-modules').then(m => ({ default: m.ProgrammingWorkbench })));
 const ProgrammingQuiz = lazy(() => import('./programming-modules').then(m => ({ default: m.ProgrammingQuiz })));
+const ProgrammingNotebook = lazy(() => import('./programming-notebook').then(m => ({ default: m.ProgrammingNotebook })));
+const GisPythonLibraries = lazy(() => import('./gis-python-lib-intro').then(m => ({ default: m.GisPythonLibraries })));
 const StructuresWorkbench = lazy(() => import('./structures-modules').then(m => ({ default: m.StructuresWorkbench })));
 const GeostatStage = lazy(() => import('./stage-geostat').then(m => ({ default: m.GeostatStage })));
 const PostgisStage = lazy(() => import('./stage-postgis').then(m => ({ default: m.PostgisStage })));
@@ -482,7 +484,7 @@ export default function CurriculumDetail({ id }: { id: string }) {
         )}
         {action.status === "可自练" && id !== 'survey' && <section id="course-task" tabIndex={-1}><CourseTask key={id} id={id} practice={practice} goals={[...copy.goals].slice(0, 3)} /></section>}
         {id === 'gnss' && <Suspense fallback={<div className="stage-loading">正在准备交互舞台…</div>}><GnssLabPanel /><GnssErrorQuiz /></Suspense>}
-        {id === 'programming' && <Suspense fallback={<div className="stage-loading">正在准备交互舞台…</div>}><ProgrammingWorkbench /><ProgrammingQuiz /></Suspense>}
+        {id === 'programming' && <Suspense fallback={<div className="stage-loading">正在准备交互舞台…</div>}><ProgrammingWorkbench /><ProgrammingQuiz /><ProgrammingNotebook /><GisPythonLibraries /></Suspense>}
         {id === 'structures' && <Suspense fallback={<div className="stage-loading">正在准备交互舞台…</div>}><StructuresWorkbench /></Suspense>}
         {id === 'database' && <Suspense fallback={<div className="stage-loading">正在准备交互舞台…</div>}><PostgisStage /></Suspense>}
         {id === '3s' && <Suspense fallback={<div className="stage-loading">正在准备交互舞台…</div>}><Integrated3SStage /></Suspense>}

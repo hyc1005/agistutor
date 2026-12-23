@@ -1,0 +1,24 @@
+/* GIS Python 库简介（GIS 程序设计基础） */
+.gl-shell { margin-bottom: 24px; background: var(--panel); color: var(--ink); }
+.gl-head h2 { margin: 6px 0 8px; font-size: 20px; line-height: 1.35; }
+.gl-head p { margin: 0 0 8px; font-size: 14.5px; line-height: 1.7; }
+.gl-head code, .gl-card code { font-family: var(--mono); }
+.gl-note { color: var(--muted); font-size: 13.5px !important; }
+.gl-group { margin-top: 16px; }
+.gl-group h3 { margin: 0 0 8px; font-size: 16px; color: var(--accent); }
+.gl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+.gl-card { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); padding: 12px; display: grid; gap: 8px; align-content: start; min-width: 0; }
+.gl-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; flex-wrap: wrap; }
+.gl-card h4 { margin: 0; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: 15px; }
+.gl-card h4 code { color: var(--accent); font-weight: 700; font-size: 15px; }
+.gl-card h4 span { font-weight: 500; color: var(--ink); }
+.gl-badge { padding: 1px 8px; border-radius: 999px; font-size: 13px; white-space: nowrap; }
+.gl-badge.is-yes { background: var(--mint); color: var(--accent); }
+.gl-badge.is-no { background: var(--warn-bg); color: var(--warn-ink); }
+.gl-problem { margin: 0; font-size: 14px; line-height: 1.65; }
+.gl-code { margin: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); font-family: var(--mono); font-size: 13px; line-height: 1.55; overflow-x: auto; white-space: pre; color: var(--ink); }
+.gl-support { margin: 0; font-size: 13px; line-height: 1.55; color: var(--muted); }
+.gl-try { display: grid; gap: 6px; justify-items: start; }
+.gl-try-out { margin: 0; width: 100%; box-sizing: border-box; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); font-family: var(--mono); font-size: 13px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.gl-try-out.is-loading { color: var(--muted); font-family: var(--font-sans, inherit); }
+.gl-try-out.is-fail { color: var(--danger-ink); border-color: var(--danger-border); background: var(--danger-bg); }
