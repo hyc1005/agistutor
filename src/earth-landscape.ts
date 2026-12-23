@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { bell, hash, noise, ridge, river, riverHeight, tectonics, waterCycle } from './earth-model';
+import { bell, hash, noise, outerSphereEmphasis, ridge, river, riverHeight, tectonics, waterCycle, watershedParticleFade } from './earth-model';
 import { pigment, type Exhibit, type Studio } from './ui/diorama-studio';
 import type { OuterSphereId, TectonicSimMode } from './earth-interactive-stages';
 
@@ -27,7 +27,7 @@ const mountain = `
   c=mix(c,vec3(.96,.975,.96),snow);
   c=mix(vec3(.84,.74,.54),c,smoothstep(.01,.13,h));
   c+=grit;
-  if(kind==0.) c*=1.-.32*emphasis.y-.24*emphasis.w-.24*emphasis.x;
+  if(kind==0.) c*=1.-.32*emphasis.y-.24*emphasis.w-.24*max(0.,emphasis.x-emphasis.z);
   c*=mix(vec3(.54,.62,.73),vec3(1.21,1.15,1.05),light)*st.x;
   c*=mix(vec3(1.),vec3(.72,.84,.99),night);
   if(st.y>0. && kind==0.){
@@ -46,7 +46,7 @@ const sea = `
   float fresnel=pow(1.-clamp(dot(waveNormal,normalize(cameraPosition-v)),0.,1.),4.);
   c+=.095*fresnel+.28*smoothstep(.57,.84,wave)+.11*(wave-.5)+.04*grain();
   c=mix(c,vec3(.87,.94,.87),1.-smoothstep(.0,.045,st.x+.035*(wave-.5)));
-  if(kind==0.) c+=emphasis.x*vec3(.01,.16,.19)-.12*(emphasis.y+emphasis.z+emphasis.w);
+  if(kind==0.) c+=emphasis.x*vec3(.01,.16,.19)-.12*(emphasis.y+max(0.,emphasis.z-emphasis.x)+emphasis.w);
   gl_FragColor=vec4(c*(1.-night*.25),1.);
 `;
 
@@ -224,8 +224,8 @@ export const landscape: Exhibit<Landscape> = (studio, initial) => {
         const {heat,snowlineM}=waterCycle(value);
         u.line.value=snowlineM/2900;
         u.speed.value=(.38+heat)*(props.focus==='hydrosphere'?1.4:1);
-        weights.set(+(props.focus==='hydrosphere'), +(props.focus==='atmosphere'),
-          +(props.focus==='biosphere'), +(props.focus==='lithosphere'));
+        const [wWater, wAir, wLife, wRock] = outerSphereEmphasis(props.focus);
+        weights.set(wWater, wAir, wLife, wRock);
         u.emphasis.value.lerp(weights, reduced ? 1 : 1-Math.exp(-12*dt));
         u.forest.value=u.emphasis.value.z;
       }
@@ -322,7 +322,7 @@ function watershed({scene,time,night}:Studio,points:{x:number;y:number;z:number;
     t+=(time.value-last)*(.45+heat);
     last=time.value;
     const {x:water,y:air,z:life,w:rock}=emphasis;
-    const fade=1-.85*(life+rock+water);
+    const fade=watershedParticleFade(water, life, rock);
     trees.material.color.setRGB(1-.38*life,1+1.1*life,1-.32*life);
     vapor.cloud.material.opacity=fade*(.72+.28*air);
     vapor.cloud.material.size=.028+.036*air;

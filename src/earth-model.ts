@@ -5,6 +5,24 @@ export function waterCycle(solar: number) {
   return { heat, evapRate: Math.round(280 + solar * 3.1), snowlineM: Math.round(3100 + heat * 2000) };
 }
 
+/**
+ * Compute 3D watershed emphasis weights `[hydrosphere, atmosphere, biosphere, lithosphere]`.
+ * Selecting biosphere also highlights hydrosphere because life spans oceans and freshwater systems.
+ */
+export function outerSphereEmphasis(
+  focus?: 'cycle' | 'atmosphere' | 'hydrosphere' | 'biosphere' | 'lithosphere',
+): readonly [water: number, air: number, life: number, rock: number] {
+  const water = focus === 'hydrosphere' || focus === 'biosphere' ? 1 : 0;
+  const air = focus === 'atmosphere' ? 1 : 0;
+  const life = focus === 'biosphere' ? 1 : 0;
+  const rock = focus === 'lithosphere' ? 1 : 0;
+  return [water, air, life, rock];
+}
+
+export function watershedParticleFade(water: number, life: number, rock: number): number {
+  return 1 - 0.85 * Math.min(1, Math.max(0, water + life + rock));
+}
+
 // Teaching scenarios, with vertically exaggerated relief. No observational time series.
 export function tectonics(progress: number) {
   const subProg = unit((progress - 10) / 90);

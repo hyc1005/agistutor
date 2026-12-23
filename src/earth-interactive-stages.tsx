@@ -85,7 +85,9 @@ function Terrain(props: Landscape) {
         <div className="chapter-readout-buttons earth-modes" role="group" aria-label="流域观察模式">
           {OUTER_SPHERES.map(item => (
             <button key={item.id} type="button" className="button compact"
-              aria-pressed={props.focus === item.id} onClick={() => props.select?.(item.id)}>
+              aria-pressed={props.focus === item.id}
+              data-linked-highlight={props.focus === 'biosphere' && item.id === 'hydrosphere' ? 'true' : undefined}
+              onClick={() => props.select?.(item.id)}>
               {pickText(locale, item.name, item.enName)}
             </button>
           ))}

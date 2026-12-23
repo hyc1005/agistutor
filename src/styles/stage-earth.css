@@ -1429,6 +1429,16 @@ html[data-theme="dark"] .earth-ext-litho {
   gap: 5px;
 }
 .earth-modes .button.compact { padding-inline: clamp(4px, 1.4cqw, 10px); }
+.earth-modes .button.compact[data-linked-highlight="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--mint) 55%, transparent);
+}
+html[data-theme="dark"] .earth-modes .button.compact[data-linked-highlight="true"] {
+  border-color: var(--ink-border);
+  color: #ccfbf1;
+  background: color-mix(in srgb, var(--mint) 48%, transparent);
+}
 .earth-process {
   position: absolute;
   bottom: 8px;
