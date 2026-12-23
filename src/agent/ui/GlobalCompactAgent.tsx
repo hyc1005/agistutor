@@ -334,6 +334,7 @@ function TeachingSession({ sessionKey }: { sessionKey: string }) {
               <AgisGeoBot
                 size={92}
                 state={running ? 'thinking' : selection || pending ? 'notify' : 'idle'}
+                focusTargetRef={composerRef}
               />
               <p className="agent-muted-note">
                 直接询问当前内容，或选中教材中的一段文字，点击“引用到助教”。发送后可展开问题下方的资料。

@@ -958,7 +958,7 @@ export default function StudioPage() {
             {items.length === 0 ? (
               <div className="studio-empty">
                 <div className="studio-empty-head">
-                  <AgisGeoBot size={68} state={running ? 'thinking' : 'idle'} />
+                  <AgisGeoBot size={68} state={running ? 'thinking' : 'idle'} focusTargetRef={editor} />
                   <div className="studio-empty-title">
                     <span className="studio-eyebrow">AGISTUTOR · CARTOGRAPHIC STUDIO</span>
                     <h2>{en?'What would you like to map or explore?':'有什么地理或制图任务需要一起完成？'}</h2>

@@ -507,3 +507,31 @@ test('the final assistant message keeps its live React key while adopting the ca
   assert.equal(final.items[0].id,'canonical');
   assert.equal(final.items[0].streamKey,state.items[0].id);
 });
+
+import { computeInputGazeTarget } from '../src/agent/ui/geobot-gaze.ts';
+
+test('AgisGeoBot input gaze tracks horizontal typing, CJK width, newlines, and clamps safely', () => {
+  const host = { left: 200, top: 100, width: 92, height: 92 };
+  const input = { left: 80, top: 420, width: 320, height: 88 };
+
+  // Zero-sized rect degrades cleanly to neutral gaze
+  assert.deepEqual(computeInputGazeTarget({ left: 0, top: 0, width: 0, height: 0 }, input, 'hello', 5), { x: 0, y: 0 });
+
+  // Horizontal progression as text grows from left to right
+  const g0 = computeInputGazeTarget(host, input, '', 0);
+  const gShort = computeInputGazeTarget(host, input, 'GIS', 3);
+  const gCjk = computeInputGazeTarget(host, input, '中国地图投影与坐标系', 10);
+  assert.ok(gShort.x > g0.x, `expected short text x (${gShort.x}) > start (${g0.x})`);
+  assert.ok(gCjk.x > gShort.x, `expected CJK text x (${gCjk.x}) > short (${gShort.x})`);
+  assert.ok(g0.y > 0 && gCjk.y > 0, 'input below host produces downward gaze');
+
+  // Multiline text shifts vertical gaze downward
+  const gLine1 = computeInputGazeTarget(host, input, '第一行', 3);
+  const gLine3 = computeInputGazeTarget(host, input, '第一行\n第二行\n第三行', 11);
+  assert.ok(gLine3.y >= gLine1.y, `expected line 3 y (${gLine3.y}) >= line 1 y (${gLine1.y})`);
+
+  // Extreme positions clamp strictly to [-1, 1]
+  const farRight = computeInputGazeTarget(host, { left: 5000, top: 5000, width: 300, height: 80 }, 'abc', 3);
+  assert.equal(farRight.x, 1);
+  assert.equal(farRight.y, 1);
+});
