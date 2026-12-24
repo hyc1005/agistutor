@@ -78,7 +78,7 @@ function summarizeProject(project: RawProjectSnapshot | null) {
   };
 }
 
-import {StudioReview,modes} from '../studio-review.ts';
+import {planPublicationSelfCheck, StudioReview, modes} from '../studio-review.ts';
 
 export interface LayerMetadataCard {
   name: string;
@@ -466,9 +466,41 @@ export class RustGisStudioAdapter implements HostAdapter {
         extent=focusExtent(layer,focus);
       }
       const result=await publish(this.budget,{...args,extent,showLayerNames:args.showLayerNames??(layers?.length!==1)});
-      const layout=current();
+      let layout=current();
+      const appliedFixes: string[] = [];
+      let selfCheckNotes: string[] = [];
+      let selfCheckWarnings: string[] = [];
+      if (this.review.mode !== 'quick' && layout) {
+        const snapNow = this.bridge.getProjectSnapshot().project;
+        const activeLayers = snapNow?.maps?.[snapNow.active_map ?? 0]?.layers ?? [];
+        const check = planPublicationSelfCheck(layout, activeLayers, { english: args.language === 'en' });
+        selfCheckWarnings = check.warnings;
+        selfCheckNotes = check.notes;
+        for (const fix of check.fixes.slice(0, 2)) {
+          try {
+            await this.budget.runCommand(fix.command, fix.params);
+            appliedFixes.push(fix.reason);
+          } catch {
+            // Non-fatal: keep original published layout intact
+          }
+        }
+        if (appliedFixes.length > 0) {
+          layout = current();
+        }
+      }
       const report=layout?layoutReport(layout):undefined;
-      return {ok:true,content:JSON.stringify({...result,report,audit:report?await this.inspect(report):undefined})};
+      const selfCheck = (selfCheckWarnings.length || appliedFixes.length || selfCheckNotes.length)
+        ? { warnings: selfCheckWarnings, appliedFixes, notes: selfCheckNotes }
+        : undefined;
+      return {
+        ok: true,
+        content: JSON.stringify({
+          ...result,
+          report,
+          audit: report ? await this.inspect(report) : undefined,
+          ...(selfCheck ? { selfCheck } : {}),
+        }),
+      };
     }
     if(name==='inspect_layer_data'||name==='highlight_features'){
       const layer=targetLayer(this.bridge.getProjectSnapshot().project,args.layer);

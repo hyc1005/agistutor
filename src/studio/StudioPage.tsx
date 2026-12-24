@@ -22,6 +22,14 @@ import {
   type SavedStudioSession,
 } from '../agent/history-store';
 import {
+  buildRecipeFromTurn,
+  deleteStudioRecipe,
+  loadStudioRecipes,
+  saveStudioRecipe,
+  type StudioRecipe,
+} from '../agent/recipe-store';
+import type { SpatialStepRecord } from '../agent/studio-progress';
+import {
   buildFileFingerprint,
   findDuplicateAttachment,
   findDuplicateRustGisLayer,
@@ -99,6 +107,7 @@ export default function StudioPage() {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const historyRef = useRef<HTMLDivElement>(null);
+  const recipesRef = useRef<HTMLDivElement>(null);
 
   const [mountedPanel, setMountedPanel] = useState<WorkspacePanelId | null>(null);
   const [panelVisible, setPanelVisible] = useState(false);
@@ -173,6 +182,8 @@ export default function StudioPage() {
   const [modelModalOpen, setModelModalOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historyList, setHistoryList] = useState<SavedStudioSession[]>(() => loadStudioHistory());
+  const [recipesOpen, setRecipesOpen] = useState(false);
+  const [recipeList, setRecipeList] = useState<StudioRecipe[]>(() => loadStudioRecipes());
   const [input, setInput] = useState('');
   const [replyQuote, setReplyQuote] = useState('');
   const [pause,setPause]=useState<PauseReport>();
@@ -183,11 +194,12 @@ export default function StudioPage() {
   const [viewportWidth, setViewportWidth] = useState(() => (typeof window !== 'undefined' ? window.innerWidth : 1440));
   const [overlayOpen, setOverlayOpen] = useState(true);
   const [agentWidth, setAgentWidth] = useState<number>(() => {
+    const fallback = typeof window !== 'undefined' && window.innerWidth <= 1366 ? 344 : 432;
     try {
       const saved = Number(localStorage.getItem('agistutor.studio.agentWidth'));
-      return Number.isFinite(saved) && saved >= 320 && saved <= 680 ? saved : 432;
+      return Number.isFinite(saved) && saved >= 320 && saved <= 680 ? saved : fallback;
     } catch {
-      return 432;
+      return fallback;
     }
   });
   const [draggingSplit, setDraggingSplit] = useState(false);
@@ -470,16 +482,22 @@ export default function StudioPage() {
     setHistoryList((prev) => upsertStudioSession(prev, activeSessionId, items));
   }, [running, items, activeSessionId, prefs.history]);
 
-  // Close history popover on outside click / Escape
+  // Close history / recipes popover on outside click / Escape
   useEffect(() => {
-    if (!historyOpen) return;
+    if (!historyOpen && !recipesOpen) return;
     const onDown = (e: MouseEvent) => {
-      if (historyRef.current && !historyRef.current.contains(e.target as Node)) {
+      if (historyOpen && historyRef.current && !historyRef.current.contains(e.target as Node)) {
         setHistoryOpen(false);
+      }
+      if (recipesOpen && recipesRef.current && !recipesRef.current.contains(e.target as Node)) {
+        setRecipesOpen(false);
       }
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setHistoryOpen(false);
+      if (e.key === 'Escape') {
+        setHistoryOpen(false);
+        setRecipesOpen(false);
+      }
     };
     document.addEventListener('mousedown', onDown);
     document.addEventListener('keydown', onKey);
@@ -487,7 +505,7 @@ export default function StudioPage() {
       document.removeEventListener('mousedown', onDown);
       document.removeEventListener('keydown', onKey);
     };
-  }, [historyOpen]);
+  }, [historyOpen, recipesOpen]);
 
   // Attach RustGisBridge whenever the RustGIS panel is mounted
   useEffect(() => {
@@ -690,6 +708,34 @@ export default function StudioPage() {
     setTimeline({ items: session.items, liveStatus: null, activeAssistantId: null });
     setPendingAttachments([]);
     setHistoryOpen(false);
+  }
+
+  function handleSaveRecipe(chainId: string, steps: SpatialStepRecord[]) {
+    const userId = chainId.startsWith('chain_') ? chainId.slice(6) : '';
+    const promptItem = items.find((i) => i.id === userId && i.kind === 'user');
+    const recipe = buildRecipeFromTurn({
+      prompt: promptItem?.text ?? steps[0]?.title ?? '空间分析配方',
+      steps,
+      layerNames: rustgisLayers,
+    });
+    if (!recipe) return;
+    setRecipeList((prev) => saveStudioRecipe(prev, recipe));
+    flashNotice(`已保存自定义练习配方「${recipe.title}」`);
+  }
+
+  function handleReplayRecipe(recipe: StudioRecipe) {
+    setRecipesOpen(false);
+    setInput(recipe.replayPrompt);
+    editor.current?.focus();
+    flashNotice(`已载入配方「${recipe.title}」，可直接发送复演或微调参数`);
+  }
+
+  function handleExportRecipe(recipe: StudioRecipe) {
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([JSON.stringify(recipe, null, 2)], { type: 'application/json' }));
+    link.download = `${recipe.title.replace(/[\\/:*?"<>|]/g, '_')}.recipe.json`;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(link.href), 15000);
   }
 
   function handleOpenOrRestoreRustGis() {
@@ -1016,6 +1062,65 @@ export default function StudioPage() {
               )}
             </div>
 
+            <div ref={recipesRef} className="studio-history-wrap">
+              <button
+                type="button"
+                className="agent-ghost-btn"
+                aria-expanded={recipesOpen}
+                aria-label="练习配方"
+                title={`自定义练习配方 (${recipeList.length})`}
+                onClick={() => setRecipesOpen((prev) => !prev)}
+              >
+                <Keyline name="layers" size={14}/> <span className="studio-btn-label">配方</span>
+                {recipeList.length > 0 && <span className="studio-history-count">{recipeList.length}</span>}
+              </button>
+              {recipesOpen && (
+                <div className="studio-history-popover" role="dialog" aria-label="自定义练习配方">
+                  <div className="studio-history-head">
+                    <span>自定义练习配方</span>
+                  </div>
+                  <div className="studio-history-list agent-scroll">
+                    {recipeList.length === 0 ? (
+                      <p className="agent-picker-empty">暂无已保存配方，可在任意空间步骤条底部点击「存为自定义练习配方」</p>
+                    ) : (
+                      recipeList.map((r) => (
+                        <div key={r.id} className="studio-history-item">
+                          <button
+                            type="button"
+                            className="studio-history-item-btn"
+                            onClick={() => handleReplayRecipe(r)}
+                            title="载入该配方到输入框并复演"
+                          >
+                            <span className="studio-history-title">{r.title}</span>
+                            <span className="studio-history-meta">
+                              {r.steps.length} 步 · {formatRelativeTime(r.createdAt)}
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            className="studio-history-del"
+                            aria-label={`导出配方 ${r.title}`}
+                            title="导出 JSON"
+                            onClick={() => handleExportRecipe(r)}
+                          >
+                            <Keyline name="arrow-up-right" size={14} />
+                          </button>
+                          <button
+                            type="button"
+                            className="studio-history-del"
+                            aria-label={`删除配方 ${r.title}`}
+                            onClick={() => setRecipeList((prev) => deleteStudioRecipe(prev, r.id))}
+                          >
+                            <Keyline name="bin" size={14} />
+                          </button>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
             {!isSplitOpen && (
               <button
                 type="button"
@@ -1113,7 +1218,10 @@ export default function StudioPage() {
                 if (entry.kind === 'chain') {
                   return (
                     <div key={entry.id} className="studio-msg">
-                      <ExecutionTimeline chain={entry} />
+                      <ExecutionTimeline
+                        chain={entry}
+                        onSaveRecipe={(steps) => handleSaveRecipe(entry.id, steps)}
+                      />
                     </div>
                   );
                 }
@@ -1405,27 +1513,15 @@ export default function StudioPage() {
                 <span className="studio-float-sep" aria-hidden="true" />
               </>
             )}
-            <span className="studio-status-bar" title={statusText}>
-              <span className={`studio-status-dot ${statusDotClass}`} />
-              <span>{statusText}</span>
-            </span>
-            <span className="studio-float-sep" aria-hidden="true" />
-            <button
-              type="button"
-              className="studio-float-btn"
-              disabled={bridgeStatus !== 'ready' || running}
-              onClick={() => void handleUndoRedo('undo')}
-            >
-              <Keyline name="undo"/> {en?'Undo edit':'撤销编辑'}
-            </button>
-            <button
-              type="button"
-              className="studio-float-btn"
-              disabled={bridgeStatus !== 'ready' || running}
-              onClick={() => void handleUndoRedo('redo')}
-            >
-              <Keyline name="redo"/> {en?'Redo':'重做'}
-            </button>
+            {bridgeStatus !== 'ready' && (
+              <>
+                <span className="studio-status-bar" title={statusText}>
+                  <span className={`studio-status-dot ${statusDotClass}`} />
+                  <span>{statusText}</span>
+                </span>
+                <span className="studio-float-sep" aria-hidden="true" />
+              </>
+            )}
             <button type="button" className="studio-float-btn" disabled={bridgeStatus !== 'ready' || running}
               onClick={() => void bridge.runCommand('map.prevExtent', {}).catch(() => flashNotice('没有可恢复的上一视图'))}>
               <Keyline name="arrow-left"/> {en?'Previous view':'上一视图'}

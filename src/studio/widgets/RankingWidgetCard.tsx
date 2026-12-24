@@ -11,7 +11,6 @@ export function RankingWidgetCard({
   focusedKey,
   busy,
   onSelectFeature,
-  onAssignCompare,
   onAskTutor,
 }: {
   ranking: StudioRankingModel | null;
@@ -22,7 +21,6 @@ export function RankingWidgetCard({
   focusedKey: string | null;
   busy: boolean;
   onSelectFeature: (keyValue: string) => void;
-  onAssignCompare: (slot: 'left' | 'right', keyValue: string) => void;
   onAskTutor: () => void;
 }) {
   const visibleEntries = useMemo(() => {
@@ -108,24 +106,6 @@ export function RankingWidgetCard({
                     </span>
                   </span>
                 </button>
-                <div className="sw-row-quick" aria-label={`将 ${entry.label} 加入对比`}>
-                  <button
-                    type="button"
-                    className="sw-mini-pill is-a"
-                    title="设为对比对象 A"
-                    onClick={() => onAssignCompare('left', entry.label)}
-                  >
-                    A
-                  </button>
-                  <button
-                    type="button"
-                    className="sw-mini-pill is-b"
-                    title="设为对比对象 B"
-                    onClick={() => onAssignCompare('right', entry.label)}
-                  >
-                    B
-                  </button>
-                </div>
               </li>
             );
           })

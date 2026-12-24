@@ -156,3 +156,37 @@ html[data-reply-motion="off"] .studio-progress:is([data-phase=thinking],[data-ph
 .spatial-chain .agent-trace-copy-btn {
   font-size: 13px;
 }
+.spatial-chain-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding: 6px 10px 8px;
+  border-top: 1px solid var(--line, #e2e8f0);
+}
+.spatial-save-recipe-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 7px;
+  border: 1px solid var(--line-strong, #cbd5e1);
+  background: var(--panel, #ffffff);
+  color: var(--ink, #111827);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+.spatial-save-recipe-btn.is-saved {
+  border-color: var(--accent, #0f766e);
+  background: var(--mint, #e6f4f1);
+  color: var(--accent, #0f766e);
+}
+@media (hover: hover) and (pointer: fine) {
+  .spatial-save-recipe-btn:hover {
+    border-color: var(--accent, #0f766e);
+    background: var(--surface-hover, #f1f5f9);
+  }
+}

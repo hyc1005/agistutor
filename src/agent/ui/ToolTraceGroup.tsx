@@ -36,14 +36,27 @@ function operationTitle(items: SharedChatItem[], en: boolean) {
   return en ? 'Update map and styles' : '调整地图与样式';
 }
 
-export function ExecutionTimeline({chain}: {chain:ExecutionChain}) {
+export function ExecutionTimeline({
+  chain,
+  onSaveRecipe,
+}: {
+  chain: ExecutionChain;
+  onSaveRecipe?: (steps: SpatialStepRecord[]) => void;
+}) {
   // Reset manual disclosure only when the turn settles, never on a token update.
-  return <ChainBody key={String(chain.active)} chain={chain}/>;
+  return <ChainBody key={String(chain.active)} chain={chain} onSaveRecipe={onSaveRecipe}/>;
 }
 
-function ChainBody({chain}: {chain:ExecutionChain}) {
+function ChainBody({
+  chain,
+  onSaveRecipe,
+}: {
+  chain: ExecutionChain;
+  onSaveRecipe?: (steps: SpatialStepRecord[]) => void;
+}) {
   const en = useLocale()[0] === 'en';
   const [open,setOpen] = useState(chain.active);
+  const [savedRecipe, setSavedRecipe] = useState(false);
   const tools = chain.phases.flatMap(p => p.kind === 'tools' ? p.items : []);
   const spatialSteps = buildSpatialSteps(tools);
   const chainPreview = summarizeSpatialChain(spatialSteps);
@@ -84,6 +97,22 @@ function ChainBody({chain}: {chain:ExecutionChain}) {
           }/>}
       </li>)}
     </ol>}
+    {open && !chain.active && !failed && spatialSteps.length > 0 && onSaveRecipe && (
+      <div className="spatial-chain-actions">
+        <button
+          type="button"
+          className={`spatial-save-recipe-btn${savedRecipe ? ' is-saved' : ''}`}
+          onClick={() => {
+            onSaveRecipe(spatialSteps);
+            setSavedRecipe(true);
+            window.setTimeout(() => setSavedRecipe(false), 2000);
+          }}
+        >
+          <Keyline name={savedRecipe ? 'check' : 'plus'} size={14} />
+          <span>{savedRecipe ? '已存为练习配方' : '存为自定义练习配方'}</span>
+        </button>
+      </div>
+    )}
   </div>;
 }
 

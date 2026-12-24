@@ -206,7 +206,6 @@ export function StudioMapWidgetDock({
             focusedKey={focusedKey}
             busy={busy}
             onSelectFeature={(key) => void focusFeature(key)}
-            onAssignCompare={assignCompareSlot}
             onAskTutor={askTutorRanking}
           />
         )}

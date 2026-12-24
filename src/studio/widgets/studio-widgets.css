@@ -884,6 +884,12 @@ html[data-theme="dark"] .sw-delta-chip.is-neg {
   }
 }
 
+@media (max-width: 1366px) {
+  .sw-dock {
+    width: min(272px, calc(100% - 28px));
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .sw-collapsed-pill,
   .sw-bar-fill,
