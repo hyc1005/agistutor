@@ -644,7 +644,7 @@ export function ModelManagerModal({
                       checked={Boolean(selected.rememberApiKey)}
                       onChange={(e) => patchSelected({ rememberApiKey: e.target.checked })}
                     />
-                    {en ? 'Remember key in this browser' : '在本机浏览器记住 Key'}
+                    {en ? 'Remember key in this browser (avoid on shared PCs)' : '在本机浏览器记住 Key（请勿在公共电脑勾选）'}
                   </label>
                 )}
                 <label>

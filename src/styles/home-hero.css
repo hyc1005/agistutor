@@ -553,6 +553,10 @@ html, body { overflow-x: clip; }
 .task-overlay-left { left: 16px; transform: none; }
 .guided-reading { max-width: 78rem; }
 .course-detail { width: min(1020px, calc(100% - 128px)); padding: 36px 0 88px; }
+@media (min-width: 1500px) {
+  .course-detail { width: min(1240px, calc(100% - 144px)); }
+  .detail-head-main h1 { font-size: clamp(32px, 2.2vw, 40px); }
+}
 .course-detail .back { display: inline-block; font-size: 13px; font-weight: 500; color: var(--muted); }
 .course-detail .back:hover { color: var(--ink); }
 .course-detail .detail-head {

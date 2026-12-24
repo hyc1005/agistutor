@@ -188,6 +188,15 @@ export default function StudioPage() {
     }
   });
   const [draggingSplit, setDraggingSplit] = useState(false);
+  const [chatWidth, setChatWidth] = useState<number | null>(() => {
+    try {
+      const saved = Number(localStorage.getItem('agistutor.studio.chatWidth'));
+      return Number.isFinite(saved) && saved >= 600 && saved <= 1400 ? saved : null;
+    } catch {
+      return null;
+    }
+  });
+  const [draggingChat, setDraggingChat] = useState(false);
   const draftsRef = useRef<Map<string, string>>(new Map());
   const localExportsRef = useRef<LocalExportArtifact[]>([]);
   localExportsRef.current = localExports;
@@ -244,6 +253,80 @@ export default function StudioPage() {
   function clampAgentWidth(next: number) {
     const maxW = Math.max(320, Math.min(680, window.innerWidth - 420));
     return Math.round(Math.max(320, Math.min(maxW, next)));
+  }
+
+  function defaultChatWidth() {
+    return window.innerWidth >= 1500 ? 920 : 800;
+  }
+
+  function clampChatWidth(next: number) {
+    const maxW = Math.max(600, Math.min(1280, window.innerWidth - 96));
+    return Math.round(Math.max(600, Math.min(maxW, next)));
+  }
+
+  function persistChatWidth(next: number | null) {
+    try {
+      if (next === null) localStorage.removeItem('agistutor.studio.chatWidth');
+      else localStorage.setItem('agistutor.studio.chatWidth', String(next));
+    } catch { /* ignore */ }
+  }
+
+  function startChatResize(side: 'left' | 'right', e: React.PointerEvent<HTMLDivElement>) {
+    e.preventDefault();
+    const target = e.currentTarget;
+    try { target.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+    setDraggingChat(true);
+    const startX = e.clientX;
+    const startW = chatWidth ?? defaultChatWidth();
+    let latestW = startW;
+    let cancelled = false;
+    const sign = side === 'right' ? 1 : -1;
+    const cleanup = () => {
+      setDraggingChat(false);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onCancel);
+      window.removeEventListener('keydown', onKey);
+    };
+    const onMove = (ev: PointerEvent) => {
+      latestW = clampChatWidth(startW + (ev.clientX - startX) * sign * 2);
+      setChatWidth(latestW);
+    };
+    const onUp = () => {
+      cleanup();
+      if (!cancelled) persistChatWidth(latestW);
+    };
+    const onCancel = () => {
+      cancelled = true;
+      setChatWidth(startW);
+      cleanup();
+    };
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') {
+        cancelled = true;
+        setChatWidth(startW);
+        cleanup();
+      }
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onCancel);
+    window.addEventListener('keydown', onKey);
+  }
+
+  function handleChatResizeKeyDown(side: 'left' | 'right', e: React.KeyboardEvent<HTMLDivElement>) {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    const sign = side === 'right' ? 1 : -1;
+    const dir = e.key === 'ArrowRight' ? 1 : -1;
+    const next = clampChatWidth((chatWidth ?? defaultChatWidth()) + dir * sign * 24);
+    setChatWidth(next);
+    persistChatWidth(next);
+  }
+
+  function resetChatWidth() {
+    setChatWidth(null);
+    persistChatWidth(null);
   }
 
   function startSplitResize(e: React.PointerEvent<HTMLDivElement>) {
@@ -950,7 +1033,36 @@ export default function StudioPage() {
           </div>
         </header>
 
-        <div className="studio-chat-container">
+        <div
+          className="studio-chat-container"
+          style={!isSplitOpen && chatWidth !== null ? ({ '--studio-chat-w': `${clampChatWidth(chatWidth)}px` } as React.CSSProperties) : undefined}
+        >
+          {!isSplitOpen && (
+            <>
+              <div
+                className={`studio-chat-resizer is-left${draggingChat ? ' is-dragging' : ''}`}
+                role="separator"
+                aria-orientation="vertical"
+                aria-label={en ? 'Resize conversation width' : '调整对话栏宽度'}
+                title={en ? 'Drag to resize · Double-click to reset' : '拖动调整宽度 · 双击恢复默认'}
+                tabIndex={0}
+                onPointerDown={(e) => startChatResize('left', e)}
+                onKeyDown={(e) => handleChatResizeKeyDown('left', e)}
+                onDoubleClick={resetChatWidth}
+              />
+              <div
+                className={`studio-chat-resizer is-right${draggingChat ? ' is-dragging' : ''}`}
+                role="separator"
+                aria-orientation="vertical"
+                aria-label={en ? 'Resize conversation width' : '调整对话栏宽度'}
+                title={en ? 'Drag to resize · Double-click to reset' : '拖动调整宽度 · 双击恢复默认'}
+                tabIndex={0}
+                onPointerDown={(e) => startChatResize('right', e)}
+                onKeyDown={(e) => handleChatResizeKeyDown('right', e)}
+                onDoubleClick={resetChatWidth}
+              />
+            </>
+          )}
           <div className="studio-messages-wrap">
           <div {...logProps} className="studio-messages agent-scroll" role="log" aria-live="polite">
             {items.length === 0 ? (

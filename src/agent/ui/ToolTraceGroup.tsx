@@ -249,10 +249,7 @@ export function ToolTraceBundle({ items }: { items: SharedChatItem[] }) {
   const recovered=items.reduce((n,item)=>n+(item.toolTrace?.recovered??0),0);
   if (items.length === 1 && !items[0].toolTrace) {
     const single=items[0];
-    if(single.isError) return <details className="agent-trace-bundle is-error">
-      <summary><span className="agent-dot is-error"/> {describeFailure(single.text,en)}</summary>
-      <pre className="agent-trace-pre agent-scroll">{single.errorDetail||single.text}</pre>
-    </details>;
+    if(single.isError) return <ErrorDisclosure item={single} en={en} />;
     return <ToolTraceRow fallbackText={single.text}/>;
   }
 
@@ -300,5 +297,40 @@ export function ToolTraceBundle({ items }: { items: SharedChatItem[] }) {
         </div>
       )}
     </div>
+  );
+}
+
+function ErrorDisclosure({ item, en }: { item: SharedChatItem; en: boolean }) {
+  const [copied, setCopied] = useState(false);
+  const detail = item.errorDetail || item.text;
+  const summary = item.errorDetail ? item.text : describeFailure(item.text, en);
+
+  async function copyDetail() {
+    try {
+      await navigator.clipboard.writeText(detail);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1500);
+    } catch {
+      // Ignore clipboard failures.
+    }
+  }
+
+  return (
+    <details className="agent-trace-bundle is-error agent-error-card">
+      <summary className="agent-error-summary">
+        <span className="agent-dot is-error" aria-hidden="true" />
+        <span className="agent-error-summary-text">{summary}</span>
+        <span className="agent-error-expand-hint">{en ? 'Details' : '详情'}</span>
+      </summary>
+      <div className="agent-error-detail-body">
+        <pre className="agent-trace-pre agent-scroll">{detail}</pre>
+        <div className="agent-error-detail-actions">
+          <button type="button" className="agent-trace-copy-btn" onClick={() => void copyDetail()}>
+            <Keyline name={copied ? 'check' : 'copy'} size={13} />{' '}
+            {en ? (copied ? 'Copied' : 'Copy error') : copied ? '已复制' : '复制报错'}
+          </button>
+        </div>
+      </div>
+    </details>
   );
 }

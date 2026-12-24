@@ -40,6 +40,11 @@
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --container-w: min(1060px, calc(100% - 112px));
 }
+@media (min-width: 1500px) {
+  :root {
+    --container-w: min(1280px, calc(100% - 144px));
+  }
+}
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--ink); -webkit-font-smoothing: antialiased; }
 a { color: var(--accent); text-decoration: none; }

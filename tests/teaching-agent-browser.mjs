@@ -44,9 +44,9 @@ try {
   expect(JSON.stringify(requests[0])).toContain('A 图');
   expect(JSON.stringify(requests[0])).toContain('高山雪线');
   expect(JSON.stringify(requests[0])).not.toContain('private-test');
-  await expect(page.getByText('另有提问待发送', {exact:false})).toBeVisible();
+  await expect(page.getByText('待发送（', {exact:false})).toBeVisible();
   release();
-  await page.getByText('发送待提问').click({timeout:15000});
+  await page.getByText('立即发送').click({timeout:15000});
   await expect.poll(() => requests.length).toBe(2);
   expect(requests[1].messages.at(-1).content).toContain('B 图');
   await expect(page.locator('.studio-msg-assistant')).toHaveCount(2);
@@ -64,16 +64,16 @@ try {
   await page.getByText('发送', {exact:true}).click();
   await expect.poll(() => requests.length).toBe(3);
   expect(requests[2].messages.at(-1).content).toContain('"quote"');
-  await page.getByText('移除引用').click();
+  await page.locator('.compact-agent-composer-tray').getByRole('button', { name: '移除' }).click();
   await page.evaluate(async () => {
     (await import('/src/agent-context.ts')).setAgentActiveMedia({
       id:'mock', title:'模拟标本', src:'/mock-plate.svg', kind:'specimen', caption:'圆'
     });
   });
-  await page.getByText('使用这张图识别').click({timeout:15000});
-  await page.getByText('取消读图').click({timeout:15000});
+  await page.locator('.compact-vision-btn').click({timeout:15000});
+  await page.locator('.teaching-vision-confirm').getByRole('button', { name: '取消' }).click({timeout:15000});
   expect(requests).toHaveLength(3);
-  await page.getByText('使用这张图识别').click();
+  await page.locator('.compact-vision-btn').click();
   await page.getByText('确认发送一次').click({timeout:15000});
   await expect.poll(() => requests.length).toBe(4);
   expect(JSON.stringify(requests[3])).toContain('data:image/jpeg');

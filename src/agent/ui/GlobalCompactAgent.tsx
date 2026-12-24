@@ -1,5 +1,10 @@
 import { TeachingGlobe } from './TeachingGlobe';
-import { TeachingImage, type ImageConsent } from './TeachingImage';
+import {
+  TeachingImageButton,
+  TeachingImageConfirmCard,
+  type ImageConsent,
+  type PendingVisionDraft,
+} from './TeachingImage';
 import { recipient, visualTurn } from '../teaching-vision';
 import { quoteLimit, readLesson, selectedProse } from '../teaching-reading';
 import { Keyline } from './Keyline';
@@ -19,7 +24,8 @@ import { AgentStatus } from './AgentStatus';
 import { AgisGeoBot } from './AgisGeoBot';
 import { canSafelyRegenerate, ReplyActionBar } from './ReplyActionBar';
 import { SelectionExplainPopover } from './SelectionExplainPopover';
-import { ExecutionTimeline, ToolTraceRow } from './ToolTraceGroup';
+import { ExecutionTimeline, ToolTraceBundle } from './ToolTraceGroup';
+import { describeFailure } from '../diagnostics';
 import {
   groupTimelineItems,
   INITIAL_CHAT_TIMELINE,
@@ -50,6 +56,11 @@ function TeachingSession({ sessionKey }: { sessionKey: string }) {
   const dequeue = () => setQueue(list => list.slice(1));
   const [sources, setSources] = useState<Record<string, string[]>>({});
   const [lastImageQuestion, setLastImageQuestion] = useState<{ id:string; text:string }>();
+  const [visionDraft, setVisionDraft] = useState<PendingVisionDraft | null>(null);
+  const activeMediaKey = pageCtx.activeMedia ? pageCtx.activeMedia.id + pageCtx.activeMedia.src : '';
+  useEffect(() => {
+    setVisionDraft((prev) => (prev && prev.mediaKey === activeMediaKey ? prev : null));
+  }, [activeMediaKey]);
   const [quote, setQuote] = useState('');
   const [selection, setSelection] = useState('');
   useEffect(() => {
@@ -180,13 +191,16 @@ function TeachingSession({ sessionKey }: { sessionKey: string }) {
       }
     } catch (err) {
       if (controller.signal.aborted) return;
-      const msg = consent ? '本次读图未完成，无法核实图像细节。可继续依据图注提问。'
-        : err instanceof Error && /^(尚未配置|请先|引用资料过长)/.test(err.message) ? err.message
-        : '未能完成回答，请检查模型配置或网络后重试。';
+      const rawError = err instanceof Error ? err.message : String(err);
+      const summary = consent
+        ? `本次读图未完成：${describeFailure(rawError, false)}`
+        : /^(尚未配置|请先|引用资料过长|鉴权失败|账户余额不足|接口或模型不存在|请求触发限流|无法连接|模型请求失败)/.test(rawError)
+          ? rawError.split('\n')[0]
+          : describeFailure(rawError, false);
       setTimeline((prev) => ({
         items: [
           ...prev.items.map((item) => (item.streaming ? { ...item, streaming: false } : item)),
-          { id: `err_${Date.now()}`, kind: 'tool', text: msg, isError: true },
+          { id: `err_${Date.now()}`, kind: 'tool', text: summary, errorDetail: rawError, isError: true },
         ],
         liveStatus: null,
         activeAssistantId: null,
@@ -279,6 +293,10 @@ function TeachingSession({ sessionKey }: { sessionKey: string }) {
     window.location.hash = '#/studio';
   }
 
+  const lastItemIsError = Boolean(items.at(-1)?.isError);
+  const botState = running ? 'thinking' : (selection || pending || lastItemIsError) ? 'notify' : 'idle';
+  const hasComposerTray = Boolean(visionDraft || quote || selection || pending);
+
   return (
     <>
       {explainPopover}
@@ -290,13 +308,27 @@ function TeachingSession({ sessionKey }: { sessionKey: string }) {
         }
       }} role="dialog" aria-label="AI 地理助教">
         <header className="compact-agent-head">
-          <h2>AI 地理助教</h2>
+          <div className="compact-agent-brand">
+            <AgisGeoBot
+              size={34}
+              state={botState}
+              showMoon={false}
+              showGrid={false}
+              focusTargetRef={composerRef}
+            />
+            <div className="compact-agent-brand-text">
+              <h2>AI 地理助教</h2>
+              <span className="compact-agent-brand-sub" title={contextLabel}>
+                {running ? (liveStatus || '正在思考…') : contextLabel}
+              </span>
+            </div>
+          </div>
           <div className="compact-agent-head-actions">
-            <button type="button" className="agent-ghost-btn" onClick={handleOpenInStudio}>
-              工作台继续 <Keyline name="arrow-up-right" />
+            <button type="button" className="agent-ghost-btn" onClick={handleOpenInStudio} title="在独立工作台继续对话">
+              工作台 <Keyline name="arrow-up-right" size={13} />
             </button>
-            <button type="button" className="agent-ghost-btn" onClick={() => setOpen(false)}>
-              <Keyline name="x" /> 关闭
+            <button type="button" className="agent-ghost-btn compact-agent-close-btn" onClick={() => setOpen(false)} aria-label="关闭" title="关闭 (Esc)">
+              <Keyline name="x" size={14} />
             </button>
           </div>
         </header>
@@ -305,27 +337,7 @@ function TeachingSession({ sessionKey }: { sessionKey: string }) {
           <ModelPickerBar onOpenManager={() => setModelModalOpen(true)} popoverAlign="left" />
         </div>
 
-        <div className="compact-agent-context">当前上下文：{contextLabel}
-          {pageCtx.activeMedia && !running && <TeachingImage
-            key={pageCtx.activeMedia.id + pageCtx.activeMedia.src}
-            question={visualQuestion}
-            media={pageCtx.activeMedia}
-            onConfirm={consent => {
-              void submitQuestion(visualQuestion, pageCtx, consent);
-              setInput('');
-            }} />}
-          {quote && <div>引用：{quote}<button type="button" onClick={() => setQuote('')}>移除引用</button></div>}
-          {selection && <button type="button" onMouseDown={e => e.preventDefault()}
-            onClick={pinSelection}>引用到助教</button>}
-          {pending && <div role="status">另有提问待发送（{queue.length}） · {pending.context.activeMedia?.title ?? pending.prompt}
-            <button type="button" disabled={running} onClick={() => {
-              dequeue();
-              void submitQuestion(pending.prompt!, pending.context);
-            }}>发送待提问</button>
-            <button type="button" onClick={dequeue}>取消</button>
-          </div>}
-        </div>
-
+        <div className="compact-agent-messages-wrap">
         <div {...logProps} className="compact-agent-messages agent-scroll" role="log" aria-live="polite">
           {items.length === 0 ? (
             <div className="compact-agent-empty">
@@ -394,11 +406,7 @@ function TeachingSession({ sessionKey }: { sessionKey: string }) {
                       );
                     })()}
                     {item.kind === 'tool' && (
-                      <ToolTraceRow
-                        trace={item.toolTrace}
-                        fallbackText={item.text}
-                        isError={item.isError}
-                      />
+                      <ToolTraceBundle items={[item]} />
                     )}
                   </div>
                 );
@@ -408,15 +416,24 @@ function TeachingSession({ sessionKey }: { sessionKey: string }) {
                   phase={runningTools.length > 0 ? 'working' : 'thinking'}
                   label={runningTools.length > 1 ? `并行执行 ${runningTools.length} 项操作…` : liveStatus}
                   startedAt={turnStartedAt}
+                  delayMs={0}
                 />
               )}
             </>;
           })()}
         </div>
-        {showLatest && <button type="button" className="agent-return-latest"
-          onClick={jumpToLatest}>
-          <Keyline name="chevron-down" size={14}/> 回到最新
-        </button>}
+        {showLatest && (
+          <button
+            type="button"
+            className="agent-return-latest"
+            aria-label="回到最新"
+            title="回到最新"
+            onClick={jumpToLatest}
+          >
+            <Keyline name="chevron-down" size={16} />
+          </button>
+        )}
+        </div>
 
         <form
           className="compact-agent-composer"
@@ -427,6 +444,62 @@ function TeachingSession({ sessionKey }: { sessionKey: string }) {
             void submitQuestion(text);
           }}
         >
+          {hasComposerTray && (
+            <div className="compact-agent-composer-tray">
+              {visionDraft && !running && (
+                <TeachingImageConfirmCard
+                  draft={visionDraft}
+                  question={visualQuestion}
+                  onConfirm={(consent) => {
+                    setVisionDraft(null);
+                    void submitQuestion(visualQuestion, pageCtx, consent);
+                    setInput('');
+                  }}
+                  onCancel={() => setVisionDraft(null)}
+                />
+              )}
+              {quote && (
+                <div className="compact-agent-chip-bar">
+                  <span className="compact-agent-chip-text">引用：{quote}</span>
+                  <button type="button" className="compact-agent-inline-btn" onClick={() => setQuote('')}>移除</button>
+                </div>
+              )}
+              {selection && (
+                <div className="compact-agent-chip-bar">
+                  <span className="compact-agent-chip-text">已选中教材片段</span>
+                  <button
+                    type="button"
+                    className="compact-agent-inline-btn is-accent"
+                    onMouseDown={e => e.preventDefault()}
+                    onClick={pinSelection}
+                  >
+                    引用到助教
+                  </button>
+                </div>
+              )}
+              {pending && (
+                <div className="compact-agent-chip-bar" role="status">
+                  <span className="compact-agent-chip-text">
+                    待发送（{queue.length}）：{pending.context.activeMedia?.title ?? pending.prompt}
+                  </span>
+                  <div className="compact-agent-chip-actions">
+                    <button
+                      type="button"
+                      className="compact-agent-inline-btn is-accent"
+                      disabled={running}
+                      onClick={() => {
+                        dequeue();
+                        void submitQuestion(pending.prompt!, pending.context);
+                      }}
+                    >
+                      立即发送
+                    </button>
+                    <button type="button" className="compact-agent-inline-btn" onClick={dequeue}>取消</button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
           <textarea
             ref={composerRef}
             aria-label="向助教提问"
@@ -446,24 +519,36 @@ function TeachingSession({ sessionKey }: { sessionKey: string }) {
             placeholder={running ? '可先编辑下一条草稿，停止或完成后发送…' : '输入你的问题…'}
           />
           <div className="compact-agent-composer-bar">
-            {items.length > 0 ? (
-              <button
-                type="button"
-                className="agent-ghost-btn" disabled={running}
-                onClick={() => {
-                  agent.reset();
-                  setSources({});
-                  setLastImageQuestion(undefined);
-                  setQueue([]);
-                  setQuote('');
-                  setTimeline(INITIAL_CHAT_TIMELINE);
-                }}
-              >
-                <Keyline name="bin" /> 清空
-              </button>
-            ) : (
-              <span className="agent-muted-note">Enter 发送</span>
-            )}
+            <div className="compact-agent-composer-left">
+              {items.length > 0 ? (
+                <button
+                  type="button"
+                  className="agent-ghost-btn" disabled={running}
+                  onClick={() => {
+                    agent.reset();
+                    setSources({});
+                    setLastImageQuestion(undefined);
+                    setVisionDraft(null);
+                    setQueue([]);
+                    setQuote('');
+                    setTimeline(INITIAL_CHAT_TIMELINE);
+                  }}
+                >
+                  <Keyline name="bin" /> 清空
+                </button>
+              ) : (
+                <span className="agent-muted-note">Enter 发送</span>
+              )}
+              {pageCtx.activeMedia && (
+                <TeachingImageButton
+                  key={activeMediaKey}
+                  media={pageCtx.activeMedia}
+                  disabled={running}
+                  active={Boolean(visionDraft)}
+                  onReady={(draft) => setVisionDraft(draft)}
+                />
+              )}
+            </div>
             {running ? (
               <button
                 type="button"
