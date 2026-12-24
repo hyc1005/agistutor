@@ -70,6 +70,7 @@ export interface PublicationAudit {
   locatorLayerName?: string;
   activeSelectionLayers: string[];
   hasEnglishDefaultOtherLabel: boolean;
+  rawFieldNamesInLegend: string[];
   locatorLabelLeakRisk: boolean;
   warnings: string[];
 }
@@ -157,6 +158,13 @@ export function auditPublicationState(
     .filter(l => Array.isArray(l.selection) && l.selection.length > 0)
     .map(l => l.name ?? 'unnamed');
   const hasEnglishDefaultOtherLabel = !opts.english && rawLabels.some(lbl => /<all other values>/i.test(lbl));
+  const rawFieldNamesInLegend = Array.from(
+    new Set(
+      rawLabels
+        .map(lbl => lbl.trim())
+        .filter(lbl => /^[a-z][a-z0-9]*(?:_[a-z0-9]+)+$/i.test(lbl)),
+    ),
+  );
   const locatorLabelLeakRisk = hasLocator && visibleLayers.some(l => {
     const lb = l.labels;
     if (!lb?.enabled) return false;
@@ -170,6 +178,7 @@ export function auditPublicationState(
   if (insetWiderThanMain === false) warnings.push('inset_not_wider_than_main');
   if (activeSelectionLayers.length > 0) warnings.push('active_selection_visible');
   if (hasEnglishDefaultOtherLabel) warnings.push('english_default_other_label');
+  if (rawFieldNamesInLegend.length > 0) warnings.push('raw_field_name_in_legend');
   if (locatorLabelLeakRisk) warnings.push('locator_label_leak_risk');
   return {
     frameCount: frames.length,
@@ -183,6 +192,7 @@ export function auditPublicationState(
     ...(locatorLayerName ? { locatorLayerName } : {}),
     activeSelectionLayers,
     hasEnglishDefaultOtherLabel,
+    rawFieldNamesInLegend,
     locatorLabelLeakRisk,
     warnings,
   };

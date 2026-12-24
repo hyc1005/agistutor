@@ -494,6 +494,16 @@ export class RustGisStudioAdapter implements HostAdapter {
           !['naturalBreaks','quantile','equalInterval'].includes(String(method))||
           !['YlGnBu','BuGn','PuBu','Blues','YlOrBr','OrRd','YlOrRd','Viridis','Cividis','RdYlBu','BrBG'].includes(String(ramp)))throw Error('检查分类数、分级方法和色带');
         await this.budget.runCommand('layer.symbology',{layer,type:'graduated',field:args.field,classes,method,ramp});
+        if (args.outline === true || (typeof args.outline === 'string' && /^#[a-f0-9]{6}$/i.test(args.outline))) {
+          const activeMap = this.bridge.getProjectSnapshot().project?.maps?.[this.bridge.getProjectSnapshot().project?.active_map ?? 0];
+          const isDarkBasemap = activeMap?.basemap === 'Midnight';
+          const outlineColor = typeof args.outline === 'string' ? args.outline : (isDarkBasemap ? '#0F172A' : '#F8FAFC');
+          await this.budget.runCommand('layer.outline', {
+            layer,
+            color: outlineColor,
+            width: isDarkBasemap ? 0.4 : 0.35,
+          }).catch(() => {});
+        }
       }else{
         const {color,outline,width}=args;
         if((!color&&!outline)||[color,outline].some(v=>v!==undefined&&!/^#[a-f0-9]{6}$/i.test(String(v)))||
@@ -551,6 +561,7 @@ export class RustGisStudioAdapter implements HostAdapter {
       }
       const themeId = background ? null :
         args.theme === 'editorial-paper' ||
+        args.theme === 'editorial-vivid' ||
         args.theme === 'atlas-clean' ||
         args.theme === 'dark-screen'
           ? (args.theme as CartographicThemeId)

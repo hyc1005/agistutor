@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { failureKind, describeFailure } from '../src/agent/diagnostics.ts';
 import { auditPublicationState } from '../src/agent/adapters/publication.ts';
 import { CARTOGRAPHIC_THEMES } from '../src/agent/adapters/cartographic-layout.ts';
-import { fitTitleTypography } from '../src/agent/adapters/sheet-grid.ts';
+import { fitTitleTypography, minimalGrid } from '../src/agent/adapters/sheet-grid.ts';
 import { buildLayerMetadataCards } from '../src/agent/adapters/rustgis-studio-adapter.ts';
 import { getCartographyCase, createEmptyRunRecord } from './cartography-cases.mjs';
 import { verifyCartographyCase } from './cartography-checks.mjs';
@@ -298,7 +298,7 @@ test('editorial-vivid theme and V1 editorial benchmark case satisfy contracts', 
   assert.ok(theme);
   assert.equal(theme.defaultFill, '#1F5C7A');
   assert.equal(theme.accentFill, '#C9362B');
-  assert.equal(theme.mutedFill, '#E5E7EB');
+  assert.equal(theme.mutedFill, '#D8DEE6');
   assert.equal(theme.graticule, false);
 
   const v1 = getCartographyCase('V1');
@@ -369,4 +369,48 @@ test('cartography-trace redacts secrets and aggregates report accurately', () =>
   const md = formatMarkdownReport(rows);
   assert.match(md, /1\/2/);
   assert.match(md, /42–60/);
+});
+
+test('minimalGrid tightens oversized native legend box and applies dual-theme contrast', () => {
+  const baseElements = [
+    { id: 1, name: 'Map Frame', x: 10, y: 20, w: 277, h: 170, kind: { MapFrame: {} } },
+    { id: 2, name: 'Title', x: 10, y: 8, w: 277, h: 12, kind: { Text: { text: 'UC Davis 校园双轴导览图' } } },
+    { id: 3, name: 'Legend Box', x: 15, y: 120, w: 64, h: 68, kind: { Rect: {} } },
+    { id: 4, name: 'Legend', x: 19, y: 124, w: 56, h: 60, kind: { Legend: { title: '图例' } } },
+    { id: 5, name: 'Scale Box', x: 210, y: 170, w: 65, h: 19, kind: { Rect: {} } },
+    { id: 6, name: 'Scale Bar', x: 214, y: 173, w: 44, h: 8, kind: { ScaleBar: {} } },
+    { id: 7, name: 'Scale', x: 214, y: 181, w: 44, h: 4.5, kind: { Text: { text: '1:8,000' } } },
+    { id: 8, name: 'North Arrow', x: 262, y: 171, w: 11, h: 16, kind: { NorthArrow: {} } },
+  ];
+  const labels = ['Hutchison Drive', 'California Avenue', 'Other paths', 'Buildings'];
+
+  const light = minimalGrid(baseElements, labels, false);
+  const lightBox = light.get(3);
+  const lightLegend = light.get(4);
+  const lightArrow = light.get(8);
+  assert.ok(lightBox && lightBox.h < 45, `expected tight legend box height < 45mm, got ${lightBox?.h}`);
+  assert.equal(lightBox.stroke, '#CBD5E1');
+  assert.equal(lightLegend.color, '#1E293B');
+  assert.equal(lightArrow.color, '#1E293B');
+
+  const dark = minimalGrid(baseElements, labels, true);
+  assert.equal(dark.get(3)?.fill, '#0F172AE0');
+  assert.equal(dark.get(3)?.stroke, '#334155');
+  assert.equal(dark.get(4)?.color, '#F1F5F9');
+  assert.equal(dark.get(8)?.color, '#F1F5F9');
+});
+
+test('auditPublicationState flags raw snake_case field names leaking into legend', () => {
+  const layout = makeLayout({ frames: [{ scale: 59000000 }] });
+  const leaky = auditPublicationState(layout, [
+    { name: 'gdp_md', visible: true, renderer: { Single: {} } },
+  ]);
+  assert.deepEqual(leaky.rawFieldNamesInLegend, ['gdp_md']);
+  assert.ok(leaky.warnings.includes('raw_field_name_in_legend'));
+
+  const clean = auditPublicationState(layout, [
+    { name: '亚洲各国 GDP（百万美元）', visible: true, renderer: { Single: {} } },
+  ]);
+  assert.deepEqual(clean.rawFieldNamesInLegend, []);
+  assert.ok(!clean.warnings.includes('raw_field_name_in_legend'));
 });

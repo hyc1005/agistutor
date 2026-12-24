@@ -15,6 +15,13 @@ const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 const easeOutCubic = (t: number) => 1 - (1 - t) ** 3;
 const easeInOutCubic = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - ((-2 * t + 2) ** 3) / 2);
 
+function computeHeroViewportScale(width: number, height: number, isMobile: boolean): number {
+  if (isMobile) return 1;
+  // 以 1280×720 (1080p @ 150%) 为 1.0x 黄金构图基准
+  const ratio = Math.min(width / 1280, height / 720);
+  return Math.max(0.94, Math.min(1.5, ratio));
+}
+
 /**
  * Canvas 2D fallback for the Hero crystal-clear liquid ceiling + 03 RELEASE meniscus cusp
  * when WebGL is unavailable. Mirrors HeroSdfLiquidRenderer geometry and palette.
@@ -38,9 +45,10 @@ function drawHeroPendantPhysics(
   const recoil = easeInOutCubic(clamp01(detachP));
   const volumeScale = 1 - recoil;
 
+  const vpScale = computeHeroViewportScale(width, height, isMobile);
   const stretchFactor = 1 + (reduced ? 0 : springStretch * 0.12);
-  const cuspDepth = (isMobile ? 30 : 40) * volumeScale * stretchFactor;
-  const shoulderW = isMobile ? 96 : 138;
+  const cuspDepth = (isMobile ? 30 : 40 * vpScale) * volumeScale * stretchFactor;
+  const shoulderW = isMobile ? 96 : 138 * vpScale;
   const tipW = shoulderW * 0.19;
 
   const surfaceYAt = (x: number) => {
@@ -108,9 +116,9 @@ function drawHeroPendantPhysics(
   ctx.stroke();
   ctx.restore();
 
-  const heroScale = isMobile ? 0.86 : 1.04;
+  const heroScale = isMobile ? 0.86 : 1.04 * vpScale;
   const bellyR = 54 * heroScale;
-  const gap = (isMobile ? 12 : 16) + (reduced ? 0 : Math.max(0, springStretch) * 6);
+  const gap = (isMobile ? 12 : 17 * vpScale) + (reduced ? 0 : Math.max(0, springStretch) * 6 * vpScale);
   const dropCenterY = ceilingY + cuspDepth + gap + bellyR * 1.94;
 
   // Soft suspended shadow + caustic beneath the floating teardrop
@@ -590,7 +598,10 @@ export function HomeEarthOrchestrator({
     let lastLakePointerTs = 0;
 
     const syncOrbCanvasDpr = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const vwNow = window.innerWidth || 1440;
+      const vhNow = window.innerHeight || 900;
+      const vpScale = computeHeroViewportScale(vwNow, vhNow, vwNow <= 860);
+      const dpr = Math.min(Math.max(window.devicePixelRatio || 1, 1) * Math.max(1, vpScale), 3);
       const pxW = Math.round(ORB_LOGICAL_W * dpr);
       const pxH = Math.round(ORB_LOGICAL_H * dpr);
       if (orbCanvas.width !== pxW || orbCanvas.height !== pxH) {
@@ -689,6 +700,7 @@ export function HomeEarthOrchestrator({
       }
 
       // Render Hero crystal-clear liquid ceiling meniscus (or graceful 2D fallback)
+      const heroVpScale = computeHeroViewportScale(heroRect?.width ?? vw, heroRect?.height ?? vh, isMobile);
       let heroCenterX = vw * (isMobile ? 0.67 : 0.7);
       let heroCenterY = vh * 0.8;
       let heroCuspX = heroCenterX;
@@ -704,20 +716,20 @@ export function HomeEarthOrchestrator({
           const dropX = baseAxisX + (reduced ? 0 : swayX * volume);
           const cuspX = baseAxisX + (reduced ? 0 : cuspXOffset * volume);
           const ceilingY = h * 0.56;
-          const heroScale = isMobile ? 0.86 : 1.04;
+          const heroScale = isMobile ? 0.86 : 1.04 * heroVpScale;
           const dropR = ORB_DROP_R * heroScale;
 
           // Decoupled vertical spring + capillary proximity attraction:
           // When the droplet rises closer to the ceiling, the meniscus pulls down to meet it!
-          const baseCuspDepth = isMobile ? 30 : 40;
-          const baseGap = isMobile ? 13 : 17;
+          const baseCuspDepth = isMobile ? 30 : 40 * heroVpScale;
+          const baseGap = isMobile ? 13 : 17 * heroVpScale;
           const baseDropY = ceilingY + baseCuspDepth + baseGap + dropR * 1.94;
-          const dropY = baseDropY + (reduced ? 0 : springStretch * (isMobile ? 11 : 15));
+          const dropY = baseDropY + (reduced ? 0 : springStretch * (isMobile ? 11 : 15 * heroVpScale));
 
           const tipToCeiling = dropY - dropR * 1.94 - ceilingY;
-          const proximity = clamp01(1 - (tipToCeiling - (baseCuspDepth + 4)) / 42);
+          const proximity = clamp01(1 - (tipToCeiling - (baseCuspDepth + 4 * heroVpScale)) / (42 * heroVpScale));
           const cuspDepth = baseCuspDepth * (0.78 + 0.44 * proximity);
-          const cuspWidth = isMobile ? 96 : 138;
+          const cuspWidth = isMobile ? 96 : 138 * heroVpScale;
 
           heroGl.render({
             width: w,
@@ -828,7 +840,7 @@ export function HomeEarthOrchestrator({
         const elapsed = Math.max(0, nowSec - finaleStartSec);
         const animT = clamp01(elapsed / FINALE_ANIM_DUR);
         const baseDockScale = isMobile ? 0.42 : 0.48;
-        const giantDropScale = isMobile ? 0.82 : 1.04;
+        const giantDropScale = isMobile ? 0.82 : 1.04 * computeHeroViewportScale(vw, vh, isMobile);
 
         // Apex right above the center of the footer lake
         const apexX = impactX;
@@ -888,7 +900,7 @@ export function HomeEarthOrchestrator({
         hasImpacted = false;
         const t = easeInOutCubic(heroLeaveP);
         // Full 03 RELEASE crystal teardrop in Hero -> compact water bead on right dock
-        const heroScale = isMobile ? 0.86 : 1.04;
+        const heroScale = isMobile ? 0.86 : 1.04 * heroVpScale;
         const dockScale = isMobile ? 0.42 : 0.48;
 
         const midX = Math.max(heroCenterX, dockX) - 18;
