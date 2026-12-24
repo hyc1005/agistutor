@@ -1,4 +1,5 @@
 import {actionLabel} from '../studio-policy';
+import {buildSpatialSteps, summarizeSpatialChain, type SpatialStepRecord} from '../studio-progress';
 import type {ExecutionChain, TracePhase} from './chat-stream-reducer';
 import {describeFailure} from '../diagnostics';
 import {useLocale} from '../../i18n';
@@ -44,6 +45,8 @@ function ChainBody({chain}: {chain:ExecutionChain}) {
   const en = useLocale()[0] === 'en';
   const [open,setOpen] = useState(chain.active);
   const tools = chain.phases.flatMap(p => p.kind === 'tools' ? p.items : []);
+  const spatialSteps = buildSpatialSteps(tools);
+  const chainPreview = summarizeSpatialChain(spatialSteps);
   const paused = chain.status === 'paused' || tools.some(i => i.toolTrace?.waiting);
   const failed = chain.status === 'error' || tools.some(i => i.isError && !i.toolTrace?.waiting);
   const runningTools = tools.filter(i => i.toolTrace?.status === 'running');
@@ -58,17 +61,24 @@ function ChainBody({chain}: {chain:ExecutionChain}) {
   const count = chain.phases.length;
   // At most one active animation per turn: only pulse the chain header when collapsed.
   const headerPulse = chain.active && !open;
-  return <div className="agent-chain">
-    <button type="button" className="agent-chain-toggle" aria-expanded={open} onClick={()=>setOpen(!open)}>
+  return <div className="agent-chain spatial-chain">
+    <button type="button" className="agent-chain-toggle spatial-chain-toggle" aria-expanded={open} onClick={()=>setOpen(!open)}>
       <span className={'agent-dot '+(headerPulse?'is-pulse':chain.active?'is-ready-soft':paused?'is-warn':failed?'is-error':'is-ok')} aria-hidden="true"/>
-      <span>{state} · {en ? count+' phases · '+tools.length+' actions' : count+' 个阶段 · '+tools.length+' 项操作'}</span>
+      <span className="spatial-chain-title">
+        <strong>{state}</strong>
+        <span className="spatial-chain-sep" aria-hidden="true">·</span>
+        <span>{spatialSteps.length > 0 ? `${spatialSteps.length} 步空间流程` : `${count} 个阶段`}</span>
+      </span>
+      {!open && chainPreview && (
+        <span className="spatial-chain-preview" title={chainPreview}>{chainPreview}</span>
+      )}
       <span className="agent-trace-meta">{duration(chain.elapsedMs)}</span>
       <Keyline name={open?'chevron-down':'chevron-right'} size={14}/>
     </button>
-    {open && <ol className="agent-rail">
+    {open && <ol className="agent-rail spatial-step-rail">
       {chain.phases.map((phase,i) => <li key={i}>
         {phase.kind === 'tools'
-          ? <ToolTraceBundle key={String(phase.items.some(item=>item.toolTrace?.status==='running'))} items={phase.items}/>
+          ? <ToolTraceBundle key={String(phase.items.some(item=>item.toolTrace?.status==='running'))} items={phase.items} defaultOpen={phase.items.length <= 6}/>
           : <ReasoningDisclosure key={String(phase.active)} phase={phase} title={
             i===0 ? (en?'Plan':'规划思路') : i===count-1 && !phase.active ? (en?'Synthesis':'整理结论') : (en?'Review':'阶段小结')
           }/>}
@@ -151,12 +161,13 @@ export function ToolTraceRow({
   const durationMs =
     trace.finishedAt && trace.startedAt ? Math.max(1, trace.finishedAt - trace.startedAt) : null;
   const compactArgs = formatArgsCompact(trace.args);
+  const step: SpatialStepRecord | undefined = buildSpatialSteps([{ id: trace.callId, toolTrace: trace }])[0];
 
   return (
-    <div className={`agent-trace-row is-${trace.status}${expanded ? ' is-open' : ''}`}>
+    <div className={`agent-trace-row spatial-step-row is-${trace.status}${expanded ? ' is-open' : ''}`}>
       <button
         type="button"
-        className="agent-trace-head"
+        className="agent-trace-head spatial-step-head"
         aria-expanded={expanded}
         onClick={() => setExpanded((prev) => !prev)}
       >
@@ -170,8 +181,15 @@ export function ToolTraceRow({
           }`}
           aria-hidden="true"
         />
-        <span className="agent-trace-name">{trace.name}</span>
-        {compactArgs && <span className="agent-trace-args">{compactArgs}</span>}
+        <span className="spatial-step-main">
+          <span className="spatial-step-title">{step?.title ?? trace.name}</span>
+          {step?.summary ? (
+            <span className="spatial-step-summary">{step.summary}</span>
+          ) : compactArgs ? (
+            <span className="agent-trace-args">{compactArgs}</span>
+          ) : null}
+        </span>
+        {step?.sqlWhere && <span className="spatial-sql-badge">SQL</span>}
         <span className="agent-trace-meta">
           {trace.status === 'running'
             ? liveSec >= 1
@@ -189,12 +207,36 @@ export function ToolTraceRow({
       </button>
 
       {expanded && (
-        <div className="agent-trace-details">
+        <div className="agent-trace-details spatial-step-details">
+          {step?.sqlWhere && (
+            <div className="agent-trace-section">
+              <span className="agent-trace-section-label">SQL 过滤条件</span>
+              <pre className="agent-trace-pre spatial-sql-pre agent-scroll">{step.sqlWhere}</pre>
+            </div>
+          )}
+          {step && step.commands.length > 0 && (
+            <div className="agent-trace-section">
+              <span className="agent-trace-section-label">引擎指令</span>
+              <ul className="spatial-cmd-list">
+                {step.commands.map((c, idx) => (
+                  <li key={`${c.command}_${idx}`}>
+                    <code>{c.command}</code>
+                    {c.paramsSummary && <span>{c.paramsSummary}</span>}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {step?.teachingNote && (
+            <div className="spatial-teaching-note" role="note">
+              <span className="spatial-teaching-tag">制图原理</span>
+              <p>{step.teachingNote}</p>
+            </div>
+          )}
           <div className="agent-trace-section">
-            <span className="agent-trace-section-label">{en?'Arguments':'参数'}</span>
+            <span className="agent-trace-section-label">{en?'Arguments':'原始参数'}</span>
             <pre className="agent-trace-pre agent-scroll">{JSON.stringify(trace.args, null, 2)}</pre>
           </div>
-          {!!trace.commands?.length && <p>{en?'Commands':'引擎命令'} · {trace.commands.join(' → ')}</p>}
           {trace.resultText && (
             <div className="agent-trace-section">
               <div className="agent-trace-section-head">
@@ -237,14 +279,14 @@ export function AgentThinkingIndicator({label, startedAt}:{label:string; started
   return <AgentStatus phase="thinking" label={label} startedAt={startedAt}/>;
 }
 
-export function ToolTraceBundle({ items }: { items: SharedChatItem[] }) {
+export function ToolTraceBundle({ items, defaultOpen = false }: { items: SharedChatItem[]; defaultOpen?: boolean }) {
   const en=useLocale()[0]==='en';
   const waiting=items.some(i=>i.toolTrace?.waiting);
   const unchanged=items.every(i=>i.toolTrace?.commands?.length===0 && /edit_layer_style|run_rustgis_command/.test(i.toolTrace.name));
   const hasError = items.some((i) => !i.toolTrace?.waiting&&(i.isError || i.toolTrace?.status === 'error'));
   const runningItems = items.filter((i) => i.toolTrace?.status === 'running');
   const runningItem = runningItems[0];
-  const [open, setOpen] = useState(Boolean(runningItem));
+  const [open, setOpen] = useState(defaultOpen || Boolean(runningItem));
 
   const recovered=items.reduce((n,item)=>n+(item.toolTrace?.recovered??0),0);
   if (items.length === 1 && !items[0].toolTrace) {

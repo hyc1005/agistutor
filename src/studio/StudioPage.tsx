@@ -7,7 +7,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { assetUrl } from '../base-url';
 import { useLocale } from '../i18n';
 import { AgentCore } from '../agent/core';
-import { RustGisBridge, type BridgeStatus, type EngineCapability, type LocalExportArtifact } from '../agent/adapters/rustgis-bridge';
+import { RustGisBridge, type BridgeStatus, type EngineCapability, type LocalExportArtifact, type RawProjectSnapshot } from '../agent/adapters/rustgis-bridge';
+import { useStudioMapWidgets } from './useStudioMapWidgets';
+import { StudioMapWidgetDock } from './widgets/StudioMapWidgetDock';
 import { RustGisStudioAdapter } from '../agent/adapters/rustgis-studio-adapter';
 import { DirectLlmTransport } from '../agent/transports/direct-llm';
 import { getDecisionRouter } from '../agent/decision-router';
@@ -166,6 +168,7 @@ export default function StudioPage() {
 
   const [bridgeStatus, setBridgeStatus] = useState<BridgeStatus>('loading');
   const [capability, setCapability] = useState<EngineCapability>('unknown');
+  const [rustgisProject, setRustgisProject] = useState<RawProjectSnapshot | null>(null);
   const [rustgisLayers, setRustgisLayers] = useState<string[]>([]);
   const [modelModalOpen, setModelModalOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -188,6 +191,7 @@ export default function StudioPage() {
     }
   });
   const [draggingSplit, setDraggingSplit] = useState(false);
+  const [draggingWidget, setDraggingWidget] = useState(false);
   const [chatWidth, setChatWidth] = useState<number | null>(() => {
     try {
       const saved = Number(localStorage.getItem('agistutor.studio.chatWidth'));
@@ -490,6 +494,7 @@ export default function StudioPage() {
     if (mountedPanel !== 'rustgis') {
       setBridgeStatus('loading');
       setCapability('unknown');
+      setRustgisProject(null);
       setRustgisLayers([]);
       spatialUploadsRef.current = [];
       return;
@@ -503,6 +508,7 @@ export default function StudioPage() {
     });
     const offCap = bridge.onCapabilityChange(setCapability);
     const offProj = bridge.onProjectChange((proj) => {
+      setRustgisProject(proj);
       const map = proj?.maps?.[proj.active_map ?? 0];
       const names = (map?.layers ?? [])
         .map((l) => (typeof l.name === 'string' ? l.name : ''))
@@ -852,6 +858,16 @@ export default function StudioPage() {
     }
   }
 
+  const mapWidgets = useStudioMapWidgets({
+    project: rustgisProject,
+    bridge,
+    bridgeReady: bridgeStatus === 'ready',
+    onAskTutor: (prompt) => {
+      void handleSend(prompt);
+    },
+    onNotice: flashNotice,
+  });
+
   const providerState = useProviderState();
   const activeSelection = getActiveSelection(providerState);
   const recipients=providerState.providers.filter(p=>p.enabled&&/^https:\/\//i.test(p.baseUrl)).flatMap(provider=>
@@ -900,7 +916,7 @@ export default function StudioPage() {
             : '探测引擎…';
 
   return (
-    <main className={`studio-shell${isSplitOpen ? ' has-panel' : ''}${isNarrowOverlay ? ' is-narrow-overlay' : ''}${isNarrowOverlay && !overlayOpen ? ' is-overlay-closed' : ''}${draggingSplit ? ' is-resizing' : ''}`}>
+    <main className={`studio-shell${isSplitOpen ? ' has-panel' : ''}${isNarrowOverlay ? ' is-narrow-overlay' : ''}${isNarrowOverlay && !overlayOpen ? ' is-overlay-closed' : ''}${draggingSplit ? ' is-resizing' : ''}${draggingWidget ? ' is-dragging-widget' : ''}`}>
       <SelectionExplainPopover
         allowLesson={false}
         busy={running}
@@ -1444,6 +1460,11 @@ export default function StudioPage() {
               src={iframeSrc}
               title="RustGIS 制图画布"
               allow="clipboard-read; clipboard-write"
+            />
+            <StudioMapWidgetDock
+              controller={mapWidgets}
+              busy={running}
+              onDraggingChange={setDraggingWidget}
             />
           </div>
         </section>

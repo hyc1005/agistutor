@@ -292,3 +292,346 @@ export function modelHistory(
   }
   return view;
 }
+
+export type SpatialStepKind = 'data' | 'filter' | 'symbology' | 'view' | 'layout' | 'inspect';
+
+export interface SpatialStepCommand {
+  command: string;
+  paramsSummary: string;
+}
+
+export interface SpatialStepRecord {
+  id: string;
+  index: number;
+  kind: SpatialStepKind;
+  title: string;
+  summary?: string;
+  status: 'running' | 'ok' | 'error' | 'waiting';
+  durationMs?: number;
+  sqlWhere?: string;
+  commands: SpatialStepCommand[];
+  teachingNote?: string;
+  toolName: string;
+  rawArgs: Record<string, unknown>;
+  resultText?: string;
+  finishedAt?: number;
+}
+
+interface TraceLike {
+  callId: string;
+  name: string;
+  args: Record<string, unknown>;
+  status: 'running' | 'ok' | 'error';
+  waiting?: boolean;
+  commands?: string[];
+  resultText?: string;
+  startedAt: number;
+  finishedAt?: number;
+}
+
+interface TraceCarrier {
+  id: string;
+  toolTrace?: TraceLike;
+}
+
+const CLASSIFICATION_METHOD_LABELS: Record<string, string> = {
+  naturalBreaks: '自然断点法（Jenks）',
+  quantile: '分位数法',
+  equalInterval: '等间隔法',
+};
+
+function compactParamSummary(params: Record<string, unknown>): string {
+  const keys = Object.keys(params).filter((k) => params[k] !== undefined && params[k] !== '');
+  if (!keys.length) return '';
+  return keys
+    .slice(0, 4)
+    .map((k) => {
+      const v = params[k];
+      const s = typeof v === 'string' ? v : JSON.stringify(v) ?? '';
+      return `${k}=${s.length > 28 ? `${s.slice(0, 28)}…` : s}`;
+    })
+    .join(' · ');
+}
+
+function extractSqlFromTrace(name: string, args: Record<string, unknown>): string | undefined {
+  if (name === 'run_rustgis_command') {
+    const p = (args.params ?? {}) as Record<string, unknown>;
+    const w = p.where ?? p.filter ?? p.sql;
+    if (typeof w === 'string' && w.trim()) return w.trim();
+  }
+  if (name === 'run_rustgis_batch' && Array.isArray(args.steps)) {
+    const clauses: string[] = [];
+    for (const step of args.steps as Array<{ command?: string; params?: Record<string, unknown> }>) {
+      const w = step?.params?.where ?? step?.params?.filter ?? step?.params?.sql;
+      if (typeof w === 'string' && w.trim()) clauses.push(w.trim());
+    }
+    if (clauses.length) return clauses.join(' AND ');
+  }
+  if (name === 'highlight_features' && typeof args.field === 'string' && args.value !== undefined) {
+    const v = typeof args.value === 'string' ? `'${args.value}'` : String(args.value);
+    return `${args.field} = ${v}`;
+  }
+  return undefined;
+}
+
+function describeSpatialStep(trace: TraceLike): Omit<SpatialStepRecord, 'id' | 'index' | 'status' | 'durationMs' | 'toolName' | 'rawArgs' | 'resultText' | 'finishedAt'> {
+  const { name, args } = trace;
+  const sqlWhere = extractSqlFromTrace(name, args);
+  const commands: SpatialStepCommand[] = [];
+
+  if (name === 'run_rustgis_batch' && Array.isArray(args.steps)) {
+    for (const s of args.steps as Array<{ command?: string; params?: Record<string, unknown> }>) {
+      if (typeof s?.command === 'string') {
+        commands.push({ command: s.command, paramsSummary: compactParamSummary(s.params ?? {}) });
+      }
+    }
+  } else if (name === 'run_rustgis_command' && typeof args.command === 'string') {
+    commands.push({
+      command: args.command,
+      paramsSummary: compactParamSummary((args.params as Record<string, unknown>) ?? {}),
+    });
+  } else if (Array.isArray(trace.commands) && trace.commands.length > 0) {
+    for (const cmd of trace.commands) {
+      commands.push({ command: cmd, paramsSummary: compactParamSummary(args) });
+    }
+  } else {
+    commands.push({ command: name, paramsSummary: compactParamSummary(args) });
+  }
+
+  if (name === 'open_workspace_panel') {
+    return {
+      kind: 'view',
+      title: '打开 RustGIS 制图画布',
+      summary: '挂载同源本地引擎，准备空间操作',
+      commands,
+    };
+  }
+  if (name === 'load_sample_or_geojson') {
+    const target = typeof args.name === 'string' && args.name
+      ? args.name
+      : typeof args.fileName === 'string' && args.fileName
+        ? args.fileName
+        : '空间数据';
+    return {
+      kind: 'data',
+      title: `加载图层「${target}」`,
+      summary: args.kind === 'geojson' ? '导入本地 GeoJSON 矢量数据' : '载入内置标准地理示例数据集',
+      commands,
+    };
+  }
+  if (name === 'apply_thematic_map') {
+    const layer = typeof args.layer === 'string' ? args.layer : '当前图层';
+    const field = typeof args.field === 'string' ? args.field : '统计字段';
+    const classes = typeof args.classes === 'number' ? args.classes : 5;
+    const methodKey = typeof args.method === 'string' ? args.method : 'naturalBreaks';
+    const methodLabel = CLASSIFICATION_METHOD_LABELS[methodKey] ?? methodKey;
+    const ramp = typeof args.ramp === 'string' ? args.ramp : 'YlGnBu';
+    return {
+      kind: 'symbology',
+      title: `按 ${field} 分 ${classes} 级设色`,
+      summary: `图层 ${layer} · ${methodLabel} · 色带 ${ramp}`,
+      commands,
+      teachingNote: methodKey === 'naturalBreaks'
+        ? '自然断点法（Jenks）寻找数值分布的自然聚簇边界，使类内差异最小、类间差异最大。'
+        : methodKey === 'quantile'
+          ? '分位数法让每个分级包含相近数量的要素，适合对比相对位次，但可能拉大跨度。'
+          : '等间隔法按固定数值步长划分，直观反映绝对数量梯度，适合均匀分布指标。',
+    };
+  }
+  if (name === 'highlight_features') {
+    const value = args.value !== undefined ? String(args.value) : '目标要素';
+    const layer = typeof args.layer === 'string' ? args.layer : '图层';
+    return {
+      kind: 'symbology',
+      title: `突出目标区域「${value}」`,
+      summary: `在 ${layer} 中单类高亮并弱化背景要素`,
+      sqlWhere,
+      commands,
+      teachingNote: '制图中的视觉层级（Figure–Ground）通过高饱和目标色 + 低对比背景色建立空间焦点。',
+    };
+  }
+  if (name === 'edit_layer_style') {
+    const layer = typeof args.layer === 'string' ? args.layer : '图层';
+    const parts = [
+      typeof args.color === 'string' ? `填充 ${args.color}` : '',
+      typeof args.outline === 'string' ? `轮廓 ${args.outline}` : '',
+      typeof args.width === 'number' ? `线宽 ${args.width}` : '',
+    ].filter(Boolean);
+    return {
+      kind: 'symbology',
+      title: `调整「${layer}」图层样式`,
+      summary: parts.join(' · ') || '更新图层配色与线宽',
+      commands,
+    };
+  }
+  if (name === 'publish_map' || name === 'apply_publication_layout') {
+    const title = typeof args.title === 'string' && args.title ? args.title : '出版专题图';
+    const style = typeof args.style === 'string' ? args.style : 'aligned';
+    return {
+      kind: 'layout',
+      title: `编排出版版面「${title}」`,
+      summary: `A4 横版 · ${style === 'minimal' ? '极简悬浮图例' : '右栏规范整饰'}`,
+      commands,
+      teachingNote: '完整出版地图需协调主图、图例、比例尺与指北针的纸面留白，避免要素互遮。',
+    };
+  }
+  if (name === 'inspect_layer_data') {
+    const layer = typeof args.layer === 'string' ? args.layer : '图层';
+    const field = typeof args.field === 'string' ? args.field : '字段';
+    const search = typeof args.search === 'string' && args.search ? ` · 检索「${args.search}」` : '';
+    return {
+      kind: 'inspect',
+      title: `核对 ${layer}.${field} 字段值`,
+      summary: `本地脱敏探查字段统计与样本${search}`,
+      commands,
+    };
+  }
+  if (name === 'inspect_project') {
+    return {
+      kind: 'inspect',
+      title: '读取工程与图层摘要',
+      summary: '核对投影、可见图层、字段结构与视野状态',
+      commands,
+    };
+  }
+  if (name === 'inspect_layout') {
+    const layout = typeof args.layout === 'string' ? args.layout : '当前版面';
+    return {
+      kind: 'layout',
+      title: `检查版面「${layout}」排版`,
+      summary: '校验元素越界、重叠与视觉审校建议',
+      commands,
+    };
+  }
+  if (name === 'undo_redo') {
+    return {
+      kind: 'view',
+      title: args.action === 'redo' ? '重做工程编辑' : '撤销上一步编辑',
+      commands,
+    };
+  }
+  if (name === 'run_rustgis_command' && typeof args.command === 'string') {
+    const cmd = args.command;
+    const params = (args.params as Record<string, unknown>) ?? {};
+    if (cmd === 'layer.definitionQuery') {
+      return {
+        kind: 'filter',
+        title: sqlWhere ? '按属性条件过滤图层' : '清除图层过滤条件',
+        summary: typeof params.layer === 'string' ? `图层 ${params.layer}` : undefined,
+        sqlWhere,
+        commands,
+        teachingNote: '定义查询（Definition Query）在不改动原始数据的前提下，仅渲染满足 SQL 条件的要素。',
+      };
+    }
+    if (cmd === 'select.byAttributes') {
+      return {
+        kind: 'filter',
+        title: '按属性表达式选择要素',
+        summary: typeof params.layer === 'string' ? `图层 ${params.layer}` : undefined,
+        sqlWhere,
+        commands,
+      };
+    }
+    if (cmd === 'map.projection') {
+      const proj = String(params.type ?? '新投影');
+      return {
+        kind: 'view',
+        title: `切换地图投影为 ${proj}`,
+        summary: '重投影画布坐标系并同步视图范围',
+        commands,
+        teachingNote: '专题分布图优先选择等积投影（如 Equal Earth），避免高纬度面积夸大误导读图。',
+      };
+    }
+    if (cmd === 'map.zoomFull' || cmd === 'map.zoomToExtent') {
+      return {
+        kind: 'view',
+        title: cmd === 'map.zoomFull' ? '缩放到全图范围' : '定位到目标空间范围',
+        commands,
+      };
+    }
+    if (cmd === 'layer.diagram') {
+      return {
+        kind: 'symbology',
+        title: params.kind === 'pie' ? '叠加要素饼图专题' : '叠加要素柱状图专题',
+        summary: typeof params.layer === 'string' ? `图层 ${params.layer}` : undefined,
+        commands,
+      };
+    }
+    if (cmd === 'layout.export' || cmd === 'share.exportMap') {
+      return {
+        kind: 'layout',
+        title: `导出地图成图（${String(params.path ?? 'PNG')}）`,
+        commands,
+      };
+    }
+    return {
+      kind: cmd.startsWith('layout.') ? 'layout' : cmd.startsWith('map.') ? 'view' : 'symbology',
+      title: `执行引擎指令 ${cmd}`,
+      summary: compactParamSummary(params) || undefined,
+      sqlWhere,
+      commands,
+    };
+  }
+  if (name === 'run_rustgis_batch') {
+    const count = commands.length;
+    const hasFilter = commands.some(c => c.command === 'layer.definitionQuery' || c.command === 'select.byAttributes');
+    const hasLayout = commands.some(c => c.command.startsWith('layout.'));
+    return {
+      kind: hasFilter ? 'filter' : hasLayout ? 'layout' : 'symbology',
+      title: `批量执行 ${count} 步空间操作`,
+      summary: commands.slice(0, 3).map(c => c.command).join(' → '),
+      sqlWhere,
+      commands,
+    };
+  }
+  return {
+    kind: 'inspect',
+    title: `执行 ${name}`,
+    summary: compactParamSummary(args) || undefined,
+    sqlWhere,
+    commands,
+  };
+}
+
+/**
+ * Convert raw tool traces in a turn into Felt-style transparent spatial steps
+ * (human-readable title + summary + collapsible exact commands / SQL WHERE / teaching note).
+ */
+export function buildSpatialSteps(items: TraceCarrier[]): SpatialStepRecord[] {
+  const steps: SpatialStepRecord[] = [];
+  for (const item of items) {
+    const trace = item.toolTrace;
+    if (!trace) continue;
+    const desc = describeSpatialStep(trace);
+    const status: SpatialStepRecord['status'] = trace.waiting
+      ? 'waiting'
+      : trace.status === 'running'
+        ? 'running'
+        : trace.status === 'error'
+          ? 'error'
+          : 'ok';
+    const durationMs = trace.finishedAt && trace.startedAt
+      ? Math.max(1, trace.finishedAt - trace.startedAt)
+      : undefined;
+    steps.push({
+      id: item.id,
+      index: steps.length + 1,
+      ...desc,
+      status,
+      durationMs,
+      toolName: trace.name,
+      rawArgs: trace.args,
+      resultText: trace.resultText,
+      finishedAt: trace.finishedAt,
+    });
+  }
+  return steps;
+}
+
+export function summarizeSpatialChain(steps: SpatialStepRecord[]): string {
+  if (!steps.length) return '';
+  const visible = steps.filter(s => s.kind !== 'inspect' || steps.length <= 2);
+  const picked = (visible.length ? visible : steps).slice(0, 3);
+  const chain = picked.map(s => s.title).join(' → ');
+  return picked.length < steps.length ? `${chain} 等 ${steps.length} 步` : chain;
+}

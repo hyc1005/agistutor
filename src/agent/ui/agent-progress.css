@@ -31,3 +31,128 @@
 }
 html[data-reply-motion="off"] .studio-progress *{animation:none!important;transition:none!important}
 html[data-reply-motion="off"] .studio-progress:is([data-phase=thinking],[data-phase=working])>.studio-progress-label{background:none;-webkit-text-fill-color:currentColor}
+
+/* Felt-style Collapsible Transparent Spatial Step Rail (>= 13px floor, dual-theme) */
+.spatial-chain-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.spatial-chain-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  color: var(--ink, #111827);
+}
+.spatial-chain-sep {
+  color: var(--muted, #525d6e);
+}
+.spatial-chain-preview {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--muted, #525d6e);
+}
+.spatial-step-head {
+  align-items: flex-start;
+  font-size: 13px;
+}
+.spatial-step-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 auto;
+  text-align: left;
+}
+.spatial-step-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink, #111827);
+  line-height: 1.4;
+}
+.spatial-step-summary {
+  font-size: 13px;
+  color: var(--muted, #525d6e);
+  line-height: 1.4;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.spatial-sql-badge {
+  flex: none;
+  font-family: var(--mono, "IBM Plex Mono", ui-monospace, monospace);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: var(--mint, #e6f4f1);
+  color: var(--accent, #0f766e);
+  border: 1px solid color-mix(in srgb, var(--accent, #0f766e) 28%, transparent);
+}
+.spatial-sql-pre {
+  border-left: 3px solid var(--accent, #0f766e);
+  font-size: 13px;
+}
+.spatial-cmd-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.spatial-cmd-list li {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--muted, #525d6e);
+}
+.spatial-cmd-list code {
+  font-family: var(--mono, "IBM Plex Mono", ui-monospace, monospace);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink, #111827);
+  background: var(--surface, #f8fafc);
+  border: 1px solid var(--line, #e2e8f0);
+  border-radius: 4px;
+  padding: 1px 6px;
+}
+.spatial-teaching-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--mint, #e6f4f1);
+  border: 1px solid color-mix(in srgb, var(--accent, #0f766e) 24%, transparent);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink, #111827);
+}
+.spatial-teaching-tag {
+  flex: none;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent, #0f766e);
+}
+.spatial-teaching-note p {
+  margin: 0;
+}
+.spatial-chain .agent-trace-meta,
+.spatial-chain .agent-trace-bundle-label,
+.spatial-chain .agent-trace-section-label,
+.spatial-chain .agent-trace-pre,
+.spatial-chain .agent-trace-copy-btn {
+  font-size: 13px;
+}
