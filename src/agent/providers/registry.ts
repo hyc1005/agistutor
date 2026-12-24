@@ -40,6 +40,8 @@ export interface ProviderProfile {
   baseUrl: string;
   /** Optional separate catalog endpoint (e.g. OpenCode Go `/inference/go/v1/models`). */
   modelsUrl?: string;
+  /** Optional external CORS proxy URL (e.g. Cloudflare Worker) for static deployments like GitHub Pages. */
+  corsProxyUrl?: string;
   apiKey: string;
   requiresApiKey: boolean;
   /** When true, persists API key in localStorage on this browser; otherwise sessionStorage only. */
@@ -314,6 +316,7 @@ export function loadProviderState(): ProviderState {
         protocol: p.protocol === 'anthropic' ? 'anthropic' : 'openai-compatible',
         baseUrl: String(p.baseUrl || ''),
         modelsUrl: typeof p.modelsUrl === 'string' && p.modelsUrl.trim() ? p.modelsUrl.trim() : undefined,
+        corsProxyUrl: typeof p.corsProxyUrl === 'string' && p.corsProxyUrl.trim() ? p.corsProxyUrl.trim() : undefined,
         apiKey: sessionKeys[id] ?? (rememberApiKey ? persistedKeys[id] ?? '' : ''),
         requiresApiKey: Boolean(p.requiresApiKey),
         rememberApiKey,

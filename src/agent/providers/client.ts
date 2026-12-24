@@ -89,9 +89,50 @@ export function isBrowserFetchNetworkError(err: unknown): boolean {
   return err instanceof TypeError || /failed to fetch|networkerror|load failed/i.test(msg);
 }
 
+const GLOBAL_PROXY_STORAGE_KEY = 'agistutor:llm-proxy-url';
+const PROXY_FIRST_HOSTS = /(?:^|\.)opencode\.ai$/i;
+
+export function getDefaultCorsProxyUrl(): string {
+  const envUrl =
+    typeof import.meta !== 'undefined' &&
+    typeof (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_LLM_PROXY_URL === 'string'
+      ? (import.meta as { env?: Record<string, string | undefined> }).env!.VITE_LLM_PROXY_URL!.trim()
+      : '';
+  if (envUrl) return envUrl;
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const saved = localStorage.getItem(GLOBAL_PROXY_STORAGE_KEY)?.trim();
+      if (saved) return saved;
+    }
+  } catch { /* ignore */ }
+  return '';
+}
+
+export function resolveCorsProxyUrl(profile?: Pick<ProviderProfile, 'corsProxyUrl'>): string | undefined {
+  const raw = profile?.corsProxyUrl?.trim() || getDefaultCorsProxyUrl();
+  if (!raw) return undefined;
+  try {
+    const u = new URL(raw);
+    if (u.protocol === 'https:' || (u.protocol === 'http:' && (u.hostname === '127.0.0.1' || u.hostname === 'localhost'))) {
+      return raw.replace(/\/+$/, '');
+    }
+  } catch { /* ignore invalid URL */ }
+  return undefined;
+}
+
+function shouldPreferExternalProxy(endpoint: string, proxyUrl?: string): boolean {
+  if (!proxyUrl) return false;
+  try {
+    const target = new URL(endpoint);
+    return PROXY_FIRST_HOSTS.test(target.hostname);
+  } catch {
+    return false;
+  }
+}
+
 /**
- * Fetch an upstream LLM endpoint with automatic fallback to `/api/llm-proxy`
- * when browser CORS blocks direct access (e.g. OpenCode Go / strict relays during local dev).
+ * Fetch an upstream LLM endpoint with automatic fallback to an external CORS proxy
+ * (e.g. Cloudflare Worker on GitHub Pages) or same-origin `/api/llm-proxy` (Vite dev).
  */
 export async function fetchWithCorsFallback(
   endpoint: string,
@@ -100,9 +141,41 @@ export async function fetchWithCorsFallback(
     headers: Record<string, string>;
     body?: string;
     signal?: AbortSignal;
+    corsProxyUrl?: string;
   },
   fetchImpl: typeof fetch = (...args) => fetch(...args),
 ): Promise<{ response: Response; viaProxy: boolean }> {
+  const externalProxy = options.corsProxyUrl?.trim() || getDefaultCorsProxyUrl() || undefined;
+
+  const tryProxy = async (proxyEndpoint: string): Promise<{ response: Response; viaProxy: boolean } | null> => {
+    try {
+      const proxyRes = await fetchImpl(proxyEndpoint, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          method: options.method,
+          endpoint,
+          headers: options.headers,
+          body: options.body,
+        }),
+        signal: options.signal,
+      });
+      if (proxyRes.headers.get('x-agis-proxy')) {
+        return { response: proxyRes, viaProxy: true };
+      }
+    } catch {
+      // Proxy unavailable; fall through
+    }
+    return null;
+  };
+
+  // For known non-CORS hosts (e.g. opencode.ai), go straight through the configured
+  // external CORS proxy to avoid a guaranteed preflight failure and console error.
+  if (externalProxy && shouldPreferExternalProxy(endpoint, externalProxy)) {
+    const proxied = await tryProxy(externalProxy);
+    if (proxied) return proxied;
+  }
+
   try {
     const response = await fetchImpl(endpoint, {
       method: options.method,
@@ -116,26 +189,15 @@ export async function fetchWithCorsFallback(
       throw directErr;
     }
 
+    if (externalProxy) {
+      const proxied = await tryProxy(externalProxy);
+      if (proxied) return proxied;
+    }
+
     // Attempt transparent fallback via same-origin `/api/llm-proxy` (Vite dev / deployed gateway)
     if (typeof window !== 'undefined' && /^https?:$/i.test(window.location.protocol)) {
-      try {
-        const proxyRes = await fetchImpl('/api/llm-proxy', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({
-            method: options.method,
-            endpoint,
-            headers: options.headers,
-            body: options.body,
-          }),
-          signal: options.signal,
-        });
-        if (proxyRes.headers.get('x-agis-proxy')) {
-          return { response: proxyRes, viaProxy: true };
-        }
-      } catch {
-        // Proxy not available (e.g. static GitHub Pages); fall through to clear diagnostic error.
-      }
+      const localProxied = await tryProxy('/api/llm-proxy');
+      if (localProxied) return localProxied;
     }
 
     throw directErr;
@@ -163,7 +225,7 @@ export function formatHttpFailure(status: number, bodyText: string, endpoint: st
 }
 
 export function formatCorsFailure(endpoint: string): string {
-  return `无法连接 ${endpoint}（浏览器跨域 CORS 拦截或目标服务未启动）。建议优先使用支持浏览器直连的服务商（如 DeepSeek、SiliconFlow、OpenRouter、本地 Ollama），或在本地开发模式下重试。`;
+  return `无法连接 ${endpoint}（浏览器跨域 CORS 拦截或目标服务未启动）。若在 GitHub Pages 上使用 OpenCode Go 等无原生 CORS 接口，请在「高级设置 → CORS 代理地址」填入已部署的 Cloudflare Worker 代理地址（仓库内置 workers/llm-proxy/worker.js），或改用支持浏览器直连的服务商（如 DeepSeek、OpenRouter、本地 Ollama）。`;
 }
 
 function classifyFetchError(err: unknown, endpoint: string): { kind: ConnectionErrorKind; message: string } {
@@ -189,6 +251,7 @@ export async function fetchProviderModels(
       method: 'GET',
       headers: buildProviderHeaders(profile),
       signal,
+      corsProxyUrl: resolveCorsProxyUrl(profile),
     },
     fetchImpl,
   );
@@ -224,6 +287,7 @@ export async function testProviderConnection(
         method: 'GET',
         headers: buildProviderHeaders(profile),
         signal,
+        corsProxyUrl: resolveCorsProxyUrl(profile),
       },
       fetchImpl,
     );
@@ -252,7 +316,7 @@ export async function testProviderConnection(
       return {ok:false,latencyMs,errorKind:'http',message:'服务可达，但未返回有效模型目录。请检查目录地址或手动添加模型。'};
     }
     const models = parseModelsPayload(payload);
-    const proxySuffix = viaProxy ? ' · 本地代理转发' : '';
+    const proxySuffix = viaProxy ? ' · 代理转发' : '';
     return {
       ok: true,
       latencyMs,
