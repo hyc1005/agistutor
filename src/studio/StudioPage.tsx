@@ -13,7 +13,7 @@ import { StudioMapWidgetDock } from './widgets/StudioMapWidgetDock';
 import { RustGisStudioAdapter } from '../agent/adapters/rustgis-studio-adapter';
 import { DirectLlmTransport } from '../agent/transports/direct-llm';
 import { getDecisionRouter } from '../agent/decision-router';
-import { consumeStudioHandoff } from '../agent/session-store';
+import { consumeStudioHandoff, type StudioMapHandoffSpec } from '../agent/session-store';
 import {
   deleteStudioSession,
   formatRelativeTime,
@@ -457,20 +457,62 @@ export default function StudioPage() {
     [workspaceAdapter, transport],
   );
   const [activeSessionId, setActiveSessionId] = useState<string>(() => agent.getSessionId());
+  const pendingMapSpecRef = useRef<StudioMapHandoffSpec | null>(null);
 
-  // Consume optional handoff from compact teaching-page Agent
+  // Consume optional handoff from compact teaching-page Agent or Homepage micro-demos
   useEffect(() => {
     const handoff = consumeStudioHandoff();
     if (!handoff) return;
     if (handoff.items.length > 0) {
       setTimeline({ items: handoff.items, liveStatus: null, activeAssistantId: null });
     }
-    if (handoff.openPanel === 'rustgis') {
+    if (handoff.mapSpec) {
+      pendingMapSpecRef.current = handoff.mapSpec;
+      mountedPanelRef.current = 'rustgis';
+      setMountedPanel('rustgis');
+      setPanelVisible(true);
+    } else if (handoff.openPanel === 'rustgis') {
+      mountedPanelRef.current = 'rustgis';
       setMountedPanel('rustgis');
       setPanelVisible(true);
     }
     if (handoff.pendingPrompt) setInput(handoff.pendingPrompt);
   }, []);
+
+  // Bootstrap transferred mapSpec on the persistent RustGIS canvas once ready
+  useEffect(() => {
+    if (mountedPanel !== 'rustgis' || bridgeStatus !== 'ready' || !pendingMapSpecRef.current) return;
+    const spec = pendingMapSpecRef.current;
+    pendingMapSpecRef.current = null;
+    void (async () => {
+      try {
+        if (spec.sampleName) {
+          await bridge.runCommand('layer.addSample', { name: spec.sampleName });
+        }
+        const layerName = spec.sampleName === 'countries' ? 'Countries' : spec.sampleName;
+        if (layerName && spec.metricField) {
+          await bridge.runCommand('layer.symbology', {
+            layer: layerName,
+            type: 'graduated',
+            field: spec.metricField,
+            classes: spec.classes ?? 5,
+            method: spec.method ?? 'naturalBreaks',
+            ramp: spec.ramp ?? 'YlGnBu',
+          });
+        }
+        if (layerName && spec.where) {
+          await bridge.runCommand('layer.definitionQuery', {
+            layer: layerName,
+            where: spec.where,
+          });
+        }
+        await bridge.runCommand('map.zoomFull', {});
+        flashNotice(`已在工作台载入「${spec.title}」`);
+      } catch (err) {
+        flashNotice(`工作台初始场景加载未完全完成：${err instanceof Error ? err.message : String(err)}`);
+      }
+    })();
+  }, [mountedPanel, bridgeStatus, bridge]);
 
   useEffect(() => {
     if (bridgeStatus === 'ready') void bridge.runCommand('ui.theme', { dark: prefs.dark }).catch(() => flashNotice('画布主题未同步'));

@@ -190,3 +190,109 @@ html[data-reply-motion="off"] .studio-progress:is([data-phase=thinking],[data-ph
     background: var(--surface-hover, #f1f5f9);
   }
 }
+
+/* Compact Zero-WebGL Map Result Card inside Teaching Assistant Drawer */
+.compact-map-card {
+  margin-top: 10px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--line-strong, #cbd5e1);
+  background: var(--surface, #f8fafc);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 13px;
+}
+.compact-map-card-title-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.compact-map-card-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent, #0f766e);
+}
+.compact-map-card-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink, #111827);
+}
+.compact-map-card-sub {
+  font-size: 13px;
+  color: var(--muted, #525d6e);
+}
+.compact-map-ramp {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.compact-map-ramp-bar {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  height: 10px;
+  border-radius: 999px;
+  overflow: hidden;
+  border: 1px solid var(--line, #e2e8f0);
+}
+.compact-map-ramp-swatch {
+  display: block;
+  height: 100%;
+}
+.compact-map-ramp-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--muted, #525d6e);
+}
+.compact-map-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.compact-map-meta-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--panel, #ffffff);
+  border: 1px solid var(--line, #e2e8f0);
+  font-size: 13px;
+  color: var(--muted, #525d6e);
+}
+.compact-map-meta-chip strong {
+  font-family: var(--mono, "IBM Plex Mono", ui-monospace, monospace);
+  font-weight: 600;
+  color: var(--ink, #111827);
+}
+.compact-map-open-btn {
+  appearance: none;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1.5px solid var(--accent-hover, #0d5e58);
+  background: var(--accent, #0f766e);
+  color: var(--on-accent, #ffffff);
+  box-shadow: 0 2px 0 var(--accent-hover, #0d5e58);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: transform 100ms var(--ease-emil, cubic-bezier(0.23, 1, 0.32, 1)), background-color 140ms ease;
+}
+.compact-map-open-btn:active {
+  transform: translateY(1.5px) scale(0.985);
+}
+@media (hover: hover) and (pointer: fine) {
+  .compact-map-open-btn:hover {
+    background: var(--accent-hover, #0d5e58);
+  }
+}

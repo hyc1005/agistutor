@@ -10,6 +10,7 @@ import {
   saveStudioRecipe,
 } from '../src/agent/recipe-store.ts';
 import { buildSpatialSteps } from '../src/agent/studio-progress.ts';
+import { consumeStudioHandoff, inferMapCardFromTurn, setStudioHandoff } from '../src/agent/session-store.ts';
 
 test('planPublicationSelfCheck generates deterministic fixes for selection & locator occlusion', () => {
   const layout = {
@@ -110,4 +111,25 @@ test('buildRecipeFromTurn serializes spatial steps into deterministic replayable
   assert.equal(list1.length, 1);
   const list2 = deleteStudioRecipe(list1, recipe.id);
   assert.equal(list2.length, 0);
+});
+
+test('inferMapCardFromTurn and Studio handoff protocol preserve mapSpec without raw geometry', () => {
+  const spec = inferMapCardFromTurn(
+    '想做一张亚洲人口密度分级设色专题图，用什么投影和色带？',
+    '建议使用 Equal Earth 等积投影与 OrRd 5 级分位数分级设色。',
+  );
+  assert.ok(spec);
+  assert.equal(spec.sampleName, 'countries');
+  assert.equal(spec.metricField, 'pop_est');
+  assert.equal(spec.ramp, 'OrRd');
+  assert.equal(spec.method, 'quantile');
+  assert.equal(spec.where, "continent = 'Asia'");
+
+  assert.equal(inferMapCardFromTurn('什么是矢量和栅格？', '矢量用点线面，栅格用像元。'), null);
+
+  setStudioHandoff({ items: [], openPanel: 'rustgis', mapSpec: spec });
+  const consumed = consumeStudioHandoff();
+  assert.ok(consumed?.mapSpec);
+  assert.equal(consumed.mapSpec.metricField, 'pop_est');
+  assert.equal(consumeStudioHandoff(), null);
 });

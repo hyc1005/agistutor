@@ -15,7 +15,8 @@ import { AgentCore } from '../core';
 import { CoursePageAdapter } from '../adapters/course-page-adapter';
 import { DirectLlmTransport } from '../transports/direct-llm';
 import { getDecisionRouter } from '../decision-router';
-import { setStudioHandoff } from '../session-store';
+import { setStudioHandoff, type StudioMapHandoffSpec } from '../session-store';
+import { CompactMapResultCard, inferMapCardFromTurn } from './CompactMapResultCard';
 import type { AgentEvent } from '../types';
 import { ModelManagerModal, ModelPickerBar } from './ModelManagerModal';
 import {useReplyScroll} from './useReplyScroll';
@@ -287,8 +288,13 @@ function TeachingSession({ sessionKey }: { sessionKey: string }) {
     (lastImageQuestion && lastImageQuestion.id === pageCtx.activeMedia?.id ? lastImageQuestion.text : '') ||
     '请根据图片和教材讲解这张图，说明看不清或无法确定的细节。';
 
-  function handleOpenInStudio() {
-    setStudioHandoff({ items, pendingPrompt: input.trim() || undefined });
+  function handleOpenInStudio(mapSpec?: StudioMapHandoffSpec) {
+    setStudioHandoff({
+      items,
+      pendingPrompt: input.trim() || undefined,
+      openPanel: mapSpec ? 'rustgis' : undefined,
+      mapSpec,
+    });
     setOpen(false);
     window.location.hash = '#/studio';
   }
@@ -324,7 +330,7 @@ function TeachingSession({ sessionKey }: { sessionKey: string }) {
             </div>
           </div>
           <div className="compact-agent-head-actions">
-            <button type="button" className="agent-ghost-btn" onClick={handleOpenInStudio} title="在独立工作台继续对话">
+            <button type="button" className="agent-ghost-btn" onClick={() => handleOpenInStudio()} title="在独立工作台继续对话">
               工作台 <Keyline name="arrow-up-right" size={13} />
             </button>
             <button type="button" className="agent-ghost-btn compact-agent-close-btn" onClick={() => setOpen(false)} aria-label="关闭" title="关闭 (Esc)">
@@ -378,6 +384,9 @@ function TeachingSession({ sessionKey }: { sessionKey: string }) {
                       }
                       const usedVision = Boolean(turnUser && sources[turnUser.id]?.some((s) => s.startsWith('已发送图片 · ') || s.startsWith('申请读图 · ')));
                       const regenAllowed = canSafelyRegenerate(items, item.id, usedVision);
+                      const mapCard = !item.streaming && item.text && turnUser
+                        ? inferMapCardFromTurn(turnUser.text, item.text)
+                        : null;
                       return (
                         <div className="studio-msg-assistant">
                           {(item.text || item.streaming) && (
@@ -386,6 +395,12 @@ function TeachingSession({ sessionKey }: { sessionKey: string }) {
                               onProgress={scrollToLatest}
                               streaming={Boolean(item.streaming)}
                               citations={item.citations}
+                            />
+                          )}
+                          {mapCard && (
+                            <CompactMapResultCard
+                              spec={mapCard}
+                              onOpenInStudio={(spec) => handleOpenInStudio(spec)}
                             />
                           )}
                           {!item.streaming && item.text && (
