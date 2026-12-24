@@ -1,6 +1,8 @@
-﻿:root {
-  --font-sans: "IBM Plex Sans", "Noto Sans SC", "PingFang SC", "HarmonyOS Sans SC", "Source Han Sans SC", system-ui, sans-serif;
-  --font-display: "Noto Serif SC", "Songti SC", "IBM Plex Sans", "Noto Sans SC", serif;
+﻿@import './typography.css';
+
+:root {
+  --font-sans: "IBM Plex Sans", "Noto Sans SC", "PingFang SC", "HarmonyOS Sans SC", "Source Han Sans SC", "Microsoft YaHei UI", system-ui, sans-serif;
+  --font-display: "Noto Serif SC", "Source Han Serif SC", "STSong", "PingFang SC", "IBM Plex Sans", "Microsoft YaHei UI", serif;
   --mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
   font-family: var(--font-sans);
   color: #111827;
@@ -51,7 +53,7 @@
   }
 }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--ink); -webkit-font-smoothing: antialiased; }
+body { margin: 0; background: var(--bg); color: var(--ink); }
 a { color: var(--accent); text-decoration: none; }
 a:hover { color: var(--accent-hover); }
 button, input { font: inherit; }
@@ -95,7 +97,7 @@ nav a[aria-current] { color: var(--ink); background: var(--mint); border-color: 
 .layout { width: var(--container-w); margin: 0 auto; }
 .home { padding: 48px 0 80px; }
 .intro { margin-bottom: 24px; }
-.eyebrow { color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: .04em; }
+.eyebrow { color: var(--muted); font-size: var(--text-xs, 13px); font-weight: 600; letter-spacing: .04em; }
 .intro h1 { font-size: 32px; line-height: 1.25; margin-bottom: 8px; }
 .intro p { color: var(--muted); font-size: 15px; }
 .home-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: start; gap: 32px; }
