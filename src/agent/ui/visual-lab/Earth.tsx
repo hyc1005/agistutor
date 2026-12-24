@@ -2,7 +2,8 @@ import {memo,useId,useMemo,useState} from 'react';
 import {geoCircle,geoEqualEarth,geoGraticule10,geoMercator,geoOrthographic,geoPath,geoDistance} from 'd3-geo';
 import ProjectionStudy from './ProjectionStudy';
 import {useWorldMap} from '../../../world-map';
-import {Plates,Slider,type Mode} from './VisualLab';
+import {Plates,Slider,type Mode} from './visual-primitives';
+import type {ProjectionAreaStudyProps,ProjectionEarthProps,ProjectionName} from '../../gis-widgets/types';
 
 // Numeric country identifiers in the Natural Earth teaching boundaries.
 const africa=new Set([12,24,72,108,120,132,140,148,174,178,180,204,226,231,232,262,266,270,288,324,384,404,426,430,434,450,454,466,478,480,504,508,516,562,566,624,646,678,686,690,694,706,710,716,728,729,732,748,768,788,800,818,834,854,894]);
@@ -136,4 +137,180 @@ export function AreaExamples(){
 export default function Earth(mode:Mode){
   const [attempt,set]=useState(0);
   return <Loaded key={attempt} mode={mode} retry={()=>set(attempt+1)}/>
+}
+
+const PROJ_INDEX_TO_NAME: ProjectionName[] = ['orthographic', 'mercator', 'equal_earth'];
+function projNameToIndex(name: ProjectionName): number {
+  if (name === 'mercator') return 1;
+  if (name === 'equal_earth') return 2;
+  return 0;
+}
+
+export function EmbeddedEarth({
+  initialProps,
+  onChange,
+}: {
+  initialProps: ProjectionEarthProps;
+  onChange?: (next: ProjectionEarthProps) => void;
+}) {
+  const [attempt, setAttempt] = useState(0);
+  return (
+    <EmbeddedEarthInner
+      key={attempt}
+      initialProps={initialProps}
+      onChange={onChange}
+      retry={() => setAttempt((a) => a + 1)}
+    />
+  );
+}
+
+function EmbeddedEarthInner({
+  initialProps,
+  onChange,
+  retry,
+}: {
+  initialProps: ProjectionEarthProps;
+  onChange?: (next: ProjectionEarthProps) => void;
+  retry: () => void;
+}) {
+  const { world, error } = useWorldMap();
+  const [projection, setProjection] = useState(() => projNameToIndex(initialProps.projection));
+  const [lat, setLat] = useState(initialProps.lat);
+  const [lon, setLon] = useState(initialProps.lon);
+
+  const emit = (pIdx: number, nextLat: number, nextLon: number) => {
+    onChange?.({
+      projection: PROJ_INDEX_TO_NAME[pIdx] ?? 'mercator',
+      lat: nextLat,
+      lon: nextLon,
+    });
+  };
+
+  const handleProjection = (j: number) => {
+    setProjection(j);
+    emit(j, lat, lon);
+  };
+  const handleLat = (v: number) => {
+    setLat(v);
+    emit(projection, v, lon);
+  };
+  const handleLon = (v: number) => {
+    setLon(v);
+    emit(projection, lat, v);
+  };
+  const locate = (l: number) => {
+    setLon(l);
+    setProjection(0);
+    emit(0, lat, l);
+  };
+
+  const geo = useMemo(() => geometry(world, projection, lon), [world, projection, lon]);
+  if (!world) {
+    return error ? (
+      <p className="vl-note">
+        世界边界载入失败。<button type="button" onClick={retry}>重试</button>
+      </p>
+    ) : (
+      <p className="vl-note">载入本地世界边界…</p>
+    );
+  }
+
+  return (
+    <>
+      <div className="vl-tools">
+        {names.map((n, j) => (
+          <button key={n} type="button" aria-pressed={j === projection} onClick={() => handleProjection(j)}>
+            {n}
+          </button>
+        ))}
+        <Slider name="北纬 °" min={10} max={75} value={lat} change={handleLat} />
+      </div>
+      <div className="vl-plates" data-many={false}>
+        <figure className="vl-plate vl-1">
+          <div className="vl-earth">
+            <MapView i={1} geo={geo} projection={projection} lat={lat} lon={lon} rotate={handleLon} locate={locate} />
+          </div>
+          <div className="vl-note vl-comparison">
+            <span>赤道</span>
+            <span>北纬 {lat}°</span>
+            <output>
+              局部面积比 <b>{areaRatio(projection, lat).toFixed(2)} 倍</b>
+            </output>
+          </div>
+        </figure>
+      </div>
+      <div className="vl-tools">
+        <button type="button" onClick={() => locate(-42)}>定位格陵兰</button>
+        <button type="button" onClick={() => locate(20)}>定位非洲</button>
+        {projection === 0 ? (
+          <Slider name="中央经度 °" min={-180} max={180} value={lon} change={handleLon} />
+        ) : (
+          <small>{projection === 1 ? '墨卡托 · 局部面积比 1/cos²φ' : '等积投影 · 保留面积比例'}</small>
+        )}
+      </div>
+    </>
+  );
+}
+
+export function EmbeddedAreaStudy({
+  initialProps,
+  onChange,
+}: {
+  initialProps: ProjectionAreaStudyProps;
+  onChange?: (next: ProjectionAreaStudyProps) => void;
+}) {
+  const { world, error } = useWorldMap();
+  const [mode, setMode] = useState<'side_by_side' | 'overlay'>(initialProps.mode);
+  const [showMerc, setShowMerc] = useState(initialProps.showMercatorScale);
+  const regions = useMemo(
+    () =>
+      world &&
+      [world.features.filter((f) => Number(f.id) === 304), world.features.filter(isAfrica)].map(
+        (features) => ({ type: 'FeatureCollection' as const, features }),
+      ),
+    [world],
+  );
+  if (!regions) {
+    return <p className="vl-note">{error ? '世界边界加载失败。' : '载入本地世界边界…'}</p>;
+  }
+
+  return (
+    <>
+      <div className="vl-tools">
+        <button
+          type="button"
+          aria-pressed={mode === 'side_by_side'}
+          onClick={() => {
+            setMode('side_by_side');
+            onChange?.({ mode: 'side_by_side', showMercatorScale: showMerc });
+          }}
+        >
+          并排对比
+        </button>
+        <button
+          type="button"
+          aria-pressed={mode === 'overlay'}
+          onClick={() => {
+            setMode('overlay');
+            onChange?.({ mode: 'overlay', showMercatorScale: showMerc });
+          }}
+        >
+          轮廓叠加
+        </button>
+      </div>
+      <div className="vl-plates" data-many={false}>
+        <figure className="vl-plate vl-1">
+          <ProjectionStudy
+            regions={regions}
+            i={mode === 'overlay' ? 2 : 0}
+            initialShowMerc={showMerc}
+            onShowMercChange={(next) => {
+              setShowMerc(next);
+              onChange?.({ mode, showMercatorScale: next });
+            }}
+          />
+        </figure>
+      </div>
+    </>
+  );
 }

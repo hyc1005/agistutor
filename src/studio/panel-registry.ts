@@ -1,5 +1,11 @@
-import { preferences } from './preferences';
+import { preferences } from './preferences.ts';
 import type { HostAdapter, HostContext, ToolDefinition } from '../agent/types';
+import {
+  canExposeGisWidgetTool,
+  executeRenderGisWidget,
+  RENDER_GIS_WIDGET_TOOL_DEF,
+  RENDER_GIS_WIDGET_TOOL_NAME,
+} from '../agent/gis-widgets/tool.ts';
 
 export type WorkspacePanelId = 'rustgis';
 
@@ -113,6 +119,9 @@ export class StudioWorkspaceAdapter implements HostAdapter {
         risk: 'safe',
       },
     ];
+    if (canExposeGisWidgetTool()) {
+      baseTools.push(RENDER_GIS_WIDGET_TOOL_DEF);
+    }
 
     const active = this.getActivePanel();
     const child = active ? this.getPanelAdapter(active) : null;
@@ -160,6 +169,9 @@ export class StudioWorkspaceAdapter implements HostAdapter {
     if (name === 'close_workspace_panel') {
       this.setActivePanel(null);
       return { ok: true, content: JSON.stringify({ ok: true, activePanel: null }) };
+    }
+    if (name === RENDER_GIS_WIDGET_TOOL_NAME) {
+      return executeRenderGisWidget(args);
     }
 
     const active = this.getActivePanel();

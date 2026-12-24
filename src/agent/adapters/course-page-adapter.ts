@@ -1,5 +1,11 @@
 import type { HostAdapter, ToolDefinition } from '../types';
 import { getAgentContext, subscribeAgentContext, type AgentPageContext } from '../../agent-context.ts';
+import {
+  canExposeGisWidgetTool,
+  executeRenderGisWidget,
+  RENDER_GIS_WIDGET_TOOL_DEF,
+  RENDER_GIS_WIDGET_TOOL_NAME,
+} from '../gis-widgets/tool.ts';
 
 const activityKeys = new Set([
   'chapterIdx', 'sphereName', 'solarPower', 'layer', 'rockState', 'igneousMode', 'carbonateProtolith',
@@ -91,7 +97,7 @@ export class CoursePageAdapter implements HostAdapter {
   }
 
   listTools(): ToolDefinition[] {
-    return [
+    const tools: ToolDefinition[] = [
       {
         name: 'inspect_current_page',
         description: '读取用户当前所在教学页面、章节以及正在预览的图板/标本说明。',
@@ -99,12 +105,19 @@ export class CoursePageAdapter implements HostAdapter {
         risk: 'safe',
       },
     ];
+    if (canExposeGisWidgetTool()) {
+      tools.push(RENDER_GIS_WIDGET_TOOL_DEF);
+    }
+    return tools;
   }
 
-  async callTool(name: string) {
+  async callTool(name: string, args: Record<string, unknown> = {}) {
     if (name === 'inspect_current_page') {
       const ctx = await this.getContext();
       return { ok: true, content: ctx.summary, data: ctx.state };
+    }
+    if (name === RENDER_GIS_WIDGET_TOOL_NAME) {
+      return executeRenderGisWidget(args);
     }
     return { ok: false, content: `未知工具: ${name}`, error: `Unknown tool: ${name}` };
   }

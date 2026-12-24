@@ -1,0 +1,319 @@
+/* Interactive GIS Widget Card embedded in chat timeline */
+.gis-widget-card {
+  margin: 10px 0 14px;
+  border: 1px solid var(--line-strong, #cbd5e1);
+  border-radius: 12px;
+  background: var(--panel, #ffffff);
+  color: var(--ink, #17353e);
+  box-shadow: var(--shadow-card, 0 4px 16px rgba(15, 23, 42, 0.08));
+  overflow: hidden;
+  max-width: 100%;
+  box-sizing: border-box;
+  container-type: inline-size;
+}
+
+/* Override visual-lab's modal scroll trap when embedded inside chat bubbles */
+.gis-widget-island.vl,
+.gis-widget-card.vl,
+.gis-widget-card .vl {
+  max-height: none;
+  overflow: visible;
+  overscroll-behavior: auto;
+}
+
+.gis-widget-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 9px 13px;
+  background: var(--surface, #f3f7f6);
+  border-bottom: 1px solid var(--line, #dce5e4);
+}
+
+.gis-widget-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.gis-widget-title {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 650;
+  color: var(--ink, #15353d);
+  line-height: 1.3;
+}
+
+.gis-widget-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: color-mix(in srgb, var(--accent, #0f766e) 12%, transparent);
+  color: var(--accent, #0f766e);
+  border: 1px solid color-mix(in srgb, var(--accent, #0f766e) 28%, transparent);
+  white-space: nowrap;
+}
+
+.gis-widget-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.gis-widget-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--line, #d6e3e1);
+  background: var(--panel, #ffffff);
+  color: var(--ink-soft, #34545c);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.3;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.gis-widget-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent, #0f766e) 10%, var(--panel, #ffffff));
+  border-color: color-mix(in srgb, var(--accent, #0f766e) 45%, transparent);
+  color: var(--accent, #0f766e);
+}
+
+.gis-widget-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.gis-widget-btn.is-primary {
+  background: var(--accent, #116960);
+  border-color: var(--accent, #116960);
+  color: #ffffff;
+}
+
+.gis-widget-btn.is-primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent, #116960) 88%, #000000);
+  color: #ffffff;
+}
+
+/* Light scientific plate island inside dark or light host themes */
+.gis-widget-island {
+  background: #ffffff;
+  color: #17353e;
+  color-scheme: light;
+  padding: 10px 12px;
+}
+
+.gis-widget-island .vl-tools {
+  margin: 8px 0;
+  gap: 6px 8px;
+}
+
+.gis-widget-island .vl-tools:first-child {
+  margin-top: 0;
+}
+
+.gis-widget-island .vl-tools:last-child {
+  margin-bottom: 0;
+}
+
+.gis-widget-island .vl-plates {
+  overflow-x: visible;
+}
+
+.gis-widget-zoom-placeholder {
+  padding: 28px 14px;
+  text-align: center;
+  background: var(--panel, #ffffff);
+}
+
+/* Prevent visual.css viewport @media(min-width:900px/920px) 2-column grids from squishing narrow 366px sidebar cards */
+@container (max-width: 620px) {
+  .gis-widget-island .vl-pairs {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .gis-widget-island .vl-readouts > div {
+    padding: 6px 0;
+    font-size: 11px;
+  }
+
+  .gis-widget-island .vl-readouts b {
+    font-size: 20px;
+  }
+
+  .gis-widget-island .vl-plate:has(.vl-params) {
+    display: block;
+  }
+
+  .gis-widget-island .vl-params {
+    padding: 0 8px;
+  }
+
+  .gis-widget-island figure:has(table) {
+    display: block;
+  }
+
+  .gis-widget-island table {
+    padding: 8px 6px;
+    font-size: 12px;
+  }
+}
+
+.gis-widget-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 13px;
+  background: var(--surface, #f8fafc);
+  border-top: 1px solid var(--line, #e2e8f0);
+  font-size: 12px;
+  color: var(--muted, #51696c);
+}
+
+.gis-widget-caption {
+  margin: 0;
+  flex: 1 1 180px;
+  line-height: 1.45;
+}
+
+/* Collapsed historical card (WebGL/Canvas context protection) & disabled gisBlocks summary */
+.gis-widget-collapsed {
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--panel, #ffffff);
+  color: var(--ink, #17353e);
+}
+
+.gis-widget-summary-text {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--ink-soft, #334c54);
+}
+
+.gis-widget-collapsed-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.gis-widget-muted-hint {
+  font-size: 11.5px;
+  color: var(--muted, #5b7278);
+}
+
+.gis-widget-degraded {
+  margin: 8px 0 12px;
+  padding: 10px 13px;
+  border-radius: 10px;
+  border: 1px dashed var(--line-strong, #cbd5e1);
+  background: var(--surface, #f8fafc);
+  color: var(--ink-soft, #334c54);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.gis-widget-degraded-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+  font-weight: 600;
+  color: var(--ink, #17353e);
+}
+
+/* Standalone Zoom Modal / Portal (adapts cleanly from 366px sidebar) */
+.gis-widget-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: rgba(10, 22, 30, 0.62);
+  backdrop-filter: blur(3px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  box-sizing: border-box;
+}
+
+.gis-widget-modal {
+  width: min(960px, 95vw);
+  max-height: 92dvh;
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  border: 1px solid var(--line-strong, #cbd5e1);
+  background: var(--panel, #ffffff);
+  color: var(--ink, #17353e);
+  box-shadow: 0 20px 56px rgba(8, 22, 34, 0.34);
+  overflow: hidden;
+}
+
+.gis-widget-modal-body {
+  overflow: auto;
+  overscroll-behavior: contain;
+  flex: 1 1 auto;
+}
+
+.gis-widget-modal-body .gis-widget-island {
+  padding: 16px 20px;
+}
+
+.gis-widget-modal-body .gis-widget-island.vl svg {
+  max-height: 62vh;
+}
+
+/* Dark theme outer frame adaptation while keeping inner scientific plate readable */
+[data-theme='dark'] .gis-widget-card,
+[data-theme='dark'] .gis-widget-modal {
+  border-color: rgba(148, 179, 190, 0.28);
+  background: #13222b;
+  color: #e6f0f2;
+}
+
+[data-theme='dark'] .gis-widget-head,
+[data-theme='dark'] .gis-widget-foot {
+  background: #182b36;
+  border-color: rgba(148, 179, 190, 0.2);
+}
+
+[data-theme='dark'] .gis-widget-title {
+  color: #edf5f7;
+}
+
+[data-theme='dark'] .gis-widget-btn {
+  background: #1d3440;
+  border-color: rgba(148, 179, 190, 0.28);
+  color: #d6e6ea;
+}
+
+[data-theme='dark'] .gis-widget-collapsed,
+[data-theme='dark'] .gis-widget-degraded,
+[data-theme='dark'] .gis-widget-zoom-placeholder {
+  background: #152630;
+  color: #d6e6ea;
+}
+
+[data-theme='dark'] .gis-widget-summary-text {
+  color: #c2d6dc;
+}

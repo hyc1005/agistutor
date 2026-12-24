@@ -24,8 +24,22 @@ function Pair({land,island}:{land:Shape,island:Shape}){
     </g>
   </svg>;
 }
-export default function ProjectionStudy({regions,i}:{regions:Region[],i:number}){
-  const [showMerc,setMerc]=useState(false);
+export default function ProjectionStudy({
+  regions,
+  i,
+  initialShowMerc = false,
+  onShowMercChange,
+}: {
+  regions: Region[];
+  i: number;
+  initialShowMerc?: boolean;
+  onShowMercChange?: (v: boolean) => void;
+}) {
+  const [showMerc, setMercState] = useState(initialShowMerc);
+  const setMerc = (next: boolean) => {
+    setMercState(next);
+    onShowMercChange?.(next);
+  };
   const [island,land]=regions;
   const geo=useMemo(()=>{
     const a=shape(land,geoAzimuthalEqualArea().rotate([-20,-4]));

@@ -17,6 +17,7 @@ import {ReplyLabButton} from './ReplyLabButton';
 import {useReplyScroll} from './useReplyScroll';
 import { AgentMarkdown } from './AgentMarkdown';
 import { AgentStatus } from './AgentStatus';
+import { GisWidgetCard } from './GisWidgetCard';
 import { canSafelyRegenerate, ReplyActionBar } from './ReplyActionBar';
 import { SelectionExplainPopover } from './SelectionExplainPopover';
 import { ExecutionTimeline, ToolTraceRow } from './ToolTraceGroup';
@@ -334,6 +335,9 @@ function TeachingSession({ sessionKey }: { sessionKey: string }) {
             </p>
           ) : (() => {
             const entries = groupTimelineItems(items, running);
+            const activeWidgetIds = new Set(
+              items.filter((i) => i.kind === 'widget').slice(-2).map((i) => i.id),
+            );
             const hasActiveChain = entries.some((e) => e.kind === 'chain' && e.active);
             const lastItem = items.at(-1);
             const hasVisibleReply = Boolean(lastItem?.kind === 'assistant' && lastItem.streaming && lastItem.text.trim());
@@ -387,6 +391,14 @@ function TeachingSession({ sessionKey }: { sessionKey: string }) {
                         </div>
                       );
                     })()}
+                    {item.kind === 'widget' && item.widget && (
+                      <GisWidgetCard
+                        widget={item.widget}
+                        collapsedByDefault={!activeWidgetIds.has(item.id)}
+                        running={running}
+                        onAskFollowUp={(prompt) => void submitQuestion(prompt, getAgentContext())}
+                      />
+                    )}
                     {item.kind === 'tool' && (
                       <ToolTraceRow
                         trace={item.toolTrace}

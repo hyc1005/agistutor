@@ -1,7 +1,8 @@
 import {useLayoutEffect,useMemo,useRef,useState,type PointerEvent} from 'react';
 import {estimateIDW} from '../../../geostat-math';
 import {samples,field,contours,lo,hi} from './surface-model';
-import {Plates,Slider,type Mode} from './VisualLab';
+import {Plates,Slider,type Mode} from './visual-primitives';
+import type {IdwSurfaceProps} from '../../gis-widgets/types';
 
 const palettes=[
   ['#f9fcf7','#e6f1e9','#cbe5dc','#a6d4cc','#7bb8b9','#559ba6'],
@@ -73,4 +74,178 @@ export default function Surface(mode:Mode){
     </>}</Plates>
     <div className="vl-tools">{[x,y].map((v,j)=><Slider key={j} name={j?'探针 Y':'探针 X'} value={v} min={0} max={100} change={n=>probe(j?[x,n]:[n,y])}/>)}</div>
   </>
+}
+
+export function EmbeddedSurface({
+  initialProps,
+  zoomed = false,
+  onChange,
+}: {
+  initialProps: IdwSurfaceProps;
+  zoomed?: boolean;
+  onChange?: (next: IdwSurfaceProps) => void;
+}) {
+  const [power, setPower] = useState(initialProps.power);
+  const [[x, y], setProbe] = useState<[number, number]>([initialProps.probeX, initialProps.probeY]);
+  const [showWeights, setShowWeights] = useState(initialProps.showWeights);
+
+  const emit = (nextPower: number, nextX: number, nextY: number, nextWeights: boolean) => {
+    onChange?.({
+      power: nextPower,
+      probeX: nextX,
+      probeY: nextY,
+      showWeights: nextWeights,
+    });
+  };
+
+  const grid = useMemo(() => field(power, zoomed ? 240 : 120), [power, zoomed]);
+  const { value, weights } = estimateIDW(x, y, samples, power);
+
+  function pick(e: PointerEvent<SVGSVGElement>) {
+    const r = e.currentTarget.getBoundingClientRect();
+    const a = ((e.clientX - r.left) * 100) / r.width;
+    const b = ((r.bottom - e.clientY) * 100) / r.height;
+    const near = samples.find((s) => Math.hypot(s.x - a, s.y - b) < 2);
+    if (near) {
+      setProbe([near.x, near.y]);
+      emit(power, near.x, near.y, showWeights);
+    } else if (a >= 0 && a <= 100 && b >= 0 && b <= 100) {
+      const rx = Math.round(a);
+      const ry = Math.round(b);
+      setProbe([rx, ry]);
+      emit(power, rx, ry, showWeights);
+    }
+  }
+
+  return (
+    <>
+      <div className="vl-tools">
+        <Slider
+          name="幂次 p"
+          value={power}
+          min={1}
+          max={4}
+          step={0.1}
+          change={(v) => {
+            setPower(v);
+            emit(v, x, y, showWeights);
+          }}
+        />
+        <output>
+          探针 ({x}, {y})　估值 <b>{value.toFixed(2)}</b>
+        </output>
+        <button
+          type="button"
+          aria-pressed={showWeights}
+          onClick={() => {
+            const next = !showWeights;
+            setShowWeights(next);
+            emit(power, x, y, next);
+          }}
+        >
+          {showWeights ? '隐藏权重表' : '查看权重'}
+        </button>
+      </div>
+      <div className="vl-plates" data-many={false}>
+        <figure className="vl-plate vl-1">
+          <div className="vl-field">
+            <Raster grid={grid} i={1} />
+            <svg
+              viewBox="0 0 360 360"
+              aria-label="插值面，点击定位探针"
+              role="img"
+              onPointerDown={(e) => {
+                e.currentTarget.setPointerCapture(e.pointerId);
+                pick(e);
+              }}
+              onPointerMove={(e) => {
+                if (e.currentTarget.hasPointerCapture(e.pointerId)) pick(e);
+              }}
+            >
+              {samples.map((s, j) => (
+                <g key={s.id} transform={'translate(' + s.x * 3.6 + ' ' + (100 - s.y) * 3.6 + ')'}>
+                  <circle r={6 + weights[j] * 28} fill="#ffffff36" stroke="#ffffffab" />
+                  <circle r="4.2" fill="#193345" stroke="white" strokeWidth="1.6" />
+                  <text
+                    y="-10"
+                    fontSize="12"
+                    textAnchor="middle"
+                    fill="#122f38"
+                    stroke="#fffcf4"
+                    strokeWidth="3"
+                    paintOrder="stroke"
+                  >
+                    {s.id}
+                    {zoomed ? ' · ' + s.z : ''}
+                  </text>
+                </g>
+              ))}
+              <g transform={'translate(' + x * 3.6 + ' ' + (100 - y) * 3.6 + ')'} fill="none">
+                <circle r="8" stroke="white" strokeWidth="3" />
+                <circle r="8" stroke="#142c3b" strokeWidth="1.4" />
+                <path d="M-12 0H12M0 -12V12" stroke="#142c3b" />
+              </g>
+            </svg>
+          </div>
+          <div className="vl-key" style={{ background: 'linear-gradient(to right,' + palettes[1].join(',') + ')' }}>
+            <i style={{ left: (100 * (value - lo)) / (hi - lo) + '%' }} />
+          </div>
+          <div className="vl-ticks">
+            {[14, 21, 28, 35, 42].map((n) => (
+              <span key={n}>{n}</span>
+            ))}
+          </div>
+          <div className="vl-note">白色光圈随样点权重增大 · 拖动或点击色面移动探针</div>
+          {showWeights && (
+            <table>
+              <caption>探针 ({x}, {y}) · 权重从高到低</caption>
+              <thead>
+                <tr>
+                  <th>样点</th>
+                  <th>坐标</th>
+                  <th>观测</th>
+                  <th>权重</th>
+                </tr>
+              </thead>
+              <tbody>
+                {samples
+                  .map((s, j) => ({ ...s, w: weights[j] }))
+                  .sort((a, b) => b.w - a.w)
+                  .map((s) => (
+                    <tr key={s.id}>
+                      <td>{s.id} {s.label}</td>
+                      <td>{s.x}, {s.y}</td>
+                      <td>{s.z}</td>
+                      <td>{(s.w * 100).toFixed(1)}%</td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          )}
+        </figure>
+      </div>
+      <div className="vl-tools">
+        <Slider
+          name="探针 X"
+          value={x}
+          min={0}
+          max={100}
+          change={(nx) => {
+            setProbe([nx, y]);
+            emit(power, nx, y, showWeights);
+          }}
+        />
+        <Slider
+          name="探针 Y"
+          value={y}
+          min={0}
+          max={100}
+          change={(ny) => {
+            setProbe([x, ny]);
+            emit(power, x, ny, showWeights);
+          }}
+        />
+      </div>
+    </>
+  );
 }

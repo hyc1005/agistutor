@@ -70,6 +70,7 @@ export function actionLabel(name: string, args: Record<string, unknown> = {}) {
     inspect_layer_data:'核对字段值',highlight_features:'突出目标区域',
     inspect_project:'读取工程',list_engine_commands:'查询可用命令',open_workspace_panel:'打开画布',close_workspace_panel:'收起画布',
     list_workspace_panels:'查看可用画布',apply_publication_layout:'编排出版版面',
+    render_gis_widget:'生成交互图示',inspect_current_page:'读取当前页面',
     load_sample_or_geojson:'加载图层',edit_layer_style:'调整图层样式',apply_thematic_map:'生成专题图',
     run_rustgis_batch:'批量更新地图',undo_redo:'更新编辑历史',
     'layer.color':'调整图层颜色','layer.outline':'调整轮廓','layer.symbology':'设置符号',

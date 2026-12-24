@@ -1,4 +1,5 @@
 import {actionLabel} from '../studio-policy.ts';
+import { isGisWidgetInstance } from '../gis-widgets/types.ts';
 import type { SharedChatItem } from '../session-store';
 import type { AgentEvent } from '../types';
 
@@ -152,6 +153,26 @@ export function reduceAgentEvent(
 
   if (event.type === 'tool_end') {
     const itemId = `tool_${event.result.callId}`;
+    if (event.result.ok && isGisWidgetInstance(event.result.data)) {
+      const widgetData = event.result.data.callId
+        ? event.result.data
+        : { ...event.result.data, callId: event.result.callId };
+      const widgetItem: SharedChatItem = {
+        id: `widget_${event.result.callId}`,
+        kind: 'widget',
+        text: widgetData.summary,
+        widget: widgetData,
+      };
+      const exists = state.items.some((item) => item.id === itemId);
+      const items = exists
+        ? state.items.map((item) => (item.id === itemId ? widgetItem : item))
+        : [...state.items, widgetItem];
+      return {
+        items,
+        liveStatus: '正在整理结果…',
+        activeAssistantId: state.activeAssistantId,
+      };
+    }
     const resultText = event.result.ok
       ? event.result.content
       : event.result.error ?? event.result.content;
@@ -260,7 +281,7 @@ export function groupTimelineItems(items: SharedChatItem[], running = false): Ti
         }
         phases.push(thought);
       }
-      if (!progress && (item.text.trim() || item.citations?.length || item.isError)) {
+      if (!progress && (item.kind === 'widget' || item.text.trim() || item.citations?.length || item.isError)) {
         result.push({kind:'single',item});
       }
     }

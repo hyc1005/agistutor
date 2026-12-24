@@ -2,6 +2,7 @@ node_modules/
 dist/
 .verification/
 artifacts/
+ppt-assets/
 .pnpm-store/
 .codegraph/
 .env.local

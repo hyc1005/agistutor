@@ -1,4 +1,5 @@
 import type { AgentUsageStats } from './types';
+import type { GisWidgetInstance } from './gis-widgets/types';
 
 export interface ToolTraceEntry {
   waiting?: boolean;
@@ -15,7 +16,7 @@ export interface ToolTraceEntry {
 
 export interface SharedChatItem {
   id: string;
-  kind: 'user' | 'assistant' | 'tool';
+  kind: 'user' | 'assistant' | 'tool' | 'widget';
   text: string;
   reasoning?: string;
   streamKey?: string;
@@ -33,6 +34,7 @@ export interface SharedChatItem {
   /** Model decisions without visible text, attached to the user's turn. */
   silentUsage?: AgentUsageStats[];
   toolTrace?: ToolTraceEntry;
+  widget?: GisWidgetInstance;
 }
 
 export interface StudioHandoffPayload {
@@ -51,6 +53,7 @@ export function setStudioHandoff(payload: StudioHandoffPayload): void {
       attachmentNames: item.attachmentNames ? [...item.attachmentNames] : undefined,
       usage: item.usage ? { ...item.usage } : undefined,
       toolTrace: item.toolTrace ? { ...item.toolTrace } : undefined,
+      widget: item.widget ? { ...item.widget, props: { ...item.widget.props } } : undefined,
     })),
     pendingPrompt: payload.pendingPrompt,
     openPanel: payload.openPanel,

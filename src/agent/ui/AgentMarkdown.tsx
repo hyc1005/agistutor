@@ -180,14 +180,14 @@ export function AgentMarkdown({
   const blocks = parseMarkdownBlocks(text);
   const wasBusy = useRef(false);
   useEffect(() => {
-    if (streaming || busy || !blocksEnabled) setActiveBlockId(null);
-  }, [streaming, busy, blocksEnabled]);
+    if (!blocksEnabled) setActiveBlockId(null);
+  }, [blocksEnabled]);
   useLayoutEffect(() => {
     if (busy || wasBusy.current) onProgress?.();
     wasBusy.current = busy;
   }, [text,busy,onProgress]);
 
-  const gisContext = !streaming && !busy && blocksEnabled
+  const sharedGisContext = blocksEnabled
     ? createGisBlockContext(activeBlockId, setActiveBlockId)
     : null;
 
@@ -196,6 +196,8 @@ export function AgentMarkdown({
       {blocks.map((block, index) => {
         const key = `b_${index}`;
         const entering = busy && index === blocks.length-1;
+        const blockClosed = !streaming || index < blocks.length - 1;
+        const gisContext = blockClosed && !entering ? sharedGisContext : null;
         const blockMatchContext = gisContext ? { contextText: blockGuardContext(block) } : undefined;
         if (gisContext) gisContext.blockCards = [];
         const flushCards = () =>

@@ -35,6 +35,7 @@ import { SessionTelemetryPill } from '../agent/ui/SessionTelemetryPill';
 import {ReplyLabButton} from '../agent/ui/ReplyLabButton';
 import {useReplyScroll} from '../agent/ui/useReplyScroll';
 import { AgentMarkdown } from '../agent/ui/AgentMarkdown';
+import { GisWidgetCard } from '../agent/ui/GisWidgetCard';
 import { canSafelyRegenerate, ReplyActionBar } from '../agent/ui/ReplyActionBar';
 import { SelectionExplainPopover } from '../agent/ui/SelectionExplainPopover';
 import {
@@ -792,6 +793,9 @@ export default function StudioPage() {
       ? (runningTools.length > 0 ? 'Working…' : 'Thinking…')
       : liveStatus;
   const timelineEntries = groupTimelineItems(items, running);
+  const activeWidgetIds = new Set(
+    items.filter((i) => i.kind === 'widget').slice(-2).map((i) => i.id),
+  );
   const hasActiveChain = timelineEntries.some((e) => e.kind === 'chain' && e.active);
   const lastTimelineItem = items.at(-1);
   const hasVisibleReply = Boolean(lastTimelineItem?.kind === 'assistant' && lastTimelineItem.streaming && lastTimelineItem.text.trim());
@@ -1017,6 +1021,14 @@ export default function StudioPage() {
                           </div>
                         )}
                       </>
+                    )}
+                    {item.kind === 'widget' && item.widget && (
+                      <GisWidgetCard
+                        widget={item.widget}
+                        collapsedByDefault={!activeWidgetIds.has(item.id)}
+                        running={running}
+                        onAskFollowUp={(prompt) => void handleSend(prompt)}
+                      />
                     )}
                     {item.kind === 'tool' && <ToolTraceBundle items={[item]} />}
                     {item.kind === 'assistant' && (() => {
