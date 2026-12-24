@@ -160,4 +160,21 @@ test('buildSpatialSteps produces Felt-style human-readable steps with SQL and te
   const chain = summarizeSpatialChain(steps);
   assert.match(chain, /→/);
   assert.match(chain, /gdp_md/);
+
+  // Special characters in highlight_features SQL must be safely escaped
+  const escapedSteps = buildSpatialSteps([
+    {
+      id: 't4',
+      toolTrace: {
+        callId: 'c4',
+        name: 'highlight_features',
+        args: { layer: 'Countries', field: 'admin name', value: "Cote d'Ivoire" },
+        status: 'ok',
+        commands: ['layer.classStyle'],
+        startedAt: now,
+        finishedAt: now + 50,
+      },
+    },
+  ]);
+  assert.equal(escapedSteps[0].sqlWhere, '"admin name" = \'Cote d\'\'Ivoire\'');
 });

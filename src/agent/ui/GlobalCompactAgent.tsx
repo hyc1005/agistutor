@@ -384,7 +384,8 @@ function TeachingSession({ sessionKey }: { sessionKey: string }) {
                       }
                       const usedVision = Boolean(turnUser && sources[turnUser.id]?.some((s) => s.startsWith('已发送图片 · ') || s.startsWith('申请读图 · ')));
                       const regenAllowed = canSafelyRegenerate(items, item.id, usedVision);
-                      const mapCard = !item.streaming && item.text && turnUser
+                      const isLatestAssistant = !items.slice(idx + 1).some((it) => it.kind === 'assistant' && Boolean(it.text));
+                      const mapCard = isLatestAssistant && !item.streaming && item.text && turnUser
                         ? inferMapCardFromTurn(turnUser.text, item.text)
                         : null;
                       return (

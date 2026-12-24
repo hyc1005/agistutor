@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   analyzePreviewCoverage,
   planPublicationSelfCheck,
+  StudioReview,
 } from '../src/agent/studio-review.ts';
 import {
   buildRecipeFromTurn,
@@ -126,10 +127,53 @@ test('inferMapCardFromTurn and Studio handoff protocol preserve mapSpec without 
   assert.equal(spec.where, "continent = 'Asia'");
 
   assert.equal(inferMapCardFromTurn('什么是矢量和栅格？', '矢量用点线面，栅格用像元。'), null);
+  assert.equal(
+    inferMapCardFromTurn(
+      '为什么等积投影不能同时等角？',
+      'Equal Earth 等积投影保持面积不变，但会产生局部角度畸变，这是高斯绝妙定理的必然结果。',
+    ),
+    null,
+  );
+  assert.equal(
+    inferMapCardFromTurn(
+      '什么是分位数？',
+      '分位数法将数据按排序位置均分为若干组，常用于统计分析。',
+    ),
+    null,
+  );
 
   setStudioHandoff({ items: [], openPanel: 'rustgis', mapSpec: spec });
   const consumed = consumeStudioHandoff();
   assert.ok(consumed?.mapSpec);
   assert.equal(consumed.mapSpec.metricField, 'pop_est');
   assert.equal(consumeStudioHandoff(), null);
+});
+
+test('StudioReview.inspect integrates coverageAnalyzer warning in standard mode and skips in quick mode', async () => {
+  const report = {
+    name: 'Layout1',
+    width: 297,
+    height: 210,
+    boxes: [{ id: 1, kind: 'MapFrame', x: 10, y: 10, w: 200, h: 170 }],
+    outside: [],
+    review: [],
+  };
+  const snap = () => ({ raw: '{"v":1}', epoch: 1, confirmed: true, project: null });
+
+  const review = new StudioReview();
+  review.coverageAnalyzer = async () => ({
+    subjectRatio: 0.01,
+    warning: '主图有效要素占比偏低（<4%），建议核对缩放范围或图层可见性',
+  });
+
+  review.begin('standard', new AbortController().signal);
+  const stdRes = await review.inspect(report, snap, async () => 'data:image/png;base64,AA==');
+  assert.match(stdRes, /本地像素复核/);
+  assert.match(stdRes, /<4%/);
+  assert.equal(review.reviewing, true);
+
+  review.begin('quick', new AbortController().signal);
+  const quickRes = await review.inspect(report, snap, async () => 'data:image/png;base64,AA==');
+  assert.doesNotMatch(quickRes, /本地像素复核/);
+  assert.equal(review.reviewing, false);
 });

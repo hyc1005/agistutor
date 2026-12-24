@@ -1,4 +1,5 @@
 import type {AgentMessage,HostContext,ToolCall,ToolResult} from './types';
+import {sqlWhereEquals} from './adapters/rustgis-layer-data.ts';
 
 const reads=new Set(['inspect_project','inspect_layer_data','inspect_layout','list_engine_commands','list_workspace_panels']);
 const exportsMap=new Set(['layout.export','share.exportMap']);
@@ -367,9 +368,8 @@ function extractSqlFromTrace(name: string, args: Record<string, unknown>): strin
     }
     if (clauses.length) return clauses.join(' AND ');
   }
-  if (name === 'highlight_features' && typeof args.field === 'string' && args.value !== undefined) {
-    const v = typeof args.value === 'string' ? `'${args.value}'` : String(args.value);
-    return `${args.field} = ${v}`;
+  if (name === 'highlight_features' && typeof args.field === 'string' && (typeof args.value === 'string' || typeof args.value === 'number')) {
+    return sqlWhereEquals(args.field, args.value);
   }
   return undefined;
 }
@@ -576,10 +576,11 @@ function describeSpatialStep(trace: TraceLike): Omit<SpatialStepRecord, 'id' | '
     const count = commands.length;
     const hasFilter = commands.some(c => c.command === 'layer.definitionQuery' || c.command === 'select.byAttributes');
     const hasLayout = commands.some(c => c.command.startsWith('layout.'));
+    const head = commands.slice(0, 4).map(c => c.command).join(' → ');
     return {
       kind: hasFilter ? 'filter' : hasLayout ? 'layout' : 'symbology',
       title: `批量执行 ${count} 步空间操作`,
-      summary: commands.slice(0, 3).map(c => c.command).join(' → '),
+      summary: count > 4 ? `${head} 等 ${count} 步` : head,
       sqlWhere,
       commands,
     };

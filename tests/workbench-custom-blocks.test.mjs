@@ -136,7 +136,7 @@ test('workbenchChapterFromStudioRecipe converts Studio recipe into a valid timel
     prompt: '按 gdp_md 分 5 级设色并筛选亚洲',
     layerNames: ['Countries'],
     steps: [
-      { title: '按 gdp_md 分 5 级设色', commands: ['layer.symbology'], teachingNote: '自然断点法使类内方差最小。' },
+      { title: '按 gdp_md 分 5 级设色', commands: ['layer.symbology', { bad: true }, null], teachingNote: '自然断点法使类内方差最小。' },
       { title: '筛选亚洲区域', commands: ['layer.definitionQuery'], sqlWhere: "continent = 'Asia'" },
     ],
   }, 2);
@@ -145,6 +145,7 @@ test('workbenchChapterFromStudioRecipe converts Studio recipe into a valid timel
   assert.equal(chapter.states[0].visual.kind, 'timeline');
   if (chapter.states[0].visual.kind === 'timeline') {
     assert.equal(chapter.states[0].visual.steps.length, 2);
+    assert.equal(chapter.states[0].visual.steps[0].metric, 'layer.symbology');
     assert.match(chapter.states[0].visual.steps[1].detail, /continent = 'Asia'/);
   }
 });

@@ -32,15 +32,26 @@ export function CompareWidgetCard({
   onToggleDualTint: () => void;
   onAskTutor: () => void;
 }) {
-  const options = useMemo(
-    () =>
-      profiles.slice(0, 120).map((p) => ({
-        value: p.keyValue,
-        label: p.keyValue,
-        meta: p.primaryMetric ? `${p.primaryMetric.label} ${p.primaryMetric.formatted}` : p.subtitle,
-      })),
-    [profiles],
-  );
+  const options = useMemo(() => {
+    const base = profiles.slice(0, 120);
+    const seen = new Set(base.map((p) => p.keyValue));
+    for (const key of [leftKey, rightKey]) {
+      if (key && !seen.has(key)) {
+        const hit = profiles.find((p) => p.keyValue === key);
+        if (hit) {
+          base.push(hit);
+          seen.add(hit.keyValue);
+        }
+      }
+    }
+    return base.map((p) => ({
+      value: p.keyValue,
+      label: p.keyValue,
+      meta: p.primaryMetric ? `${p.primaryMetric.label} ${p.primaryMetric.formatted}` : p.subtitle,
+    }));
+  }, [profiles, leftKey, rightKey]);
+
+  const sameFeature = Boolean(leftKey && rightKey && leftKey === rightKey);
 
   if (profiles.length < 2) {
     return (
@@ -83,7 +94,12 @@ export function CompareWidgetCard({
         </div>
       </div>
 
-      {compareModel && compareModel.rows.length > 0 ? (
+      {sameFeature ? (
+        <div className="sw-empty">
+          <p className="sw-empty-title">对象 A 与对象 B 相同</p>
+          <p className="sw-empty-desc">请在上方下拉框中选择两个不同的要素进行并排对比。</p>
+        </div>
+      ) : compareModel && compareModel.rows.length > 0 ? (
         <div className="sw-compare-rows agent-scroll">
           {compareModel.rows.map((row) => {
             const leftRatio = Math.max(0.04, Math.min(1, Math.abs(row.leftValue) / row.maxAbs));
@@ -128,7 +144,7 @@ export function CompareWidgetCard({
           <button
             type="button"
             className="sw-secondary-btn"
-            disabled={!compareModel}
+            disabled={!compareModel || sameFeature}
             onClick={onFocusPair}
           >
             <Keyline name="map" size={14} /> 定位两者全览
@@ -137,7 +153,7 @@ export function CompareWidgetCard({
             <button
               type="button"
               className={`sw-secondary-btn${dualTinted ? ' is-active' : ''}`}
-              disabled={!compareModel}
+              disabled={!compareModel || sameFeature}
               onClick={onToggleDualTint}
               title="在单色图层上临时双色突出 A/B，可再次点击撤销"
             >
@@ -148,7 +164,7 @@ export function CompareWidgetCard({
         <button
           type="button"
           className="sw-ask-btn"
-          disabled={busy || !compareModel}
+          disabled={busy || !compareModel || sameFeature}
           onClick={onAskTutor}
         >
           <Keyline name="send" size={14} /> 问助教：对比地理差异

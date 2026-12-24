@@ -749,7 +749,9 @@ export function workbenchChapterFromStudioRecipe(raw: unknown, index = 0): Workb
     const summary = typeof sr.summary === 'string' ? sr.summary.trim() : '';
     const teaching = typeof sr.teachingNote === 'string' ? sr.teachingNote.trim() : '';
     const detail = [teaching, summary, sqlWhere].filter(Boolean).join(' · ') || '执行空间分析与制图操作。';
-    const cmds = Array.isArray(sr.commands) ? sr.commands.map(String).join(' → ') : '';
+    const cmds = Array.isArray(sr.commands)
+      ? sr.commands.filter((c): c is string => typeof c === 'string' && c.trim().length > 0).map((c) => c.trim()).join(' → ')
+      : '';
     return {
       id: `rcp-step-${si + 1}`,
       tag: `步骤 ${String(si + 1).padStart(2, '0')}`,

@@ -76,8 +76,15 @@ export function useStudioMapWidgets({
   const [dualTinted, setDualTinted] = useState(false);
 
   const lastRankingSigRef = useRef<string>('');
+  const userDismissedDockRef = useRef(false);
   const lastSelectionSigRef = useRef<string>('');
   const selfSelectingRef = useRef(false);
+  const dualTintRestoreRef = useRef<{ layerName: string; fillHex?: string } | null>(null);
+
+  const handleSetDockOpen = useCallback((open: boolean) => {
+    userDismissedDockRef.current = !open;
+    setDockOpen(open);
+  }, []);
 
   const visibleLayers = useMemo(() => {
     const map = project?.maps?.[project.active_map ?? 0];
@@ -121,17 +128,25 @@ export function useStudioMapWidgets({
     return Boolean(renderer?.Single) || dualTinted;
   }, [activeLayer, dualTinted]);
 
-  // Auto-open Ranking card when a new thematic ranking becomes available
+  // Clean up dangling preferredLayer when the layer is renamed or removed
   useEffect(() => {
-    if (!ranking) {
-      lastRankingSigRef.current = '';
-      return;
+    if (preferredLayer && !visibleLayers.some((l) => l.name === preferredLayer)) {
+      setPreferredLayer(null);
+      setDualTinted(false);
+      dualTintRestoreRef.current = null;
     }
-    const sig = `${ranking.layer}|${ranking.metricField}|${ranking.total}`;
+  }, [preferredLayer, visibleLayers]);
+
+  // Auto-open Ranking card when a genuinely new thematic ranking becomes available
+  useEffect(() => {
+    if (!ranking) return;
+    const sig = `${ranking.layer}|${ranking.metricField}`;
     if (sig !== lastRankingSigRef.current) {
       lastRankingSigRef.current = sig;
-      setDockOpen(true);
-      setActiveTab('ranking');
+      if (!userDismissedDockRef.current) {
+        setDockOpen(true);
+        setActiveTab('ranking');
+      }
     }
   }, [ranking]);
 
@@ -241,13 +256,34 @@ export function useStudioMapWidgets({
   const toggleDualTint = useCallback(async () => {
     if (!compareModel || !bridgeReady) return;
     const { layerName, keyField, left, right } = compareModel;
+    if (left.keyValue === right.keyValue) {
+      onNotice('请选择两个不同的要素后再执行双色染色');
+      return;
+    }
     try {
       if (dualTinted) {
-        await bridge.runCommand('edit.undo', {});
+        const saved = dualTintRestoreRef.current;
+        try {
+          await bridge.runCommand('layer.symbology', { layer: layerName, type: 'single' });
+          if (saved?.layerName === layerName && saved.fillHex) {
+            await bridge.runCommand('layer.color', { layer: layerName, color: saved.fillHex });
+          }
+        } catch {
+          // Fallback: undo the 3 classStyle commands applied during tinting
+          await bridge.runCommand('edit.undo', {});
+          await bridge.runCommand('edit.undo', {});
+          await bridge.runCommand('edit.undo', {});
+        }
+        dualTintRestoreRef.current = null;
         setDualTinted(false);
         onNotice('已恢复原图层配色');
         return;
       }
+      const singleFill = (activeLayer?.renderer as { Single?: { fill?: number[] } } | undefined)?.Single?.fill;
+      const fillHex = Array.isArray(singleFill) && singleFill.length >= 3
+        ? '#' + singleFill.slice(0, 3).map((n) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, '0')).join('')
+        : undefined;
+      dualTintRestoreRef.current = { layerName, fillHex };
       await bridge.runCommand('layer.classStyle', {
         layer: layerName,
         field: keyField,
@@ -275,7 +311,7 @@ export function useStudioMapWidgets({
     } catch (err) {
       onNotice(`双色染色未生效：${err instanceof Error ? err.message : String(err)}`);
     }
-  }, [bridge, bridgeReady, compareModel, dualTinted, onNotice]);
+  }, [activeLayer, bridge, bridgeReady, compareModel, dualTinted, onNotice]);
 
   const assignCompareSlot = useCallback((slot: 'left' | 'right', keyValue: string) => {
     if (slot === 'left') setCompareLeftKey(keyValue);
@@ -337,7 +373,7 @@ export function useStudioMapWidgets({
   return {
     hasData: visibleLayers.length > 0 && profiles.length > 0,
     dockOpen,
-    setDockOpen,
+    setDockOpen: handleSetDockOpen,
     activeTab,
     setActiveTab,
     layerNames,
@@ -345,6 +381,9 @@ export function useStudioMapWidgets({
     setActiveLayerName: (name: string) => {
       setPreferredLayer(name);
       setDualTinted(false);
+      dualTintRestoreRef.current = null;
+      setRankingSearch('');
+      setFocusedKey(null);
     },
     ranking,
     rankingOrder,

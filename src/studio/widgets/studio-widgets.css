@@ -884,6 +884,16 @@ html[data-theme="dark"] .sw-delta-chip.is-neg {
   }
 }
 
+.sw-ranking-more {
+  padding: 6px 2px 2px;
+  display: flex;
+  justify-content: center;
+}
+
+.sw-ranking-more .sw-secondary-btn {
+  width: 100%;
+}
+
 @media (max-width: 1366px) {
   .sw-dock {
     width: min(272px, calc(100% - 28px));

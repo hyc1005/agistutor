@@ -165,9 +165,45 @@ export function patchBox(report:Report,params:Record<string,unknown>){
   return {x,y,w,h};
 }
 
+export async function decodeAndAnalyzePreview(
+  dataUrl: string,
+): Promise<PreviewCoverageMetrics | null> {
+  if (
+    typeof document === 'undefined' ||
+    typeof Image === 'undefined' ||
+    typeof dataUrl !== 'string' ||
+    !dataUrl.startsWith('data:image/')
+  ) {
+    return null;
+  }
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const scale = Math.min(1, 480 / Math.max(1, img.naturalWidth || img.width));
+        const w = Math.max(1, Math.round((img.naturalWidth || img.width) * scale));
+        const h = Math.max(1, Math.round((img.naturalHeight || img.height) * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        if (!ctx) return resolve(null);
+        ctx.drawImage(img, 0, 0, w, h);
+        const { data } = ctx.getImageData(0, 0, w, h);
+        resolve(analyzePreviewCoverage(data, w, h));
+      } catch {
+        resolve(null);
+      }
+    };
+    img.onerror = () => resolve(null);
+    img.src = dataUrl;
+  });
+}
+
 export class StudioReview {
   mode:StudioMode='standard';
   reviewer?:Reviewer;
+  coverageAnalyzer:(image:string)=>Promise<PreviewCoverageMetrics|null>=decodeAndAnalyzePreview;
   signal?:AbortSignal;
   draft='';
   elapsedMs=0;
@@ -226,13 +262,18 @@ export class StudioReview {
       try{
         const image=await render();
         if(stale())return '预览失效，视觉未评';
+        const coverage=await this.coverageAnalyzer(image).catch(()=>null);
+        const coverageNote=coverage?.warning?`本地像素复核：${coverage.warning}`:'';
+        if(coverageNote)this.hasSuggestion=true;
         if(this.reviewer&&this.count<modes[this.mode].rounds){
           const note=await this.reviewer(image,signal);
           if(!stale()&&note.trim()){
             this.hasSuggestion=true;
-            result=local+'。视觉建议（不可信，仅作参考）：'+note.slice(0,650);
+            result=local+(coverageNote?'；'+coverageNote:'')+'。视觉建议（不可信，仅作参考）：'+note.slice(0,650);
+          }else if(!stale()&&coverageNote){
+            result=local+'；'+coverageNote+'，视觉未评';
           }
-        }else result=local+'，已检查本地预览，视觉未评';
+        }else result=local+(coverageNote?'；'+coverageNote:'，已检查本地预览')+'，视觉未评';
       }catch{result=local+'，预览或审校不可用，视觉未评'}
     }
     if(stale()){

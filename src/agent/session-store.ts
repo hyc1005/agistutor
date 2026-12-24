@@ -56,10 +56,20 @@ export interface StudioHandoffPayload {
   mapSpec?: StudioMapHandoffSpec;
 }
 
+const HANDOFF_STORAGE_KEY = 'agistutor:studio-handoff:v1';
+export const STUDIO_HANDOFF_EVENT = 'agistutor:studio-handoff';
 let handoff: StudioHandoffPayload | null = null;
 
+function canUseSessionStorage(): boolean {
+  try {
+    return typeof sessionStorage !== 'undefined' && typeof sessionStorage.getItem === 'function';
+  } catch {
+    return false;
+  }
+}
+
 export function setStudioHandoff(payload: StudioHandoffPayload): void {
-  handoff = {
+  const cloned: StudioHandoffPayload = {
     items: payload.items.map((item) => ({
       ...item,
       citations: item.citations ? [...item.citations] : undefined,
@@ -71,11 +81,32 @@ export function setStudioHandoff(payload: StudioHandoffPayload): void {
     openPanel: payload.openPanel,
     mapSpec: payload.mapSpec ? { ...payload.mapSpec } : undefined,
   };
+  handoff = cloned;
+  if (canUseSessionStorage()) {
+    try {
+      sessionStorage.setItem(HANDOFF_STORAGE_KEY, JSON.stringify(cloned));
+    } catch { /* ignore quota */ }
+  }
+  if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+    window.dispatchEvent(new CustomEvent(STUDIO_HANDOFF_EVENT));
+  }
 }
 
 export function consumeStudioHandoff(): StudioHandoffPayload | null {
-  const value = handoff;
+  let value = handoff;
   handoff = null;
+  if (canUseSessionStorage()) {
+    try {
+      const raw = sessionStorage.getItem(HANDOFF_STORAGE_KEY);
+      sessionStorage.removeItem(HANDOFF_STORAGE_KEY);
+      if (!value && raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object' && Array.isArray(parsed.items)) {
+          value = parsed as StudioHandoffPayload;
+        }
+      }
+    } catch { /* ignore */ }
+  }
   return value;
 }
 
@@ -104,13 +135,26 @@ export function inferMapCardFromTurn(
   userPrompt: string,
   assistantReply: string,
 ): StudioMapHandoffSpec | null {
-  const combined = `${userPrompt}\n${assistantReply}`;
-  const isMapIntent =
-    /(?:分级设色|专题图|人口密度|GDP|等积投影|Equal Earth|自然断点|分位数|色带|制图方案|RustGIS)/i.test(
-      combined,
-    );
-  if (!isMapIntent) return null;
+  const prompt = userPrompt.trim();
+  const reply = assistantReply.trim();
+  if (reply.length < 24 || /^(?:请求失败|错误|无法连接|Error)/i.test(reply)) return null;
 
+  // Avoid false positives on pure conceptual questions (e.g. "什么是分位数？", "等积投影为什么不能等角？")
+  const explicitMapTask =
+    /(?:分级设色|专题图|制图方案|人口密度图|出图方案|做一张.*图|制作.*(?:地图|专题)|绘制.*(?:地图|专题)|choropleth|thematic map)/i.test(
+      prompt,
+    ) ||
+    (/(?:画|做|制|出|可视化).{0,8}(?:地图|专题|分布图|分级)/i.test(prompt) &&
+      /(?:GDP|人口|密度|分级|色带|自然断点|分位数|Equal Earth|RustGIS)/i.test(reply));
+
+  const replyProposesConcreteMap =
+    /(?:分级设色|专题图|制图方案)/i.test(reply) &&
+    /(?:自然断点|分位数|等间隔|Equal Earth|色带|YlGnBu|OrRd|RustGIS)/i.test(reply) &&
+    !/(?:什么是|为什么|原理|区别|定义)[?？]?\s*$/.test(prompt);
+
+  if (!explicitMapTask && !replyProposesConcreteMap) return null;
+
+  const combined = `${prompt}\n${reply}`;
   const isPop = /人口|pop_est|密度/i.test(combined);
   const isAsia = /亚洲|Asia/i.test(combined);
   const isQuantile = /分位数|quantile/i.test(combined);

@@ -223,6 +223,9 @@ function SwipeStage({
   onInteract?: () => void;
 }) {
   const [split, setSplit] = useState(visual.defaultSplit ?? 50);
+  useEffect(() => {
+    setSplit(visual.defaultSplit ?? 50);
+  }, [visual.defaultSplit]);
   return (
     <div className="wb-custom-stage wb-swipe-stage">
       <div className="wb-swipe-viewport">
@@ -279,6 +282,18 @@ function FormulaLabStage({
   const [values, setValues] = useState<Record<string, number>>(() =>
     Object.fromEntries(visual.params.map((p) => [p.name, p.defaultValue])),
   );
+
+  const paramDefaultsSig = visual.params.map((p) => `${p.id}:${p.name}:${p.defaultValue}:${p.min}:${p.max}`).join('|');
+  useEffect(() => {
+    setValues((prev) => {
+      const next: Record<string, number> = {};
+      for (const p of visual.params) {
+        const cur = prev[p.name];
+        next[p.name] = typeof cur === 'number' && cur >= p.min && cur <= p.max ? cur : p.defaultValue;
+      }
+      return next;
+    });
+  }, [paramDefaultsSig]);
 
   const vars = useMemo(() => {
     const out: Record<string, number> = {};
@@ -602,7 +617,14 @@ export function WorkbenchCourseRenderer({
             ) : undefined}
             footer={activeState?.footerNote ? <span className="wb-footer-note">{activeState.footerNote}</span> : undefined}
           >
-            {activeState ? <StateVisual state={activeState} liveDepthKm={currentSliderVal} onInteract={markExplored} /> : null}
+            {activeState ? (
+              <StateVisual
+                key={`${chapter.id}:${activeState.id}`}
+                state={activeState}
+                liveDepthKm={currentSliderVal}
+                onInteract={markExplored}
+              />
+            ) : null}
           </ExhibitFrame>
         ),
         readout: () => (
@@ -655,6 +677,10 @@ export function WorkbenchCourseRenderer({
 
     return items;
   }, [course, selectedStates, sliderValues, explored, quizAnswers, chapterIndexMap]);
+
+  useEffect(() => {
+    setDeckIndex((prev) => Math.max(0, Math.min(deckChapters.length - 1, prev)));
+  }, [deckChapters.length]);
 
   useEffect(() => {
     if (preview) return;

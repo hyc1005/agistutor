@@ -477,6 +477,7 @@ export class RustGisStudioAdapter implements HostAdapter {
         selfCheckWarnings = check.warnings;
         selfCheckNotes = check.notes;
         for (const fix of check.fixes.slice(0, 2)) {
+          if (!this.budget.hasBudget(1)) break;
           try {
             await this.budget.runCommand(fix.command, fix.params);
             appliedFixes.push(fix.reason);

@@ -97,13 +97,14 @@ function ChainBody({
           }/>}
       </li>)}
     </ol>}
-    {open && !chain.active && !failed && spatialSteps.length > 0 && onSaveRecipe && (
+    {open && !chain.active && chain.status !== 'error' && spatialSteps.some((s) => s.status === 'ok') && onSaveRecipe && (
       <div className="spatial-chain-actions">
         <button
           type="button"
           className={`spatial-save-recipe-btn${savedRecipe ? ' is-saved' : ''}`}
           onClick={() => {
-            onSaveRecipe(spatialSteps);
+            const okSteps = spatialSteps.filter((s) => s.status === 'ok');
+            onSaveRecipe(okSteps);
             setSavedRecipe(true);
             window.setTimeout(() => setSavedRecipe(false), 2000);
           }}

@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Keyline } from '../../agent/ui/Keyline';
 import type { StudioRankingModel } from '../../agent/adapters/rustgis-layer-data';
 
@@ -23,15 +23,23 @@ export function RankingWidgetCard({
   onSelectFeature: (keyValue: string) => void;
   onAskTutor: () => void;
 }) {
-  const visibleEntries = useMemo(() => {
+  const [showAll, setShowAll] = useState(false);
+
+  useEffect(() => {
+    setShowAll(false);
+  }, [ranking?.layer, ranking?.metricField]);
+
+  const filteredEntries = useMemo(() => {
     if (!ranking) return [];
     const q = search.trim().toLowerCase();
     const base = order === 'top' ? ranking.entries : [...ranking.entries].reverse();
-    const filtered = q
-      ? base.filter((e) => e.label.toLowerCase().includes(q))
-      : base;
-    return filtered.slice(0, 12);
+    return q ? base.filter((e) => e.label.toLowerCase().includes(q)) : base;
   }, [ranking, order, search]);
+
+  const visibleEntries = useMemo(
+    () => (showAll ? filteredEntries : filteredEntries.slice(0, 12)),
+    [filteredEntries, showAll],
+  );
 
   if (!ranking) {
     return (
@@ -109,6 +117,19 @@ export function RankingWidgetCard({
               </li>
             );
           })
+        )}
+        {filteredEntries.length > 12 && (
+          <li className="sw-ranking-more">
+            <button
+              type="button"
+              className="sw-secondary-btn is-compact"
+              onClick={() => setShowAll((v) => !v)}
+            >
+              {showAll
+                ? '收起列表（仅显示前 12 项）'
+                : `展开全部 ${filteredEntries.length} 项（当前显示 12 项）`}
+            </button>
+          </li>
         )}
       </ol>
 

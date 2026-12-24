@@ -21,25 +21,31 @@ export function StudioMapWidgetDock({
   const [offset, setOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [dragging, setDragging] = useState(false);
 
-  // Clamp offset on window resize so the dock never drifts outside the canvas pane
+  // Clamp offset on window resize, split-pane resize, or dock reopen so the dock never drifts outside the canvas pane
   useEffect(() => {
-    const onResize = () => {
+    const clampOffset = () => {
       setOffset((prev) => {
         if (prev.x === 0 && prev.y === 0) return prev;
         const el = dockRef.current;
         const parent = el?.offsetParent as HTMLElement | null;
         if (!el || !parent) return { x: 0, y: 0 };
-        const maxLeft = -(parent.clientWidth - el.offsetWidth - 28);
+        const maxLeft = Math.min(0, -(parent.clientWidth - el.offsetWidth - 28));
         const maxDown = Math.max(0, parent.clientHeight - el.offsetHeight - 72);
-        return {
-          x: Math.max(Math.min(0, maxLeft), Math.min(0, prev.x)),
-          y: Math.max(0, Math.min(maxDown, prev.y)),
-        };
+        const nextX = Math.max(maxLeft, Math.min(0, prev.x));
+        const nextY = Math.max(-44, Math.min(maxDown, prev.y));
+        return nextX === prev.x && nextY === prev.y ? prev : { x: nextX, y: nextY };
       });
     };
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, []);
+    clampOffset();
+    window.addEventListener('resize', clampOffset);
+    const parent = dockRef.current?.offsetParent as HTMLElement | null;
+    const ro = typeof ResizeObserver !== 'undefined' && parent ? new ResizeObserver(clampOffset) : null;
+    if (ro && parent) ro.observe(parent);
+    return () => {
+      window.removeEventListener('resize', clampOffset);
+      ro?.disconnect();
+    };
+  }, [controller.dockOpen]);
 
   if (!controller.hasData) return null;
 
