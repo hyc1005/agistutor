@@ -9,7 +9,9 @@ const recipes=[
   [/全国完整|完整.{0,6}全国|全国分布|全域分布|整幅地图/i,
    '全域图：保留研究区全貌，突出单类也不自动裁为局部。无需重复定位图时使用 locator=none。'],
   [/区位图|以.{1,16}为中心|定位图|location map|cent(?:er|re)d on/i,
-   '区位图：按属性核实目标，避免重复读取已有信息。用 highlight_features 配色与命名，主图用 publish_map.focus，定位图用 inset，强调和定位复用同一字段和值。要求导出时核对 report 后直接 layout.export。只改色不新建版面。用 labels.scaleRange 区分主图与定位图标注，分母取两框比例尺之间。'],
+   '区位图：按属性核实目标，避免重复读取已有信息。用 highlight_features 配色与命名，主图用 publish_map.focus，定位图用 inset，强调和定位复用同一字段和值。定位底图置于专题层下方，中文图例把 otherLabel 设为中文（避免 <all other values>）。要求导出时核对 report 后直接 layout.export。只改色不新建版面。用 labels.scaleRange 区分主图与定位图标注，分母取两框比例尺之间。'],
+  [/编辑风|画报|极简|全幅|视觉叙事|minimal|editorial/i,
+   '编辑级视觉：优先使用 style: "minimal" 全幅无灰侧栏留白；底图与背景面压为极浅中性灰（#E5E7EB / #F5F6F7），仅用 1–2 个高对比主题色（如朱红 #C9362B、深海蓝 #1F5C7A）突出核心要素；连续样式修改优先合并进 run_rustgis_batch 减少回合数。'],
   [/比例尺|指北针|图例|整饰|对齐|scale bar|north arrow/i,
    '整饰：新建用 aligned。已有版面先 inspect_layout，按毫米外框计算左边线和垂直中心，比例尺底框、刻度与数字一起移动。回读 overMap 和 review，避免重建。']
 ] as const;

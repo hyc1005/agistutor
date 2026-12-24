@@ -51,7 +51,7 @@ export function planTurn(input: string, paused?: PauseReport) {
     readOnly: question || clarify,
     resume,
     limit: 64,
-    steps: question || clarify ? 4 : 24,
+    steps: question || clarify ? 4 : 32,
     prompt: [
       question ? '仅回答问题，不操作画布。' : clarify ? '仍在暂停，确认用户希望执行的操作，不改变工程。' :
         '结合当前请求、最近明确的操作对象和画布判断任务。可组合专业工具与原生命令。目标不明确时先问。只在请求范围内主动优化。',

@@ -6,10 +6,10 @@ export function failureKind(text='') {
   if (/cors|跨域/i.test(text)) return 'cors';
   if (/鉴权|api key|http 401|http 403|unauthorized/i.test(text)) return 'auth';
   if (/限流|http 429|rate limit|余额不足|http 402/i.test(text)) return 'rate_limit';
+  if (/预算|上限|达到.*限制|max\w*\s*(?:requests?|steps?|turns?)|(?:request|step|session|turn)\s+limit|reached.*limit/i.test(text)) return 'budget';
+  if (/缺少|必填|参数|invalid param|is required|requires\s+create|only\s+unique\s+values|missing\s+(?:required|parameter|argument)/i.test(text)) return 'arguments';
   if (/超时|timeout|timed out/i.test(text)) return 'timeout';
   if (/network|failed to fetch|连接失败|无法连接/i.test(text)) return 'network';
-  if (/缺少|必填|参数|invalid param/i.test(text)) return 'arguments';
-  if (/预算|上限/.test(text)) return 'budget';
   return 'unknown';
 }
 
@@ -23,7 +23,7 @@ export function describeFailure(text:string,english:boolean) {
     timeout:['未及时收到确认，请先核对画布再重试。','Confirmation timed out. Check the canvas before retrying.'],
     network:['连接未成功，请检查网络和服务地址。','Connection failed. Check the network and endpoint.'],
     arguments:['参数可能缺失或格式不符，请展开查看。','Missing or invalid arguments. Expand for details.'],
-    budget:['本轮达到执行限制，已有修改保留。','Execution limit reached. Existing edits were kept.'],
+    budget:['本轮达到单会话执行或请求上限，已有修改保留。','Session execution or request limit reached. Existing edits were kept.'],
     unknown:['操作未完成，展开查看错误详情。','Operation failed. Expand for details.']
   };
   return messages[failureKind(text)][english?1:0];

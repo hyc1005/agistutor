@@ -7,13 +7,15 @@ export interface LayoutRect {
 }
 
 export type PublicationTemplateId = 'sidebar-right' | 'wide-bottom';
-export type CartographicThemeId = 'editorial-paper' | 'atlas-clean' | 'dark-screen';
+export type CartographicThemeId = 'editorial-paper' | 'editorial-vivid' | 'atlas-clean' | 'dark-screen';
 
 export interface CartographicThemeSpec {
   id: CartographicThemeId;
   label: string;
   basemap: Record<string, unknown>;
   defaultFill: string;
+  accentFill?: string;
+  mutedFill?: string;
   outlineColor: string;
   outlineWidth: number;
   graticule: boolean;
@@ -28,6 +30,17 @@ export const CARTOGRAPHIC_THEMES: Record<CartographicThemeId, CartographicThemeS
     outlineColor: '#74899A',
     outlineWidth: 0.35,
     graticule: true,
+  },
+  'editorial-vivid': {
+    id: 'editorial-vivid',
+    label: '编辑级双色叙事风',
+    basemap: { name: 'blank', color: '#F5F6F7' },
+    defaultFill: '#1F5C7A',
+    accentFill: '#C9362B',
+    mutedFill: '#E5E7EB',
+    outlineColor: '#CBD5E1',
+    outlineWidth: 0.25,
+    graticule: false,
   },
   'atlas-clean': {
     id: 'atlas-clean',

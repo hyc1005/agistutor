@@ -80,6 +80,58 @@ function summarizeProject(project: RawProjectSnapshot | null) {
 
 import {StudioReview,modes} from '../studio-review.ts';
 
+export interface LayerMetadataCard {
+  name: string;
+  geometry?: string;
+  hasDefinitionQuery: boolean;
+  labelFieldCandidates: string[];
+  metricFieldCandidates: string[];
+}
+
+export function buildLayerMetadataCards(layers: unknown): LayerMetadataCard[] {
+  if (!Array.isArray(layers)) return [];
+  return layers.map((raw) => {
+    const l = raw as {
+      name?: string;
+      geometryType?: string;
+      geometry?: string;
+      geom?: string;
+      fields?: unknown[];
+      definitionQuery?: unknown;
+      definition_query?: unknown;
+      query?: unknown;
+    };
+    const fields = Array.isArray(l?.fields) ? l.fields.map(String) : [];
+    const labelFieldCandidates: string[] = [];
+    const metricFieldCandidates: string[] = [];
+    for (const f of fields) {
+      const [col = f, ty = ''] = f.split(':');
+      const key = col.trim();
+      if (!key) continue;
+      if (/^(name|title|label|region|admin|road|street|continent|subregion|issue|status)/i.test(key) || /text|str/i.test(ty)) {
+        if (labelFieldCandidates.length < 4 && !labelFieldCandidates.includes(key)) labelFieldCandidates.push(key);
+      }
+      if (/(gdp|pop|value|count|depth|area|length|score|density|rate)/i.test(key) || /int|float|double|num/i.test(ty)) {
+        if (metricFieldCandidates.length < 4 && !metricFieldCandidates.includes(key)) metricFieldCandidates.push(key);
+      }
+    }
+    const rawQuery = l?.definitionQuery ?? l?.definition_query ?? l?.query;
+    const hasDefinitionQuery = Boolean(
+      (typeof rawQuery === 'string' && rawQuery.trim()) ||
+      (rawQuery && typeof rawQuery === 'object' && JSON.stringify(rawQuery) !== '{}')
+    );
+    const geomRaw = l?.geometryType ?? l?.geometry ?? l?.geom;
+    const geometry = typeof geomRaw === 'string' && geomRaw && geomRaw !== 'unknown' ? geomRaw : undefined;
+    return {
+      name: typeof l?.name === 'string' && l.name ? l.name : 'unnamed',
+      ...(geometry ? { geometry } : {}),
+      hasDefinitionQuery,
+      labelFieldCandidates,
+      metricFieldCandidates,
+    };
+  });
+}
+
 export class RustGisStudioAdapter implements HostAdapter {
   readonly id = 'rustgis-studio';
   readonly review=new StudioReview();
@@ -473,10 +525,11 @@ export class RustGisStudioAdapter implements HostAdapter {
     }
     if (name === 'inspect_project') {
       const ctx = await this.getContext();
+      const metadataCards = buildLayerMetadataCards(ctx.state.layers);
       return {
         ok: true,
         content: ctx.summary,
-        data: ctx.state,
+        data: metadataCards.length ? { ...ctx.state, metadataCards } : ctx.state,
       };
     }
 
@@ -674,9 +727,18 @@ export class RustGisStudioAdapter implements HostAdapter {
         const sampleName =
           typeof args.name === 'string' && args.name.trim() ? args.name.trim() : 'countries';
         const value = await this.budget.runCommand('layer.addSample', { name: sampleName });
+        const metadataCards = await this.getContext()
+          .then(ctx => buildLayerMetadataCards(ctx.state.layers))
+          .catch(() => []);
         return {
           ok: true,
-          content: JSON.stringify({ command: 'layer.addSample', name: sampleName, ok: true, value }),
+          content: JSON.stringify({
+            command: 'layer.addSample',
+            name: sampleName,
+            ok: true,
+            value,
+            ...(metadataCards.length ? { metadataCards } : {}),
+          }),
           data: value,
         };
       }
@@ -695,9 +757,18 @@ export class RustGisStudioAdapter implements HostAdapter {
         fileName,
         text: data,
       });
+      const metadataCards = await this.getContext()
+        .then(ctx => buildLayerMetadataCards(ctx.state.layers))
+        .catch(() => []);
       return {
         ok: true,
-        content: JSON.stringify({ command: 'layer.addDataText', fileName, ok: true, value }),
+        content: JSON.stringify({
+          command: 'layer.addDataText',
+          fileName,
+          ok: true,
+          value,
+          ...(metadataCards.length ? { metadataCards } : {}),
+        }),
         data: value,
       };
     }

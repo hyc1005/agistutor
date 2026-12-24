@@ -4,35 +4,64 @@ export type SheetElement=Box & {name:string;id:number;kind:Record<string,unknown
 type Patch=Box & Record<string,unknown>;
 // Measure the actual caption in the host font, allowing for differences in
 // native glyph advances. RustGIS remains authoritative for the minimum box.
-export function textHeight(text:string,width:number,pt:number,bold=false){
+export function measureWrappedLines(text:string,width:number,pt:number,bold=false):string[]{
   const ctx=typeof document==='undefined'?null:document.createElement('canvas').getContext('2d');
   if(ctx) ctx.font=(bold?'bold ':'')+pt+'pt sans-serif';
   const measure=(token:string)=>ctx ? ctx.measureText(token).width*25.4/96 : token.length*pt*25.4/72*(/^[\x20-\x7e]+$/.test(token)?0.58:1);
   const maxW=width*0.96;
-  let rows=1,used=0;
-  for(const line of text.split('\n')){
-    if(used>0){rows++;used=0;}
+  const lines:string[]=[];
+  const paragraphs=text.split('\n');
+  for(const line of paragraphs){
+    let cur='',used=0;
     const tokens=line.match(/[A-Za-z0-9._/'-]+|\s+|./gu)??[];
     for(const token of tokens){
       const adv=measure(token);
       if(used>0&&used+adv>maxW){
-        rows++;
+        lines.push(cur.trim());
+        cur=/^\s+$/.test(token)?'':token;
         used=/^\s+$/.test(token)?0:adv;
         if(used>maxW){
-          rows+=Math.floor(used/maxW);
-          used=used%maxW;
+          lines.push(cur.trim());
+          cur='';
+          used=0;
         }
       }else if(adv>maxW){
         for(const ch of token){
           const ca=measure(ch);
-          if(used+ca>maxW){rows++;used=ca;}else used+=ca;
+          if(used>0&&used+ca>maxW){lines.push(cur.trim());cur=ch;used=ca;}
+          else {cur+=ch;used+=ca;}
         }
       }else{
+        cur+=token;
         used+=adv;
       }
     }
-    if(line!==text.split('\n').at(-1)){rows++;used=0;}
+    lines.push(cur.trim());
   }
+  return lines.length?lines:[''];
+}
+
+export function fitTitleTypography(text:string,width:number,basePt:number):{pt:number;lines:string[];hasWidow:boolean}{
+  const clean=text.trim();
+  if(!clean) return {pt:basePt,lines:[''],hasWidow:false};
+  const candidates=Array.from(new Set([basePt,Math.max(13,basePt-2.5),Math.max(12.5,basePt-4.5),12])).filter(p=>p<=basePt);
+  const evalPt=(pt:number)=>{
+    const lines=measureWrappedLines(clean,width,pt,true).filter(Boolean);
+    const last=lines.at(-1)??'';
+    const effectiveLast=last.replace(/[\s()（）【】[\]—\-·:：,，。.;；/]+/g,'');
+    const hasWidow=lines.length>1 && effectiveLast.length>0 && effectiveLast.length<=2;
+    return {pt,lines,hasWidow};
+  };
+  const scored=candidates.map(evalPt);
+  const ideal=scored.find(s=>s.lines.length<=2 && !s.hasWidow);
+  if(ideal) return ideal;
+  const noWidow=scored.filter(s=>!s.hasWidow).sort((a,b)=>a.lines.length-b.lines.length || b.pt-a.pt)[0];
+  if(noWidow) return noWidow;
+  return scored.sort((a,b)=>a.lines.length-b.lines.length || b.pt-a.pt)[0];
+}
+
+export function textHeight(text:string,width:number,pt:number,bold=false){
+  const rows=Math.max(1,measureWrappedLines(text,width,pt,bold).length);
   return rows*pt*25.4/72*1.32;
 }
 function caption(item?:SheetElement){
@@ -102,7 +131,9 @@ export function sheetGrid(
   }
   const shortPanel=(bottom-top)<130;
   const title=byName.get('Title');
-  const titlePt=shortPanel?15:19;
+  const titleBasePt=shortPanel?15:19;
+  const titleFit=fitTitleTypography(caption(title),w,titleBasePt);
+  const titlePt=titleFit.pt;
   const titleTop=shortPanel?top+2:top+4;
   const titleHeight=Math.max(shortPanel?8:11,(title?.h??8)*(shortPanel?1.0:1.18),textHeight(caption(title),w,titlePt,true));
   set('Title',titleTop,titleHeight,{size:titlePt,bold:true,wrap:true});
@@ -279,9 +310,10 @@ export function minimalGrid(
     }
   }
 
-  // Clean top title
+  // Clean top title with widow-line guard
   const title = byName.get('Title');
-  const titlePt = 21;
+  const titleFit = fitTitleTypography(caption(title), contentW, 21);
+  const titlePt = titleFit.pt;
   const titleY = 8;
   const titleH = title
     ? Math.max(9.5, Math.min(20, textHeight(caption(title), contentW, titlePt, true)))

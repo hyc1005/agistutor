@@ -258,7 +258,17 @@ export class StudioProgress {
     if(this.focused&&this.inspected)hints.push('已有精确命中，可直接复用该条件执行目标操作。');
     if(this.goals.file&&this.published&&!this.hasFreshExport)hints.push('已有版面，按现有检查结果完成导出。');
     if(this.goals.file&&this.hasFreshExport)hints.push('导出命令已确认，无剩余要求就收尾，不重复导出。');
-    if(remaining<=3)hints.push('剩余决策次数 '+remaining+'，优先交付，最后一次仅汇报已确认与未完成项。');
+    if(remaining<=4 && remaining>1){
+      if(this.goals.file && !this.published){
+        hints.push('剩余决策次数 '+remaining+'，请立即停止细节微调，先调用 publish_map 生成版面，再完成导出。');
+      } else if(this.goals.file && !this.hasFreshExport){
+        hints.push('剩余决策次数 '+remaining+'，版面已就绪，请立即调用 layout.export 导出 PNG。');
+      } else {
+        hints.push('剩余决策次数 '+remaining+'，优先完成核心交付并收尾。');
+      }
+    } else if(remaining<=1){
+      hints.push('剩余决策次数 '+remaining+'，最后一次仅汇报已确认与未完成项。');
+    }
     return hints.join('');
   }
 }
