@@ -75,15 +75,70 @@ function LegendSwatch({ color, label }: { color: string; label: string }) {
   );
 }
 
+/** 底图框：标题放在框外上方，避免被图层边线穿过 */
 function CampusBase({ fade = false }: { fade?: boolean }) {
   return (
     <g opacity={fade ? 0.35 : 1}>
-      <rect x="24" y="24" width="372" height="220" rx="10" fill="var(--panel)" stroke="var(--line)" strokeWidth="1.2" />
-      <text x="36" y="44" fontSize="13" fontWeight="700" fill="var(--gis-muted)">
+      <text x="26" y="15" fontSize="13" fontWeight="700" fill="var(--gis-muted)">
         校园示意（教学数据）
       </text>
+      <rect x="24" y="22" width="372" height="222" rx="10" fill="var(--panel)" stroke="var(--line)" strokeWidth="1.2" />
     </g>
   );
+}
+
+
+const MINI_BUILDINGS = [
+  { id: 'B1', name: '图书馆', x: 20, y: 40, w: 70, h: 42, area: 4056 },
+  { id: 'B2', name: '教学楼 A', x: 112, y: 104, w: 66, h: 40, area: 2816 },
+  { id: 'B5', name: '实验楼', x: 182, y: 108, w: 56, h: 36, area: 2160 },
+  { id: 'B4', name: '宿舍楼', x: 22, y: 160, w: 64, h: 42, area: 2688 },
+  { id: 'B3', name: '食堂', x: 150, y: 168, w: 72, h: 40, area: 2800 },
+] as const;
+
+function BuildingName({
+  b,
+  fill,
+  weight = 600,
+  dy = 5,
+}: {
+  b: (typeof BUILDINGS)[number];
+  fill: string;
+  weight?: number;
+  dy?: number;
+}) {
+  return (
+    <text
+      className="gis-halo"
+      x={b.x + b.w / 2}
+      y={b.y + b.h / 2 + dy}
+      textAnchor="middle"
+      fontSize="13"
+      fontWeight={weight}
+      fill={fill}
+    >
+      {b.name}
+    </text>
+  );
+}
+
+// 03 栅格：图书馆轮廓放大为斜边多边形，便于看出台阶边界与混合像元
+const RASTER_POLY: readonly (readonly [number, number])[] = [
+  [104, 70],
+  [318, 52],
+  [344, 206],
+  [84, 216],
+];
+const RASTER_AREA = { x0: 30, y0: 28, x1: 390, y1: 238 };
+
+function inRasterPoly(px: number, py: number) {
+  let inside = false;
+  for (let i = 0, j = RASTER_POLY.length - 1; i < RASTER_POLY.length; j = i++) {
+    const [xi, yi] = RASTER_POLY[i];
+    const [xj, yj] = RASTER_POLY[j];
+    if (yi > py !== yj > py && px < ((xj - xi) * (py - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
 }
 
 export function GisWorkbench() {
@@ -111,7 +166,7 @@ export function GisWorkbench() {
   const [showLanduse, setShowLanduse] = useState(true);
   const [showFlood, setShowFlood] = useState(true);
   const [showBuildings, setShowBuildings] = useState(true);
-  const [overlayOn, setOverlayOn] = useState(false);
+  const [overlayOn, setOverlayOn] = useState(true);
   const [exploredOverlay, setExploredOverlay] = useState(false);
 
   // 06
@@ -126,18 +181,21 @@ export function GisWorkbench() {
   const activeComponent = COMPONENTS[component];
 
   const rasterCells = useMemo(() => {
-    const b = BUILDINGS[0];
-    const step = Math.max(4, cellM * 1.6);
-    const cells: { x: number; y: number; s: number; mixed: boolean }[] = [];
-    for (let y = b.y - 4; y < b.y + b.h + 4; y += step) {
-      for (let x = b.x - 4; x < b.x + b.w + 4; x += step) {
-        const cx = x + step / 2;
-        const cy = y + step / 2;
-        const inside = cx >= b.x && cx <= b.x + b.w && cy >= b.y && cy <= b.y + b.h;
-        const nearEdge =
-          Math.min(Math.abs(cx - b.x), Math.abs(cx - (b.x + b.w)), Math.abs(cy - b.y), Math.abs(cy - (b.y + b.h))) <
-          step * 0.55;
-        if (inside || nearEdge) cells.push({ x, y, s: step - 1.2, mixed: nearEdge && !inside ? true : nearEdge });
+    const step = cellM * 2.1;
+    const cells: { x: number; y: number; s: number; kind: 'in' | 'mixed' | 'out' }[] = [];
+    const n = 6;
+    for (let y = RASTER_AREA.y0; y < RASTER_AREA.y1 - 0.5; y += step) {
+      for (let x = RASTER_AREA.x0; x < RASTER_AREA.x1 - 0.5; x += step) {
+        const w = Math.min(step, RASTER_AREA.x1 - x);
+        const h = Math.min(step, RASTER_AREA.y1 - y);
+        let hit = 0;
+        for (let j = 0; j < n; j++) {
+          for (let i = 0; i < n; i++) {
+            if (inRasterPoly(x + ((i + 0.5) * w) / n, y + ((j + 0.5) * h) / n)) hit++;
+          }
+        }
+        const kind = hit === n * n ? 'in' : hit === 0 ? 'out' : 'mixed';
+        cells.push({ x, y, s: step, kind });
       }
     }
     return cells;
@@ -233,57 +291,125 @@ export function GisWorkbench() {
       canvas: () => (
         <ExhibitFrame code="01" title="GIS 五要素" meta="组成 · 空间数据枢纽" variant="diorama">
           <div className="gis-canvas-pane">
-            <svg viewBox="0 0 420 268" role="img" aria-label="GIS 五要素环绕空间数据枢纽的示意图">
-              <CampusBase fade />
-              {(
-                [
-                  ['hardware', 70, 70],
-                  ['software', 210, 52],
-                  ['people', 350, 70],
-                  ['method', 120, 200],
-                  ['data', 280, 200],
-                ] as const
-              ).map(([id, x, y]) => {
-                const active = component === id;
+            <svg viewBox="0 0 420 268" role="img" aria-label="校园建筑位置与属性表绑定，五个组成围绕空间数据">
+              <defs>
+                <marker id="gis-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 0 L 10 5 L 0 10 Z" fill="var(--gis-teal)" />
+                </marker>
+              </defs>
+              <rect x="8" y="6" width="236" height="222" rx="10" fill="var(--panel)" stroke="var(--line)" strokeWidth="1.2" />
+              <text x="18" y="24" fontSize="13" fontWeight="700" fill="var(--gis-muted)">
+                位置 · 校园建筑
+              </text>
+              <path d="M 16 132 L 110 132 L 140 150 L 232 150" fill="none" stroke="var(--gis-grid)" strokeWidth="5" strokeLinecap="round" />
+              <path d="M 104 34 L 104 216" fill="none" stroke="var(--gis-grid)" strokeWidth="5" strokeLinecap="round" />
+              {MINI_BUILDINGS.map((b) => {
+                const focus = b.id === 'B1';
+                const queried = component === 'software' && b.area >= 2800;
                 return (
-                  <g
-                    key={id}
-                    opacity={active ? 1 : 0.45}
-                    style={{ cursor: 'pointer' }}
-                    onClick={() => {
-                      setComponent(id);
-                      if (id !== 'data') setExploredComponent(true);
-                    }}
-                  >
+                  <g key={b.id}>
                     <rect
-                      x={x - 48}
-                      y={y - 28}
-                      width={96}
-                      height={56}
-                      rx={12}
-                      fill={active ? 'var(--gis-fill)' : 'var(--gis-chip-bg)'}
-                      stroke={active ? 'var(--gis-teal)' : 'var(--gis-chip-stroke)'}
-                      strokeWidth={active ? 2.2 : 1.2}
+                      x={b.x}
+                      y={b.y}
+                      width={b.w}
+                      height={b.h}
+                      rx={4}
+                      fill={focus || queried ? 'var(--gis-cell-in)' : 'var(--gis-fill)'}
+                      stroke={focus || queried ? 'var(--gis-teal)' : 'var(--gis-chip-stroke)'}
+                      strokeWidth={focus ? 2.6 : 1.6}
                     />
-                    <text x={x} y={y - 4} textAnchor="middle" fontSize="14" fontWeight="700" fill="var(--gis-ink)">
-                      {COMPONENTS[id].name}
+                    <text
+                      className="gis-halo"
+                      x={b.x + b.w / 2}
+                      y={b.y + b.h / 2 + 5}
+                      textAnchor="middle"
+                      fontSize="13"
+                      fontWeight={focus ? 700 : 600}
+                      fill="var(--gis-ink)"
+                    >
+                      {b.name}
                     </text>
-                    <text x={x} y={y + 16} textAnchor="middle" fontSize="13" fill="var(--gis-muted)">
-                      {COMPONENTS[id].role}
+                  </g>
+                );
+              })}
+              {component === 'hardware' &&
+                [
+                  [16, 118],
+                  [232, 92],
+                  [128, 214],
+                  [232, 206],
+                ].map(([x, y], i) => (
+                  <g key={i}>
+                    <path d={`M ${x} ${y - 7} L ${x + 6} ${y + 5} L ${x - 6} ${y + 5} Z`} fill="var(--gis-sky)" />
+                    <circle cx={x} cy={y} r="10" fill="none" stroke="var(--gis-sky)" strokeWidth="1.2" strokeDasharray="3 2" />
+                  </g>
+                ))}
+              {component === 'people' && (
+                <g>
+                  <rect x="112" y="36" width="124" height="24" rx="8" fill="var(--gis-chip-bg)" stroke="var(--gis-violet)" strokeWidth="1.4" />
+                  <text x="174" y="53" textAnchor="middle" fontSize="13" fontWeight="700" fill="var(--gis-violet)">
+                    哪些楼面积 ≥ 2800？
+                  </text>
+                </g>
+              )}
+
+              <rect x="262" y="6" width="150" height="222" rx="10" fill="var(--panel)" stroke="var(--line)" strokeWidth="1.2" />
+              <text x="272" y="24" fontSize="13" fontWeight="700" fill="var(--gis-muted)">
+                属性 · 建筑表
+              </text>
+              <text x="272" y="46" fontSize="13" fill="var(--gis-muted)">
+                ID
+              </text>
+              <text x="300" y="46" fontSize="13" fill="var(--gis-muted)">
+                名称
+              </text>
+              <text x="404" y="46" textAnchor="end" fontSize="13" fill="var(--gis-muted)">
+                面积 m²
+              </text>
+              <line x1="270" y1="52" x2="404" y2="52" stroke="var(--line)" strokeWidth="1" />
+              {BUILDINGS.map((b, i) => {
+                const y = 72 + i * 30;
+                const focus = b.id === 'B1';
+                const queried = component === 'software' && b.area >= 2800;
+                return (
+                  <g key={b.id}>
+                    {(focus || queried) && <rect x="266" y={y - 19} width="142" height="27" rx="5" fill="var(--gis-fill)" />}
+                    <text x="272" y={y} fontSize="13" fontWeight={focus ? 700 : 500} fill="var(--gis-ink)">
+                      {b.id}
+                    </text>
+                    <text x="300" y={y} fontSize="13" fontWeight={focus ? 700 : 500} fill="var(--gis-ink)">
+                      {b.name}
+                    </text>
+                    <text x="404" y={y} textAnchor="end" fontSize="13" fontWeight={focus ? 700 : 500} fill="var(--gis-ink)">
+                      {b.area}
                     </text>
                   </g>
                 );
               })}
               <path
-                d="M 210 110 Q 210 140 210 160"
-                stroke="var(--gis-teal)"
-                strokeWidth="1.6"
-                strokeDasharray="5 4"
+                d="M 90 50 C 110 30, 236 30, 264 62"
                 fill="none"
-                opacity={component === 'data' ? 1 : 0.35}
+                stroke="var(--gis-teal)"
+                strokeWidth={component === 'data' ? 2.4 : 1.4}
+                strokeDasharray={component === 'data' ? undefined : '5 4'}
+                markerEnd="url(#gis-arrow)"
+                opacity={component === 'data' ? 1 : 0.55}
               />
-              <text x="210" y="248" textAnchor="middle" fontSize="13" fill="var(--gis-muted)">
-                位置几何 ↔ 属性表 = 可查询对象
+              {component !== 'people' && (
+                <text className="gis-halo" x="150" y="27" textAnchor="middle" fontSize="13" fontWeight="700" fill="var(--gis-teal)">
+                  同一对象
+                </text>
+              )}
+              <text x="210" y="256" textAnchor="middle" fontSize="13" fontWeight="700" fill="var(--gis-ink)">
+                {component === 'hardware'
+                  ? '硬件：三角测点把实地位置采集为坐标'
+                  : component === 'software'
+                    ? '软件：按面积 ≥ 2800 查询，高亮匹配的位置与记录'
+                    : component === 'people'
+                      ? '人员：提出问题，并判读位置与属性的查询结果'
+                      : component === 'method'
+                        ? '方法：坐标基准 → 数据模型 → 查询规则'
+                        : '数据：位置（几何）↔ 属性（表格）绑定为可查询对象'}
               </text>
             </svg>
           </div>
@@ -338,56 +464,86 @@ export function GisWorkbench() {
           <div className="gis-canvas-pane">
             <svg viewBox="0 0 420 268" role="img" aria-label="校园矢量点线面与拓扑邻接示意">
               <CampusBase />
-              {(geom === 'polygon' || showTopo) &&
-                BUILDINGS.map((b) => (
-                  <rect
-                    key={b.id}
-                    x={b.x}
-                    y={b.y}
-                    width={b.w}
-                    height={b.h}
-                    rx={4}
-                    fill="var(--gis-fill)"
-                    stroke="var(--gis-teal)"
-                    strokeWidth={geom === 'polygon' ? 2 : 1}
-                    opacity={geom === 'polygon' ? 1 : 0.35}
-                  />
-                ))}
-              {(geom === 'line' || showTopo) &&
-                PATHS.map((p) => (
-                  <path
-                    key={p.id}
-                    d={p.d}
-                    fill="none"
-                    stroke="var(--gis-amber)"
-                    strokeWidth={geom === 'line' ? 3.2 : 1.6}
-                    strokeLinecap="round"
-                    opacity={geom === 'line' ? 1 : 0.45}
-                  />
-                ))}
-              {(geom === 'point' || showTopo) &&
+              {BUILDINGS.map((b) => (
+                <rect
+                  key={b.id}
+                  x={b.x}
+                  y={b.y}
+                  width={b.w}
+                  height={b.h}
+                  rx={4}
+                  fill={geom === 'polygon' ? 'var(--gis-fill)' : 'none'}
+                  stroke="var(--gis-teal)"
+                  strokeWidth={geom === 'polygon' ? 2.2 : 1.2}
+                  opacity={geom === 'polygon' ? 1 : showTopo ? 0.4 : 0.22}
+                />
+              ))}
+              {geom === 'polygon' &&
+                BUILDINGS.map((b) => <BuildingName key={b.id} b={b} fill="var(--gis-ink)" weight={700} />)}
+              {PATHS.map((p) => (
+                <path
+                  key={p.id}
+                  d={p.d}
+                  fill="none"
+                  stroke="var(--gis-amber)"
+                  strokeWidth={geom === 'line' ? 3.6 : 1.8}
+                  strokeLinecap="round"
+                  opacity={geom === 'line' ? 1 : showTopo ? 0.5 : 0.28}
+                />
+              ))}
+              {geom === 'line' && (
+                <g>
+                  <circle cx="40" cy="120" r="4" fill="var(--panel)" stroke="var(--gis-amber)" strokeWidth="2" />
+                  <circle cx="360" cy="150" r="4" fill="var(--panel)" stroke="var(--gis-amber)" strokeWidth="2" />
+                  <text className="gis-halo" x="262" y="142" fontSize="13" fontWeight="700" fill="var(--gis-amber)">
+                    L1 东西步道
+                  </text>
+                  <text className="gis-halo" x="118" y="70" fontSize="13" fontWeight="700" fill="var(--gis-amber)">
+                    L2 西侧步道
+                  </text>
+                  <text className="gis-halo" x="218" y="112" fontSize="13" fontWeight="700" fill="var(--gis-amber)">
+                    L3 中央步道
+                  </text>
+                </g>
+              )}
+              {AED_POINTS.map((p) => (
+                <g key={p.id} opacity={geom === 'point' ? 1 : showTopo ? 0.6 : 0.3}>
+                  <circle cx={p.x} cy={p.y} r={geom === 'point' ? 7 : 5} fill="var(--gis-rose)" />
+                  <circle cx={p.x} cy={p.y} r={geom === 'point' ? 11 : 8} fill="none" stroke="var(--gis-rose)" strokeWidth="1.4" />
+                </g>
+              ))}
+              {geom === 'point' &&
                 AED_POINTS.map((p) => (
-                  <g key={p.id} opacity={geom === 'point' ? 1 : 0.55}>
-                    <circle cx={p.x} cy={p.y} r={geom === 'point' ? 7 : 5} fill="var(--gis-rose)" />
-                    <circle cx={p.x} cy={p.y} r={geom === 'point' ? 11 : 8} fill="none" stroke="var(--gis-rose)" strokeWidth="1.4" />
-                  </g>
+                  <text key={p.id} className="gis-halo" x={p.x + 16} y={p.y + 5} fontSize="13" fontWeight="700" fill="var(--gis-rose)">
+                    {p.name}
+                  </text>
                 ))}
               {showTopo && (
                 <g>
                   <path d="M 150 84 L 188 118" stroke="var(--gis-violet)" strokeWidth="1.8" strokeDasharray="4 3" />
-                  <text x="156" y="100" fontSize="13" fontWeight="700" fill="var(--gis-violet)">
+                  <text className="gis-halo" x="150" y="80" fontSize="13" fontWeight="700" fill="var(--gis-violet)">
                     邻接
                   </text>
-                  <text x="168" y="136" fontSize="13" fontWeight="700" fill="var(--gis-amber)">
+                  <text className="gis-halo" x="166" y="140" fontSize="13" fontWeight="700" fill="var(--gis-amber)">
                     连通
                   </text>
                 </g>
               )}
             </svg>
             <div className="gis-legend-row">
-              <LegendSwatch color="var(--gis-rose)" label="点 · AED" />
-              <LegendSwatch color="var(--gis-amber)" label="线 · 步道" />
-              <LegendSwatch color="var(--gis-teal)" label="面 · 建筑" />
+              {(
+                [
+                  ['point', 'var(--gis-rose)', '点 · AED'],
+                  ['line', 'var(--gis-amber)', '线 · 步道'],
+                  ['polygon', 'var(--gis-teal)', '面 · 建筑'],
+                ] as const
+              ).map(([id, color, label]) => (
+                <span key={id} className={geom === id ? 'is-current' : 'is-muted'}>
+                  <i className="gis-legend-swatch" style={{ background: color }} aria-hidden="true" />
+                  {label}
+                  {geom === id ? '（当前）' : ''}
+                </span>
+              ))}
             </div>
           </div>
         </ExhibitFrame>
@@ -464,34 +620,68 @@ export function GisWorkbench() {
         <ExhibitFrame code="03" title="矢量轮廓 ↔ 栅格格网" meta={`像元 ${cellM} m`} variant="diorama">
           <div className="gis-canvas-pane">
             <svg viewBox="0 0 420 268" role="img" aria-label={`图书馆建筑矢量轮廓与 ${cellM} 米栅格化对比`}>
-              <CampusBase />
-              {rasterCells.map((c, i) => (
-                <rect
-                  key={i}
-                  x={c.x}
-                  y={c.y}
-                  width={c.s}
-                  height={c.s}
-                  fill={c.mixed ? 'var(--gis-fill-amber)' : 'var(--gis-fill)'}
-                  stroke="var(--gis-grid)"
-                  strokeWidth="0.8"
+              <defs>
+                <clipPath id="gis-raster-clip">
+                  <rect x={RASTER_AREA.x0} y={RASTER_AREA.y0} width={RASTER_AREA.x1 - RASTER_AREA.x0} height={RASTER_AREA.y1 - RASTER_AREA.y0} rx="6" />
+                </clipPath>
+              </defs>
+              <text x="26" y="15" fontSize="13" fontWeight="700" fill="var(--gis-muted)">
+                校园示意（教学数据）
+              </text>
+              <g clipPath="url(#gis-raster-clip)">
+                {rasterCells.map((c, i) => (
+                  <rect
+                    key={i}
+                    x={c.x}
+                    y={c.y}
+                    width={c.s}
+                    height={c.s}
+                    fill={c.kind === 'mixed' ? 'var(--gis-cell-mixed)' : c.kind === 'in' ? 'var(--gis-cell-in)' : 'var(--gis-cell-out)'}
+                    stroke="var(--gis-grid)"
+                    strokeWidth="1"
+                  />
+                ))}
+                <polygon
+                  points={RASTER_POLY.map((p) => p.join(',')).join(' ')}
+                  fill="none"
+                  stroke="var(--gis-violet)"
+                  strokeWidth="3"
+                  strokeLinejoin="round"
                 />
-              ))}
+              </g>
               <rect
-                x={BUILDINGS[0].x}
-                y={BUILDINGS[0].y}
-                width={BUILDINGS[0].w}
-                height={BUILDINGS[0].h}
+                x={RASTER_AREA.x0}
+                y={RASTER_AREA.y0}
+                width={RASTER_AREA.x1 - RASTER_AREA.x0}
+                height={RASTER_AREA.y1 - RASTER_AREA.y0}
+                rx="6"
                 fill="none"
-                stroke="var(--gis-violet)"
-                strokeWidth="2.4"
+                stroke="var(--line)"
+                strokeWidth="1.2"
               />
-              <text x="36" y="248" fontSize="13" fill="var(--gis-violet)" fontWeight="700">
-                紫线 = 矢量边界
+              <text className="gis-halo" x="214" y="140" textAnchor="middle" fontSize="14" fontWeight="700" fill="var(--gis-ink)">
+                图书馆
               </text>
-              <text x="200" y="248" fontSize="13" fill="var(--gis-amber)" fontWeight="700">
-                暖色格 = 混合像元
+              <text className="gis-halo" x="214" y="160" textAnchor="middle" fontSize="13" fill="var(--gis-violet)">
+                矢量边界
               </text>
+              <g className="gis-raster-legend">
+                <rect x="30" y="250" width="12" height="12" rx="2" fill="var(--gis-cell-in)" stroke="var(--gis-grid)" />
+                <text x="47" y="261" fontSize="13" fill="var(--gis-ink)">
+                  内部像元
+                </text>
+                <rect x="118" y="250" width="12" height="12" rx="2" fill="var(--gis-cell-mixed)" stroke="var(--gis-grid)" />
+                <text x="135" y="261" fontSize="13" fontWeight="700" fill="var(--gis-amber)">
+                  混合像元
+                </text>
+                <line x1="206" y1="256" x2="228" y2="256" stroke="var(--gis-violet)" strokeWidth="3" />
+                <text x="233" y="261" fontSize="13" fontWeight="700" fill="var(--gis-violet)">
+                  矢量边界
+                </text>
+                <text x="390" y="261" textAnchor="end" fontSize="13" fill="var(--gis-muted)">
+                  像元 {cellM} m
+                </text>
+              </g>
             </svg>
           </div>
         </ExhibitFrame>
@@ -508,7 +698,7 @@ export function GisWorkbench() {
           metrics={[
             { label: '分辨率', value: `${cellM} m` },
             { label: '像元数', value: String(rasterCells.length) },
-            { label: '混合像元', value: String(rasterCells.filter((c) => c.mixed).length) },
+            { label: '混合像元', value: String(rasterCells.filter((c) => c.kind === 'mixed').length) },
           ]}
           controls={
             <TactileSlider
@@ -552,30 +742,56 @@ export function GisWorkbench() {
                   d="M 40 120 L 160 120 L 210 150 L 360 150"
                   fill="none"
                   stroke="var(--gis-amber)"
-                  strokeWidth="14"
-                  strokeOpacity="0.25"
+                  strokeWidth="16"
+                  strokeOpacity="0.28"
                   strokeLinecap="round"
                 />
               )}
               {BUILDINGS.map((b) => {
                 const hit = queryHits.some((h) => h.id === b.id);
                 return (
-                  <rect
-                    key={b.id}
-                    className={hit ? 'gis-hit-row' : undefined}
-                    x={b.x}
-                    y={b.y}
-                    width={b.w}
-                    height={b.h}
-                    rx={4}
-                    fill={hit ? 'var(--gis-fill)' : 'transparent'}
-                    stroke={hit ? 'var(--gis-hit)' : 'var(--gis-miss)'}
-                    strokeWidth={hit ? 2.4 : 1.4}
-                  />
+                  <g key={b.id}>
+                    <rect
+                      x={b.x}
+                      y={b.y}
+                      width={b.w}
+                      height={b.h}
+                      rx={4}
+                      fill={hit ? 'var(--gis-cell-in)' : 'none'}
+                      stroke={hit ? 'var(--gis-hit)' : 'var(--gis-miss)'}
+                      strokeWidth={hit ? 2.8 : 1.4}
+                      strokeDasharray={hit ? undefined : '5 3'}
+                    />
+                    <text
+                      className="gis-halo"
+                      x={b.x + b.w / 2}
+                      y={b.y + b.h / 2 - 2}
+                      textAnchor="middle"
+                      fontSize="13"
+                      fontWeight={hit ? 700 : 500}
+                      fill={hit ? 'var(--gis-ink)' : 'var(--gis-muted)'}
+                    >
+                      {b.name}
+                    </text>
+                    <text
+                      className="gis-halo"
+                      x={b.x + b.w / 2}
+                      y={b.y + b.h / 2 + 15}
+                      textAnchor="middle"
+                      fontSize="13"
+                      fontWeight={hit ? 700 : 500}
+                      fill={hit ? 'var(--gis-teal)' : 'var(--gis-muted)'}
+                    >
+                      {hit ? '✓ 命中' : '未命中'}
+                    </text>
+                  </g>
                 );
               })}
-              <text x="36" y="248" fontSize="13" fontWeight="700" fill="var(--gis-ink)">
+              <text x="26" y="261" fontSize="13" fontWeight="700" fill="var(--gis-ink)">
                 {pred === 'within' ? '紫虚线 = 南区' : pred === 'intersects' ? '红虚线 = 积水区' : '暖色带 = 步道邻近带'}
+              </text>
+              <text x="394" y="261" textAnchor="end" fontSize="13" fill="var(--gis-muted)">
+                实线填充 = 命中 · 灰虚线 = 未命中
               </text>
             </svg>
           </div>
@@ -679,33 +895,58 @@ export function GisWorkbench() {
             <svg viewBox="0 0 420 268" role="img" aria-label="教学用地与积水区叠加后筛选建筑">
               <CampusBase />
               {showLanduse && (
-                <path d={LANDUSE} fill="var(--gis-fill)" stroke="var(--gis-teal)" strokeWidth="1.6" opacity={0.85} />
+                <path d={LANDUSE} fill="var(--gis-fill)" stroke="var(--gis-teal)" strokeWidth="1.6" opacity={0.9} />
+              )}
+              {showLanduse && (
+                <text className="gis-halo" x="352" y="58" textAnchor="end" fontSize="13" fontWeight="700" fill="var(--gis-teal)">
+                  教学用地
+                </text>
               )}
               {showFlood && (
-                <path d={FLOOD_ZONE} fill="var(--gis-fill-rose)" stroke="var(--gis-rose)" strokeWidth="1.8" opacity={0.9} />
+                <path d={FLOOD_ZONE} fill="var(--gis-fill-rose)" stroke="var(--gis-rose)" strokeWidth="1.8" opacity={0.95} />
+              )}
+              {showFlood && (
+                <text className="gis-halo" x="30" y="236" fontSize="13" fontWeight="700" fill="var(--gis-rose)">
+                  积水风险区
+                </text>
               )}
               {showBuildings &&
                 BUILDINGS.map((b) => {
                   const hit = overlayHits.some((h) => h.id === b.id);
                   return (
-                    <rect
-                      key={b.id}
-                      x={b.x}
-                      y={b.y}
-                      width={b.w}
-                      height={b.h}
-                      rx={4}
-                      fill={hit ? 'var(--gis-fill-amber)' : 'var(--panel)'}
-                      stroke={hit ? 'var(--gis-amber)' : 'var(--gis-miss)'}
-                      strokeWidth={hit ? 2.6 : 1.3}
-                    />
+                    <g key={b.id}>
+                      <rect
+                        x={b.x}
+                        y={b.y}
+                        width={b.w}
+                        height={b.h}
+                        rx={4}
+                        fill={hit ? 'var(--gis-cell-mixed)' : 'var(--gis-building)'}
+                        stroke={hit ? 'var(--gis-amber)' : 'var(--gis-ink)'}
+                        strokeWidth={hit ? 3 : 1.5}
+                      />
+                      <BuildingName b={b} fill="var(--gis-ink)" weight={hit ? 700 : 600} dy={hit ? -2 : 5} />
+                      {hit && (
+                        <text
+                          className="gis-halo"
+                          x={b.x + b.w / 2}
+                          y={b.y + b.h / 2 + 15}
+                          textAnchor="middle"
+                          fontSize="13"
+                          fontWeight="700"
+                          fill="var(--gis-amber)"
+                        >
+                          叠加命中
+                        </text>
+                      )}
+                    </g>
                   );
                 })}
-              {overlayOn && overlayHits.length > 0 && (
-                <text x="210" y="248" textAnchor="middle" fontSize="13" fontWeight="700" fill="var(--gis-amber)">
-                  高亮 = 教学用地 ∩ 积水区上的建筑
-                </text>
-              )}
+              <text x="26" y="261" fontSize="13" fontWeight="700" fill={overlayOn ? 'var(--gis-amber)' : 'var(--gis-muted)'}>
+                {overlayOn
+                  ? `高亮 = 教学用地 ∩ 积水区上的建筑（${overlayHits.length} 栋）`
+                  : '三层叠置中，尚未执行求交'}
+              </text>
             </svg>
             <div className="gis-legend-row">
               <LegendSwatch color="var(--gis-teal)" label="教学用地" />

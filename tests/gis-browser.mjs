@@ -60,6 +60,9 @@ try {
   await expect(page.locator('.gis-attr-table')).toBeVisible();
 
   await pill('05').click();
+  // 默认已显示求交结果；先取消再执行，确认按钮仍可切换
+  await expect(page.locator('.studio-canvas')).toContainText('叠加命中');
+  await page.getByRole('button', { name: /取消求交高亮/ }).click();
   await page.getByRole('button', { name: /执行叠加求交/ }).click();
   await expect(page.locator('.studio-canvas')).toContainText('高亮');
 

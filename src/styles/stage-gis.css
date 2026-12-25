@@ -17,6 +17,11 @@
   --gis-miss: rgba(100, 116, 139, 0.35);
   --gis-chip-bg: rgba(255, 255, 255, 0.94);
   --gis-chip-stroke: #99d5c9;
+  --gis-building: rgba(255, 255, 255, 0.42);
+  --gis-cell-in: rgba(15, 118, 110, 0.34);
+  --gis-cell-mixed: rgba(217, 119, 6, 0.5);
+  --gis-cell-out: rgba(15, 118, 110, 0.05);
+  --gis-halo: rgba(255, 255, 255, 0.88);
 }
 
 html[data-theme="dark"] {
@@ -36,6 +41,11 @@ html[data-theme="dark"] {
   --gis-miss: rgba(148, 163, 184, 0.28);
   --gis-chip-bg: rgba(15, 21, 28, 0.92);
   --gis-chip-stroke: #2dd4bf;
+  --gis-building: rgba(15, 23, 32, 0.38);
+  --gis-cell-in: rgba(45, 212, 191, 0.36);
+  --gis-cell-mixed: rgba(251, 191, 36, 0.48);
+  --gis-cell-out: rgba(148, 163, 184, 0.07);
+  --gis-halo: rgba(15, 21, 28, 0.86);
 }
 
 .gis-canvas-pane {
@@ -188,4 +198,20 @@ html[data-theme="dark"] {
 
 .gis-ext-bar .button {
   font-size: 13px;
+}
+
+.gis-halo {
+  paint-order: stroke;
+  stroke: var(--gis-halo);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
+.gis-legend-row span.is-current {
+  color: var(--gis-ink);
+  font-weight: 700;
+}
+
+.gis-legend-row span.is-muted {
+  opacity: 0.55;
 }
