@@ -53,3 +53,18 @@
 - **截图证据**：`audit_profile_cross_section_light.png`、`audit_profile_cross_section_dark.png`、`audit_spectral_band_lab_light.png`、`audit_choropleth_classifier_light.png`（重截复核通过）。
 - **门禁结果**：`npm run build` 与 `npm test`（133/133）通过。
 - **下轮目标**：进入第 4 轮，截图自审并精修 `survey_gnss_geometry` 与 `raster_grid_inspector` 两个实验室。
+
+---
+
+## 第 4 轮（2026-12-26 01:21）— L1.5 第二批实验室窄栏精修（`survey_gnss_geometry`、`raster_grid_inspector`）
+
+- **修改文件（均在白名单内）**：
+  - [src/agent/ui/gis-primitive-card.css](../src/agent/ui/gis-primitive-card.css)
+- **自审发现与解决的重大视觉缺陷**：
+  - **滑块高度异常拉伸 Bug**：在 366px 窄栏中，`survey_gnss_geometry` 与 `raster_grid_inspector` 内的 `.tactile-slider` 被拉伸为 ~160px 高的巨大方块（3 个滑块占满 480px，把 GNSS 星空图直接顶出首屏）。
+  - **修复**：在 `.gis-prim-body .tactile-slider` 施加 `flex: 0 0 auto; height: 40px; min-height: 40px; max-height: 42px;`，彻底锁定 40px 精密刻度滑条高度。
+- **重截复核结果**：
+  - `audit_survey_gnss_geometry_light.png`：GNSS 星空交会图 + 3 个构型预设 + 3 条 40px 滑条 + 3 项指标一屏完整呈现，清爽高级；
+  - `audit_raster_grid_inspector_light.png`：7×7 D8 流向格网 + 40px 阈值滑条 + 焦点指标一屏完整呈现。
+- **门禁结果**：`npm run build` 与 `npm test`（133/133）通过。
+- **下轮目标**：进入第 5 轮，截图自审并精修最后两个实验室：`spatial_geometry_lab` 与 `spatial_structure_stepper`。

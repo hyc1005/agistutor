@@ -176,6 +176,13 @@
   gap: 8px;
 }
 
+.gis-prim-body .tactile-slider {
+  flex: 0 0 auto;
+  height: 40px;
+  min-height: 40px;
+  max-height: 42px;
+}
+
 .gis-prim-note {
   margin: 0;
   font-size: 13px;
