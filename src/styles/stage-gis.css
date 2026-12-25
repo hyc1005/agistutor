@@ -526,3 +526,31 @@ html[data-theme="dark"] {
 }
 
 .gis-window svg text { font-size: 17px; }
+
+
+/* Distinct exhibit plates for 01 / 02 / 04 / 05 redesign */
+.gis-ex-components svg text,
+.gis-ex-vector svg text,
+.gis-ex-query svg text,
+.gis-ex-overlay svg text {
+  font-size: 15px;
+}
+
+.gis-ex-vector .gis-halo,
+.gis-ex-query .gis-halo,
+.gis-ex-overlay .gis-halo,
+.gis-ex-components .gis-halo {
+  paint-order: stroke fill;
+  stroke: var(--gis-halo);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+
+@media (max-width: 720px) {
+  .gis-ex-components svg text,
+  .gis-ex-vector svg text,
+  .gis-ex-query svg text,
+  .gis-ex-overlay svg text {
+    font-size: 13px;
+  }
+}

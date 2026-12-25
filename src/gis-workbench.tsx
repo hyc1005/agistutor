@@ -6,15 +6,16 @@ import { ExercismQuiz } from './ui/ExercismQuiz';
 import { ExhibitFrame } from './ui/ExhibitFrame';
 import { TactileSlider } from './ui/TactileSlider';
 import {
-  CampusArea,
-  CampusBuildingShape,
   CampusDiorama,
-  CampusDot,
   CampusLabel,
-  CampusPath,
   CampusPoly,
-  iso,
 } from './gis-campus-scene';
+import {
+  ComponentsExhibit,
+  OverlayExhibit,
+  QueryExhibit,
+  VectorExhibit,
+} from './gis-exhibits';
 import './styles/stage-gis.css';
 
 type GisComponent = 'hardware' | 'software' | 'data' | 'people' | 'method';
@@ -74,8 +75,6 @@ const AED_POINTS = [
 ] as const;
 
 const SOUTH_ZONE = 'M 40 140 L 380 140 L 380 230 L 40 230 Z';
-// 05 积水区：上边落到图书馆底边之下，再在图书馆与教学楼 A 之间抬起，边界不穿过图书馆。
-const FLOOD_ZONE = 'M 56 116 L 168 116 L 168 92 L 246 92 L 246 214 L 70 214 Z';
 // 04 Intersects 专用积水区：上边压到图书馆底边之下，再在图书馆与教学楼 A 之间抬起，
 // 绕开教学楼 A 上方，右边落在教学楼 A 与食堂之间，底边在宿舍楼之下。
 // 边界不穿过任何建筑的名称与「命中 / 未命中」文字；与图书馆不相交，与教学楼 A、宿舍楼相交。
@@ -140,15 +139,6 @@ function rectIntersectsPoly(b: { x: number; y: number; w: number; h: number }, p
   }
   return false;
 }
-const LANDUSE = 'M 50 40 L 360 40 L 360 130 L 50 130 Z';
-
-const MINI_BUILDINGS = [
-  { id: 'B1', name: '图书馆', x: 20, y: 40, w: 70, h: 42, area: 4056 },
-  { id: 'B2', name: '教学楼 A', x: 112, y: 104, w: 66, h: 40, area: 2816 },
-  { id: 'B5', name: '实验楼', x: 182, y: 108, w: 56, h: 36, area: 2160 },
-  { id: 'B4', name: '宿舍楼', x: 22, y: 160, w: 64, h: 42, area: 2688 },
-  { id: 'B3', name: '食堂', x: 150, y: 168, w: 72, h: 40, area: 2800 },
-] as const;
 
 // 03 栅格：图书馆轮廓放大为斜边多边形，便于看出台阶边界与混合像元
 const RASTER_POLY: readonly (readonly [number, number])[] = [
@@ -169,33 +159,6 @@ function inRasterPoly(px: number, py: number) {
   return inside;
 }
 
-
-function AttributeSheet({ component }: { component: GisComponent }) {
-  return (
-    <div className="gis-sheet" aria-label="属性表与图书馆位置绑定">
-      {component !== 'people' && <span className="gis-sheet-same">同一对象</span>}
-      <table>
-        <caption>属性 · 建筑表</caption>
-        <thead>
-          <tr><th>ID</th><th>名称</th><th>面积 m²</th></tr>
-        </thead>
-        <tbody>
-          {BUILDINGS.map((b) => {
-            const focus = b.id === 'B1';
-            const queried = component === 'software' && b.area >= 2800;
-            return (
-              <tr key={b.id} className={focus || queried ? 'is-hit' : undefined}>
-                <td>{b.id}</td>
-                <td>{b.name}</td>
-                <td>{b.area}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
-  );
-}
 
 export function GisWorkbench() {
   const [chapterIdx, setChapterIdx] = useState(0);
@@ -367,50 +330,7 @@ export function GisWorkbench() {
             </div>
           }
         >
-          <CampusDiorama
-            overlay={<AttributeSheet component={component} />}
-            meterValue="5"
-            meterUnit=" 栋"
-            meterLabel="校园建筑 · 教学数据"
-            caption={
-              component === 'hardware'
-                ? '硬件：测点把实地位置采集为坐标'
-                : component === 'software'
-                  ? '软件：按面积 ≥ 2800 查询位置与记录'
-                  : component === 'people'
-                    ? '人员：提出问题，并判读查询结果'
-                    : component === 'method'
-                      ? '方法：坐标基准 → 数据模型 → 查询规则'
-                      : '数据：位置（几何）↔ 属性（表格）绑定'
-            }
-          >
-            {MINI_BUILDINGS.map((b) => {
-              const src = BUILDINGS.find((item) => item.id === b.id) ?? BUILDINGS[0];
-              const focus = b.id === 'B1';
-              const queried = component === 'software' && src.area >= 2800;
-              return (
-                <CampusBuildingShape
-                  key={b.id}
-                  b={src}
-                  label={src.name}
-                  fill={focus || queried ? 'var(--gis-roof)' : undefined}
-                  stroke={focus || queried ? 'var(--gis-teal)' : undefined}
-                  strokeWidth={focus || queried ? 2.6 : 1.1}
-                />
-              );
-            })}
-            {component === 'hardware' &&
-              (
-                [
-                  [30, 150],
-                  [400, 40],
-                  [160, 250],
-                  [390, 240],
-                ] as const
-              ).map(([x, y], i) => <CampusDot key={i} x={x} y={y} r={5} fill="var(--gis-sky)" ring />)}
-            {component === 'people' && <CampusLabel x={210} y={18} text="哪些楼面积 ≥ 2800？" fill="var(--gis-violet)" />}
-
-          </CampusDiorama>
+          <ComponentsExhibit component={component} />
         </ExhibitFrame>
       ),
       readout: () => (
@@ -478,67 +398,7 @@ export function GisWorkbench() {
             </div>
           }
         >
-          <CampusDiorama
-            meterValue={geom === 'point' ? String(AED_POINTS.length) : geom === 'line' ? String(PATHS.length) : String(BUILDINGS.length)}
-            meterUnit={geom === 'point' ? ' 点' : geom === 'line' ? ' 线' : ' 面'}
-            meterLabel={geom === 'point' ? 'AED 点要素' : geom === 'line' ? '步道线要素' : '建筑面要素'}
-            caption={showTopo ? '拓扑：邻接看共边，连通看节点是否接上' : '点记位置 · 线记走向 · 面记占地'}
-          >
-            {PATHS.map((p) => (
-              <CampusPath
-                key={p.id}
-                d={p.d}
-                stroke="var(--gis-amber)"
-                width={geom === 'line' ? 7 : 3}
-                opacity={geom === 'line' ? 0.95 : showTopo ? 0.55 : 0.0}
-              />
-            ))}
-            {BUILDINGS.map((b) => (
-              <CampusBuildingShape
-                key={b.id}
-                b={b}
-                label={geom === 'polygon' ? b.name : undefined}
-                fill={geom === 'polygon' ? undefined : 'color-mix(in srgb, var(--gis-roof) 55%, var(--gis-lawn))'}
-                stroke={geom === 'polygon' ? 'var(--gis-teal)' : undefined}
-                strokeWidth={geom === 'polygon' ? 2.4 : 1}
-                opacity={geom === 'polygon' ? 1 : showTopo ? 0.78 : 0.62}
-                dim={geom !== 'polygon'}
-              />
-            ))}
-            {AED_POINTS.map((p) => (
-              <CampusDot
-                key={p.id}
-                x={p.x}
-                y={p.y}
-                r={geom === 'point' ? 7 : 4.5}
-                fill="var(--gis-rose)"
-                ring={geom === 'point'}
-              />
-            ))}
-            {geom === 'point' &&
-              AED_POINTS.map((p) => (
-                <CampusLabel
-                  key={p.id}
-                  x={p.id === 'P2' ? p.x + 18 : p.x - 8}
-                  y={p.y - 16}
-                  text={p.name}
-                  fill="var(--gis-rose)"
-                />
-              ))}
-            {geom === 'line' && (
-              <>
-                <CampusLabel x={250} y={168} text="L1 东西步道" fill="var(--gis-amber)" />
-                <CampusLabel x={28} y={70} text="L2 西侧步道" fill="var(--gis-amber)" anchor="start" />
-                <CampusLabel x={186} y={28} text="L3 中央步道" fill="var(--gis-amber)" anchor="start" />
-              </>
-            )}
-            {showTopo && (
-              <>
-                <CampusLabel x={168} y={78} text="邻接" fill="var(--gis-violet)" />
-                <CampusLabel x={70} y={150} text="连通" fill="var(--gis-amber)" />
-              </>
-            )}
-          </CampusDiorama>
+          <VectorExhibit geom={geom} showTopo={showTopo} />
         </ExhibitFrame>
       ),
       readout: () => (
@@ -649,38 +509,13 @@ export function GisWorkbench() {
       },
       canvas: () => (
         <ExhibitFrame code="04" title="属性 × 空间谓词" meta={`命中 ${queryHits.length} 栋`} variant="diorama">
-          <CampusDiorama
-            meterValue={String(queryHits.length)}
-            meterUnit={` / ${BUILDINGS.length}`}
-            meterLabel="命中建筑"
-            caption={pred === 'within' ? '紫虚线 = 南区' : pred === 'intersects' ? '红虚线 = 积水区' : '暖色带 = 步道邻近带'}
-          >
-            {pred === 'within' && (
-              <CampusArea d={SOUTH_ZONE} fill="var(--gis-fill-violet)" stroke="var(--gis-violet)" width={2} dash="7 5" />
-            )}
-            {pred === 'intersects' && (
-              <CampusArea d={QUERY_FLOOD_ZONE} fill="var(--gis-fill-rose)" stroke="var(--gis-rose)" width={2} dash="7 5" />
-            )}
-            {pred === 'nearby' && (
-              <CampusPath d="M 40 120 L 160 120 L 210 150 L 360 150" stroke="var(--gis-amber)" width={22} opacity={0.38} />
-            )}
-            {BUILDINGS.map((b) => {
-              const hit = queryHits.some((h) => h.id === b.id);
-              return (
-                <CampusBuildingShape
-                  key={b.id}
-                  b={b}
-                  label={b.name}
-                  sub={hit ? '✓ 命中' : '未命中'}
-                  stroke={hit ? 'var(--gis-hit)' : 'var(--gis-miss)'}
-                  strokeWidth={hit ? 2.8 : 1.4}
-                  dashed={!hit}
-                  labelFill={hit ? 'var(--gis-plate-ink)' : 'var(--gis-plate-muted)'}
-                  opacity={hit ? 1 : 0.78}
-                />
-              );
-            })}
-          </CampusDiorama>
+          <QueryExhibit
+            buildings={BUILDINGS}
+            hits={queryHits}
+            pred={pred}
+            southZone={SOUTH_ZONE}
+            floodZone={QUERY_FLOOD_ZONE}
+          />
         </ExhibitFrame>
       ),
       readout: () => (
@@ -777,40 +612,14 @@ export function GisWorkbench() {
           meta={overlayOn ? `求交 ${overlayHits.length} 栋` : '叠置示意'}
           variant="diorama"
         >
-          <CampusDiorama
-            meterValue={overlayOn ? String(overlayHits.length) : '—'}
-            meterUnit={overlayOn ? ' 栋' : undefined}
-            meterLabel={overlayOn ? '叠加命中' : '尚未求交'}
-            caption={
-              overlayOn
-                ? `高亮 = 教学用地 ∩ 积水区上的建筑（${overlayHits.length} 栋）`
-                : '三层叠置中，尚未执行求交'
-            }
-          >
-            {showLanduse && (
-              <CampusArea d={LANDUSE} fill="var(--gis-fill)" stroke="var(--gis-teal)" width={2} opacity={0.85} />
-            )}
-            {showFlood && (
-              <CampusArea d={FLOOD_ZONE} fill="var(--gis-fill-rose)" stroke="var(--gis-rose)" width={2.2} opacity={0.9} />
-            )}
-            {showLanduse && <CampusLabel x={300} y={18} text="教学用地" fill="var(--gis-teal)" />}
-            {showFlood && <CampusLabel x={292} y={248} text="积水风险区" fill="var(--gis-rose)" />}
-            {showBuildings &&
-              BUILDINGS.map((b) => {
-                const hit = overlayHits.some((h) => h.id === b.id);
-                return (
-                  <CampusBuildingShape
-                    key={b.id}
-                    b={b}
-                    label={b.name}
-                    sub={hit ? '叠加命中' : undefined}
-                    fill={hit ? 'var(--gis-roof)' : undefined}
-                    stroke={hit ? 'var(--gis-amber)' : undefined}
-                    strokeWidth={hit ? 3 : 1.1}
-                  />
-                );
-              })}
-          </CampusDiorama>
+          <OverlayExhibit
+            showLanduse={showLanduse}
+            showFlood={showFlood}
+            showBuildings={showBuildings}
+            overlayOn={overlayOn}
+            hitCount={overlayHits.length}
+            hitName={overlayHits[0]?.name}
+          />
         </ExhibitFrame>
       ),
       readout: () => (
