@@ -205,13 +205,18 @@ export function captureHostThemeSnapshot(): AgisDiagramThemeSnapshot {
 const BASE_STYLES_CSS = `
 * { box-sizing: border-box; margin: 0; }
 html, body {
-  background: transparent;
+  background: var(--panel);
   color: var(--ink);
+  color-scheme: light;
   font-family: var(--font-sans);
   font-size: 14px;
   line-height: 1.62;
   overflow: hidden;
   -webkit-font-smoothing: antialiased;
+}
+html[data-theme="dark"], html[data-theme="dark"] body {
+  color-scheme: dark;
+  background: var(--panel);
 }
 #agis-root { width: 100%; padding: 4px 2px; }
 h1, h2, h3, h4 { color: var(--ink); font-weight: 580; line-height: 1.35; letter-spacing: -0.015em; text-wrap: balance; }
