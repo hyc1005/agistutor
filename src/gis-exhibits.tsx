@@ -613,7 +613,7 @@ export function OverlayExhibit({
 
   return (
     <div className="gis-window gis-ex-overlay">
-      <svg viewBox="0 0 780 430" preserveAspectRatio="xMidYMid meet" role="img" aria-label={caption}>
+      <svg viewBox="133 0 514 430" preserveAspectRatio="xMidYMid slice" role="img" aria-label={caption}>
         <defs>
           <linearGradient id="gisExSky" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stopColor="var(--gis-air)" />
@@ -629,26 +629,6 @@ export function OverlayExhibit({
         <rect width="780" height="430" fill="url(#gisExSky)" />
         <ellipse cx="150" cy="42" rx="78" ry="14" fill="var(--gis-paper)" opacity="0.5" />
         <ellipse cx="620" cy="58" rx="96" ry="16" fill="var(--gis-paper)" opacity="0.4" />
-
-        {visible.map((layer, i) => (
-          <g key={`leg-${layer.id}`}>
-            <rect
-              x={28}
-              y={108 + i * 46}
-              width={122}
-              height={36}
-              rx={10}
-              fill="var(--gis-sheet)"
-              stroke={layer.hue}
-              strokeWidth="1.8"
-              filter="url(#gisExSoftSm)"
-            />
-            <circle cx={48} cy={126 + i * 46} r={8} fill={layer.hue} />
-            <text x={64} y={131 + i * 46} textAnchor="start" fontSize="14" fontWeight="800" fill={layer.hue}>
-              {layer.label}
-            </text>
-          </g>
-        ))}
 
         {layers.map((layer) => {
           if (!layer.show) return null;
@@ -704,13 +684,33 @@ export function OverlayExhibit({
           );
         })}
 
+        {visible.map((layer, i) => (
+          <g key={`leg-${layer.id}`}>
+            <rect
+              x={142}
+              y={108 + i * 46}
+              width={122}
+              height={36}
+              rx={10}
+              fill="var(--gis-sheet)"
+              stroke={layer.hue}
+              strokeWidth="1.8"
+              filter="url(#gisExSoftSm)"
+            />
+            <circle cx={162} cy={126 + i * 46} r={8} fill={layer.hue} />
+            <text x={178} y={131 + i * 46} textAnchor="start" fontSize="14" fontWeight="800" fill={layer.hue}>
+              {layer.label}
+            </text>
+          </g>
+        ))}
+
         {overlayOn && (
           <g filter="url(#gisExSoftSm)">
-            <rect x={560} y={40} width={180} height={54} rx={14} fill="var(--gis-sheet)" stroke="var(--gis-hit)" strokeWidth="2.2" />
-            <text x={650} y={62} textAnchor="middle" fontSize="13" fontWeight="700" fill="var(--gis-plate-muted)">
+            <rect x={462} y={8} width={180} height={54} rx={14} fill="var(--gis-sheet)" stroke="var(--gis-hit)" strokeWidth="2.2" />
+            <text x={552} y={30} textAnchor="middle" fontSize="13" fontWeight="700" fill="var(--gis-plate-muted)">
               求交结果
             </text>
-            <text x={650} y={82} textAnchor="middle" fontSize="15" fontWeight="800" fill="var(--gis-hit)">
+            <text x={552} y={50} textAnchor="middle" fontSize="15" fontWeight="800" fill="var(--gis-hit)">
               {hitName ?? '建筑'} · {hitCount} 栋
             </text>
           </g>
