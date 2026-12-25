@@ -241,7 +241,7 @@ function MethodScene() {
             fill={i % 2 === 0 ? 'var(--gis-roof)' : 'var(--gis-roof-b)'}
             height={26}
           />
-          <CampusLabel x={s.b.x + s.b.w / 2} y={s.b.y - 8} text={s.t} fill={s.hue} size={15} />
+          <CampusLabel x={s.b.x + s.b.w / 2 - (i === 3 ? 14 : 0)} y={s.b.y - 4} text={s.t} fill={s.hue} size={15} />
           <CampusLabel x={s.b.x + s.b.w / 2} y={s.b.y + s.b.h + 18} text={s.d} fill="var(--gis-plate-ink)" size={13} />
           {i < 3 && (
             <CampusLabel x={s.b.x + s.b.w + 12} y={s.b.y + s.b.h / 2} text="→" fill="var(--gis-plate-muted)" size={18} />
@@ -613,7 +613,7 @@ export function OverlayExhibit({
 
   return (
     <div className="gis-window gis-ex-overlay">
-      <svg viewBox="133 0 514 430" preserveAspectRatio="xMidYMid slice" role="img" aria-label={caption}>
+      <svg viewBox="118 -28 632 529" preserveAspectRatio="xMidYMid meet" role="img" aria-label={caption}>
         <defs>
           <linearGradient id="gisExSky" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stopColor="var(--gis-air)" />
@@ -626,7 +626,7 @@ export function OverlayExhibit({
             <feDropShadow dx="0" dy="3" stdDeviation="4" floodColor="var(--gis-shade)" floodOpacity="0.38" />
           </filter>
         </defs>
-        <rect width="780" height="430" fill="url(#gisExSky)" />
+        <rect x="118" y="-28" width="632" height="529" fill="url(#gisExSky)" />
         <ellipse cx="150" cy="42" rx="78" ry="14" fill="var(--gis-paper)" opacity="0.5" />
         <ellipse cx="620" cy="58" rx="96" ry="16" fill="var(--gis-paper)" opacity="0.4" />
 
