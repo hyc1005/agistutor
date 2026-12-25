@@ -1,5 +1,513 @@
 import type { ReactNode } from 'react';
-/** Shared plate chrome: sky/paper window + meter + caption (same locked-height contract as CampusDiorama). */
+import {
+  CampusArea,
+  CampusBuildingShape,
+  CampusDiorama,
+  CampusDot,
+  CampusLabel,
+  CampusPath,
+  iso,
+  type CampusBuilding,
+} from './gis-campus-scene';
+
+type ComponentId = 'hardware' | 'software' | 'data' | 'people' | 'method';
+
+const BUILDINGS: readonly (CampusBuilding & { area: number })[] = [
+  { id: 'B1', name: '图书馆', x: 72, y: 58, w: 78, h: 52, area: 4056 },
+  { id: 'B2', name: '教学楼 A', x: 188, y: 96, w: 64, h: 44, area: 2816 },
+  { id: 'B3', name: '食堂', x: 292, y: 148, w: 70, h: 40, area: 2800 },
+  { id: 'B4', name: '宿舍楼', x: 98, y: 168, w: 56, h: 48, area: 2688 },
+  { id: 'B5', name: '实验楼', x: 250, y: 48, w: 60, h: 36, area: 2160 },
+];
+
+const PATHS = [
+  { id: 'L1', d: 'M 34 124 L 171 124 L 188 146 L 366 146', label: '东西步道', lx: 250, ly: 132 },
+  { id: 'L2', d: 'M 48 36 L 48 224', label: '西侧步道', lx: 28, ly: 120 },
+  { id: 'L3', d: 'M 171 36 L 171 224', label: '中轴步道', lx: 186, ly: 88 },
+] as const;
+
+const AED_POINTS = [
+  { id: 'P1', name: '北门 AED', x: 118, y: 78 },
+  { id: 'P2', name: '食堂 AED', x: 310, y: 168 },
+  { id: 'P3', name: '宿舍 AED', x: 126, y: 192 },
+] as const;
+
+const COMP_META: Record<ComponentId, { name: string; hue: string; x: number; y: number }> = {
+  hardware: { name: '硬件', hue: 'var(--gis-sky)', x: 120, y: 230 },
+  software: { name: '软件', hue: 'var(--gis-violet)', x: 300, y: 220 },
+  data: { name: '数据', hue: 'var(--gis-teal)', x: 210, y: 210 },
+  people: { name: '人员', hue: 'var(--gis-amber)', x: 60, y: 220 },
+  method: { name: '方法', hue: 'var(--gis-rose)', x: 340, y: 200 },
+};
+
+function StationPost({
+  id,
+  active,
+}: {
+  id: ComponentId;
+  active: boolean;
+}) {
+  const meta = COMP_META[id];
+  const z = active ? 22 : 12;
+  const [px, py] = iso(meta.x, meta.y, z);
+  const [baseX, baseY] = iso(meta.x, meta.y, 0);
+  return (
+    <g opacity={active ? 1 : 0.55}>
+      <ellipse cx={baseX} cy={baseY + 3} rx={16} ry={6} fill="var(--gis-shade)" opacity="0.4" />
+      <polygon
+        points={`${(px - 7).toFixed(1)},${py.toFixed(1)} ${(px + 7).toFixed(1)},${py.toFixed(1)} ${(baseX + 8).toFixed(1)},${baseY.toFixed(1)} ${(baseX - 8).toFixed(1)},${baseY.toFixed(1)}`}
+        fill={active ? meta.hue : 'var(--gis-wall-r)'}
+        opacity="0.9"
+      />
+      <rect x={px - 6} y={py - 18} width={12} height={18} rx={2} fill={active ? meta.hue : 'var(--gis-wall-l)'} />
+      <circle cx={px} cy={py - 22} r={active ? 7 : 5} fill={meta.hue} stroke="var(--gis-sheet)" strokeWidth="2" />
+      <text x={px} y={py - 34} textAnchor="middle" fontSize="14" fontWeight="800" fill={meta.hue} className="gis-halo">
+        {meta.name}
+      </text>
+    </g>
+  );
+}
+
+function BindingCallout() {
+  const [bx, by] = iso(111, 84, 36);
+  const cardX = bx + 78;
+  const cardY = by - 48;
+  return (
+    <g>
+      <path
+        d={`M ${bx.toFixed(1)} ${by.toFixed(1)} C ${(bx + 36).toFixed(1)} ${(by - 8).toFixed(1)}, ${(cardX - 20).toFixed(1)} ${(cardY + 36).toFixed(1)}, ${cardX.toFixed(1)} ${(cardY + 36).toFixed(1)}`}
+        fill="none"
+        stroke="var(--gis-teal)"
+        strokeWidth="2.4"
+        strokeDasharray="5 4"
+      />
+      <circle cx={bx} cy={by} r={5} fill="var(--gis-teal)" />
+      <g>
+        <rect x={cardX} y={cardY} width={118} height={78} rx={10} fill="var(--gis-sheet)" stroke="var(--gis-teal)" strokeWidth="2.2" />
+        <text x={cardX + 59} y={cardY + 24} textAnchor="middle" fontSize="13" fontWeight="700" fill="var(--gis-plate-muted)">
+          B1 · 属性
+        </text>
+        <text x={cardX + 59} y={cardY + 46} textAnchor="middle" fontSize="15" fontWeight="800" fill="var(--gis-plate-ink)">
+          图书馆
+        </text>
+        <text x={cardX + 59} y={cardY + 66} textAnchor="middle" fontSize="15" fontWeight="800" fill="var(--gis-teal)">
+          4056 m²
+        </text>
+      </g>
+    </g>
+  );
+}
+
+/** 01 · 校园作为 GIS 枢纽：五站立柱环绕，激活站点点亮对应概念。 */
+export function ComponentsExhibit({ component }: { component: ComponentId }) {
+  const captions: Record<ComponentId, string> = {
+    hardware: '硬件：测点把实地位置采集为坐标',
+    software: '软件：按面积 ≥ 2800 查询位置与记录',
+    data: '数据：位置（几何）↔ 属性（表格）绑定',
+    people: '人员：提出问题，并判读查询结果',
+    method: '方法：坐标基准 → 数据模型 → 查询规则',
+  };
+
+  return (
+    <CampusDiorama meterValue="5" meterUnit=" 站" meterLabel="GIS 组成枢纽" caption={captions[component]}>
+      <StationPost id={component} active />
+
+      {BUILDINGS.map((b) => {
+        const focus = b.id === 'B1' && (component === 'data' || component === 'software' || component === 'people');
+        const queried = component === 'software' && b.area >= 2800;
+        const dim = component === 'hardware' || (component === 'software' && !queried && b.id !== 'B1');
+        return (
+          <CampusBuildingShape
+            key={b.id}
+            b={b}
+            label={b.name}
+            fill={focus || queried ? 'var(--gis-roof)' : undefined}
+            stroke={focus || queried ? 'var(--gis-teal)' : undefined}
+            strokeWidth={focus || queried ? 2.8 : 1.1}
+            opacity={dim ? 0.45 : 1}
+          />
+        );
+      })}
+
+      {component === 'hardware' &&
+        (
+          [
+            [30, 150],
+            [400, 40],
+            [160, 250],
+            [390, 240],
+          ] as const
+        ).map(([x, y], i) => <CampusDot key={i} x={x} y={y} r={6} fill="var(--gis-sky)" ring />)}
+
+      {component === 'hardware' && <CampusLabel x={320} y={250} text="野外测点 → 坐标" fill="var(--gis-sky)" />}
+
+      {component === 'software' && (
+        <CampusLabel x={300} y={18} text="AREA ≥ 2800 · 命中 3" fill="var(--gis-violet)" />
+      )}
+
+      {component === 'data' && <BindingCallout />}
+
+      {component === 'people' && <CampusLabel x={210} y={18} text="哪些楼面积 ≥ 2800？" fill="var(--gis-amber)" />}
+
+      {component === 'method' && (
+        <>
+          <CampusLabel x={300} y={18} text="1 基准 → 2 模型 → 3 谓词 → 4 叠加" fill="var(--gis-rose)" />
+        </>
+      )}
+    </CampusDiorama>
+  );
+}
+
+type GeomKind = 'point' | 'line' | 'polygon';
+
+/** 02 · 点 / 线 / 面在同一校园标本上轮流成为主视觉。 */
+export function VectorExhibit({ geom, showTopo }: { geom: GeomKind; showTopo: boolean }) {
+  return (
+    <CampusDiorama
+      meterValue={geom === 'point' ? '3' : geom === 'line' ? '3' : '5'}
+      meterUnit={geom === 'point' ? ' 点' : geom === 'line' ? ' 线' : ' 面'}
+      meterLabel={geom === 'point' ? 'AED 点要素' : geom === 'line' ? '步道线要素' : '建筑面要素'}
+      caption={showTopo ? '拓扑：邻接看共边，连通看节点是否接上' : '点记位置 · 线记走向 · 面记占地'}
+    >
+      {/* buildings: hero in polygon mode */}
+      {BUILDINGS.map((b) => {
+        const focus = geom === 'polygon';
+        return (
+          <CampusBuildingShape
+            key={b.id}
+            b={b}
+            label={focus || showTopo ? b.name : undefined}
+            fill={focus ? 'var(--gis-roof)' : undefined}
+            stroke={focus ? 'var(--gis-teal)' : undefined}
+            strokeWidth={focus ? 3 : 1}
+            opacity={focus ? 1 : geom === 'point' || geom === 'line' ? 0.28 : 0.55}
+            dim={!focus}
+          />
+        );
+      })}
+
+      {/* lines */}
+      {(geom === 'line' || showTopo) &&
+        PATHS.map((p) => (
+          <CampusPath
+            key={p.id}
+            d={p.d}
+            stroke="var(--gis-amber)"
+            width={geom === 'line' ? 14 : 5}
+            opacity={geom === 'line' ? 0.95 : 0.55}
+          />
+        ))}
+      {geom === 'line' &&
+        PATHS.map((p) => <CampusLabel key={`lab-${p.id}`} x={p.lx} y={p.ly} text={p.label} fill="var(--gis-amber)" size={14} />)}
+      {geom === 'line' &&
+        (
+          [
+            [48, 124],
+            [171, 124],
+            [188, 146],
+          ] as const
+        ).map(([x, y], i) => <CampusDot key={`n${i}`} x={x} y={y} r={5} fill="var(--gis-amber)" ring />)}
+
+      {/* points */}
+      {AED_POINTS.map((p) => (
+        <g key={p.id} opacity={geom === 'point' ? 1 : 0.2}>
+          <CampusDot x={p.x} y={p.y} r={geom === 'point' ? 8 : 4} fill="var(--gis-sky)" ring={geom === 'point'} />
+          {geom === 'point' && <CampusLabel x={p.x + 18} y={p.y - 8} text={p.name} fill="var(--gis-sky)" size={14} anchor="start" />}
+        </g>
+      ))}
+
+      {/* topology annotations */}
+      {showTopo && (
+        <>
+          <CampusPath d="M 150 110 L 188 118" stroke="var(--gis-violet)" width={3} dash="6 4" opacity={0.9} />
+          <CampusPath d="M 220 140 L 292 160" stroke="var(--gis-violet)" width={3} dash="6 4" opacity={0.9} />
+          <CampusPath d="M 126 192 L 171 160" stroke="var(--gis-violet)" width={3} dash="6 4" opacity={0.9} />
+          <CampusLabel x={168} y={100} text="邻接" fill="var(--gis-violet)" />
+          <CampusLabel x={250} y={150} text="邻接" fill="var(--gis-violet)" />
+          <CampusLabel x={48} y={124} text="连通" fill="var(--gis-amber)" />
+        </>
+      )}
+    </CampusDiorama>
+  );
+}
+
+export type QueryBuilding = {
+  id: string;
+  name: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  area: number;
+};
+
+function HitPill({ x, y }: { x: number; y: number }) {
+  const [px, py] = iso(x, y, 8);
+  return (
+    <g>
+      <rect x={px - 34} y={py - 14} width={68} height={26} rx={13} fill="var(--gis-sheet)" stroke="var(--gis-hit)" strokeWidth="1.8" />
+      <text x={px} y={py + 4} textAnchor="middle" fontSize="13" fontWeight="800" fill="var(--gis-hit)">
+        ✓ 命中
+      </text>
+    </g>
+  );
+}
+
+/** 04 · 谓词区填色成为主视觉，命中用楼外角标。 */
+export function QueryExhibit({
+  buildings,
+  hits,
+  pred,
+  southZone,
+  floodZone,
+}: {
+  buildings: readonly QueryBuilding[];
+  hits: readonly QueryBuilding[];
+  pred: 'within' | 'intersects' | 'nearby';
+  southZone: string;
+  floodZone: string;
+}) {
+  const hitIds = new Set(hits.map((h) => h.id));
+  const callouts: Record<string, { x: number; y: number }> = {
+    B1: { x: 40, y: 40 },
+    B2: { x: 280, y: 70 },
+    B3: { x: 360, y: 200 },
+    B4: { x: 40, y: 200 },
+    B5: { x: 330, y: 30 },
+  };
+
+  return (
+    <CampusDiorama
+      meterValue={String(hits.length)}
+      meterUnit={` / ${buildings.length}`}
+      meterLabel="命中建筑"
+      caption={pred === 'within' ? '紫区 = Within 南区' : pred === 'intersects' ? '红区 = Intersects 积水' : '暖色带 = 邻近步道'}
+    >
+      {pred === 'within' && (
+        <CampusArea d={southZone} fill="color-mix(in srgb, var(--gis-violet) 32%, transparent)" stroke="var(--gis-violet)" width={3} />
+      )}
+      {pred === 'intersects' && (
+        <CampusArea d={floodZone} fill="color-mix(in srgb, var(--gis-rose) 34%, transparent)" stroke="var(--gis-rose)" width={3} />
+      )}
+      {pred === 'nearby' && (
+        <CampusPath d="M 34 124 L 171 124 L 188 146 L 366 146" stroke="var(--gis-amber)" width={28} opacity={0.42} />
+      )}
+
+      {buildings.map((b) => {
+        const hit = hitIds.has(b.id);
+        return (
+          <CampusBuildingShape
+            key={b.id}
+            b={b}
+            label={b.name}
+            fill={hit ? 'var(--gis-roof)' : undefined}
+            stroke={hit ? 'var(--gis-hit)' : 'var(--gis-miss)'}
+            strokeWidth={hit ? 3.2 : 1.1}
+            opacity={hit ? 1 : 0.34}
+            labelFill={hit ? 'var(--gis-plate-ink)' : 'var(--gis-plate-muted)'}
+          />
+        );
+      })}
+      {hits.map((b) => {
+        const tip = callouts[b.id] ?? { x: b.x - 12, y: b.y - 18 };
+        // Prefer left of western buildings, right of eastern ones so pills never sit under roofs.
+        const x = tip.x;
+        const y = tip.y;
+        return <HitPill key={`hit-${b.id}`} x={x} y={y} />;
+      })}
+    </CampusDiorama>
+  );
+}
+
+function platePoly(cx: number, cy: number, rw: number, rh: number, depth: number) {
+  const top = `${cx},${cy - rh} ${cx + rw},${cy} ${cx},${cy + rh} ${cx - rw},${cy}`;
+  const left = `${cx - rw},${cy} ${cx},${cy + rh} ${cx},${cy + rh + depth} ${cx - rw},${cy + depth}`;
+  const right = `${cx + rw},${cy} ${cx},${cy + rh} ${cx},${cy + rh + depth} ${cx + rw},${cy + depth}`;
+  return { top, left, right };
+}
+
+function MiniCampusGlyphs({ mode }: { mode: 'land' | 'flood' | 'build' }) {
+  const footprints = [
+    { x: -78, y: -22, w: 50, h: 30, name: '图书馆', warm: true },
+    { x: -14, y: -8, w: 42, h: 26, name: '教学楼 A', warm: false },
+    { x: 42, y: -20, w: 38, h: 24, name: '实验楼', warm: true },
+    { x: -56, y: 24, w: 36, h: 24, name: '宿舍楼', warm: false },
+    { x: 24, y: 28, w: 42, h: 22, name: '食堂', warm: true },
+  ];
+  if (mode === 'land') {
+    return (
+      <g>
+        <ellipse cx={-8} cy={0} rx={110} ry={42} fill="color-mix(in srgb, var(--gis-teal) 28%, transparent)" stroke="var(--gis-teal)" strokeWidth="2" strokeDasharray="6 4" />
+      </g>
+    );
+  }
+  if (mode === 'flood') {
+    return (
+      <g>
+        <ellipse cx={-24} cy={8} rx={72} ry={34} fill="color-mix(in srgb, var(--gis-rose) 35%, transparent)" stroke="var(--gis-rose)" strokeWidth="2.2" strokeDasharray="5 4" />
+      </g>
+    );
+  }
+  return (
+    <g>
+      {footprints.map((f) => {
+        const roof = f.warm ? 'var(--gis-roof)' : 'var(--gis-roof-b)';
+        return (
+          <g key={f.name}>
+            <rect x={f.x + 3} y={f.y + 4} width={f.w} height={f.h} rx={3} fill="var(--gis-wall-r)" opacity="0.9" />
+            <rect x={f.x} y={f.y} width={f.w} height={f.h} rx={3} fill={roof} stroke="var(--gis-plate-ink)" strokeWidth="1.2" />
+            <rect x={f.x + 4} y={f.y + 5} width={f.w - 8} height={5} rx={1} fill="var(--gis-window)" opacity="0.7" />
+            <text x={f.x + f.w / 2} y={f.y + f.h / 2 + 5} textAnchor="middle" fontSize="13" fontWeight="800" fill="var(--gis-plate-ink)" className="gis-halo">
+              {f.name}
+            </text>
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
+/** 05 · 三层具名叠板：名称写在板面内，求交结果落在底栏，避免裁切。 */
+export function OverlayExhibit({
+  showLanduse,
+  showFlood,
+  showBuildings,
+  overlayOn,
+  hitCount,
+  hitName,
+}: {
+  showLanduse: boolean;
+  showFlood: boolean;
+  showBuildings: boolean;
+  overlayOn: boolean;
+  hitCount: number;
+  hitName?: string;
+}) {
+  const layers = [
+    {
+      id: 'land',
+      show: showLanduse,
+      label: '教学用地',
+      hue: 'var(--gis-teal)',
+      fill: 'color-mix(in srgb, var(--gis-teal) 18%, var(--gis-lawn))',
+      cx: 400,
+      cy: 292,
+      mode: 'land' as const,
+    },
+    {
+      id: 'flood',
+      show: showFlood,
+      label: '积水风险区',
+      hue: 'var(--gis-rose)',
+      fill: 'color-mix(in srgb, var(--gis-rose) 14%, var(--gis-lawn))',
+      cx: 400,
+      cy: 214,
+      mode: 'flood' as const,
+    },
+    {
+      id: 'build',
+      show: showBuildings,
+      label: '建筑轮廓',
+      hue: 'var(--gis-amber)',
+      fill: 'color-mix(in srgb, var(--gis-amber) 10%, var(--gis-lawn))',
+      cx: 400,
+      cy: 136,
+      mode: 'build' as const,
+    },
+  ];
+
+  return (
+    <div className="gis-window gis-ex-overlay">
+      <svg viewBox="0 0 780 430" preserveAspectRatio="xMidYMid meet" role="img" aria-label={overlayOn ? `求交 ${hitCount} 栋` : '图层叠加'}>
+        <defs>
+          <linearGradient id="gisOvSky" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="var(--gis-air)" />
+            <stop offset="1" stopColor="var(--gis-paper)" />
+          </linearGradient>
+          <filter id="gisOvSoft" x="-15%" y="-15%" width="130%" height="130%">
+            <feDropShadow dx="0" dy="5" stdDeviation="6" floodColor="var(--gis-shade)" floodOpacity="0.4" />
+          </filter>
+        </defs>
+        <rect width="780" height="430" fill="url(#gisOvSky)" />
+        <ellipse cx="160" cy="40" rx="70" ry="12" fill="var(--gis-paper)" opacity="0.4" />
+        <ellipse cx="620" cy="56" rx="90" ry="14" fill="var(--gis-paper)" opacity="0.35" />
+        <ellipse cx="390" cy="378" rx="210" ry="16" fill="var(--gis-shade)" opacity="0.35" />
+
+        {layers.map((layer) => {
+          if (!layer.show) return null;
+          const { top, left, right } = platePoly(layer.cx, layer.cy, 198, 74, 16);
+          return (
+            <g key={layer.id} filter="url(#gisOvSoft)">
+              <polygon points={left} fill="var(--gis-soil-l)" />
+              <polygon points={right} fill="var(--gis-soil-r)" />
+              <polygon points={top} fill={layer.fill} stroke={layer.hue} strokeWidth="2.4" />
+              {/* front-edge soil band for material depth */}
+              <polygon
+                points={`${layer.cx - 198},${layer.cy} ${layer.cx},${layer.cy + 74} ${layer.cx},${layer.cy + 82} ${layer.cx - 198},${layer.cy + 8}`}
+                fill="var(--gis-soil-band)"
+                opacity="0.55"
+              />
+              <g transform={`translate(${layer.cx} ${layer.cy})`}>
+                <MiniCampusGlyphs mode={layer.mode} />
+              </g>
+              {/* layer name ON the plate, upper-left inset — never outside the diamond */}
+              <rect
+                x={layer.cx - 170}
+                y={layer.cy - 18}
+                width={108}
+                height={28}
+                rx={8}
+                fill="var(--gis-sheet)"
+                stroke={layer.hue}
+                strokeWidth="1.8"
+              />
+              <text x={layer.cx - 116} y={layer.cy + 2} textAnchor="middle" fontSize="14" fontWeight="800" fill={layer.hue}>
+                {layer.label}
+              </text>
+              {overlayOn && layer.id === 'build' && hitCount > 0 && (
+                <g>
+                  <rect x={layer.cx + 20} y={layer.cy - 34} width={128} height={50} rx={10} fill="var(--gis-sheet)" stroke="var(--gis-amber)" strokeWidth="2.2" />
+                  <text x={layer.cx + 84} y={layer.cy - 12} textAnchor="middle" fontSize="13" fontWeight="700" fill="var(--gis-amber)">
+                    求交命中
+                  </text>
+                  <text x={layer.cx + 84} y={layer.cy + 8} textAnchor="middle" fontSize="15" fontWeight="800" fill="var(--gis-plate-ink)">
+                    {hitName ?? '建筑'} · {hitCount} 栋
+                  </text>
+                </g>
+              )}
+            </g>
+          );
+        })}
+
+        {/* bottom result strip — fully inside viewBox */}
+        <g>
+          <rect x="200" y="368" width="380" height="36" rx="18" fill="var(--gis-sheet)" stroke={overlayOn ? 'var(--gis-amber)' : 'var(--gis-pave-edge)'} strokeWidth="1.8" />
+          <text x="390" y="392" textAnchor="middle" fontSize="14" fontWeight="700" fill="var(--gis-plate-ink)">
+            {overlayOn
+              ? `高亮 = 教学用地 ∩ 积水区上的建筑（${hitCount} 栋）`
+              : '三层叠置中，尚未执行求交'}
+          </text>
+        </g>
+      </svg>
+      <div className="gis-meter" aria-hidden="true">
+        <strong>
+          {overlayOn ? String(hitCount) : '—'}
+          {overlayOn ? <small> 栋</small> : null}
+        </strong>
+        <span>{overlayOn ? '叠加命中' : '尚未求交'}</span>
+      </div>
+      <div className="gis-caption" aria-hidden="true">
+        <span>
+          {overlayOn
+            ? `高亮 = 教学用地 ∩ 积水区上的建筑（${hitCount} 栋）`
+            : '三层叠置中，尚未执行求交'}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/** Kept for extension plates / any leftover imports. */
 export function GisPlate({
   children,
   meterValue,
@@ -19,7 +527,7 @@ export function GisPlate({
 }) {
   return (
     <div className={`gis-window${className ? ` ${className}` : ''}`}>
-      <svg viewBox="0 0 780 430" preserveAspectRatio="xMidYMid slice" role="img" aria-label={caption}>
+      <svg viewBox="0 0 780 430" preserveAspectRatio="xMidYMid meet" role="img" aria-label={caption}>
         <defs>
           <linearGradient id="gisExSky" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stopColor="var(--gis-air)" />
@@ -33,8 +541,6 @@ export function GisPlate({
           </filter>
         </defs>
         <rect width="780" height="430" fill="url(#gisExSky)" />
-        <ellipse cx="150" cy="40" rx="80" ry="14" fill="var(--gis-paper)" opacity="0.45" />
-        <ellipse cx="620" cy="56" rx="100" ry="16" fill="var(--gis-paper)" opacity="0.35" />
         {children}
       </svg>
       <div className="gis-meter" aria-hidden="true">
@@ -51,680 +557,3 @@ export function GisPlate({
     </div>
   );
 }
-
-type ComponentId = 'hardware' | 'software' | 'data' | 'people' | 'method';
-
-const COMP_META: Record<ComponentId, { name: string; hue: string; fill: string }> = {
-  hardware: { name: '硬件', hue: 'var(--gis-sky)', fill: 'var(--gis-fill)' },
-  software: { name: '软件', hue: 'var(--gis-violet)', fill: 'var(--gis-fill-violet)' },
-  data: { name: '数据', hue: 'var(--gis-teal)', fill: 'var(--gis-fill)' },
-  people: { name: '人员', hue: 'var(--gis-amber)', fill: 'var(--gis-fill-amber)' },
-  method: { name: '方法', hue: 'var(--gis-rose)', fill: 'var(--gis-fill-rose)' },
-};
-
-/** 01 · GIS 五要素枢纽：画面本身是五站 + 中央数据对象，而不是校园贴表。 */
-export function ComponentsExhibit({
-  component,
-}: {
-  component: ComponentId;
-}) {
-  const stations: { id: ComponentId; x: number; y: number; icon: ReactNode }[] = [
-    {
-      id: 'hardware',
-      x: 150,
-      y: 96,
-      icon: (
-        <g>
-          <circle cx="0" cy="-6" r="10" fill="none" stroke="currentColor" strokeWidth="2.2" />
-          <path d="M0 4 L0 18 M-8 18 H8" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
-          <circle cx="14" cy="-14" r="3.2" fill="currentColor" />
-        </g>
-      ),
-    },
-    {
-      id: 'software',
-      x: 630,
-      y: 96,
-      icon: (
-        <g>
-          <rect x="-16" y="-14" width="32" height="22" rx="3" fill="none" stroke="currentColor" strokeWidth="2.2" />
-          <path d="M-10 -6 H10 M-10 0 H6 M-10 6 H8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-          <rect x="-8" y="12" width="16" height="4" rx="1" fill="currentColor" opacity="0.55" />
-        </g>
-      ),
-    },
-    {
-      id: 'people',
-      x: 150,
-      y: 310,
-      icon: (
-        <g>
-          <circle cx="0" cy="-10" r="7" fill="currentColor" />
-          <path d="M-12 16 Q0 4 12 16" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
-        </g>
-      ),
-    },
-    {
-      id: 'method',
-      x: 630,
-      y: 310,
-      icon: (
-        <g>
-          <rect x="-14" y="-16" width="28" height="10" rx="2" fill="currentColor" opacity="0.35" />
-          <rect x="-14" y="-3" width="28" height="10" rx="2" fill="currentColor" opacity="0.55" />
-          <rect x="-14" y="10" width="28" height="10" rx="2" fill="currentColor" opacity="0.8" />
-          <path d="M0 -6 V-3 M0 7 V10" stroke="currentColor" strokeWidth="2" />
-        </g>
-      ),
-    },
-  ];
-
-  const hubCaptions: Record<ComponentId, { title: string; body: string }> = {
-    hardware: { title: '采集进坐标', body: '接收机 / 扫描仪把实地位置收成点' },
-    software: { title: '查询与叠加', body: '引擎按条件筛位置，并把结果画出来' },
-    data: { title: '几何 ↔ 属性', body: '同一对象：屋顶轮廓绑定面积字段' },
-    people: { title: '提问与判读', body: '人决定问什么、信不信叠加结果' },
-    method: { title: '可复现流程', body: '基准 → 模型 → 谓词 → 叠加规则' },
-  };
-
-  const hub = hubCaptions[component];
-  const active = COMP_META[component];
-
-  return (
-    <GisPlate
-      className="gis-ex-components"
-      meterValue="5"
-      meterUnit=" 站"
-      meterLabel="GIS 组成枢纽"
-      caption={
-        component === 'data'
-          ? '数据：位置（几何）↔ 属性（表格）绑定'
-          : component === 'hardware'
-            ? '硬件：测点把实地位置采集为坐标'
-            : component === 'software'
-              ? '软件：按面积 ≥ 2800 查询位置与记录'
-              : component === 'people'
-                ? '人员：提出问题，并判读查询结果'
-                : '方法：坐标基准 → 数据模型 → 查询规则'
-      }
-    >
-       {/* ground tray */}
-      <ellipse cx="390" cy="360" rx="300" ry="28" fill="var(--gis-shade)" opacity="0.28" />
-      <ellipse cx="390" cy="348" rx="310" ry="22" fill="var(--gis-lawn)" opacity="0.55" stroke="var(--gis-pave-edge)" strokeWidth="1.2" />
-
-      {/* spokes */}
-      {stations.map((s) => {
-        const on = s.id === component;
-        return (
-          <line
-            key={`spoke-${s.id}`}
-            x1={s.x}
-            y1={s.y}
-            x2={390}
-            y2={210}
-            stroke={on ? COMP_META[s.id].hue : 'var(--gis-pave-edge)'}
-            strokeWidth={on ? 3.2 : 1.6}
-            strokeDasharray={on ? undefined : '5 6'}
-            opacity={on ? 0.85 : 0.35}
-          />
-        );
-      })}
-
-      {/* central hub — spatial object */}
-      <g filter="url(#gisExSoft)">
-        <rect
-          x="260"
-          y="118"
-          width="260"
-          height="196"
-          rx="18"
-          fill="var(--gis-sheet)"
-          stroke={active.hue}
-          strokeWidth="2.6"
-        />
-        <rect x="260" y="118" width="260" height="36" rx="18" fill={active.fill} />
-        <rect x="260" y="136" width="260" height="18" fill={active.fill} />
-        <text x="390" y="142" textAnchor="middle" className="gis-halo" fontSize="16" fontWeight="800" fill={active.hue}>
-          {active.name} · {hub.title}
-        </text>
-
-        {component === 'data' ? (
-          <g>
-            {/* mini building footprint */}
-            <polygon
-              points="286,200 340,178 394,200 340,222"
-              fill="var(--gis-roof)"
-              stroke="var(--gis-teal)"
-              strokeWidth="2.4"
-            />
-            <polygon points="286,200 286,228 340,250 340,222" fill="var(--gis-wall-l)" />
-            <polygon points="340,222 340,250 394,228 394,200" fill="var(--gis-wall-r)" />
-            <text x="340" y="206" textAnchor="middle" fontSize="13" fontWeight="700" fill="var(--gis-plate-ink)">
-              图书馆
-            </text>
-            {/* binding beam */}
-            <path
-              d="M400 210 C430 210, 430 210, 448 210"
-              fill="none"
-              stroke="var(--gis-teal)"
-              strokeWidth="2.4"
-              strokeDasharray="4 3"
-            />
-            <circle cx="400" cy="210" r="4" fill="var(--gis-teal)" />
-            <circle cx="448" cy="210" r="4" fill="var(--gis-teal)" />
-            {/* attribute card */}
-            <rect x="448" y="178" width="62" height="68" rx="6" fill="var(--gis-paper)" stroke="var(--gis-teal)" strokeWidth="1.6" />
-            <text x="479" y="196" textAnchor="middle" fontSize="11" fontWeight="700" fill="var(--gis-plate-muted)">
-              B1
-            </text>
-            <text x="479" y="214" textAnchor="middle" fontSize="12" fontWeight="700" fill="var(--gis-plate-ink)">
-              图书馆
-            </text>
-            <text x="479" y="232" textAnchor="middle" fontSize="12" fontWeight="800" fill="var(--gis-teal)">
-              4056 m²
-            </text>
-          </g>
-        ) : component === 'hardware' ? (
-          <g>
-            {[
-              [300, 210],
-              [360, 180],
-              [420, 230],
-              [390, 250],
-            ].map(([x, y], i) => (
-              <g key={i}>
-                <circle cx={x} cy={y} r="7" fill="var(--gis-sky)" />
-                <circle cx={x} cy={y} r="13" fill="none" stroke="var(--gis-sky)" strokeWidth="1.6" opacity="0.55" />
-              </g>
-            ))}
-            <text x="390" y="288" textAnchor="middle" fontSize="14" fontWeight="700" fill="var(--gis-sky)">
-              野外测点 → 坐标
-            </text>
-          </g>
-        ) : component === 'software' ? (
-          <g>
-            <rect x="286" y="176" width="208" height="100" rx="10" fill="var(--gis-paper)" stroke="var(--gis-violet)" strokeWidth="1.8" />
-            <text x="390" y="200" textAnchor="middle" fontSize="13" fontWeight="700" fill="var(--gis-violet)">
-              AREA ≥ 2800
-            </text>
-            {['图书馆 4056', '教学楼 A 2816', '食堂 2800'].map((t, i) => (
-              <rect key={t} x="304" y={214 + i * 18} width="172" height="15" rx="3" fill="var(--gis-fill-violet)" />
-            ))}
-            {['图书馆 4056', '教学楼 A 2816', '食堂 2800'].map((t, i) => (
-              <text key={`t${t}`} x="390" y={225 + i * 18} textAnchor="middle" fontSize="12" fontWeight="700" fill="var(--gis-plate-ink)">
-                {t}
-              </text>
-            ))}
-          </g>
-        ) : component === 'people' ? (
-          <g>
-            <circle cx="340" cy="210" r="22" fill="var(--gis-fill-amber)" stroke="var(--gis-amber)" strokeWidth="2" />
-            <circle cx="340" cy="200" r="8" fill="var(--gis-amber)" />
-            <path d="M322 236 Q340 220 358 236" fill="none" stroke="var(--gis-amber)" strokeWidth="3" strokeLinecap="round" />
-            <rect x="372" y="188" width="126" height="52" rx="10" fill="var(--gis-paper)" stroke="var(--gis-amber)" strokeWidth="1.6" />
-            <text x="435" y="210" textAnchor="middle" fontSize="13" fontWeight="700" fill="var(--gis-plate-ink)">
-              哪些楼 ≥ 2800？
-            </text>
-            <text x="435" y="228" textAnchor="middle" fontSize="12" fill="var(--gis-plate-muted)">
-              再判读命中是否合理
-            </text>
-          </g>
-        ) : (
-          <g>
-            {['坐标基准', '数据模型', '查询谓词', '叠加规则'].map((t, i) => (
-              <g key={t}>
-                <rect x={278 + i * 0} y={176 + i * 28} width="224" height="22" rx="6" fill={i === 1 ? 'var(--gis-fill-rose)' : 'var(--gis-paper)'} stroke="var(--gis-rose)" strokeWidth="1.4" opacity={0.55 + i * 0.12} />
-                <text x="390" y={192 + i * 28} textAnchor="middle" fontSize="13" fontWeight="700" fill="var(--gis-plate-ink)">
-                  {i + 1}. {t}
-                </text>
-              </g>
-            ))}
-          </g>
-        )}
-
-        <text x="390" y="300" textAnchor="middle" fontSize="12" fill="var(--gis-plate-muted)">
-          {hub.body}
-        </text>
-      </g>
-
-      {/* four corner stations + data as center accent chip */}
-      {stations.map((s) => {
-        const on = s.id === component;
-        const meta = COMP_META[s.id];
-        return (
-          <g key={s.id} transform={`translate(${s.x} ${s.y})`} opacity={on ? 1 : 0.48} filter={on ? 'url(#gisExSoftSm)' : undefined}>
-            <rect
-              x="-54"
-              y="-42"
-              width="108"
-              height="84"
-              rx="14"
-              fill="var(--gis-sheet)"
-              stroke={on ? meta.hue : 'var(--gis-pave-edge)'}
-              strokeWidth={on ? 2.6 : 1.4}
-            />
-            <g transform="translate(0 -8)" color={meta.hue} fill={meta.hue} stroke={meta.hue}>
-              {s.icon}
-            </g>
-            <text y="28" textAnchor="middle" fontSize="15" fontWeight="800" fill={on ? meta.hue : 'var(--gis-plate-ink)'}>
-              {meta.name}
-            </text>
-          </g>
-        );
-      })}
-
-      {/* data station badge under hub when data active is already hub; add floating data chip top */}
-      <g transform="translate(390 52)" opacity={component === 'data' ? 1 : 0.55} filter="url(#gisExSoftSm)">
-        <rect x="-48" y="-22" width="96" height="40" rx="12" fill="var(--gis-sheet)" stroke="var(--gis-teal)" strokeWidth={component === 'data' ? 2.4 : 1.4} />
-        <text y="5" textAnchor="middle" fontSize="15" fontWeight="800" fill="var(--gis-teal)">
-          数据
-        </text>
-      </g>
-    </GisPlate>
-  );
-}
-
-type GeomKind = 'point' | 'line' | 'polygon';
-
-const SPEC_BUILDINGS = [
-  { id: 'B1', name: '图书馆', x: 210, y: 120, w: 110, h: 70 },
-  { id: 'B2', name: '教学楼 A', x: 360, y: 175, w: 95, h: 60 },
-  { id: 'B4', name: '宿舍楼', x: 150, y: 230, w: 90, h: 65 },
-  { id: 'B3', name: '食堂', x: 420, y: 250, w: 100, h: 55 },
-  { id: 'B5', name: '实验楼', x: 500, y: 130, w: 85, h: 50 },
-] as const;
-
-const SPEC_PATHS = [
-  { id: 'L1', d: 'M120 220 H560' },
-  { id: 'L2', d: 'M200 100 V320' },
-  { id: 'L3', d: 'M340 100 V320' },
-] as const;
-
-const SPEC_POINTS = [
-  { id: 'P1', name: '北门 AED', x: 250, y: 145 },
-  { id: 'P2', name: '食堂 AED', x: 470, y: 270 },
-  { id: 'P3', name: '宿舍 AED', x: 190, y: 260 },
-] as const;
-
-/** 02 · 矢量标本盘：点/线/面各自成为主画面，拓扑画在旁边。 */
-export function VectorExhibit({ geom, showTopo }: { geom: GeomKind; showTopo: boolean }) {
-  const tray = 'M90 70 H690 L720 340 H60 Z';
-  return (
-    <GisPlate
-      className="gis-ex-vector"
-      meterValue={geom === 'point' ? '3' : geom === 'line' ? '3' : '5'}
-      meterUnit={geom === 'point' ? ' 点' : geom === 'line' ? ' 线' : ' 面'}
-      meterLabel={geom === 'point' ? 'AED 点要素' : geom === 'line' ? '步道线要素' : '建筑面要素'}
-      caption={showTopo ? '拓扑：邻接看共边，连通看节点是否接上' : '点记位置 · 线记走向 · 面记占地'}
-    >
-      {/* specimen tray */}
-      <path d={tray} fill="var(--gis-lawn)" stroke="var(--gis-pave-edge)" strokeWidth="2" filter="url(#gisExSoft)" />
-      <path d="M90 70 H690 L705 120 H75 Z" fill="var(--gis-lawn-deep)" opacity="0.35" />
-      <path d="M60 340 H720 L700 360 H80 Z" fill="var(--gis-soil-l)" opacity="0.55" />
-
-      {/* faint buildings as context */}
-      {SPEC_BUILDINGS.map((b) => {
-        const focus = geom === 'polygon';
-        return (
-          <g key={b.id} opacity={focus ? 1 : showTopo ? 0.4 : 0.16}>
-            <rect
-              x={b.x}
-              y={b.y}
-              width={b.w}
-              height={b.h}
-              rx="6"
-              fill={focus ? 'color-mix(in srgb, var(--gis-roof) 70%, var(--gis-paper))' : 'var(--gis-building)'}
-              stroke={focus ? 'var(--gis-teal)' : 'var(--gis-pave-edge)'}
-              strokeWidth={focus ? 3 : 1.2}
-            />
-            {focus && (
-              <text x={b.x + b.w / 2} y={b.y + b.h / 2 + 5} textAnchor="middle" fontSize="15" fontWeight="800" fill="var(--gis-plate-ink)" className="gis-halo">
-                {b.name}
-              </text>
-            )}
-          </g>
-        );
-      })}
-
-      {/* lines */}
-      {SPEC_PATHS.map((p) => (
-        <path
-          key={p.id}
-          d={p.d}
-          fill="none"
-          stroke="var(--gis-amber)"
-          strokeWidth={geom === 'line' ? 14 : showTopo ? 5 : 0}
-          strokeLinecap="round"
-          opacity={geom === 'line' ? 0.95 : showTopo ? 0.7 : 0}
-        />
-      ))}
-      {geom === 'line' && (
-        <>
-          <text x="430" y="208" fontSize="15" fontWeight="800" fill="var(--gis-amber)" className="gis-halo">
-            L1 东西步道
-          </text>
-          <text x="208" y="96" fontSize="14" fontWeight="800" fill="var(--gis-amber)" className="gis-halo">
-            L2
-          </text>
-          <text x="348" y="96" fontSize="14" fontWeight="800" fill="var(--gis-amber)" className="gis-halo">
-            L3
-          </text>
-          {/* nodes */}
-          {[
-            [200, 220],
-            [340, 220],
-          ].map(([x, y], i) => (
-            <circle key={i} cx={x} cy={y} r="8" fill="var(--gis-paper)" stroke="var(--gis-amber)" strokeWidth="2.4" />
-          ))}
-        </>
-      )}
-
-      {/* points */}
-      {SPEC_POINTS.map((p) => {
-        const focus = geom === 'point';
-        return (
-          <g key={p.id} opacity={focus ? 1 : 0.25}>
-            <ellipse cx={p.x} cy={p.y + 6} rx={focus ? 14 : 6} ry={focus ? 5 : 2.5} fill="var(--gis-shade)" opacity="0.35" />
-            <circle cx={p.x} cy={p.y} r={focus ? 12 : 5} fill="var(--gis-rose)" />
-            {focus && <circle cx={p.x} cy={p.y} r="20" fill="none" stroke="var(--gis-rose)" strokeWidth="2" />}
-            {focus && (
-              <text x={p.x + (p.id === 'P2' ? 18 : -12)} y={p.y - 22} textAnchor={p.id === 'P2' ? 'start' : 'end'} fontSize="15" fontWeight="800" fill="var(--gis-rose)" className="gis-halo">
-                {p.name}
-              </text>
-            )}
-          </g>
-        );
-      })}
-
-      {showTopo && (
-        <g>
-          {/* adjacency between nearby building pairs */}
-          <path d="M320 155 Q355 160 360 175" fill="none" stroke="var(--gis-violet)" strokeWidth="2.4" strokeDasharray="5 4" />
-          <path d="M210 250 Q280 210 360 205" fill="none" stroke="var(--gis-violet)" strokeWidth="2.4" strokeDasharray="5 4" />
-          <text x="300" y="148" fontSize="16" fontWeight="800" fill="var(--gis-violet)" className="gis-halo">
-            邻接
-          </text>
-          <circle cx="200" cy="220" r="6" fill="var(--gis-amber)" />
-          <circle cx="340" cy="220" r="6" fill="var(--gis-amber)" />
-          <text x="270" y="248" fontSize="16" fontWeight="800" fill="var(--gis-amber)" className="gis-halo">
-            连通
-          </text>
-        </g>
-      )}
-    </GisPlate>
-  );
-}
-
-export type QueryBuilding = {
-  id: string;
-  name: string;
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  area: number;
-};
-
-/** Project teaching coords into a clearer top-tilted map for query readability. */
-function qXform(x: number, y: number): [number, number] {
-  // teaching space ~ 0..420 x 0..270 → plate 120..660 x 90..340
-  return [120 + x * 1.28, 90 + y * 0.92];
-}
-
-function qRect(b: QueryBuilding) {
-  const [x0, y0] = qXform(b.x, b.y);
-  const [x1, y1] = qXform(b.x + b.w, b.y + b.h);
-  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 };
-}
-
-function polyXform(points: readonly (readonly [number, number])[]) {
-  return points.map(([x, y]) => qXform(x, y).join(',')).join(' ');
-}
-
-/** 04 · 空间查询图：谓词区是填色主视觉，命中用楼外角标，不再在屋顶堆「未命中」。 */
-export function QueryExhibit({
-  buildings,
-  hits,
-  pred,
-  southZone,
-  floodZone,
-}: {
-  buildings: readonly QueryBuilding[];
-  hits: readonly QueryBuilding[];
-  pred: 'within' | 'intersects' | 'nearby';
-  southZone: string;
-  floodZone: string;
-}) {
-  const hitIds = new Set(hits.map((h) => h.id));
-  const callouts: Record<string, { dx: number; dy: number }> = {
-    B1: { dx: -70, dy: -36 },
-    B2: { dx: 78, dy: -28 },
-    B3: { dx: 80, dy: 36 },
-    B4: { dx: -78, dy: 40 },
-    B5: { dx: 70, dy: -30 },
-  };
-
-  // Convert path d in teaching coords to screen via regex
-  const mapPath = (d: string) => {
-    const nums = d.match(/-?\d+(?:\.\d+)?/g)?.map(Number) ?? [];
-    const cmds = d.match(/[MLZ]/g) ?? [];
-    let i = 0;
-    let out = '';
-    for (const c of cmds) {
-      if (c === 'Z') {
-        out += 'Z ';
-        continue;
-      }
-      const [px, py] = qXform(nums[i], nums[i + 1]);
-      out += `${c} ${px.toFixed(1)} ${py.toFixed(1)} `;
-      i += 2;
-    }
-    return out.trim();
-  };
-
-  return (
-    <GisPlate
-      className="gis-ex-query"
-      meterValue={String(hits.length)}
-      meterUnit={` / ${buildings.length}`}
-      meterLabel="命中建筑"
-      caption={pred === 'within' ? '紫区 = Within 南区' : pred === 'intersects' ? '红区 = Intersects 积水' : '暖色带 = 邻近步道'}
-    >
-      {/* map plate */}
-      <rect x="120" y="78" width="540" height="290" rx="16" fill="var(--gis-lawn)" stroke="var(--gis-pave-edge)" strokeWidth="2" filter="url(#gisExSoft)" />
-      <rect x="120" y="78" width="540" height="34" fill="var(--gis-lawn-deep)" opacity="0.3" />
-
-      {/* predicate region as filled hero */}
-      {pred === 'within' && (
-        <path d={mapPath(southZone)} fill="color-mix(in srgb, var(--gis-violet) 28%, transparent)" stroke="var(--gis-violet)" strokeWidth="3" opacity="1" />
-      )}
-      {pred === 'intersects' && (
-        <path d={mapPath(floodZone)} fill="color-mix(in srgb, var(--gis-rose) 30%, transparent)" stroke="var(--gis-rose)" strokeWidth="3" opacity="1" />
-      )}
-      {pred === 'nearby' && (
-        <path
-          d={mapPath('M 40 120 L 160 120 L 210 150 L 360 150')}
-          fill="none"
-          stroke="var(--gis-amber)"
-          strokeWidth="28"
-          opacity="0.42"
-          strokeLinecap="round"
-        />
-      )}
-
-      {/* paths faint */}
-      <path d={mapPath('M 34 124 L 171 124 L 188 146 L 366 146')} fill="none" stroke="var(--gis-pave)" strokeWidth="10" strokeLinecap="round" />
-      <path d={mapPath('M 48 36 L 48 224')} fill="none" stroke="var(--gis-pave)" strokeWidth="8" strokeLinecap="round" />
-      <path d={mapPath('M 171 36 L 171 224')} fill="none" stroke="var(--gis-pave)" strokeWidth="8" strokeLinecap="round" />
-
-      {buildings.map((b) => {
-        const hit = hitIds.has(b.id);
-        const r = qRect(b);
-        const tip = callouts[b.id] ?? { dx: 0, dy: -30 };
-        return (
-          <g key={b.id} opacity={hit ? 1 : 0.32}>
-            <rect
-              x={r.x}
-              y={r.y}
-              width={r.w}
-              height={r.h}
-              rx="5"
-              fill={hit ? 'color-mix(in srgb, var(--gis-roof) 75%, white)' : 'var(--gis-building)'}
-              stroke={hit ? 'var(--gis-hit)' : 'var(--gis-miss)'}
-              strokeWidth={hit ? 3 : 1.2}
-            />
-            <text x={r.cx} y={r.cy + 5} textAnchor="middle" fontSize="14" fontWeight="700" fill={hit ? 'var(--gis-plate-ink)' : 'var(--gis-plate-muted)'} className="gis-halo">
-              {b.name}
-            </text>
-            {hit && (
-              <g transform={`translate(${r.cx + tip.dx} ${r.cy + tip.dy})`} filter="url(#gisExSoftSm)">
-                <rect x="-36" y="-14" width="72" height="28" rx="14" fill="var(--gis-sheet)" stroke="var(--gis-hit)" strokeWidth="1.8" />
-                <text y="5" textAnchor="middle" fontSize="13" fontWeight="800" fill="var(--gis-hit)">
-                  ✓ 命中
-                </text>
-              </g>
-            )}
-          </g>
-        );
-      })}
-    </GisPlate>
-  );
-}
-
-/** Diamond plate helper for exploded overlay stack. */
-function diamond(cx: number, cy: number, rw: number, rh: number) {
-  return `${cx},${cy - rh} ${cx + rw},${cy} ${cx},${cy + rh} ${cx - rw},${cy}`;
-}
-
-/** 05 · 图层叠加：三层爆开叠板，求交结果单独成层，不再在校园屋顶堆标注。 */
-export function OverlayExhibit({
-  showLanduse,
-  showFlood,
-  showBuildings,
-  overlayOn,
-  hitCount,
-  hitName,
-}: {
-  showLanduse: boolean;
-  showFlood: boolean;
-  showBuildings: boolean;
-  overlayOn: boolean;
-  hitCount: number;
-  hitName?: string;
-}) {
-  const cx = 260;
-  const layers = [
-    {
-      id: 'land',
-      label: '教学用地',
-      cy: 300,
-      show: showLanduse,
-      stroke: 'var(--gis-teal)',
-      fill: 'var(--gis-fill)',
-      body: (
-        <g>
-          <polygon points={diamond(cx, 300, 150, 70)} fill="color-mix(in srgb, var(--gis-teal) 22%, var(--gis-paper))" stroke="var(--gis-teal)" strokeWidth="2.2" />
-          <text x={cx - 168} y="304" textAnchor="end" fontSize="15" fontWeight="800" fill="var(--gis-teal)">
-            教学用地
-          </text>
-        </g>
-      ),
-    },
-    {
-      id: 'flood',
-      label: '积水风险区',
-      cy: 230,
-      show: showFlood,
-      stroke: 'var(--gis-rose)',
-      fill: 'var(--gis-fill-rose)',
-      body: (
-        <g>
-          <polygon points={diamond(cx, 230, 150, 70)} fill="color-mix(in srgb, var(--gis-rose) 18%, var(--gis-paper))" stroke="var(--gis-rose)" strokeWidth="2.2" />
-          {/* flood blob on plate */}
-          <ellipse cx={cx - 20} cy="238" rx="70" ry="32" fill="var(--gis-fill-rose)" stroke="var(--gis-rose)" strokeWidth="1.6" strokeDasharray="5 4" />
-          <text x={cx - 168} y="234" textAnchor="end" fontSize="15" fontWeight="800" fill="var(--gis-rose)">
-            积水风险区
-          </text>
-        </g>
-      ),
-    },
-    {
-      id: 'build',
-      label: '建筑轮廓',
-      cy: 160,
-      show: showBuildings,
-      stroke: 'var(--gis-amber)',
-      fill: 'var(--gis-fill-amber)',
-      body: (
-        <g>
-          <polygon points={diamond(cx, 160, 150, 70)} fill="color-mix(in srgb, var(--gis-amber) 12%, var(--gis-paper))" stroke="var(--gis-amber)" strokeWidth="2.2" />
-          {/* five small footprints */}
-          {[
-            [-60, -10, 36, 22],
-            [-10, 8, 30, 18],
-            [40, -6, 28, 16],
-            [-40, 22, 26, 16],
-            [20, 24, 32, 16],
-          ].map(([x, y, w, h], i) => (
-            <rect key={i} x={cx + Number(x)} y={160 + Number(y)} width={w} height={h} rx="3" fill="var(--gis-roof)" stroke="var(--gis-plate-ink)" strokeWidth="1" opacity="0.85" />
-          ))}
-          <text x={cx - 168} y="164" textAnchor="end" fontSize="15" fontWeight="800" fill="var(--gis-amber)">
-            建筑轮廓
-          </text>
-        </g>
-      ),
-    },
-  ] as const;
-
-  return (
-    <GisPlate
-      className="gis-ex-overlay"
-      meterValue={overlayOn ? String(hitCount) : '—'}
-      meterUnit={overlayOn ? ' 栋' : undefined}
-      meterLabel={overlayOn ? '叠加命中' : '尚未求交'}
-      caption={
-        overlayOn
-          ? `高亮 = 教学用地 ∩ 积水区上的建筑（${hitCount} 栋）`
-          : '三层叠置中，尚未执行求交'
-      }
-    >
-      {/* ground shadow */}
-      <ellipse cx="300" cy="372" rx="180" ry="14" fill="var(--gis-shade)" opacity="0.45" />
-
-      {layers.map((layer) =>
-        layer.show ? (
-          <g key={layer.id} filter="url(#gisExSoft)">
-            {layer.body}
-          </g>
-        ) : null,
-      )}
-
-      {/* result card on the right */}
-      <g filter="url(#gisExSoft)" transform="translate(470 115)">
-        <rect x="0" y="0" width="190" height="210" rx="16" fill="var(--gis-sheet)" stroke={overlayOn ? 'var(--gis-amber)' : 'var(--gis-pave-edge)'} strokeWidth="2.4" />
-        <text x="95" y="36" textAnchor="middle" fontSize="16" fontWeight="800" fill="var(--gis-plate-muted)">
-          求交结果
-        </text>
-        {overlayOn ? (
-          <g>
-            <rect x="35" y="54" width="120" height="72" rx="10" fill="var(--gis-roof)" stroke="var(--gis-amber)" strokeWidth="3.2" />
-            <text x="95" y="98" textAnchor="middle" fontSize="16" fontWeight="800" fill="var(--gis-plate-ink)" className="gis-halo">
-              {hitName ?? '命中建筑'}
-            </text>
-            <text x="95" y="158" textAnchor="middle" fontSize="34" fontWeight="800" fill="var(--gis-amber)">
-              {hitCount}
-            </text>
-            <text x="95" y="186" textAnchor="middle" fontSize="14" fill="var(--gis-plate-muted)">
-              栋同时满足
-            </text>
-          </g>
-        ) : (
-          <text x="95" y="125" textAnchor="middle" fontSize="14" fill="var(--gis-plate-muted)">
-            打开三层后执行求交
-          </text>
-        )}
-      </g>
-    </GisPlate>
-  );
-}
-
