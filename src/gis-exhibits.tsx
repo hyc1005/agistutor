@@ -81,7 +81,7 @@ export function ComponentsExhibit({ component }: { component: ComponentId }) {
 function HardwareScene() {
   return (
     <g>
-      <CampusGroundPad x0={50} y0={40} x1={390} y1={250} paths={false} />
+      <CampusGroundPad x0={8} y0={4} x1={455} y1={300} paths={false} />
       <CampusTree x={70} y={70} s={1.1} />
       <CampusTree x={360} y={80} s={1} />
       <CampusTree x={90} y={220} s={0.95} />
@@ -121,7 +121,7 @@ function SoftwareScene() {
   ];
   return (
     <g>
-      <CampusGroundPad x0={40} y0={45} x1={400} y1={245} />
+      <CampusGroundPad x0={2} y0={6} x1={462} y1={296} />
       <CampusTree x={55} y={60} s={0.95} />
       <CampusTree x={380} y={70} s={1} />
       <CampusTree x={100} y={220} s={1.05} />
@@ -137,7 +137,7 @@ function SoftwareScene() {
           height={b.id === 'B1' ? 40 : 30}
         />
       ))}
-      <CampusLabel x={210} y={40} text="AREA ≥ 2800 · 命中 3" fill="var(--gis-violet)" size={16} />
+      <CampusLabel x={95} y={175} text="AREA ≥ 2800 · 命中 3" fill="var(--gis-violet)" size={16} />
       <CampusLabel x={210} y={235} text="位置 + 属性一并返回" fill="var(--gis-violet)" size={15} />
     </g>
   );
@@ -150,7 +150,7 @@ function DataScene() {
   const cardY = by - 40;
   return (
     <g>
-      <CampusGroundPad x0={55} y0={40} x1={390} y1={250} paths={false} />
+      <CampusGroundPad x0={10} y0={2} x1={452} y1={302} paths={false} />
       <CampusTree x={70} y={55} s={1.15} />
       <CampusTree x={360} y={200} s={1.1} />
       <CampusTree x={320} y={55} s={0.95} />
@@ -182,7 +182,7 @@ function PeopleScene() {
   const [px, py] = iso(95, 150, 0);
   return (
     <g>
-      <CampusGroundPad x0={45} y0={45} x1={395} y1={245} />
+      <CampusGroundPad x0={4} y0={6} x1={458} y1={296} />
       <CampusTree x={360} y={60} s={1} />
       <CampusTree x={70} y={60} s={0.95} />
       {/* analyst figure */}
@@ -213,7 +213,7 @@ function PeopleScene() {
         stroke="var(--gis-hit)"
         strokeWidth={2.4}
       />
-      <CampusLabel x={210} y={35} text="哪些楼面积 ≥ 2800？" fill="var(--gis-amber)" size={16} />
+      <CampusLabel x={188} y={8} text="哪些楼面积 ≥ 2800？" fill="var(--gis-amber)" size={16} />
       <CampusLabel x={210} y={235} text="提出问题 → 选模型 → 判读结果" fill="var(--gis-amber)" size={14} />
     </g>
   );
@@ -228,7 +228,7 @@ function MethodScene() {
   ];
   return (
     <g>
-      <CampusGroundPad x0={35} y0={50} x1={410} y1={240} paths={false} />
+      <CampusGroundPad x0={0} y0={8} x1={470} y1={292} paths={false} />
       <CampusTree x={60} y={60} s={0.9} />
       <CampusTree x={380} y={60} s={0.9} />
       {stages.map((s, i) => (
@@ -248,7 +248,7 @@ function MethodScene() {
           )}
         </g>
       ))}
-      <CampusLabel x={210} y={230} text="流程可复现，结果才可解释" fill="var(--gis-rose)" size={15} />
+      <text className="gis-halo" x={330} y={340} textAnchor="middle" fontSize="15" fontWeight="700" fill="var(--gis-rose)">流程可复现，结果才可解释</text>
     </g>
   );
 }
@@ -263,7 +263,7 @@ export function VectorExhibit({ geom, showTopo }: { geom: GeomKind; showTopo: bo
     const n1 = iso(210, 185, 8);
     return (
       <CampusScenicPlate className="gis-ex-vector" meterValue="共边" meterLabel="拓扑关系" caption="拓扑：邻接看共边，连通看节点是否接上">
-        <CampusGroundPad x0={55} y0={40} x1={400} y1={245} paths={false} />
+        <CampusGroundPad x0={8} y0={2} x1={460} y1={300} paths={false} />
         <CampusTree x={70} y={55} s={0.95} />
         <CampusTree x={370} y={55} s={0.95} />
         <CampusTree x={80} y={220} s={1} />
@@ -285,8 +285,8 @@ export function VectorExhibit({ geom, showTopo }: { geom: GeomKind; showTopo: bo
         <circle cx={n1[0]} cy={n1[1]} r={9} fill="var(--gis-amber)" stroke="var(--gis-sheet)" strokeWidth="2" />
         <CampusLabel x={150} y={130} text="地块 A" fill="var(--gis-teal)" size={16} />
         <CampusLabel x={270} y={130} text="地块 B" fill="var(--gis-sky)" size={16} />
-        <CampusLabel x={210} y={60} text="共边 · 邻接" fill="var(--gis-violet)" size={16} />
-        <CampusLabel x={210} y={200} text="节点" fill="var(--gis-amber)" size={14} />
+        <CampusLabel x={250} y={52} text="共边 · 邻接" fill="var(--gis-violet)" size={16} />
+        <CampusLabel x={168} y={208} text="节点" fill="var(--gis-amber)" size={14} />
         <CampusLabel x={210} y={230} text="拓扑不看形状像不像，而看连接关系" fill="var(--gis-plate-ink)" size={14} />
       </CampusScenicPlate>
     );
@@ -300,7 +300,7 @@ export function VectorExhibit({ geom, showTopo }: { geom: GeomKind; showTopo: bo
     ];
     return (
       <CampusScenicPlate className="gis-ex-vector" meterValue="3" meterUnit=" 点" meterLabel="AED 点要素" caption="点记位置 · 线记走向 · 面记占地">
-        <CampusGroundPad x0={60} y0={45} x1={390} y1={245} />
+        <CampusGroundPad x0={10} y0={4} x1={455} y1={300} />
         <CampusTree x={70} y={60} s={1} />
         <CampusTree x={360} y={70} s={1.05} />
         <CampusTree x={340} y={210} s={0.95} />
@@ -327,13 +327,13 @@ export function VectorExhibit({ geom, showTopo }: { geom: GeomKind; showTopo: bo
 
   if (geom === 'line') {
     const paths = [
-      { d: 'M 70 80 L 70 210', label: '西侧步道', lx: 48, ly: 140 },
-      { d: 'M 70 140 L 200 140 L 230 170 L 360 170', label: '东西步道', lx: 220, ly: 125 },
-      { d: 'M 200 70 L 200 220', label: '中轴步道', lx: 225, ly: 95 },
+      { d: 'M 70 80 L 70 210', label: '西侧步道', lx: 42, ly: 120 },
+      { d: 'M 70 140 L 200 140 L 230 170 L 360 170', label: '东西步道', lx: 310, ly: 195 },
+      { d: 'M 200 70 L 200 220', label: '中轴步道', lx: 248, ly: 78 },
     ];
     return (
       <CampusScenicPlate className="gis-ex-vector" meterValue="3" meterUnit=" 线" meterLabel="步道线要素" caption="点记位置 · 线记走向 · 面记占地">
-        <CampusGroundPad x0={45} y0={40} x1={395} y1={250} paths={false} />
+        <CampusGroundPad x0={4} y0={2} x1={458} y1={302} paths={false} />
         <CampusTree x={100} y={55} s={0.9} />
         <CampusTree x={340} y={55} s={0.95} />
         <CampusTree x={110} y={225} s={1} />
@@ -345,20 +345,22 @@ export function VectorExhibit({ geom, showTopo }: { geom: GeomKind; showTopo: bo
             <CampusLabel x={p.lx} y={p.ly} text={p.label} fill="var(--gis-amber)" size={15} />
           </g>
         ))}
-        <CampusLabel x={210} y={240} text="线 = 有序坐标串，记录走向" fill="var(--gis-amber)" size={15} />
+        <text className="gis-halo" x={318} y={342} textAnchor="middle" fontSize="15" fontWeight="700" fill="var(--gis-amber)">线 = 有序坐标串，记录走向</text>
       </CampusScenicPlate>
     );
   }
 
-  // polygon — three large buildings fill the plate (not the five-building campus map)
+  // polygon — five building faces, matching the right-column 面数 5
   const polys = [
-    { id: 'B1', name: '图书馆', x: 70, y: 55, w: 130, h: 95 },
-    { id: 'B2', name: '教学楼 A', x: 230, y: 70, w: 110, h: 80 },
-    { id: 'B4', name: '宿舍楼', x: 160, y: 155, w: 120, h: 75 },
+    { id: 'B1', name: '图书馆', x: 55, y: 48, w: 110, h: 78 },
+    { id: 'B2', name: '教学楼 A', x: 190, y: 62, w: 92, h: 64 },
+    { id: 'B5', name: '实验楼', x: 305, y: 42, w: 78, h: 52 },
+    { id: 'B4', name: '宿舍楼', x: 95, y: 150, w: 88, h: 62 },
+    { id: 'B3', name: '食堂', x: 230, y: 155, w: 96, h: 58 },
   ];
   return (
-    <CampusScenicPlate className="gis-ex-vector" meterValue="3" meterUnit=" 面" meterLabel="建筑面要素" caption="点记位置 · 线记走向 · 面记占地">
-      <CampusGroundPad x0={45} y0={40} x1={400} y1={250} />
+    <CampusScenicPlate className="gis-ex-vector" meterValue="5" meterUnit=" 面" meterLabel="建筑面要素" caption="点记位置 · 线记走向 · 面记占地">
+      <CampusGroundPad x0={4} y0={2} x1={460} y1={302} />
       <CampusTree x={360} y={60} s={1} />
       <CampusTree x={70} y={220} s={1} />
       {polys.map((b) => (
@@ -372,7 +374,7 @@ export function VectorExhibit({ geom, showTopo }: { geom: GeomKind; showTopo: bo
           height={b.id === 'B1' ? 44 : 34}
         />
       ))}
-      <CampusLabel x={210} y={240} text="面 = 闭合环，记录占地范围" fill="var(--gis-teal)" size={15} />
+      <CampusLabel x={188} y={252} text="面 = 闭合环，记录占地范围" fill="var(--gis-teal)" size={15} />
     </CampusScenicPlate>
   );
 }
@@ -388,7 +390,7 @@ const QUERY_VIS: Record<string, CampusBuilding & { warm?: boolean }> = {
 
 const WITHIN_VIS = 'M 120 130 L 360 130 L 360 220 L 120 220 Z';
 /** Overlaps 教学楼 A + 宿舍楼; stays clear of 图书馆. */
-const FLOOD_VIS = 'M 160 78 L 300 72 L 295 155 L 230 195 L 150 188 Z';
+const FLOOD_VIS = 'M 138 108 L 236 100 L 328 78 L 332 142 L 228 146 L 214 206 L 132 198 Z';
 
 const HIT_HEIGHT: Record<string, number> = { B1: 34, B2: 28, B3: 22, B4: 30, B5: 24 };
 
@@ -436,7 +438,7 @@ export function QueryExhibit({
       meterLabel="命中建筑"
       caption={caption}
     >
-      <CampusGroundPad x0={70} y0={30} x1={420} y1={235} />
+      <CampusGroundPad x0={36} y0={-8} x1={478} y1={286} />
       <CampusTree x={90} y={45} s={0.9} />
       <CampusTree x={400} y={50} s={0.95} />
       <CampusTree x={100} y={215} s={1} />
@@ -464,7 +466,7 @@ export function QueryExhibit({
             fill={hit ? 'var(--gis-roof)' : undefined}
             stroke={hit ? 'var(--gis-hit)' : 'var(--gis-miss)'}
             strokeWidth={hit ? 3 : 1.2}
-            opacity={hit ? 1 : 0.5}
+            opacity={hit ? 1 : 0.82}
             labelFill={hit ? 'var(--gis-plate-ink)' : 'var(--gis-plate-muted)'}
           />
         );

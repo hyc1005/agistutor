@@ -333,7 +333,7 @@ export function CampusScenicPlate({
 }) {
   return (
     <div className={`gis-window${className ? ` ${className}` : ''}`}>
-      <svg viewBox="0 0 780 430" preserveAspectRatio="xMidYMid meet" role="img" aria-label={caption}>
+      <svg viewBox="8 4 640 418" preserveAspectRatio="xMidYMid slice" role="img" aria-label={caption}>
         <defs>
           <linearGradient id="gisScenicSky" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stopColor="var(--gis-air)" />
@@ -347,7 +347,9 @@ export function CampusScenicPlate({
         <rect x="0" y="0" width="780" height="430" fill="url(#gisScenicSky)" />
         <ellipse cx="150" cy="40" rx="70" ry="12" fill="var(--gis-paper)" opacity="0.5" />
         <ellipse cx="620" cy="56" rx="90" ry="14" fill="var(--gis-paper)" opacity="0.4" />
-        {children}
+        {className === 'gis-ex-query' ? children : (
+          <g transform="translate(328 213) scale(1.07) translate(-328 -213)">{children}</g>
+        )}
       </svg>
       <div className="gis-meter" aria-hidden="true">
         <strong>
