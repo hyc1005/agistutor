@@ -13,7 +13,7 @@ export const GIS_DIAGRAM_CORE_GUIDELINE = `# AGISTutor GIS 动态示意规范（
    - 使用宿主变量：var(--ink)、var(--muted)、var(--accent)、var(--on-accent)、var(--surface)、var(--panel)、var(--line)、var(--font-sans)、var(--mono)。
    - SVG 直接用预置矿物色阶类（日夜自动反转）：.c-teal（主青绿）、.c-slate（灰岩中性）、.c-ochre（高程赭石）、.c-cobalt（水文深蓝）、.c-moss（植被苔绿）、.c-terracotta（警示红陶）；文字类 .t / .th / .ts、箭头线 .arr、虚引线 .leader。
 5. 复杂度预算、留白美学与点击下钻：
-   - 极简克制：每张图只聚焦 1 个核心空间/机理关系，留白 ≥ 30%，靠间距与对齐分层而非多层套框；单图 ≤ 2 套矿物色阶、单排 ≤ 4 个框、框内副标 ≤ 10 字。
+   - 极简克制：每张图只聚焦 1 个核心空间/机理关系，**必须以真实几何/剖面/流程图形为主体（SVG 占 ≥70% 视觉面积）**，严禁用纯文字方框列表充当示意图；留白 ≥ 30%，单图 ≤ 3 套矿物色阶、标注 ≤ 8 字。
    - 细节不硬塞图内，为关键节点绑定 onclick="window.askTutor('具体追问')"，用户点击后自动填入输入框供追问。
 6. 两层动效：按钮/卡片只做 0.15s 背景/边框过渡（禁缩放弹跳）；核心 GIS 过程（水流、扫描、网格分裂、抽稀）可做清晰的步骤切换或平滑过渡。`;
 
@@ -33,9 +33,9 @@ export const GIS_DIAGRAM_MODULE_GUIDELINES: Record<GisDiagramModule, string> = {
 - 遥感波段运算（如 NDVI=(NIR-Red)/(NIR+Red)）可配极简滑块模拟不同地物（植被/水体/裸土）反射率并实时更新结果条。
 - 每个阶段节点可绑定 window.askTutor(...) 供点击深入追问该步骤原理。`,
 
-  concept: `## 模块：GIS 核心概念与易混对照（concept）
-- 易混概念（如地理坐标系 vs 投影坐标系、矢量 vs 栅格、精密度 vs 准确度）采用左右双栏等宽对比卡，顶部 1 行核心差异 + 中部极简 SVG 图示 + 底部 1 行适用场景。
-- 避免纯文字大段罗列，每个对比维度控制在 12 字以内，点击任意维度可触发 window.askTutor(...) 展开讲解。`,
+  concept: `## 模块：地学与 GIS 核心概念图解（concept）
+- 必须用**真实的几何/剖面/循环 SVG 插图**帮助学生一眼看懂（如背斜上拱与向斜下弯的岩层剖面、地形倒置侵蚀虚线、碳氧循环闭环箭头），严禁画纯文字对比框或表单。
+- 图面保持教科书插图质感：标注简洁（≤ 8 字）、用虚引线 .leader 指向关键部位，可配 1 组 2 态极简切换按钮（如「初期构造 / 侵蚀倒置」），点击关键部位触发 window.askTutor(...)。`,
 };
 
 export function getGisDiagramGuidelines(modules?: readonly GisDiagramModule[]): string {

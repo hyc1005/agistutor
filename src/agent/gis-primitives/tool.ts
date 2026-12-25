@@ -33,7 +33,7 @@ export const GET_GIS_PRIMITIVE_GUIDE_TOOL_DEF: ToolDefinition = {
 export const RENDER_GIS_PRIMITIVE_TOOL_DEF: ToolDefinition = {
   name: RENDER_GIS_PRIMITIVE_TOOL_NAME,
   description:
-    '渲染 L1.5 声明式 GIS 交互原语（与 L1/L2 共用每轮 1 次上限）。投影变形/IDW/半变异优先用 render_gis_widget；高频栅格/拓扑SQL/光谱/测绘GNSS/分级/索引图算法/剖面/概念流用本工具（可先查 get_gis_primitive_guide），返回真值后按真值讲解。',
+    '渲染 L1.5 声明式 GIS 交互原语（与 L1/L2 共用每轮 1 次上限）。投影变形/IDW/半变异优先用 render_gis_widget；高频栅格/拓扑SQL/光谱/测绘GNSS/分级/索引图算法/地形剖面用本工具（可先查 get_gis_primitive_guide），返回真值后按真值讲解。',
   parameters: {
     type: 'object',
     properties: {

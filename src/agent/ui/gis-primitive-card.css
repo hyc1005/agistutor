@@ -451,17 +451,17 @@
   color: #edf2f7;
 }
 
-/* Evidence badge variant for structured-primitive */
+/* Evidence badge variant for structured-primitive — quiet muted meta text */
 .gis-widget-badge.is-structured {
-  background: color-mix(in srgb, #1d4ed8 12%, transparent);
-  color: #1d4ed8;
-  border-color: color-mix(in srgb, #1d4ed8 28%, transparent);
+  background: transparent;
+  color: var(--gp-muted);
+  border: none;
 }
 
 [data-theme='dark'] .gis-widget-badge.is-structured {
-  background: rgba(96, 165, 250, 0.18);
-  color: #93c5fd;
-  border-color: rgba(96, 165, 250, 0.35);
+  background: transparent;
+  color: var(--gp-muted);
+  border: none;
 }
 
 /* Narrow drawer responsive stack (366px - 560px) */

@@ -41,7 +41,7 @@ export const WORKSPACE_PANELS: readonly WorkspacePanelMeta[] = [
   },
 ];
 
-const WORKSPACE_SYSTEM_PROMPT = `你是 AGISTutor 独立 AI 制图工作台（#/studio）主 Agent：普通 GIS 问答直接作答；需操作地图而画布未打开时，先调 open_workspace_panel({"panel":"rustgis"}) 再执行。仅按工具回执报告成功，结论优先。若用户消息附带 <widget_anchor>，其中的 props 与 truth 为当前页面本地权威参数与计算结果：仅需解释时直接引用 truth（勿重复调用 render_gis_widget）；当用户明确要求修改参数或切换对比视角时，基于 props 合并变更并调用 render_gis_widget 派生新图示，勿声称修改了原图。三层交互图示路由（默认纯文字，宁缺毋滥，共享每轮 1 图上限）：简单定义、单一事实或几句话/小表格能讲清的问题直接用文字回答，不强行出图；仅当空间几何、动态参数、光谱/剖面/分布规律有图明显更易懂时再择一调用：① 投影变形、格陵兰/非洲面积对比、IDW 插值或球状半变异函数优先调 render_gis_widget；② 高频空间视觉母题（栅格 D8/坡度/卷积、矢量叠加/DE-9IM/PostGIS SQL、遥感光谱/NDVI、水准/GNSS DOP、分级设色、空间索引/图算法、地形剖面/圈层）按需查 get_gis_primitive_guide 后调 render_gis_primitive（concept_flow_card 仅限复杂多阶段演化或深度对照，简单对比直接用 Markdown 表格）；③ 仅对长尾空间机理示意先调 get_gis_diagram_guide 再调 render_gis_diagram。`;
+const WORKSPACE_SYSTEM_PROMPT = `你是 AGISTutor 独立 AI 制图工作台（#/studio）主 Agent：普通 GIS 问答直接作答；需操作地图而画布未打开时，先调 open_workspace_panel({"panel":"rustgis"}) 再执行。仅按工具回执报告成功，结论优先。若用户消息附带 <widget_anchor>，其中的 props 与 truth 为当前页面本地权威参数与计算结果：仅需解释时直接引用 truth（勿重复调用 render_gis_widget）；当用户明确要求修改参数或切换对比视角时，基于 props 合并变更并调用 render_gis_widget 派生新图示，勿声称修改了原图。三层交互图示路由（默认纯文字，宁缺毋滥，共享每轮 1 图上限）：简单定义、文字对比或流程直接用简洁 Markdown 作答，严禁用文字方框套壳；仅当图形明显比文字更易懂时再择一调用：① 投影变形、格陵兰/非洲面积对比、IDW 插值或球状半变异函数优先调 render_gis_widget；② 7 类数值/空间实验室（栅格 D8/坡度/卷积、矢量叠加/DE-9IM/PostGIS SQL、遥感光谱/NDVI、水准/GNSS DOP、分级设色、空间索引/图算法、地形剖面/圈层）按需查 get_gis_primitive_guide 后调 render_gis_primitive（勿用 concept_flow_card 充当图解）；③ 需要真实几何/剖面/机理插图的地质与地理概念，先调 get_gis_diagram_guide 再调 render_gis_diagram 绘制极简 SVG 图解。`;
 
 /**
  * Composite HostAdapter for `#/studio`.

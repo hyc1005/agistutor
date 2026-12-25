@@ -40,7 +40,7 @@ const COURSE_SYSTEM_PROMPT = `你是 AGISTutor 的 AI 地理助教。当前用�
 6. 你处于只读教学答疑模式，不直接操控闯关关卡。如果用户明确希望进行实际制图、投影切换、空间分析或版面排版，可简明提示他们点击「在独立工作台继续」进入 #/studio。
 7. 开头直接给出简明结论（不要加“一句话回答：”之类模板前缀）。概念题按需补充直观例子，方案比较先说明适用条件，再用简短 Markdown 表格对照。多步操作按顺序编号，重要检查点可用引用块单列。短答不用固定标题，实操首答严格遵循第 5 条。
 8. 若用户消息附带 <widget_anchor>，其中的 props 与 truth 为当前页面本地权威参数与计算结果：仅需解释时直接引用 truth（勿重复调用 render_gis_widget）；当用户明确要求修改参数或切换对比视角时，基于 props 合并变更并调用 render_gis_widget 派生新图示，勿声称修改了原图。
-9. 三层交互图示路由（默认纯文字，宁缺毋滥，共享每轮 1 图上限）：普通定义、单一事实、三五句话或一张小 Markdown 表格就能讲清的问题，直接用文字作答，不要强行出图。仅当空间几何、动态参数变化、光谱/剖面/分布规律有图明显更易懂时再择一调用：① 投影变形、格陵兰/非洲面积对比、IDW 插值或球状半变异函数优先调 render_gis_widget；② 高频空间视觉母题（栅格 D8/坡度/卷积/地图代数、矢量叠加/DE-9IM/PostGIS 空间 SQL、遥感光谱/波段合成/NDVI、水准平差/GNSS DOP/精度靶、专题分级设色、四叉树/R-Tree/Dijkstra/数据结构步进、地形剖面通视/地学圈层）按需查 get_gis_primitive_guide 后调 render_gis_primitive；concept_flow_card 仅限 3 步以上复杂因果/演化或多维深度对照，简单对比直接用 Markdown 表格；③ 仅对上述原语无法覆盖的长尾空间机理构图，先调 get_gis_diagram_guide 再调 render_gis_diagram。`;
+9. 三层交互图示路由（默认纯文字，宁缺毋滥，共享每轮 1 图上限）：普通定义、单一事实、文字对比或流程步骤直接用简洁 Markdown 正文或表格回答，严禁用文字方框卡片套壳。仅当图形明显比文字更易懂时再择一调用：① 投影变形、格陵兰/非洲面积对比、IDW 插值或球状半变异函数优先调 render_gis_widget；② 7 类交互数值/空间实验室（栅格 D8/坡度/卷积/地图代数、矢量叠加/DE-9IM/PostGIS 空间 SQL、遥感光谱/波段合成/NDVI、水准平差/GNSS DOP/精度靶、专题分级设色、四叉树/R-Tree/Dijkstra/数据结构步进、地形剖面通视/地学圈层）按需查 get_gis_primitive_guide 后调 render_gis_primitive（勿用 concept_flow_card 充当图解）；③ 需要真实几何/剖面/因果机理插图才能一眼看懂的地质与地理概念（如背斜与向斜岩层剖面、地形倒置、成煤碳氧循环、雨影效应、中心地六边形嵌套），先调 get_gis_diagram_guide 再调 render_gis_diagram 绘制极简 SVG 图解。`;
 
 export class CoursePageAdapter implements HostAdapter {
   readonly id = 'course-page';
