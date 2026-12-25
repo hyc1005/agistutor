@@ -43,3 +43,28 @@
 3. 【左侧 Agent 收起为水滴地球动效】当 RustGIS 画布打开时，在左栏顶栏/边缘增加收起按钮：用低性能消耗的纯 CSS GPU 缓动（零新增 WebGL，遵守 prefers-reduced-motion）将左栏平滑收成教学页风格的水滴地球浮球；Agent 后台任务不中断，球体融合现有 AgentStatus 五态玫瑰动画与悬停简短状态气泡，再次点击平滑恢复展开状态。
 4. 【验证与收尾】运行 npm run build、npm test 与工作室相关 Playwright 回归测试；如需跑 tests/studio-live-map.mjs 实测，请先停下来让我通过临时环境变量提供 Key，不要自行发起付费请求。
 ```
+
+---
+
+## 2026-12-26 新增交接：RustGIS 栅格（DEM）与空间处理能力打通（Track 2）
+
+> **来源**：用户在 `#/studio` 上传中国某地区 DEM（`output_be`）连续测试 4 轮（高程分级、裁剪 DEM、不裁剪直接分级、生成等高线）均阻塞；已由 GenUI 线完成二进制排查并移交至本 Studio / RustGIS 制图主线推进。
+
+### 1. 实测根因（已通过 `public/rustgis/rustgis-web-5b70f1f73d59e40d_bg.wasm` 二进制实证）
+- **引擎内部并非没有栅格/空间处理能力**：`hyc1005/RustGIS@c914726` WASM 中原生存在以下命名空间与模块：
+  - `raster.*`：`raster.info`、`raster.symbology`、`raster.stretch`、`raster.bands`、`raster.reliefPreset`、`raster.function`、`raster.functionChain`、`raster.mask`、`raster.mosaic`、`raster.process`、`raster.project`、`raster.rasterize`、`raster.enhance`、`share.exportRaster`；
+  - `gp.*`：`gp.tools`、`gp.run`、`gp.batch`、`gp.zonalStats`、`gp.spatialJoin`、`gp.bufferPoint`、`gp.openRaster`、`gp.openViewshed`；
+  - `analysis.*`：`analysis.viewshed`、`analysis.lineOfSight`、`analysis.interpolateLine`、`analysis.suitability`、`analysis.routeNetwork`；
+  - 二进制命中关键能力词：`hillshade`、`contour`、`clip`、`slope`、`aspect`、`colormap`、`stretch`、`geotiff`、`RasterRenderer`。
+- **实际阻塞在于我们的适配层存在两处盲区**：
+  1. `src/agent/adapters/rustgis-command-registry.ts` 的 `CommandNamespace` 仅注册了 8 个矢量向命名空间（`select / layer / map / labels / layout / share / edit / table`），导致 Agent 检索 `raster / hillshade / clip / contour` 全返回无匹配；
+  2. `src/agent/adapters/rustgis-studio-adapter.ts` 的 `inspect_project`（`summarizeProject`）只读取矢量 `dataset.features / fields`，未识别栅格图层元数据（波段、高程范围、分辨率、当前栅格渲染器），将上传的 DEM 误报为 `geometryType=None, features=0, fields=[]`。
+
+### 2. 分阶段改造建议（待结合用户提供的 QGIS 参考仓库启动）
+1. **Phase 2A — 离线 Playwright 实测探测**：向同源 RustGIS iframe 实际发送 `raster.info`、`raster.symbology`、`raster.reliefPreset`、`gp.tools`、`gp.run`、`analysis.*`，确认当前 WASM 通过 `postMessage` 实际开放的命令清单与精确参数 schema（零猜测）。
+2. **Phase 2B — 扩展注册表与项目摘要**：
+   - 在 `src/agent/adapters/rustgis-command-registry.ts` 新增 `raster` / `gp` / `analysis` 命名空间及参数预检规则；
+   - 在 `src/agent/adapters/rustgis-studio-adapter.ts` 的 `inspect_project` 中识别 `layerKind: 'raster'`，输出波段数、min/max 统计与当前色带/山体阴影/拉伸配置。
+3. **Phase 2C — 参考 QGIS Processing / Raster Renderer 抽象做语义封装**：
+   - 借鉴社区 QGIS Agent / Processing 抽象封装高层工具（如 `style_raster_layer`、`run_geoprocessing_tool`），支持 DEM 伪彩色分级、山体阴影晕渲、裁剪与等高线流程；对 WASM 确未开放的算子保留清晰的 GDAL / QGIS 预处理指令兜底。
+4. **约束红线**：保持纯前端同源 RustGIS Bridge、不引入 MCP、不触碰 Studio PR 4 隔离边界、严守全站 WebGL 上下文释放约束。
