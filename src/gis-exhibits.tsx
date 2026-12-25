@@ -624,7 +624,7 @@ export function OverlayExhibit({
       body: (
         <g>
           <polygon points={diamond(cx, 300, 150, 70)} fill="color-mix(in srgb, var(--gis-teal) 22%, var(--gis-paper))" stroke="var(--gis-teal)" strokeWidth="2.2" />
-          <text x={cx + 168} y="304" fontSize="15" fontWeight="800" fill="var(--gis-teal)">
+          <text x={cx - 168} y="304" textAnchor="end" fontSize="15" fontWeight="800" fill="var(--gis-teal)">
             教学用地
           </text>
         </g>
@@ -642,7 +642,7 @@ export function OverlayExhibit({
           <polygon points={diamond(cx, 230, 150, 70)} fill="color-mix(in srgb, var(--gis-rose) 18%, var(--gis-paper))" stroke="var(--gis-rose)" strokeWidth="2.2" />
           {/* flood blob on plate */}
           <ellipse cx={cx - 20} cy="238" rx="70" ry="32" fill="var(--gis-fill-rose)" stroke="var(--gis-rose)" strokeWidth="1.6" strokeDasharray="5 4" />
-          <text x={cx + 168} y="234" fontSize="15" fontWeight="800" fill="var(--gis-rose)">
+          <text x={cx - 168} y="234" textAnchor="end" fontSize="15" fontWeight="800" fill="var(--gis-rose)">
             积水风险区
           </text>
         </g>
@@ -668,7 +668,7 @@ export function OverlayExhibit({
           ].map(([x, y, w, h], i) => (
             <rect key={i} x={cx + Number(x)} y={160 + Number(y)} width={w} height={h} rx="3" fill="var(--gis-roof)" stroke="var(--gis-plate-ink)" strokeWidth="1" opacity="0.85" />
           ))}
-          <text x={cx + 168} y="164" fontSize="15" fontWeight="800" fill="var(--gis-amber)">
+          <text x={cx - 168} y="164" textAnchor="end" fontSize="15" fontWeight="800" fill="var(--gis-amber)">
             建筑轮廓
           </text>
         </g>
