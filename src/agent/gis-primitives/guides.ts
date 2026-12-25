@@ -73,15 +73,15 @@ export const GIS_PRIMITIVE_GUIDES: Record<GisPrimitiveId, string> = {
 - 最小示例：
 {"primitiveId":"profile_cross_section","props":{"mode":"terrain_profile","observerIdx":0,"targetIdx":9,"observerHeightM":15}}`,
 
-  concept_flow_card: `# concept_flow_card（GIS 概念对照与处理流水线）
+  concept_flow_card: `# concept_flow_card（GIS / 地学概念对照与处理流水线）
 - 证据层：structured-primitive（结构化教学骨架，开发态自动衔接本地 KB 术语/易错/关系）
 - props 字段：
-  - mode: "compare" | "pipeline"
+  - mode: "compare" | "pipeline"（单模式只传对应数组，不传另一侧，自动隐藏切换 Tab）
   - topic: 简短主题（≤28字）
-  - compare 时传 items（2–3 项）：{name, badge?, essence, useCase, limitation}
-  - pipeline 时传 steps（3–6 项）：{title, input, operator, output, askPrompt?}；activeStep: 0 起
+  - compare 时传 items（2–3 项）：{name, badge?, rows: [{label, value}]}（每项 2–4 行，按学科自定义维度标签：如岩石/地貌用「成因环境/结构构造/判别要点」，空间算法用「核心原理/适用场景/易错边界」；兼容旧字段）
+  - pipeline 时传 steps（2–6 项）：{title, input, operator, output, askPrompt?}；activeStep: 0 起
 - 最小示例：
-{"primitiveId":"concept_flow_card","props":{"mode":"compare","topic":"地理坐标系 vs 投影坐标系","items":[{"name":"地理坐标系 (GCS)","badge":"EPSG:4326","essence":"椭球面经纬度（度）","useCase":"全球定位与数据存储","limitation":"不可直接算平面面积"},{"name":"投影坐标系 (PCS)","badge":"UTM / CGCS2000","essence":"数学投影平面坐标（米）","useCase":"面积/距离量算与缓冲区","limitation":"跨带变形增大"}]}}`,
+{"primitiveId":"concept_flow_card","props":{"mode":"compare","topic":"生物碎屑石灰岩 vs 大理岩","items":[{"name":"生物碎屑石灰岩","badge":"沉积岩","rows":[{"label":"成因环境","value":"浅海碳酸盐沉积固结"},{"label":"结构构造","value":"可见生物碎屑与层理"},{"label":"判别要点","value":"稀盐酸剧烈起泡"}]},{"name":"大理岩","badge":"变质岩","rows":[{"label":"成因环境","value":"石灰岩受热/区域变质重结晶"},{"label":"结构构造","value":"等粒变晶结构、块状构造"},{"label":"判别要点","value":"糖粒状断口、稀盐酸起泡"}]}]}}`,
 };
 
 export function getGisPrimitiveGuide(id: GisPrimitiveId): string {

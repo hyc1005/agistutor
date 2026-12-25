@@ -43,6 +43,7 @@ import {
   type ChoroplethRampId,
   type ClassificationMethod,
   type ConceptCompareItem,
+  type ConceptCompareRow,
   type ConceptFlowCardProps,
   type ConceptFlowMode,
   type ConceptPipelineStep,
@@ -642,16 +643,20 @@ const DEFAULT_COMPARE_ITEMS: readonly ConceptCompareItem[] = [
   {
     name: '地理坐标系 (GCS)',
     badge: 'EPSG:4326 · 单位：度',
-    essence: '以参考椭球面和经纬度（λ, φ）定位地球表面位置。',
-    useCase: '全球数据交换、GNSS 原始定位、跨区存储。',
-    limitation: '经度每度米长随纬度变化，不能直接用度做平面面积或缓冲区量算。',
+    rows: [
+      { label: '核心本质', value: '以参考椭球面和经纬度（λ, φ）定位地球表面位置。' },
+      { label: '典型适用', value: '全球数据交换、GNSS 原始定位、跨区存储。' },
+      { label: '边界与易错', value: '经度每度米长随纬度变化，不能直接用度做平面面积或缓冲区量算。' },
+    ],
   },
   {
     name: '投影坐标系 (PCS)',
     badge: 'UTM / CGCS2000 · 单位：米',
-    essence: '通过地图投影将椭球面展平为平面直角坐标（X, Y）。',
-    useCase: '面积统计、距离测量、缓冲区分析与专题制图。',
-    limitation: '必然引入长度/面积/角度变形，跨大范围需谨慎选投影。',
+    rows: [
+      { label: '核心本质', value: '通过地图投影将椭球面展平为平面直角坐标（X, Y）。' },
+      { label: '典型适用', value: '面积统计、距离测量、缓冲区分析与专题制图。' },
+      { label: '边界与易错', value: '必然引入长度/面积/角度变形，跨大范围需谨慎选投影。' },
+    ],
   },
 ];
 
@@ -674,13 +679,65 @@ const DEFAULT_PIPELINE_STEPS: readonly ConceptPipelineStep[] = [
     title: '3. 矢量边界裁剪与统计',
     input: 'NDVI 栅格 + 研究区多边形',
     operator: '裁剪 (Clip) + 分区统计',
-    output: '各子区域植被覆盖均値与分级图',
+    output: '各子区域植被覆盖均值与分级图',
     askPrompt: '矢量裁剪与分区统计在空间分析中如何配合使用？',
   },
 ];
 
-function normalizeCompareItems(raw: unknown): ConceptCompareItem[] {
-  if (!Array.isArray(raw) || raw.length < 2) return DEFAULT_COMPARE_ITEMS.map((x) => ({ ...x }));
+function cloneDefaultCompareItems(): ConceptCompareItem[] {
+  return DEFAULT_COMPARE_ITEMS.map((x) => ({
+    ...x,
+    rows: x.rows.map((r) => ({ ...r })),
+  }));
+}
+
+function cloneDefaultPipelineSteps(): ConceptPipelineStep[] {
+  return DEFAULT_PIPELINE_STEPS.map((x) => ({ ...x }));
+}
+
+function normalizeCompareRows(r: Record<string, unknown>): ConceptCompareRow[] {
+  const rows: ConceptCompareRow[] = [];
+  if (Array.isArray(r.rows)) {
+    for (const rawRow of r.rows) {
+      if (rows.length >= 4) break;
+      if (!rawRow || typeof rawRow !== 'object' || Array.isArray(rawRow)) continue;
+      const rowRec = rawRow as Record<string, unknown>;
+      const label = trimText(rowRec.label, 14, '');
+      const value = trimText(rowRec.value, 90, '');
+      if (label && value) {
+        rows.push({ label, value });
+      }
+    }
+  }
+  if (rows.length >= 2) return rows;
+
+  const legacyPairs: Array<[string, string]> = [
+    ['核心本质', trimText(r.essence, 90, '')],
+    ['典型适用', trimText(r.useCase, 90, '')],
+    ['边界与易错', trimText(r.limitation, 90, '')],
+  ];
+  const legacyRows: ConceptCompareRow[] = [];
+  for (const [label, value] of legacyPairs) {
+    if (value) legacyRows.push({ label, value });
+  }
+  if (legacyRows.length > 0) {
+    for (const row of legacyRows) {
+      if (rows.length >= 4) break;
+      if (!rows.some((existing) => existing.label === row.label)) {
+        rows.push(row);
+      }
+    }
+  }
+  if (rows.length > 0) return rows;
+
+  return [
+    { label: '核心特征', value: '核心特征与定义' },
+    { label: '关键要点', value: '典型表现与判别依据' },
+  ];
+}
+
+function parseCustomCompareItems(raw: unknown): ConceptCompareItem[] {
+  if (!Array.isArray(raw) || raw.length < 2) return [];
   const out: ConceptCompareItem[] = [];
   for (const item of raw.slice(0, 3)) {
     if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
@@ -690,16 +747,14 @@ function normalizeCompareItems(raw: unknown): ConceptCompareItem[] {
     out.push({
       name,
       ...(typeof r.badge === 'string' && r.badge.trim() ? { badge: trimText(r.badge, 24, '') } : {}),
-      essence: trimText(r.essence, 80, '核心特征与定义'),
-      useCase: trimText(r.useCase, 80, '典型适用场景'),
-      limitation: trimText(r.limitation, 80, '边界条件与易错点'),
+      rows: normalizeCompareRows(r),
     });
   }
-  return out.length >= 2 ? out : DEFAULT_COMPARE_ITEMS.map((x) => ({ ...x }));
+  return out.length >= 2 ? out : [];
 }
 
-function normalizePipelineSteps(raw: unknown): ConceptPipelineStep[] {
-  if (!Array.isArray(raw) || raw.length < 2) return DEFAULT_PIPELINE_STEPS.map((x) => ({ ...x }));
+function parseCustomPipelineSteps(raw: unknown): ConceptPipelineStep[] {
+  if (!Array.isArray(raw) || raw.length < 2) return [];
   const out: ConceptPipelineStep[] = [];
   for (let i = 0; i < Math.min(6, raw.length); i++) {
     const item = raw[i];
@@ -717,7 +772,7 @@ function normalizePipelineSteps(raw: unknown): ConceptPipelineStep[] {
         : {}),
     });
   }
-  return out.length >= 2 ? out : DEFAULT_PIPELINE_STEPS.map((x) => ({ ...x }));
+  return out.length >= 2 ? out : [];
 }
 
 const conceptFlowSpec: GisPrimitiveSpec<'concept_flow_card'> = {
@@ -731,9 +786,32 @@ const conceptFlowSpec: GisPrimitiveSpec<'concept_flow_card'> = {
   },
   validateAndNormalize(raw): ConceptFlowCardProps {
     const o = raw ?? {};
-    const mode: ConceptFlowMode = o.mode === 'pipeline' ? 'pipeline' : 'compare';
-    const items = normalizeCompareItems(o.items);
-    const steps = normalizePipelineSteps(o.steps);
+    const requestedMode: ConceptFlowMode = o.mode === 'pipeline' ? 'pipeline' : 'compare';
+    const customItems = parseCustomCompareItems(o.items);
+    const customSteps = parseCustomPipelineSteps(o.steps);
+
+    let mode: ConceptFlowMode = requestedMode;
+    let items: ConceptCompareItem[] = customItems;
+    let steps: ConceptPipelineStep[] = customSteps;
+
+    if (customItems.length > 0 && customSteps.length === 0) {
+      mode = 'compare';
+      steps = [];
+    } else if (customSteps.length > 0 && customItems.length === 0) {
+      mode = 'pipeline';
+      items = [];
+    } else if (customItems.length === 0 && customSteps.length === 0) {
+      if (requestedMode === 'pipeline') {
+        mode = 'pipeline';
+        items = [];
+        steps = cloneDefaultPipelineSteps();
+      } else {
+        mode = 'compare';
+        items = cloneDefaultCompareItems();
+        steps = [];
+      }
+    }
+
     const defaultTopic =
       mode === 'compare'
         ? items.map((i) => i.name).join(' vs ')
@@ -749,17 +827,24 @@ const conceptFlowSpec: GisPrimitiveSpec<'concept_flow_card'> = {
   computeGroundTruthSummary(p): string {
     if (p.mode === 'compare') {
       const names = p.items.map((i) => i.name).join(' vs ');
-      return `结构化概念对照（${p.topic}）：对比 ${names} 的本质差异、适用场景与关键限制。`;
+      const dims = [...new Set(p.items.flatMap((i) => i.rows.map((r) => r.label)))].slice(0, 4).join('、');
+      return `结构化概念对照（${p.topic}）：从${dims || '核心特征'}等维度对比 ${names}。`;
     }
     const flow = p.steps.map((s) => s.title).join(' → ');
-    const cur = p.steps[Math.min(p.activeStep, p.steps.length - 1)];
-    return `GIS 处理流水线（${p.topic}）：${flow}；当前聚焦「${cur.title}」（${cur.operator}）。`;
+    const cur = p.steps[Math.min(p.activeStep, Math.max(0, p.steps.length - 1))];
+    return cur
+      ? `GIS 处理流水线（${p.topic}）：${flow}；当前聚焦「${cur.title}」（${cur.operator}）。`
+      : `GIS 处理流水线（${p.topic}）。`;
   },
   extractGroundingText(p): string {
     if (p.mode === 'compare') {
       return [
         p.topic,
-        ...p.items.flatMap((i) => [i.name, i.badge ?? '', i.essence, i.useCase, i.limitation]),
+        ...p.items.flatMap((i) => [
+          i.name,
+          i.badge ?? '',
+          ...i.rows.flatMap((r) => [r.label, r.value]),
+        ]),
       ].join(' ');
     }
     return [

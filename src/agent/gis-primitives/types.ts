@@ -174,12 +174,21 @@ export interface ProfileCrossSectionProps {
 /* ── 8. concept_flow_card ────────────────────────────────────────────────── */
 export type ConceptFlowMode = 'compare' | 'pipeline';
 
+export interface ConceptCompareRow {
+  label: string;
+  value: string;
+}
+
 export interface ConceptCompareItem {
   name: string;
   badge?: string;
-  essence: string;
-  useCase: string;
-  limitation: string;
+  rows: ConceptCompareRow[];
+  /** @deprecated Legacy fallback fields, normalized into `rows` */
+  essence?: string;
+  /** @deprecated Legacy fallback fields, normalized into `rows` */
+  useCase?: string;
+  /** @deprecated Legacy fallback fields, normalized into `rows` */
+  limitation?: string;
 }
 
 export interface ConceptPipelineStep {

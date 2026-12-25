@@ -8,7 +8,34 @@ await server.listen();
 const { browser, page, errors } = await launch({ width: 1280, height: 860 });
 
 const ALL_PRIMITIVES = [
-  { id: 'concept_flow_card', props: { mode: 'compare' }, reply: '概念对照已展示。' },
+  {
+    id: 'concept_flow_card',
+    props: {
+      mode: 'compare',
+      topic: '生物碎屑石灰岩 vs 大理岩',
+      items: [
+        {
+          name: '生物碎屑石灰岩',
+          badge: '沉积岩',
+          rows: [
+            { label: '成因环境', value: '浅海碳酸盐沉积固结' },
+            { label: '结构构造', value: '可见生物碎屑与层理' },
+            { label: '判别要点', value: '稀盐酸剧烈起泡' },
+          ],
+        },
+        {
+          name: '大理岩',
+          badge: '变质岩',
+          rows: [
+            { label: '成因环境', value: '石灰岩受热/区域变质重结晶' },
+            { label: '结构构造', value: '等粒变晶结构、块状构造' },
+            { label: '判别要点', value: '糖粒状断口、稀盐酸起泡' },
+          ],
+        },
+      ],
+    },
+    reply: '概念对照已展示。',
+  },
   { id: 'raster_grid_inspector', props: { mode: 'd8_hydrology', preset: 'confluence' }, reply: 'D8 栅格已展示。' },
   { id: 'spatial_geometry_lab', props: { mode: 'spatial_sql_filter' }, reply: 'PostGIS 两阶段过滤已展示。' },
   { id: 'spectral_band_lab', props: { redChannel: 'nir', greenChannel: 'red', blueChannel: 'green' }, reply: '遥感光谱已展示。' },
@@ -117,6 +144,13 @@ try {
     assert.ok(metrics.bodyFontSize >= 13, `${spec.id} fontSize must be >= 13px, got ${metrics.bodyFontSize}`);
     // Fail-closed: no AGIS_LOCAL_KB_DIR configured -> zero KB bar noise
     assert.equal(metrics.kbBars, 0, `${spec.id} must fail-closed without local KB`);
+
+    if (spec.id === 'concept_flow_card') {
+      await expect(card.locator('[role="tablist"]')).toHaveCount(0);
+      await expect(card).toContainText('成因环境');
+      await expect(card).not.toContainText('典型适用');
+      await expect(card).not.toContainText('深入追问此概念');
+    }
   }
 
   // Test interactive slider + follow-up fill (does not auto-send) + Zoom Modal + Escape on profile_cross_section

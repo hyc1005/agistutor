@@ -457,3 +457,95 @@ test('Three-tier joint visual limit, call_0 uniqueness, handoff deep-clone, and 
   assert.equal(ws.listTools().some((t) => t.name === RENDER_GIS_PRIMITIVE_TOOL_NAME), false);
   setDevReplyOverride(null);
 });
+
+test('concept_flow_card single-mode isolation and discipline-adaptive rows with legacy fallback', () => {
+  const spec = GIS_PRIMITIVE_REGISTRY.concept_flow_card;
+
+  // 1. Compare-only payload: steps must stay empty (no unrelated NDVI default pipeline) and rows preserved
+  const rocks = spec.validateAndNormalize({
+    mode: 'compare',
+    topic: '生物碎屑石灰岩 vs 大理岩',
+    items: [
+      {
+        name: '生物碎屑石灰岩',
+        badge: '沉积岩',
+        rows: [
+          { label: '成因环境', value: '浅海碳酸盐沉积固结' },
+          { label: '结构构造', value: '可见生物碎屑与层理' },
+          { label: '判别要点', value: '稀盐酸剧烈起泡' },
+        ],
+      },
+      {
+        name: '大理岩',
+        badge: '变质岩',
+        rows: [
+          { label: '成因环境', value: '石灰岩受热/区域变质重结晶' },
+          { label: '结构构造', value: '等粒变晶结构、块状构造' },
+          { label: '判别要点', value: '糖粒状断口、稀盐酸起泡' },
+          { label: '额外第4行', value: '常用于建筑石材' },
+          { label: '超出第5行应截断', value: '不应保留' },
+        ],
+      },
+    ],
+  });
+  assert.equal(rocks.mode, 'compare');
+  assert.equal(rocks.steps.length, 0, 'Compare-only call must not populate unrelated default pipeline steps');
+  assert.equal(rocks.items.length, 2);
+  assert.equal(rocks.items[0].rows[0].label, '成因环境');
+  assert.equal(rocks.items[1].rows.length, 4, 'rows must cap at 4 entries');
+  assert.deepEqual(spec.validateAndNormalize(rocks), rocks, 'Compare-only normalization must be idempotent');
+  const rockSummary = spec.computeGroundTruthSummary(rocks);
+  assert.match(rockSummary, /成因环境/);
+  assert.doesNotMatch(rockSummary, /适用场景与关键限制/);
+
+  // 2. Pipeline-only payload: items must stay empty (no unrelated GCS/PCS default compare items)
+  const pipeOnly = spec.validateAndNormalize({
+    mode: 'pipeline',
+    topic: '地形坡度提取流程',
+    steps: [
+      { title: '1. 读取 DEM', input: 'GeoTIFF', operator: '栅格解码', output: '高程矩阵' },
+      { title: '2. 计算坡度', input: '高程矩阵', operator: 'Horn 3×3 差分', output: '坡度栅格' },
+    ],
+  });
+  assert.equal(pipeOnly.mode, 'pipeline');
+  assert.equal(pipeOnly.items.length, 0, 'Pipeline-only call must not populate unrelated default compare items');
+  assert.equal(pipeOnly.steps.length, 2);
+  assert.deepEqual(spec.validateAndNormalize(pipeOnly), pipeOnly, 'Pipeline-only normalization must be idempotent');
+
+  // 3. Dual-mode payload keeps both sides so mode-switch tabs can render
+  const dual = spec.validateAndNormalize({
+    mode: 'compare',
+    items: rocks.items,
+    steps: pipeOnly.steps,
+  });
+  assert.equal(dual.items.length, 2);
+  assert.equal(dual.steps.length, 2);
+
+  // 4. Legacy essence/useCase/limitation fallback still normalizes cleanly into rows
+  const legacy = spec.validateAndNormalize({
+    mode: 'compare',
+    items: [
+      {
+        name: '矢量模型',
+        essence: '点线面坐标串表达离散要素',
+        useCase: '管网拓扑与边界精度要求高',
+        limitation: '复杂叠置计算代价较高',
+      },
+      {
+        name: '栅格模型',
+        essence: '规则像元矩阵表达连续场',
+        useCase: '地形坡度与遥感波段运算',
+        limitation: '受像元分辨率限制',
+      },
+    ],
+  });
+  assert.equal(legacy.steps.length, 0);
+  assert.deepEqual(
+    legacy.items[0].rows.map((r) => r.label),
+    ['核心本质', '典型适用', '边界与易错'],
+  );
+  assert.deepEqual(spec.validateAndNormalize(legacy), legacy, 'Legacy fallback normalization must be idempotent');
+
+  // 5. Guide reflects rows schema and stays within size budget
+  assert.match(GIS_PRIMITIVE_GUIDES.concept_flow_card, /rows/);
+});

@@ -1,4 +1,8 @@
-import type { ConceptFlowCardProps } from '../../gis-primitives/types';
+import type {
+  ConceptCompareItem,
+  ConceptCompareRow,
+  ConceptFlowCardProps,
+} from '../../gis-primitives/types';
 
 interface Props {
   value: ConceptFlowCardProps;
@@ -6,36 +10,56 @@ interface Props {
   onAskTutor?: (prompt: string) => void;
 }
 
+function resolveCompareRows(item: ConceptCompareItem): ConceptCompareRow[] {
+  if (Array.isArray(item.rows) && item.rows.length > 0) return item.rows;
+  const fallback: ConceptCompareRow[] = [];
+  if (item.essence) fallback.push({ label: '核心本质', value: item.essence });
+  if (item.useCase) fallback.push({ label: '典型适用', value: item.useCase });
+  if (item.limitation) fallback.push({ label: '边界与易错', value: item.limitation });
+  return fallback;
+}
+
 export function ConceptFlowPrimitive({ value, onChange, onAskTutor }: Props) {
+  const canCompare = value.items.length >= 2;
+  const canPipeline = value.steps.length >= 2;
+  const showModeTabs = canCompare && canPipeline;
+  const effectiveMode =
+    value.mode === 'pipeline' && canPipeline
+      ? 'pipeline'
+      : canCompare
+        ? 'compare'
+        : 'pipeline';
   const activeStep = value.steps[Math.min(value.activeStep, Math.max(0, value.steps.length - 1))];
 
   return (
     <div className="gis-prim-body" data-primitive="concept_flow_card">
       <div className="gis-prim-toolbar">
         <strong>{value.topic}</strong>
-        <div className="gis-prim-pills" role="tablist" aria-label="概念图板视图模式">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={value.mode === 'compare'}
-            className={`gis-prim-pill${value.mode === 'compare' ? ' is-active' : ''}`}
-            onClick={() => onChange({ ...value, mode: 'compare' })}
-          >
-            易混概念对照
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={value.mode === 'pipeline'}
-            className={`gis-prim-pill${value.mode === 'pipeline' ? ' is-active' : ''}`}
-            onClick={() => onChange({ ...value, mode: 'pipeline' })}
-          >
-            处理流水线
-          </button>
-        </div>
+        {showModeTabs && (
+          <div className="gis-prim-pills" role="tablist" aria-label="概念图板视图模式">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={effectiveMode === 'compare'}
+              className={`gis-prim-pill${effectiveMode === 'compare' ? ' is-active' : ''}`}
+              onClick={() => onChange({ ...value, mode: 'compare' })}
+            >
+              易混概念对照
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={effectiveMode === 'pipeline'}
+              className={`gis-prim-pill${effectiveMode === 'pipeline' ? ' is-active' : ''}`}
+              onClick={() => onChange({ ...value, mode: 'pipeline' })}
+            >
+              处理流水线
+            </button>
+          </div>
+        )}
       </div>
 
-      {value.mode === 'compare' ? (
+      {effectiveMode === 'compare' ? (
         <div className="gis-prim-compare-grid">
           {value.items.map((item, idx) => (
             <article key={`${item.name}_${idx}`} className="gis-prim-compare-col">
@@ -44,32 +68,13 @@ export function ConceptFlowPrimitive({ value, onChange, onAskTutor }: Props) {
                 {item.badge && <span className="gis-prim-tag">{item.badge}</span>}
               </div>
               <dl className="gis-prim-dl">
-                <div>
-                  <dt>核心本质</dt>
-                  <dd>{item.essence}</dd>
-                </div>
-                <div>
-                  <dt>典型适用</dt>
-                  <dd>{item.useCase}</dd>
-                </div>
-                <div>
-                  <dt>边界与易错</dt>
-                  <dd>{item.limitation}</dd>
-                </div>
+                {resolveCompareRows(item).map((row, rowIdx) => (
+                  <div key={`${row.label}_${rowIdx}`}>
+                    <dt>{row.label}</dt>
+                    <dd>{row.value}</dd>
+                  </div>
+                ))}
               </dl>
-              {onAskTutor && (
-                <div>
-                  <button
-                    type="button"
-                    className="gis-prim-pill"
-                    onClick={() =>
-                      onAskTutor(`请进一步举例说明「${item.name}」的适用场景与常见误区。`)
-                    }
-                  >
-                    深入追问此概念
-                  </button>
-                </div>
-              )}
             </article>
           ))}
         </div>
