@@ -98,8 +98,8 @@
 
 .gis-prim-metrics {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
-  gap: 12px 16px;
+  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+  gap: 10px 14px;
 }
 
 .gis-prim-metric {
@@ -185,8 +185,9 @@
 
 .gis-prim-table-wrap {
   overflow-x: auto;
-  border: 1px solid var(--gp-border);
-  border-radius: 8px;
+  border: none;
+  border-top: 1px solid color-mix(in srgb, var(--gp-ink) 9%, transparent);
+  border-radius: 0;
 }
 
 .gis-prim-table {
@@ -198,15 +199,23 @@
 
 .gis-prim-table th,
 .gis-prim-table td {
-  padding: 6px 8px;
+  padding: 7px 6px;
   text-align: left;
-  border-bottom: 1px solid var(--gp-border);
+  border-bottom: 1px solid color-mix(in srgb, var(--gp-ink) 7%, transparent);
+  vertical-align: middle;
+}
+
+.gis-prim-table td:first-child,
+.gis-prim-table td:last-child,
+.gis-prim-table th:first-child,
+.gis-prim-table th:last-child {
+  white-space: nowrap;
 }
 
 .gis-prim-table th {
-  background: var(--gp-grid-bg);
+  background: transparent;
   color: var(--gp-muted);
-  font-weight: 600;
+  font-weight: 480;
 }
 
 .gis-prim-table tr:last-child td {

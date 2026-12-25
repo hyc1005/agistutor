@@ -256,8 +256,12 @@
 .gis-widget-caption {
   margin: 0;
   flex: 1 1 180px;
-  line-height: 1.55;
+  line-height: 1.5;
   text-wrap: pretty;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .gis-widget-foot-actions {

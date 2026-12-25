@@ -252,7 +252,9 @@ export function GisPrimitiveCard({
         />
 
         <footer className="gis-widget-foot">
-          <p className="gis-widget-caption">{primitive.caption || liveSummary}</p>
+          <p className="gis-widget-caption" title={primitive.caption || liveSummary}>
+            {primitive.caption || liveSummary}
+          </p>
           {onAskTutor && (
             <div className="gis-widget-foot-actions">
               <button

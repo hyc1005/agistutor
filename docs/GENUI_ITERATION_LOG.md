@@ -37,3 +37,19 @@
 - **截图证据**：`r2_fold_init_light.png`、`r2_fold_erod_light.png`、`r2_fold_erod_dark.png`、`r2_coal_light.png`、`r2_coal_dark.png`（存于会话 artifact 目录）。
 - **门禁结果**：`npm run build` 与 `npm test`（133/133）通过。
 - **下轮目标**：进入第 3 轮，截图自审并精修 `spectral_band_lab`、`choropleth_classifier`、`profile_cross_section` 三个 L1.5 实验室在 366px 窄栏与暗黑模式下的排版与留白。
+
+---
+
+## 第 3 轮（2026-12-26 01:18）— L1.5 首批实验室窄栏精修（`spectral_band_lab`、`choropleth_classifier`、`profile_cross_section`）
+
+- **修改文件（均在白名单内）**：
+  - [src/agent/ui/gis-primitive-card.css](../src/agent/ui/gis-primitive-card.css)
+  - [src/agent/ui/gis-widget-card.css](../src/agent/ui/gis-widget-card.css)
+  - [src/agent/ui/GisPrimitiveCard.tsx](../src/agent/ui/GisPrimitiveCard.tsx)
+- **自审发现与解决的具体问题**：
+  1. **窄栏表格断字与外框沉重**：366px 下 `spectral_band_lab` 表格第一列「健康植被 / 干燥裸土」被挤成两行断字且外层带粗边框；改为无外框极简水平细线表 + 首尾列 `white-space: nowrap` + 透明极简表头。
+  2. **三指标孤儿换行**：`profile_cross_section` 3 个核心指标（净空 / 爬升 / 坡度）在 366px 下第 3 项被挤到第二行孤立；将 `.gis-prim-metrics` 最小列宽收至 `92px`，3 项指标齐平排成一行，视觉更干练并省出 ~56px 高度。
+  3. **底栏摘要文字墙**：未传短 `caption` 时底栏把 5 行技术摘要全量铺开，与主图重复；对 `.gis-widget-caption` 做 2 行优雅截断并保留 `title` 完整悬浮提示，底栏恢复呼吸感。
+- **截图证据**：`audit_profile_cross_section_light.png`、`audit_profile_cross_section_dark.png`、`audit_spectral_band_lab_light.png`、`audit_choropleth_classifier_light.png`（重截复核通过）。
+- **门禁结果**：`npm run build` 与 `npm test`（133/133）通过。
+- **下轮目标**：进入第 4 轮，截图自审并精修 `survey_gnss_geometry` 与 `raster_grid_inspector` 两个实验室。
