@@ -19,7 +19,7 @@ export function GisPlate({
 }) {
   return (
     <div className={`gis-window${className ? ` ${className}` : ''}`}>
-      <svg viewBox="0 0 780 430" preserveAspectRatio="xMidYMid meet" role="img" aria-label={caption}>
+      <svg viewBox="0 0 780 430" preserveAspectRatio="xMidYMid slice" role="img" aria-label={caption}>
         <defs>
           <linearGradient id="gisExSky" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stopColor="var(--gis-air)" />

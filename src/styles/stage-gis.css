@@ -547,10 +547,12 @@ html[data-theme="dark"] {
 }
 
 @media (max-width: 720px) {
+  .gis-window svg text,
   .gis-ex-components svg text,
   .gis-ex-vector svg text,
   .gis-ex-query svg text,
-  .gis-ex-overlay svg text {
-    font-size: 13px;
+  .gis-ex-overlay svg text,
+  .gis-plate-label {
+    font-size: 36px;
   }
 }
