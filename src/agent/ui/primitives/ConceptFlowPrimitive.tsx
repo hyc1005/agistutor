@@ -116,7 +116,7 @@ export function ConceptFlowPrimitive({ value, onChange, onAskTutor }: Props) {
                 {resolveStepRows(activeStep).map((row, rowIdx) => (
                   <div key={`${row.label}_${rowIdx}`} className="gis-prim-metric">
                     <span className="gis-prim-metric-label">{row.label}</span>
-                    <span className="gis-prim-metric-value">{row.value}</span>
+                    <span className="gis-prim-prose-value">{row.value}</span>
                   </div>
                 ))}
               </div>

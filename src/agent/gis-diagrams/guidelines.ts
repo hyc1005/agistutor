@@ -12,8 +12,8 @@ export const GIS_DIAGRAM_CORE_GUIDELINE = `# AGISTutor GIS 动态示意规范（
    - 外层背景透明，零霓虹/渐变/发光/emoji；字号 ≥ 13px（次要标注 ≥ 12px）。
    - 使用宿主变量：var(--ink)、var(--muted)、var(--accent)、var(--on-accent)、var(--surface)、var(--panel)、var(--line)、var(--font-sans)、var(--mono)。
    - SVG 直接用预置矿物色阶类（日夜自动反转）：.c-teal（主青绿）、.c-slate（灰岩中性）、.c-ochre（高程赭石）、.c-cobalt（水文深蓝）、.c-moss（植被苔绿）、.c-terracotta（警示红陶）；文字类 .t / .th / .ts、箭头线 .arr、虚引线 .leader。
-5. 复杂度预算与点击下钻：
-   - 单图 ≤ 2 套色阶、单排 ≤ 4 个框、框内副标 ≤ 10 字，留足留白。
+5. 复杂度预算、留白美学与点击下钻：
+   - 极简克制：每张图只聚焦 1 个核心空间/机理关系，留白 ≥ 30%，靠间距与对齐分层而非多层套框；单图 ≤ 2 套矿物色阶、单排 ≤ 4 个框、框内副标 ≤ 10 字。
    - 细节不硬塞图内，为关键节点绑定 onclick="window.askTutor('具体追问')"，用户点击后自动填入输入框供追问。
 6. 两层动效：按钮/卡片只做 0.15s 背景/边框过渡（禁缩放弹跳）；核心 GIS 过程（水流、扫描、网格分裂、抽稀）可做清晰的步骤切换或平滑过渡。`;
 

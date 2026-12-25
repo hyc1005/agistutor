@@ -193,14 +193,16 @@ export function GisPrimitiveCard({
           </div>
           {!isCollapsed && (
             <div className="gis-widget-actions">
-              <button
-                type="button"
-                className="gis-widget-btn"
-                onClick={handleReset}
-                title="恢复至初始参数"
-              >
-                复位
-              </button>
+              {primitive.primitiveId !== 'concept_flow_card' && (
+                <button
+                  type="button"
+                  className="gis-widget-btn"
+                  onClick={handleReset}
+                  title="恢复至初始参数"
+                >
+                  复位
+                </button>
+              )}
               <button
                 type="button"
                 className="gis-widget-btn"

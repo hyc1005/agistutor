@@ -190,6 +190,9 @@ try {
   await expect(pipeCard).toContainText('环境条件');
   await expect(pipeCard).not.toContainText('GIS / 遥感处理流水线');
   await expect(pipeCard).not.toContainText('算子');
+  await expect(pipeCard.getByRole('button', { name: '复位' })).toHaveCount(0);
+  const proseFont = await pipeCard.locator('.gis-prim-prose-value').first().evaluate((el) => getComputedStyle(el).fontFamily);
+  assert.equal(/mono|consolas|courier/i.test(proseFont), false, `Chinese prose must not use monospace: ${proseFont}`);
   await expect(page.locator('.compact-agent-messages')).toContainText('石炭纪成煤阶段已展示。', { timeout: 15000 });
 
   // Test interactive slider + follow-up fill (does not auto-send) + Zoom Modal + Escape on profile_cross_section

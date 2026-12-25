@@ -208,25 +208,26 @@ html, body {
   background: transparent;
   color: var(--ink);
   font-family: var(--font-sans);
-  font-size: 13.5px;
-  line-height: 1.55;
+  font-size: 14px;
+  line-height: 1.62;
   overflow: hidden;
   -webkit-font-smoothing: antialiased;
 }
-#agis-root { width: 100%; padding: 2px 0; }
-h1, h2, h3, h4 { color: var(--ink); font-weight: 600; line-height: 1.35; }
-h3 { font-size: 15px; margin-bottom: 6px; }
-h4 { font-size: 14px; margin-bottom: 4px; }
-p { color: var(--ink); margin-bottom: 6px; }
-small, .muted { color: var(--muted); font-size: 12.5px; }
+#agis-root { width: 100%; padding: 4px 2px; }
+h1, h2, h3, h4 { color: var(--ink); font-weight: 580; line-height: 1.35; letter-spacing: -0.015em; text-wrap: balance; }
+h3 { font-size: 15px; margin-bottom: 8px; }
+h4 { font-size: 14px; margin-bottom: 6px; }
+p { color: var(--ink); margin-bottom: 8px; max-width: 65ch; text-wrap: pretty; }
+small, .muted { color: var(--muted); font-size: 13px; line-height: 1.45; }
 button {
   font-family: inherit;
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 480;
+  line-height: 1.38;
   padding: 5px 11px;
-  border: 1px solid var(--line-strong);
+  border: 1px solid var(--line);
   border-radius: 7px;
-  background: var(--panel);
+  background: transparent;
   color: var(--ink);
   cursor: pointer;
   transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
@@ -237,12 +238,13 @@ button:hover:not(:disabled) {
   color: var(--accent);
 }
 button.primary {
-  background: var(--accent);
+  background: var(--mint);
   border-color: var(--accent);
-  color: var(--on-accent);
+  color: var(--accent);
+  font-weight: 560;
 }
 button.primary:hover:not(:disabled) {
-  background: var(--accent-hover);
+  background: var(--accent);
   color: var(--on-accent);
 }
 button:disabled { opacity: 0.45; cursor: not-allowed; }
