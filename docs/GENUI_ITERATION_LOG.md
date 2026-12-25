@@ -68,3 +68,18 @@
   - `audit_raster_grid_inspector_light.png`：7×7 D8 流向格网 + 40px 阈值滑条 + 焦点指标一屏完整呈现。
 - **门禁结果**：`npm run build` 与 `npm test`（133/133）通过。
 - **下轮目标**：进入第 5 轮，截图自审并精修最后两个实验室：`spatial_geometry_lab` 与 `spatial_structure_stepper`。
+
+---
+
+## 第 5 轮（2026-12-26 01:22）— L1.5 第三批实验室窄栏精修（`spatial_geometry_lab`、`spatial_structure_stepper`）
+
+- **修改文件（均在白名单内）**：
+  - [src/agent/ui/primitives/SpatialGeometryPrimitive.tsx](../src/agent/ui/primitives/SpatialGeometryPrimitive.tsx)
+  - [src/agent/ui/gis-primitive-card.css](../src/agent/ui/gis-primitive-card.css)
+- **自审发现与解决的具体问题**：
+  1. **凹多边形标签错位压字**：`spatial_geometry_lab` 的 PostGIS 两阶段过滤图中，L 型建筑 `F1` 的标注原按外包框中心放置，导致 `F1` 落进凹角空白区并压在蓝色 `查询 Q` 框内；已将 `F1` 标注移入其左上实心楼翼内，清晰区分「要素本体」与「外包框假阳性」。
+  2. **SQL 代码块去外框统一质感**：将 `.gis-prim-code` 改为无硬边框柔和底面（`color-mix(in srgb, var(--gp-ink) 3.5%, transparent)`），与卡片其余区域的极简层次一致。
+  3. **`spatial_structure_stepper` 自审确认**：Dijkstra 路网图与无外框距离表在 366px 日/夜双主题下层次清晰、零溢出。
+- **截图证据**：`audit_spatial_geometry_lab_light.png`、`audit_spatial_geometry_lab_dark.png`、`audit_spatial_structure_stepper_light.png`、`audit_spatial_structure_stepper_dark.png`。
+- **门禁结果**：`npm run build` 与 `npm test`（133/133）通过。
+- **下轮目标**：进入第 6 轮（终轮），运行全套 5 项离线门禁总回归并生成最终视觉对比汇总 artifact。

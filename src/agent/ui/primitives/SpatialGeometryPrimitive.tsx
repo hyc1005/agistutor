@@ -138,11 +138,11 @@ export function SpatialGeometryPrimitive({ value, onChange }: Props) {
                       strokeWidth={exactHit || falsePositive ? 2.2 : 1.4}
                     />
                     <text
-                      x={((b.x0 + b.x1) / 2) * S}
-                      y={((b.y0 + b.y1) / 2) * S}
+                      x={(feature.id === 'F1' ? b.x0 + 7 : (b.x0 + b.x1) / 2) * S}
+                      y={(feature.id === 'F1' ? b.y0 + 8 : (b.y0 + b.y1) / 2) * S}
                       textAnchor="middle"
                       fontSize="13.5"
-                      fontWeight={650}
+                      fontWeight={600}
                     >
                       {feature.id}
                     </text>

@@ -231,13 +231,13 @@
 
 .gis-prim-code {
   margin: 0;
-  padding: 8px 10px;
+  padding: 10px 12px;
   border-radius: 8px;
-  border: 1px solid var(--gp-border);
-  background: var(--gp-grid-bg);
+  border: none;
+  background: color-mix(in srgb, var(--gp-ink) 3.5%, transparent);
   font-family: var(--mono, 'IBM Plex Mono', ui-monospace, Consolas, monospace);
   font-size: 13px;
-  line-height: 1.45;
+  line-height: 1.5;
   white-space: pre-wrap;
   word-break: break-word;
   color: var(--gp-ink);
