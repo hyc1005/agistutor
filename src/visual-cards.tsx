@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { assetUrl } from './base-url';
 import { SeismicCtPlate, StrataLawsPlate } from './earth-visual-plates';
+import { VectorAttrPlate, QueryOverlayPlate } from './gis-visual-plates';
 import { pickText, useLocale } from './i18n';
 
 type VisualCard = {
@@ -385,66 +386,12 @@ const cardsByCourse: Record<string, VisualCard[]> = {
   ],
   gis: [
     {
-      title: 'GIS 三层结构与数据层内部顺序',
-      body: '左：一幅完整的 GIS 专题图自下而上由「基础底图（无专题要素）→ 业务数据层 → 完整专题视图」叠成；右：把中间的数据层展开，内部要素严格按「点最上、线居中、面最底」叠放，防止大面盖住小点。',
-      image: assetUrl('/data/illus-gis-dual-stack.jpg'),
-      alt: '淡彩手绘双三层透视叠放示意：左侧自下而上为基础底图、专题数据层、完整专题视图，中间数据层向右放大展开为右侧的面、线、点三层黄金顺序',
-      overlay: <>
-        {/* Column headers */}
-        <text x="164" y="24" textAnchor="middle" fontSize="14.5" fontWeight="700" fill="#193629">GIS 工程三层结构</text>
-        <text x="476" y="24" textAnchor="middle" fontSize="14.5" fontWeight="700" fill="#193629">展开数据层：点 / 线 / 面顺序</text>
-
-        {/* Left stack edge pills */}
-        <rect x="8" y="42" width="102" height="24" rx="12" fill="rgba(255,255,255,0.94)" stroke="#9ac3aa" strokeWidth="1.3" />
-        <text x="59" y="58.5" textAnchor="middle" fontSize="12.5" fontWeight="700" fill="#1f5c45">视图层 · 专题图</text>
-
-        <rect x="8" y="166" width="102" height="24" rx="12" fill="rgba(255,255,255,0.95)" stroke="#df9d66" strokeWidth="1.4" />
-        <text x="59" y="182.5" textAnchor="middle" fontSize="12.5" fontWeight="700" fill="#9a4a12">数据层 · 要素</text>
-
-        <rect x="8" y="294" width="102" height="24" rx="12" fill="rgba(255,255,255,0.94)" stroke="#c5d0c7" strokeWidth="1.3" />
-        <text x="59" y="310.5" textAnchor="middle" fontSize="12.5" fontWeight="700" fill="#516158">底图 · 素背景</text>
-
-        {/* Zoom-out dashed projection lines from left middle Data Layer -> right 3 layers */}
-        <polygon points="280,178 358,104 358,254" fill="#c46624" fillOpacity="0.07" />
-        <line x1="280" y1="178" x2="358" y2="104" stroke="#c46624" strokeWidth="1.6" strokeDasharray="5 4" />
-        <line x1="280" y1="178" x2="358" y2="254" stroke="#c46624" strokeWidth="1.6" strokeDasharray="5 4" />
-        <rect x="278" y="166" width="84" height="24" rx="12" fill="rgba(255,255,255,0.95)" stroke="#df9d66" strokeWidth="1.4" />
-        <text x="320" y="182.5" textAnchor="middle" fontSize="12" fontWeight="700" fill="#9a4a12">展开内部 ▸</text>
-
-        {/* Right stack edge pills */}
-        <rect x="536" y="42" width="96" height="24" rx="12" fill="rgba(255,255,255,0.94)" stroke="#dca396" strokeWidth="1.3" />
-        <text x="584" y="58.5" textAnchor="middle" fontSize="12.5" fontWeight="700" fill="#9e3422">① 点 · 最上</text>
-
-        <rect x="536" y="166" width="96" height="24" rx="12" fill="rgba(255,255,255,0.94)" stroke="#a7cadb" strokeWidth="1.3" />
-        <text x="584" y="182.5" textAnchor="middle" fontSize="12.5" fontWeight="700" fill="#185275">② 线 · 居中</text>
-
-        <rect x="536" y="294" width="96" height="24" rx="12" fill="rgba(255,255,255,0.94)" stroke="#9ac3aa" strokeWidth="1.3" />
-        <text x="584" y="310.5" textAnchor="middle" fontSize="12.5" fontWeight="700" fill="#1f5c45">③ 面 · 最底</text>
-      </>,
+      title: '矢量不是图片：几何与属性表一行绑定',
+      plate: <VectorAttrPlate />,
     },
     {
-      title: '同一栋楼的两面：图形 + 属性行',
-      body: 'GIS 里的一栋建筑不是死图片：左侧的多边形记它“长在哪儿”，右侧的一行属性表记它“叫什么、有多大”，两边永远一一绑定。',
-      image: assetUrl('/data/illus-gis-attr.jpg'),
-      alt: '淡彩手绘示意：左侧地图上的橙色建筑轮廓通过箭头与右侧属性记录卡片一一绑定',
-      overlay: <>
-        {/* Connector arrow from orange building to index card */}
-        <line x1="220" y1="158" x2="342" y2="158" stroke="#ba682e" strokeWidth="2.6" strokeDasharray="6 4" />
-        <polygon points="348,158 337,152 337,164" fill="#ba682e" />
-        <rect x="242" y="126" width="84" height="24" rx="12" fill="rgba(255,255,255,0.94)" stroke="#df9d66" strokeWidth="1.4" />
-        <text x="284" y="142.5" textAnchor="middle" fontSize="13" fontWeight="700" fill="#9a4a12">一一绑定</text>
-
-        {/* Crisp attribute record printed on the archival card */}
-        <text x="372" y="127" fontSize="13.5" fontWeight="700" fill="#1f5c45">属性记录 · Feature Record</text>
-        <g fontFamily="ui-monospace, Consolas, monospace" fontSize="13" fill="#23372d">
-          <text x="372" y="156"><tspan fill="#6a7a71">ID   </tspan><tspan fontWeight="700">BLD-01</tspan></text>
-          <text x="372" y="182"><tspan fill="#6a7a71">name </tspan><tspan fontWeight="700" fill="#9a4a12">Walker Hall</tspan></text>
-          <text x="372" y="208"><tspan fill="#6a7a71">geom </tspan><tspan fontWeight="700">Polygon (面)</tspan></text>
-          <text x="372" y="234"><tspan fill="#6a7a71">area </tspan><tspan fontWeight="700" fill="#1f5c45">2,251 m²</tspan></text>
-        </g>
-        <text x="176" y="324" textAnchor="middle" fontSize="14.5" fontWeight="700" fill="#46594f">空间几何（位置与形状）</text>
-        <text x="464" y="324" textAnchor="middle" fontSize="14.5" fontWeight="700" fill="#46594f">属性表中的一行记录</text>
-      </>,
+      title: '从条件到结果：查询与叠加怎么串起来',
+      plate: <QueryOverlayPlate />,
     },
   ],
   database: [

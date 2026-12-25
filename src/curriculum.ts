@@ -425,12 +425,13 @@ export const practiceRoutes: Readonly<Record<string, string>> = {
 
 const tasks: Record<string,string> = {remote:'比较同一片农田',survey:'计算两站高程',gnss:'确定候选位置',database:'筛选巡检设施',development:'设计设施查询流程',web3d:'辨认坡向',software:'复查校园分析成果'};
 export function courseAction(course: CurriculumCourse) {
+  if (course.id === 'earth') return {label:'开始学习',href:'#/curriculum/earth',device:'6 节 · 交互实验',status:'交互课已开放'};
+  if (course.id === 'gis') return {label:'开始学习',href:'#/curriculum/gis',device:'6 节 · 交互实验 · 含建筑面积案例',status:'交互课已开放'};
   const item = casesForCourse(course.id)[0];
   if (item) {
     const progress = readCaseProgress(item);
     return {label:caseActionLabel(progress,item), href:caseHref(progress,item), device:'概念讲解 · 电脑实操', status:statusLabel(course.status)};
   }
-  if (course.id === 'earth') return {label:'开始学习',href:'#/curriculum/earth',device:'6 节 · 交互实验',status:'交互课已开放'};
   if (course.id === 'cartography') return {label:'进入试用练习',href:'#/cartography/lab',device:'校园符号与布局 · 电脑实操',status:'可试用'};
   return {label:tasks[course.id] || '阅读课程目标',href:'',device:practiceRoutes[course.id] ? '概念讲解 · 电脑实操' : '概念讲解',status:tasks[course.id] ? '可自练' : '课程介绍'};
 }

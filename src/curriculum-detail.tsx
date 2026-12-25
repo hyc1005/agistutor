@@ -14,6 +14,7 @@ import { UiDisclosure } from './ui/Disclosure';
 const VisualCards = lazy(() => import('./visual-cards').then(m => ({ default: m.VisualCards })));
 const EarthWorkbench = lazy(() => import('./earth-workbench').then(m => ({ default: m.EarthWorkbench })));
 const SurveyWorkbench = lazy(() => import('./survey-workbench').then(m => ({ default: m.SurveyWorkbench })));
+const GisWorkbench = lazy(() => import('./gis-workbench').then(m => ({ default: m.GisWorkbench })));
 const GnssLabPanel = lazy(() => import('./gnss-modules').then(m => ({ default: m.GnssLabPanel })));
 const GnssErrorQuiz = lazy(() => import('./gnss-modules').then(m => ({ default: m.GnssErrorQuiz })));
 const ProgrammingWorkbench = lazy(() => import('./programming-modules').then(m => ({ default: m.ProgrammingWorkbench })));
@@ -310,10 +311,12 @@ const explanations: Record<string, ExplanationItem[]> = {
     { title: '完整成图的四件套', body: '标题说明看什么，图例解释符号，比例尺给距离感，来源和日期交代可信度。' },
   ],
   gis: [
-    { title: 'GIS 专门回答“在哪”和“有什么关系”', body: '把位置和表格绑到一起，地图就不再只是挂在墙上的画，而成了能查、能算的空间数据库。' },
-    { title: '点、线、面各司其职', body: '急救点用点，步道用线，教学楼轮廓用面；同类地物放进同一图层，方便一起上色和计算。' },
-    { title: '图动表动，表动图动', body: '地图上的多边形和属性表里的一行是同一个对象的两面，点哪边都能立刻定位另一边。' },
-    { title: '算面积别忘看单位和口径', body: '轮廓占地面积只是建筑底面的投影大小，不等于所有楼层加起来的建筑面积；平方千米和平方米相差一百万倍。' },
+    { title: 'GIS 把位置和属性绑成可查询对象', body: '硬件、软件、数据、人员与方法五要素里，数据是枢纽：几何“在哪”与属性表“是什么”一一绑定后，地图才成为空间数据库。' },
+    { title: '矢量：点、线、面 + 拓扑', body: '急救点用点、步道用线、建筑轮廓用面；拓扑关心邻接、连通与包含，同类地物进同一图层。' },
+    { title: '栅格：分辨率与混合像元', body: '规则格网表达连续场。像元边长变粗，边界台阶变大，一个格子可能同时盖住楼内外。' },
+    { title: '空间查询 = 属性条件 × 空间谓词', body: '面积阈值筛字段，Within / Intersects / 邻近筛位置关系；实务中两者几乎总是组合使用。' },
+    { title: '图层叠加求交回答“同时满足”', body: '叠置把多源范围与属性带到同一结果几何。求交保留同时落在教学用地与积水区内的建筑，便于风险筛查。' },
+    { title: '算面积别忘看单位和口径', body: '轮廓占地面积是建筑底面投影，不等于各层建筑面积之和；m² 与 km² 相差一百万倍。案例课专门练习单位换算。' },
   ],
   analysis: [
     { title: '先有具体问题，再挑工具', body: '别为了点工具而点工具——先问清楚“离 AED 300 米内有哪些路”，再去选缓冲和裁剪。' },
@@ -480,15 +483,22 @@ export default function CurriculumDetail({ id }: { id: string }) {
             </Suspense>
           </section>
         )}
-        {action.status === "可自练" && id !== 'survey' && <section id="course-task" tabIndex={-1}><CourseTask key={id} id={id} practice={practice} goals={[...copy.goals].slice(0, 3)} /></section>}
+        {id === 'gis' && (
+          <section id="course-task" tabIndex={-1}>
+            <Suspense fallback={<div className="stage-loading">正在准备地理信息系统原理工作台…</div>}>
+              <GisWorkbench />
+            </Suspense>
+            <p className="gis-case-link">配套案例仍可用：<a href="#/lab/building-area">校园建筑占地面积 · RustGIS 实操</a> · <a href="#/learn/building-area">概念讲解</a></p>
+          </section>
+        )}
+        {action.status === "可自练" && id !== 'survey' && id !== 'gis' && <section id="course-task" tabIndex={-1}><CourseTask key={id} id={id} practice={practice} goals={[...copy.goals].slice(0, 3)} /></section>}
         {id === 'gnss' && <Suspense fallback={<div className="stage-loading">正在准备交互舞台…</div>}><GnssLabPanel /><GnssErrorQuiz /></Suspense>}
         {id === 'programming' && <Suspense fallback={<div className="stage-loading">正在准备交互舞台…</div>}><ProgrammingWorkbench /><ProgrammingQuiz /></Suspense>}
         {id === 'structures' && <Suspense fallback={<div className="stage-loading">正在准备交互舞台…</div>}><StructuresWorkbench /></Suspense>}
         {id === 'database' && <Suspense fallback={<div className="stage-loading">正在准备交互舞台…</div>}><PostgisStage /></Suspense>}
         {id === '3s' && <Suspense fallback={<div className="stage-loading">正在准备交互舞台…</div>}><Integrated3SStage /></Suspense>}
-        {['gis', 'analysis', 'cartography'].includes(id) && lessonCopy && <section>
+        {['analysis', 'cartography'].includes(id) && lessonCopy && <section>
           <ConceptGuide key={id} courseId={id} question={lessonCopy.question} steps={lessonCopy.steps} practice={practice} goals={[...copy.goals].slice(0, 3)}>{step =>
-            id === 'gis' ? <BuildingComparison step={step} /> :
             id === 'analysis' ? <ClipReview step={step} /> : <SymbolComparison step={step} />
           }</ConceptGuide>
           {id === 'analysis' && <p><a href="#/cartography/lab/aed">{pickText(locale, '用分析成果制作校园图 →', 'Make a campus map from these results →')}</a></p>}

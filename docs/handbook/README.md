@@ -20,7 +20,7 @@
 | 04 | `gnss` | 卫星导航定位原理与应用 | 核心 | `#/curriculum/gnss` | `04-gnss.md` | 待编写 |
 | 05 | `structures` | 数据结构基础 | 核心 | `#/curriculum/structures` | `05-structures.md` | 待编写 |
 | 06 | `cartography` | 地图学 | 核心 | `#/curriculum/cartography` | `06-cartography.md` | 待编写 |
-| 07 | `gis` | 地理信息系统原理 | 核心 | `#/curriculum/gis` | `07-gis.md` | 待编写 |
+| 07 | `gis` | 地理信息系统原理 | 核心 | `#/curriculum/gis` | [07-gis.md](./07-gis.md) | 中文初稿完成（待审阅） |
 | 08 | `remote` | 遥感原理与图像处理 | 核心 | `#/curriculum/remote` | `08-remote.md` | 待编写 |
 | 09 | `database` | 空间数据库原理 | 拓展 | `#/curriculum/database` | `09-database.md` | 待编写 |
 | 10 | `analysis` | GIS 空间分析 | 拓展 | `#/curriculum/analysis` | `10-analysis.md` | 待编写 |
