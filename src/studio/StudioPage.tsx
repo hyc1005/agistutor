@@ -62,6 +62,8 @@ import '../agent/ui/agent-ui.css';
 import '../agent/ui/agent-progress.css';
 import './studio.css';
 
+const STUDIO_PROMPTS_COLLAPSED_KEY = 'agistutor.studio.promptsCollapsed';
+
 const STARTER_PROMPTS = [
   {
     index: '01',
@@ -212,7 +214,26 @@ export default function StudioPage() {
       return null;
     }
   });
+  const [promptsCollapsed, setPromptsCollapsed] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(STUDIO_PROMPTS_COLLAPSED_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
   const [draggingChat, setDraggingChat] = useState(false);
+
+  function togglePromptsCollapsed() {
+    setPromptsCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(STUDIO_PROMPTS_COLLAPSED_KEY, next ? '1' : '0');
+      } catch {
+        /* ignore storage errors */
+      }
+      return next;
+    });
+  }
   const draftsRef = useRef<Map<string, string>>(new Map());
   const localExportsRef = useRef<LocalExportArtifact[]>([]);
   localExportsRef.current = localExports;
@@ -1034,7 +1055,7 @@ export default function StudioPage() {
       : bridgeStatus === 'error'
         ? '引擎失败'
         : capability === 'route-b-full'
-          ? '路线 B 同源引擎已就绪'
+          ? 'RustGIS 制图引擎已就绪'
           : capability === 'ui-only'
             ? '受限版 WASM'
             : '探测引擎…';
@@ -1276,19 +1297,44 @@ export default function StudioPage() {
                 <p>
                   {en?'Ask a question or upload spatial data. The canvas opens when a map needs editing.':'直接提问，或上传空间数据开始制图。需要编辑地图时，工作台会自动打开画布。'}
                 </p>
-                <div className="studio-prompts">
-                  {prompts.map((item) => (
+                <div className="studio-prompts-section">
+                  <div className="studio-prompts-bar">
+                    {!promptsCollapsed && (
+                      <span className="studio-prompts-heading">
+                        {en ? 'Starter prompts' : '推荐示例'}
+                      </span>
+                    )}
                     <button
-                      key={item.label}
                       type="button"
-                      className="studio-prompt-chip"
-                      onClick={() => void handleSend(item.text)}
+                      className="studio-prompts-toggle"
+                      aria-expanded={!promptsCollapsed}
+                      aria-controls="studio-starter-prompts"
+                      onClick={togglePromptsCollapsed}
                     >
-                      <span className="studio-prompt-index">{item.index}</span>
-                      <strong>{item.label}</strong>
-                      <span>{item.text}</span>
+                      <Keyline name="chevron-down" size={14} />
+                      <span>
+                        {promptsCollapsed
+                          ? (en ? 'Show starter prompts' : '展开推荐示例')
+                          : (en ? 'Hide prompts' : '收起示例')}
+                      </span>
                     </button>
-                  ))}
+                  </div>
+                  {!promptsCollapsed && (
+                    <div id="studio-starter-prompts" className="studio-prompts">
+                      {prompts.map((item) => (
+                        <button
+                          key={item.label}
+                          type="button"
+                          className="studio-prompt-chip"
+                          onClick={() => void handleSend(item.text)}
+                        >
+                          <span className="studio-prompt-index">{item.index}</span>
+                          <strong>{item.label}</strong>
+                          <span>{item.text}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
             ) : (
