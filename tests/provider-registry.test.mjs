@@ -3,10 +3,12 @@ import assert from 'node:assert/strict';
 import { createProviderFromPreset } from '../src/agent/providers/registry.ts';
 import {
   buildProviderHeaders,
+  fetchWithCorsFallback,
   parseModelsPayload,
   resolveModelsEndpoint,
   testProviderConnection,
 } from '../src/agent/providers/client.ts';
+import worker, { isOriginAllowed, isTargetAllowed } from '../workers/llm-proxy/worker.js';
 
 test('keyless local Ollama provider sends no Authorization header and resolves /models', () => {
   const ollama = createProviderFromPreset('local-ollama', 'ollama');
@@ -83,4 +85,92 @@ test('testProviderConnection reports success, auth failure, and CORS/network err
   } finally {
     globalThis.window = prevWin;
   }
+});
+
+test('OpenCode Go routes proxy-first through configured external CORS proxy URL', async () => {
+  const go = createProviderFromPreset('opencode-go', 'go');
+  go.apiKey = 'oc_sk_live';
+  go.corsProxyUrl = 'https://agistutor-llm-proxy.example.workers.dev/';
+
+  const seenUrls = [];
+  let forwardedPayload = null;
+  const res = await testProviderConnection(go, undefined, async (url, init) => {
+    seenUrls.push(String(url));
+    forwardedPayload = JSON.parse(String(init?.body ?? '{}'));
+    return new Response(JSON.stringify({ data: [{ id: 'gpt-5-nano' }] }), {
+      status: 200,
+      headers: { 'content-type': 'application/json', 'x-agis-proxy': 'cf-worker' },
+    });
+  });
+
+  assert.equal(res.ok, true);
+  assert.equal(res.viaProxy, true);
+  assert.equal(res.modelCount, 1);
+  assert.deepEqual(seenUrls, ['https://agistutor-llm-proxy.example.workers.dev']);
+  assert.equal(forwardedPayload.endpoint, 'https://opencode.ai/inference/go/v1/models');
+  assert.equal(forwardedPayload.headers.authorization, 'Bearer oc_sk_live');
+
+  // Fallback for arbitrary endpoint on browser CORS TypeError
+  let fallbackCalls = 0;
+  const fb = await fetchWithCorsFallback(
+    'https://api.deepseek.com/v1/chat/completions',
+    {
+      method: 'POST',
+      headers: { authorization: 'Bearer sk-1' },
+      body: '{}',
+      corsProxyUrl: 'https://agistutor-llm-proxy.example.workers.dev',
+    },
+    async (url) => {
+      fallbackCalls++;
+      if (String(url).startsWith('https://api.deepseek.com')) throw new TypeError('Failed to fetch');
+      return new Response('ok', { status: 200, headers: { 'x-agis-proxy': 'cf-worker' } });
+    },
+  );
+  assert.equal(fallbackCalls, 2);
+  assert.equal(fb.viaProxy, true);
+});
+
+test('Cloudflare Worker CORS proxy enforces origin & target allowlists and handles preflight', async () => {
+  const env = { ALLOWED_ORIGINS: 'https://hyc1005.github.io' };
+
+  assert.equal(isOriginAllowed('https://hyc1005.github.io', env.ALLOWED_ORIGINS), true);
+  assert.equal(isOriginAllowed('http://127.0.0.1:5173', env.ALLOWED_ORIGINS), true);
+  assert.equal(isOriginAllowed('https://evil.example.com', env.ALLOWED_ORIGINS), false);
+  assert.equal(isTargetAllowed('https://opencode.ai/inference/go/v1/chat/completions', 'POST'), true);
+  assert.equal(isTargetAllowed('https://evil.example.com/v1/chat/completions', 'POST'), false);
+  assert.equal(isTargetAllowed('http://opencode.ai/inference/go/v1/models', 'GET'), false);
+
+  // OPTIONS preflight from allowed GitHub Pages origin
+  const preflight = await worker.fetch(
+    new Request('https://proxy.workers.dev', {
+      method: 'OPTIONS',
+      headers: { origin: 'https://hyc1005.github.io' },
+    }),
+    env,
+  );
+  assert.equal(preflight.status, 204);
+  assert.equal(preflight.headers.get('access-control-allow-origin'), 'https://hyc1005.github.io');
+  assert.equal(preflight.headers.get('x-agis-proxy'), 'cf-worker');
+
+  // Disallowed origin rejected with 403
+  const blockedOrigin = await worker.fetch(
+    new Request('https://proxy.workers.dev', {
+      method: 'POST',
+      headers: { origin: 'https://stranger.example.com', 'content-type': 'application/json' },
+      body: JSON.stringify({ method: 'GET', endpoint: 'https://opencode.ai/inference/go/v1/models', headers: {} }),
+    }),
+    env,
+  );
+  assert.equal(blockedOrigin.status, 403);
+
+  // Disallowed target rejected with 400
+  const blockedTarget = await worker.fetch(
+    new Request('https://proxy.workers.dev', {
+      method: 'POST',
+      headers: { origin: 'https://hyc1005.github.io', 'content-type': 'application/json' },
+      body: JSON.stringify({ method: 'GET', endpoint: 'https://internal.local/secret', headers: {} }),
+    }),
+    env,
+  );
+  assert.equal(blockedTarget.status, 400);
 });

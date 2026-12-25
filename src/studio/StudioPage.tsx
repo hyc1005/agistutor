@@ -1,16 +1,19 @@
 import { usePreferences } from './preferences';
 import { Keyline } from '../agent/ui/Keyline';
 import {AgentStatus,PauseCard} from '../agent/ui/AgentStatus';
+import { AgisGeoBot } from '../agent/ui/AgisGeoBot';
 import {planTurn,type PauseReport} from '../agent/studio-policy';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { assetUrl } from '../base-url';
 import { useLocale } from '../i18n';
 import { AgentCore } from '../agent/core';
-import { RustGisBridge, type BridgeStatus, type EngineCapability, type LocalExportArtifact } from '../agent/adapters/rustgis-bridge';
+import { RustGisBridge, type BridgeStatus, type EngineCapability, type LocalExportArtifact, type RawProjectSnapshot } from '../agent/adapters/rustgis-bridge';
+import { useStudioMapWidgets } from './useStudioMapWidgets';
+import { StudioMapWidgetDock } from './widgets/StudioMapWidgetDock';
 import { RustGisStudioAdapter } from '../agent/adapters/rustgis-studio-adapter';
 import { DirectLlmTransport } from '../agent/transports/direct-llm';
 import { getDecisionRouter } from '../agent/decision-router';
-import { consumeStudioHandoff } from '../agent/session-store';
+import { consumeStudioHandoff, STUDIO_HANDOFF_EVENT, type StudioMapHandoffSpec } from '../agent/session-store';
 import {
   deleteStudioSession,
   formatRelativeTime,
@@ -18,6 +21,14 @@ import {
   upsertStudioSession,
   type SavedStudioSession,
 } from '../agent/history-store';
+import {
+  buildRecipeFromTurn,
+  deleteStudioRecipe,
+  loadStudioRecipes,
+  saveStudioRecipe,
+  type StudioRecipe,
+} from '../agent/recipe-store';
+import type { SpatialStepRecord } from '../agent/studio-progress';
 import {
   buildFileFingerprint,
   findDuplicateAttachment,
@@ -32,7 +43,6 @@ import { ModelManagerModal, useProviderState } from '../agent/ui/ModelManagerMod
 import { ModelPickerPopover } from '../agent/ui/ModelPickerPopover';
 import { CustomSelect } from '../agent/ui/CustomSelect';
 import { SessionTelemetryPill } from '../agent/ui/SessionTelemetryPill';
-import {ReplyLabButton} from '../agent/ui/ReplyLabButton';
 import {useReplyScroll} from '../agent/ui/useReplyScroll';
 import { AgentMarkdown } from '../agent/ui/AgentMarkdown';
 import { GisWidgetCard } from '../agent/ui/GisWidgetCard';
@@ -59,6 +69,8 @@ import { StudioWorkspaceAdapter, type WorkspacePanelId } from './panel-registry'
 import '../agent/ui/agent-ui.css';
 import '../agent/ui/agent-progress.css';
 import './studio.css';
+
+const STUDIO_PROMPTS_COLLAPSED_KEY = 'agistutor.studio.promptsCollapsed';
 
 const STARTER_PROMPTS = [
   {
@@ -105,6 +117,7 @@ export default function StudioPage() {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const historyRef = useRef<HTMLDivElement>(null);
+  const recipesRef = useRef<HTMLDivElement>(null);
 
   const [mountedPanel, setMountedPanel] = useState<WorkspacePanelId | null>(null);
   const [panelVisible, setPanelVisible] = useState(false);
@@ -174,10 +187,13 @@ export default function StudioPage() {
 
   const [bridgeStatus, setBridgeStatus] = useState<BridgeStatus>('loading');
   const [capability, setCapability] = useState<EngineCapability>('unknown');
+  const [rustgisProject, setRustgisProject] = useState<RawProjectSnapshot | null>(null);
   const [rustgisLayers, setRustgisLayers] = useState<string[]>([]);
   const [modelModalOpen, setModelModalOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historyList, setHistoryList] = useState<SavedStudioSession[]>(() => loadStudioHistory());
+  const [recipesOpen, setRecipesOpen] = useState(false);
+  const [recipeList, setRecipeList] = useState<StudioRecipe[]>(() => loadStudioRecipes());
   const [input, setInput] = useState('');
   const [replyQuote, setReplyQuote] = useState('');
   const [widgetAnchor, setWidgetAnchor] = useState<WidgetAnchor | null>(null);
@@ -189,14 +205,44 @@ export default function StudioPage() {
   const [viewportWidth, setViewportWidth] = useState(() => (typeof window !== 'undefined' ? window.innerWidth : 1440));
   const [overlayOpen, setOverlayOpen] = useState(true);
   const [agentWidth, setAgentWidth] = useState<number>(() => {
+    const fallback = typeof window !== 'undefined' && window.innerWidth <= 1366 ? 344 : 432;
     try {
       const saved = Number(localStorage.getItem('agistutor.studio.agentWidth'));
-      return Number.isFinite(saved) && saved >= 320 && saved <= 680 ? saved : 432;
+      return Number.isFinite(saved) && saved >= 320 && saved <= 680 ? saved : fallback;
     } catch {
-      return 432;
+      return fallback;
     }
   });
   const [draggingSplit, setDraggingSplit] = useState(false);
+  const [draggingWidget, setDraggingWidget] = useState(false);
+  const [chatWidth, setChatWidth] = useState<number | null>(() => {
+    try {
+      const saved = Number(localStorage.getItem('agistutor.studio.chatWidth'));
+      return Number.isFinite(saved) && saved >= 600 && saved <= 1400 ? saved : null;
+    } catch {
+      return null;
+    }
+  });
+  const [promptsCollapsed, setPromptsCollapsed] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(STUDIO_PROMPTS_COLLAPSED_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [draggingChat, setDraggingChat] = useState(false);
+
+  function togglePromptsCollapsed() {
+    setPromptsCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(STUDIO_PROMPTS_COLLAPSED_KEY, next ? '1' : '0');
+      } catch {
+        /* ignore storage errors */
+      }
+      return next;
+    });
+  }
   const draftsRef = useRef<Map<string, string>>(new Map());
   const localExportsRef = useRef<LocalExportArtifact[]>([]);
   localExportsRef.current = localExports;
@@ -253,6 +299,80 @@ export default function StudioPage() {
   function clampAgentWidth(next: number) {
     const maxW = Math.max(320, Math.min(680, window.innerWidth - 420));
     return Math.round(Math.max(320, Math.min(maxW, next)));
+  }
+
+  function defaultChatWidth() {
+    return window.innerWidth >= 1500 ? 920 : 800;
+  }
+
+  function clampChatWidth(next: number) {
+    const maxW = Math.max(600, Math.min(1280, window.innerWidth - 96));
+    return Math.round(Math.max(600, Math.min(maxW, next)));
+  }
+
+  function persistChatWidth(next: number | null) {
+    try {
+      if (next === null) localStorage.removeItem('agistutor.studio.chatWidth');
+      else localStorage.setItem('agistutor.studio.chatWidth', String(next));
+    } catch { /* ignore */ }
+  }
+
+  function startChatResize(side: 'left' | 'right', e: React.PointerEvent<HTMLDivElement>) {
+    e.preventDefault();
+    const target = e.currentTarget;
+    try { target.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+    setDraggingChat(true);
+    const startX = e.clientX;
+    const startW = chatWidth ?? defaultChatWidth();
+    let latestW = startW;
+    let cancelled = false;
+    const sign = side === 'right' ? 1 : -1;
+    const cleanup = () => {
+      setDraggingChat(false);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onCancel);
+      window.removeEventListener('keydown', onKey);
+    };
+    const onMove = (ev: PointerEvent) => {
+      latestW = clampChatWidth(startW + (ev.clientX - startX) * sign * 2);
+      setChatWidth(latestW);
+    };
+    const onUp = () => {
+      cleanup();
+      if (!cancelled) persistChatWidth(latestW);
+    };
+    const onCancel = () => {
+      cancelled = true;
+      setChatWidth(startW);
+      cleanup();
+    };
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') {
+        cancelled = true;
+        setChatWidth(startW);
+        cleanup();
+      }
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onCancel);
+    window.addEventListener('keydown', onKey);
+  }
+
+  function handleChatResizeKeyDown(side: 'left' | 'right', e: React.KeyboardEvent<HTMLDivElement>) {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    const sign = side === 'right' ? 1 : -1;
+    const dir = e.key === 'ArrowRight' ? 1 : -1;
+    const next = clampChatWidth((chatWidth ?? defaultChatWidth()) + dir * sign * 24);
+    setChatWidth(next);
+    persistChatWidth(next);
+  }
+
+  function resetChatWidth() {
+    setChatWidth(null);
+    persistChatWidth(null);
   }
 
   function startSplitResize(e: React.PointerEvent<HTMLDivElement>) {
@@ -367,20 +487,89 @@ export default function StudioPage() {
     [workspaceAdapter, transport],
   );
   const [activeSessionId, setActiveSessionId] = useState<string>(() => agent.getSessionId());
+  const pendingMapSpecRef = useRef<StudioMapHandoffSpec | null>(null);
+  const [handoffSeq, setHandoffSeq] = useState(0);
+  const pendingWidgetTabRef = useRef<StudioMapHandoffSpec['activeWidget']>(undefined);
 
-  // Consume optional handoff from compact teaching-page Agent
+  // Consume optional handoff from compact teaching-page Agent or Homepage micro-demos (mount + live re-entry)
   useEffect(() => {
-    const handoff = consumeStudioHandoff();
-    if (!handoff) return;
-    if (handoff.items.length > 0) {
-      setTimeline({ items: handoff.items, liveStatus: null, activeAssistantId: null });
-    }
-    if (handoff.openPanel === 'rustgis') {
-      setMountedPanel('rustgis');
-      setPanelVisible(true);
-    }
-    if (handoff.pendingPrompt) setInput(handoff.pendingPrompt);
+    const applyHandoff = () => {
+      const handoff = consumeStudioHandoff();
+      if (!handoff) return;
+      if (handoff.items.length > 0) {
+        setTimeline({ items: handoff.items, liveStatus: null, activeAssistantId: null });
+      }
+      if (handoff.mapSpec) {
+        pendingMapSpecRef.current = handoff.mapSpec;
+        pendingWidgetTabRef.current = handoff.mapSpec.activeWidget;
+        mountedPanelRef.current = 'rustgis';
+        setMountedPanel('rustgis');
+        setPanelVisible(true);
+        setHandoffSeq((n) => n + 1);
+      } else if (handoff.openPanel === 'rustgis') {
+        mountedPanelRef.current = 'rustgis';
+        setMountedPanel('rustgis');
+        setPanelVisible(true);
+      }
+      if (handoff.pendingPrompt) setInput(handoff.pendingPrompt);
+    };
+    applyHandoff();
+    window.addEventListener(STUDIO_HANDOFF_EVENT, applyHandoff);
+    return () => window.removeEventListener(STUDIO_HANDOFF_EVENT, applyHandoff);
   }, []);
+
+  // Bootstrap transferred mapSpec on the persistent RustGIS canvas once ready
+  useEffect(() => {
+    if (mountedPanel !== 'rustgis' || bridgeStatus !== 'ready' || !pendingMapSpecRef.current) return;
+    const spec = pendingMapSpecRef.current;
+    pendingMapSpecRef.current = null;
+    void (async () => {
+      try {
+        const beforeSnap = bridge.getProjectSnapshot().project;
+        const beforeNames = new Set(
+          (beforeSnap?.maps?.[beforeSnap.active_map ?? 0]?.layers ?? [])
+            .map((l) => l.name ?? '')
+            .filter(Boolean),
+        );
+        if (spec.sampleName) {
+          await bridge.runCommand('layer.addSample', { name: spec.sampleName });
+          try {
+            await bridge.waitForProject((p) => {
+              const ls = p.maps?.[p.active_map ?? 0]?.layers ?? [];
+              return ls.length > beforeNames.size;
+            });
+          } catch { /* fallback to snapshot */ }
+        }
+        const afterSnap = bridge.getProjectSnapshot().project;
+        const afterLayers = afterSnap?.maps?.[afterSnap.active_map ?? 0]?.layers ?? [];
+        const addedLayer = afterLayers.find((l) => l.name && !beforeNames.has(l.name));
+        const layerName = addedLayer?.name
+          ?? afterLayers.find((l) => l.name?.toLowerCase() === spec.sampleName?.toLowerCase())?.name
+          ?? (spec.sampleName === 'countries' ? 'Countries' : spec.sampleName);
+
+        if (layerName && spec.metricField) {
+          await bridge.runCommand('layer.symbology', {
+            layer: layerName,
+            type: 'graduated',
+            field: spec.metricField,
+            classes: spec.classes ?? 5,
+            method: spec.method ?? 'naturalBreaks',
+            ramp: spec.ramp ?? 'YlGnBu',
+          });
+        }
+        if (layerName && spec.where) {
+          await bridge.runCommand('layer.definitionQuery', {
+            layer: layerName,
+            where: spec.where,
+          });
+        }
+        await bridge.runCommand('map.zoomFull', {});
+        flashNotice(`已在工作台载入「${spec.title}」`);
+      } catch (err) {
+        flashNotice(`工作台初始场景加载未完全完成：${err instanceof Error ? err.message : String(err)}`);
+      }
+    })();
+  }, [mountedPanel, bridgeStatus, bridge, handoffSeq]);
 
   useEffect(() => {
     if (bridgeStatus === 'ready') void bridge.runCommand('ui.theme', { dark: prefs.dark }).catch(() => flashNotice('画布主题未同步'));
@@ -392,16 +581,22 @@ export default function StudioPage() {
     setHistoryList((prev) => upsertStudioSession(prev, activeSessionId, items));
   }, [running, items, activeSessionId, prefs.history]);
 
-  // Close history popover on outside click / Escape
+  // Close history / recipes popover on outside click / Escape
   useEffect(() => {
-    if (!historyOpen) return;
+    if (!historyOpen && !recipesOpen) return;
     const onDown = (e: MouseEvent) => {
-      if (historyRef.current && !historyRef.current.contains(e.target as Node)) {
+      if (historyOpen && historyRef.current && !historyRef.current.contains(e.target as Node)) {
         setHistoryOpen(false);
+      }
+      if (recipesOpen && recipesRef.current && !recipesRef.current.contains(e.target as Node)) {
+        setRecipesOpen(false);
       }
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setHistoryOpen(false);
+      if (e.key === 'Escape') {
+        setHistoryOpen(false);
+        setRecipesOpen(false);
+      }
     };
     document.addEventListener('mousedown', onDown);
     document.addEventListener('keydown', onKey);
@@ -409,13 +604,14 @@ export default function StudioPage() {
       document.removeEventListener('mousedown', onDown);
       document.removeEventListener('keydown', onKey);
     };
-  }, [historyOpen]);
+  }, [historyOpen, recipesOpen]);
 
   // Attach RustGisBridge whenever the RustGIS panel is mounted
   useEffect(() => {
     if (mountedPanel !== 'rustgis') {
       setBridgeStatus('loading');
       setCapability('unknown');
+      setRustgisProject(null);
       setRustgisLayers([]);
       spatialUploadsRef.current = [];
       return;
@@ -429,6 +625,7 @@ export default function StudioPage() {
     });
     const offCap = bridge.onCapabilityChange(setCapability);
     const offProj = bridge.onProjectChange((proj) => {
+      setRustgisProject(proj);
       const map = proj?.maps?.[proj.active_map ?? 0];
       const names = (map?.layers ?? [])
         .map((l) => (typeof l.name === 'string' ? l.name : ''))
@@ -614,6 +811,34 @@ export default function StudioPage() {
     setHistoryOpen(false);
   }
 
+  function handleSaveRecipe(chainId: string, steps: SpatialStepRecord[]) {
+    const userId = chainId.startsWith('chain_') ? chainId.slice(6) : '';
+    const promptItem = items.find((i) => i.id === userId && i.kind === 'user');
+    const recipe = buildRecipeFromTurn({
+      prompt: promptItem?.text ?? steps[0]?.title ?? '空间分析配方',
+      steps,
+      layerNames: rustgisLayers,
+    });
+    if (!recipe) return;
+    setRecipeList((prev) => saveStudioRecipe(prev, recipe));
+    flashNotice(`已保存自定义练习配方「${recipe.title}」`);
+  }
+
+  function handleReplayRecipe(recipe: StudioRecipe) {
+    setRecipesOpen(false);
+    setInput(recipe.replayPrompt);
+    editor.current?.focus();
+    flashNotice(`已载入配方「${recipe.title}」，可直接发送复演或微调参数`);
+  }
+
+  function handleExportRecipe(recipe: StudioRecipe) {
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([JSON.stringify(recipe, null, 2)], { type: 'application/json' }));
+    link.download = `${recipe.title.replace(/[\\/:*?"<>|]/g, '_')}.recipe.json`;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(link.href), 15000);
+  }
+
   function handleOpenOrRestoreRustGis() {
     mountedPanelRef.current = 'rustgis';
     setMountedPanel('rustgis');
@@ -789,6 +1014,25 @@ export default function StudioPage() {
     }
   }
 
+  const mapWidgets = useStudioMapWidgets({
+    project: rustgisProject,
+    bridge,
+    bridgeReady: bridgeStatus === 'ready',
+    onAskTutor: (prompt) => {
+      void handleSend(prompt);
+    },
+    onNotice: flashNotice,
+  });
+
+  // Honor requested activeWidget from mapSpec handoff once widget data is available
+  useEffect(() => {
+    const requested = pendingWidgetTabRef.current;
+    if (!requested || !mapWidgets.hasData) return;
+    pendingWidgetTabRef.current = undefined;
+    mapWidgets.setActiveTab(requested);
+    mapWidgets.setDockOpen(true);
+  }, [mapWidgets.hasData, mapWidgets.setActiveTab, mapWidgets.setDockOpen]);
+
   const providerState = useProviderState();
   const activeSelection = getActiveSelection(providerState);
   const recipients=providerState.providers.filter(p=>p.enabled&&/^https:\/\//i.test(p.baseUrl)).flatMap(provider=>
@@ -837,13 +1081,13 @@ export default function StudioPage() {
       : bridgeStatus === 'error'
         ? '引擎失败'
         : capability === 'route-b-full'
-          ? '路线 B 同源引擎已就绪'
+          ? 'RustGIS 制图引擎已就绪'
           : capability === 'ui-only'
             ? '受限版 WASM'
             : '探测引擎…';
 
   return (
-    <main className={`studio-shell${isSplitOpen ? ' has-panel' : ''}${isNarrowOverlay ? ' is-narrow-overlay' : ''}${isNarrowOverlay && !overlayOpen ? ' is-overlay-closed' : ''}${draggingSplit ? ' is-resizing' : ''}`}>
+    <main className={`studio-shell${isSplitOpen ? ' has-panel' : ''}${isNarrowOverlay ? ' is-narrow-overlay' : ''}${isNarrowOverlay && !overlayOpen ? ' is-overlay-closed' : ''}${draggingSplit ? ' is-resizing' : ''}${draggingWidget ? ' is-dragging-widget' : ''}`}>
       <SelectionExplainPopover
         allowLesson={false}
         busy={running}
@@ -868,7 +1112,6 @@ export default function StudioPage() {
           </div>
 
           <div className="studio-header-right">
-            {import.meta.env.DEV && <ReplyLabButton/>}
             <button
               type="button"
               className="agent-ghost-btn"
@@ -944,6 +1187,65 @@ export default function StudioPage() {
               )}
             </div>
 
+            <div ref={recipesRef} className="studio-history-wrap">
+              <button
+                type="button"
+                className="agent-ghost-btn"
+                aria-expanded={recipesOpen}
+                aria-label="练习配方"
+                title={`自定义练习配方 (${recipeList.length})`}
+                onClick={() => setRecipesOpen((prev) => !prev)}
+              >
+                <Keyline name="layers" size={14}/> <span className="studio-btn-label">配方</span>
+                {recipeList.length > 0 && <span className="studio-history-count">{recipeList.length}</span>}
+              </button>
+              {recipesOpen && (
+                <div className="studio-history-popover" role="dialog" aria-label="自定义练习配方">
+                  <div className="studio-history-head">
+                    <span>自定义练习配方</span>
+                  </div>
+                  <div className="studio-history-list agent-scroll">
+                    {recipeList.length === 0 ? (
+                      <p className="agent-picker-empty">暂无已保存配方，可在任意空间步骤条底部点击「存为自定义练习配方」</p>
+                    ) : (
+                      recipeList.map((r) => (
+                        <div key={r.id} className="studio-history-item">
+                          <button
+                            type="button"
+                            className="studio-history-item-btn"
+                            onClick={() => handleReplayRecipe(r)}
+                            title="载入该配方到输入框并复演"
+                          >
+                            <span className="studio-history-title">{r.title}</span>
+                            <span className="studio-history-meta">
+                              {r.steps.length} 步 · {formatRelativeTime(r.createdAt)}
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            className="studio-history-del"
+                            aria-label={`导出配方 ${r.title}`}
+                            title="导出 JSON"
+                            onClick={() => handleExportRecipe(r)}
+                          >
+                            <Keyline name="arrow-up-right" size={14} />
+                          </button>
+                          <button
+                            type="button"
+                            className="studio-history-del"
+                            aria-label={`删除配方 ${r.title}`}
+                            onClick={() => setRecipeList((prev) => deleteStudioRecipe(prev, r.id))}
+                          >
+                            <Keyline name="bin" size={14} />
+                          </button>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
             {!isSplitOpen && (
               <button
                 type="button"
@@ -977,29 +1279,88 @@ export default function StudioPage() {
           </div>
         </header>
 
-        <div className="studio-chat-container">
+        <div
+          className="studio-chat-container"
+          style={!isSplitOpen && chatWidth !== null ? ({ '--studio-chat-w': `${clampChatWidth(chatWidth)}px` } as React.CSSProperties) : undefined}
+        >
+          {!isSplitOpen && (
+            <>
+              <div
+                className={`studio-chat-resizer is-left${draggingChat ? ' is-dragging' : ''}`}
+                role="separator"
+                aria-orientation="vertical"
+                aria-label={en ? 'Resize conversation width' : '调整对话栏宽度'}
+                title={en ? 'Drag to resize · Double-click to reset' : '拖动调整宽度 · 双击恢复默认'}
+                tabIndex={0}
+                onPointerDown={(e) => startChatResize('left', e)}
+                onKeyDown={(e) => handleChatResizeKeyDown('left', e)}
+                onDoubleClick={resetChatWidth}
+              />
+              <div
+                className={`studio-chat-resizer is-right${draggingChat ? ' is-dragging' : ''}`}
+                role="separator"
+                aria-orientation="vertical"
+                aria-label={en ? 'Resize conversation width' : '调整对话栏宽度'}
+                title={en ? 'Drag to resize · Double-click to reset' : '拖动调整宽度 · 双击恢复默认'}
+                tabIndex={0}
+                onPointerDown={(e) => startChatResize('right', e)}
+                onKeyDown={(e) => handleChatResizeKeyDown('right', e)}
+                onDoubleClick={resetChatWidth}
+              />
+            </>
+          )}
           <div className="studio-messages-wrap">
           <div {...logProps} className="studio-messages agent-scroll" role="log" aria-live="polite">
             {items.length === 0 ? (
               <div className="studio-empty">
-                <span className="studio-eyebrow">AGISTUTOR · CARTOGRAPHIC STUDIO</span>
-                <h2>{en?'What would you like to map or explore?':'有什么地理或制图任务需要一起完成？'}</h2>
+                <div className="studio-empty-head">
+                  <AgisGeoBot size={68} state={running ? 'thinking' : 'idle'} focusTargetRef={editor} />
+                  <div className="studio-empty-title">
+                    <span className="studio-eyebrow">AGISTUTOR · CARTOGRAPHIC STUDIO</span>
+                    <h2>{en?'What would you like to map or explore?':'有什么地理或制图任务需要一起完成？'}</h2>
+                  </div>
+                </div>
                 <p>
                   {en?'Ask a question or upload spatial data. The canvas opens when a map needs editing.':'直接提问，或上传空间数据开始制图。需要编辑地图时，工作台会自动打开画布。'}
                 </p>
-                <div className="studio-prompts">
-                  {prompts.map((item) => (
+                <div className="studio-prompts-section">
+                  <div className="studio-prompts-bar">
+                    {!promptsCollapsed && (
+                      <span className="studio-prompts-heading">
+                        {en ? 'Starter prompts' : '推荐示例'}
+                      </span>
+                    )}
                     <button
-                      key={item.label}
                       type="button"
-                      className="studio-prompt-chip"
-                      onClick={() => void handleSend(item.text)}
+                      className="studio-prompts-toggle"
+                      aria-expanded={!promptsCollapsed}
+                      aria-controls="studio-starter-prompts"
+                      onClick={togglePromptsCollapsed}
                     >
-                      <span className="studio-prompt-index">{item.index}</span>
-                      <strong>{item.label}</strong>
-                      <span>{item.text}</span>
+                      <Keyline name="chevron-down" size={14} />
+                      <span>
+                        {promptsCollapsed
+                          ? (en ? 'Show starter prompts' : '展开推荐示例')
+                          : (en ? 'Hide prompts' : '收起示例')}
+                      </span>
                     </button>
-                  ))}
+                  </div>
+                  {!promptsCollapsed && (
+                    <div id="studio-starter-prompts" className="studio-prompts">
+                      {prompts.map((item) => (
+                        <button
+                          key={item.label}
+                          type="button"
+                          className="studio-prompt-chip"
+                          onClick={() => void handleSend(item.text)}
+                        >
+                          <span className="studio-prompt-index">{item.index}</span>
+                          <strong>{item.label}</strong>
+                          <span>{item.text}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
             ) : (
@@ -1007,7 +1368,10 @@ export default function StudioPage() {
                 if (entry.kind === 'chain') {
                   return (
                     <div key={entry.id} className="studio-msg">
-                      <ExecutionTimeline chain={entry} />
+                      <ExecutionTimeline
+                        chain={entry}
+                        onSaveRecipe={(steps) => handleSaveRecipe(entry.id, steps)}
+                      />
                     </div>
                   );
                 }
@@ -1353,27 +1717,15 @@ export default function StudioPage() {
                 <span className="studio-float-sep" aria-hidden="true" />
               </>
             )}
-            <span className="studio-status-bar" title={statusText}>
-              <span className={`studio-status-dot ${statusDotClass}`} />
-              <span>{statusText}</span>
-            </span>
-            <span className="studio-float-sep" aria-hidden="true" />
-            <button
-              type="button"
-              className="studio-float-btn"
-              disabled={bridgeStatus !== 'ready' || running}
-              onClick={() => void handleUndoRedo('undo')}
-            >
-              <Keyline name="undo"/> {en?'Undo edit':'撤销编辑'}
-            </button>
-            <button
-              type="button"
-              className="studio-float-btn"
-              disabled={bridgeStatus !== 'ready' || running}
-              onClick={() => void handleUndoRedo('redo')}
-            >
-              <Keyline name="redo"/> {en?'Redo':'重做'}
-            </button>
+            {bridgeStatus !== 'ready' && (
+              <>
+                <span className="studio-status-bar" title={statusText}>
+                  <span className={`studio-status-dot ${statusDotClass}`} />
+                  <span>{statusText}</span>
+                </span>
+                <span className="studio-float-sep" aria-hidden="true" />
+              </>
+            )}
             <button type="button" className="studio-float-btn" disabled={bridgeStatus !== 'ready' || running}
               onClick={() => void bridge.runCommand('map.prevExtent', {}).catch(() => flashNotice('没有可恢复的上一视图'))}>
               <Keyline name="arrow-left"/> {en?'Previous view':'上一视图'}
@@ -1408,6 +1760,11 @@ export default function StudioPage() {
               src={iframeSrc}
               title="RustGIS 制图画布"
               allow="clipboard-read; clipboard-write"
+            />
+            <StudioMapWidgetDock
+              controller={mapWidgets}
+              busy={running}
+              onDraggingChange={setDraggingWidget}
             />
           </div>
         </section>

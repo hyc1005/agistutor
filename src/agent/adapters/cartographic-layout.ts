@@ -7,13 +7,15 @@ export interface LayoutRect {
 }
 
 export type PublicationTemplateId = 'sidebar-right' | 'wide-bottom';
-export type CartographicThemeId = 'editorial-paper' | 'atlas-clean' | 'dark-screen';
+export type CartographicThemeId = 'editorial-paper' | 'editorial-vivid' | 'atlas-clean' | 'dark-screen';
 
 export interface CartographicThemeSpec {
   id: CartographicThemeId;
   label: string;
   basemap: Record<string, unknown>;
   defaultFill: string;
+  accentFill?: string;
+  mutedFill?: string;
   outlineColor: string;
   outlineWidth: number;
   graticule: boolean;
@@ -25,16 +27,27 @@ export const CARTOGRAPHIC_THEMES: Record<CartographicThemeId, CartographicThemeS
     label: '典藏纸感出版风',
     basemap: { name: 'paper' },
     defaultFill: '#2A7B76',
-    outlineColor: '#74899A',
+    outlineColor: '#E2E8F0',
     outlineWidth: 0.35,
     graticule: true,
+  },
+  'editorial-vivid': {
+    id: 'editorial-vivid',
+    label: '编辑级双色叙事风',
+    basemap: { name: 'blank', color: '#F5F6F7' },
+    defaultFill: '#1F5C7A',
+    accentFill: '#C9362B',
+    mutedFill: '#D8DEE6',
+    outlineColor: '#CBD5E1',
+    outlineWidth: 0.3,
+    graticule: false,
   },
   'atlas-clean': {
     id: 'atlas-clean',
     label: '现代年鉴浅灰风',
     basemap: { name: 'blank', color: '#F6F8FA' },
     defaultFill: '#3B6E8C',
-    outlineColor: '#8198AB',
+    outlineColor: '#DCE4EC',
     outlineWidth: 0.35,
     graticule: true,
   },
@@ -42,9 +55,11 @@ export const CARTOGRAPHIC_THEMES: Record<CartographicThemeId, CartographicThemeS
     id: 'dark-screen',
     label: '暗夜大屏风',
     basemap: { name: 'midnight' },
-    defaultFill: '#2DD4BF',
-    outlineColor: '#115E59',
-    outlineWidth: 0.45,
+    defaultFill: '#14B8A6',
+    accentFill: '#F59E0B',
+    mutedFill: '#1E293B',
+    outlineColor: '#334155',
+    outlineWidth: 0.4,
     graticule: true,
   },
 };

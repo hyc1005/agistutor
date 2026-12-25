@@ -1,0 +1,10 @@
+name = "agistutor-llm-proxy"
+main = "worker.js"
+compatibility_date = "2025-01-01"
+
+[vars]
+# Replace with your actual GitHub Pages origin (comma-separated if multiple, no trailing slash).
+# Localhost (http://localhost:* / http://127.0.0.1:*) is always allowed for local testing.
+ALLOWED_ORIGINS = "https://hyc1005.github.io"
+# Optional: comma-separated extra HTTPS upstream origins beyond the built-in allowlist.
+EXTRA_TARGET_ORIGINS = ""

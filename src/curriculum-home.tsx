@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { CourseIcon } from './course-icons';
 import { HomeDropletHero, HomeEarthOrchestrator, PolarEarthFooter } from './home-droplet-earth';
+import { StudioHomeMicroDemos } from './studio/StudioHomeMicroDemos';
 import { assetUrl } from './base-url';
 import { ProjectionComparison, useWorldMap } from './projection-map';
 import { prefersReducedMotion } from './motion';
@@ -492,6 +493,8 @@ export default function CurriculumHome() {
       </div>
       <div className="case-grid">{orderedCases.map(item => <CaseCard key={item.id} item={item} />)}</div>
     </section>
+
+    <StudioHomeMicroDemos />
 
     <section id="course-route" tabIndex={-1} className="curriculum-route" aria-label="学：14 门系统路线">
       <div className="route-toolbar">

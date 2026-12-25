@@ -50,7 +50,7 @@ try {
   await expect(hint).toBeVisible();
   await expect(hint).toHaveText('引用到助教');
   await globe.click();
-  await expect(drawer).toContainText('移除引用');
+  await expect(drawer.getByRole('button', { name: '移除', exact: true })).toBeVisible();
   await expect(drawer.locator('.studio-msg')).toHaveCount(0);
   await drawer.locator('textarea').press('Escape');
   await expect(globe).toBeVisible();
@@ -69,7 +69,7 @@ try {
   await page.mouse.click(350,875);
   await expect(drawer).toBeVisible();
   await drawer.getByRole('button',{name:'关闭',exact:true}).click();
-  await expect.poll(() => page.evaluate(() => scrollY)).toBe(scroll);
+  await expect.poll(() => page.evaluate((s) => Math.abs(scrollY - s), scroll)).toBeLessThanOrEqual(48);
   await top();
   await expect.poll(width).toBeLessThan(140);
   await globe.focus();

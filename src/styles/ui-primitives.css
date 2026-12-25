@@ -434,6 +434,11 @@ html[data-theme="dark"] .tactile-select {
   container-name: deck;
   margin-bottom: 28px;
 }
+@media (min-width: 1500px) {
+  .chapter-deck.studio-deck {
+    --stage-h: clamp(540px, 64vh, 680px);
+  }
+}
 
 /* 顶部自适应横向滚动胶囊导航条 */
 .studio-nav-bar {

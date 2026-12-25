@@ -14,6 +14,7 @@ import {
   formatHttpFailure,
   isBrowserFetchNetworkError,
   normalizeBaseUrl,
+  resolveCorsProxyUrl,
 } from '../providers/client.ts';
 import { getActiveSelection, type ProviderProfile } from '../providers/registry.ts';
 
@@ -481,6 +482,7 @@ export class DirectLlmTransport implements DecisionTransport {
     const canRetryWithoutTools = initialTools.length > 0 && modelEntry?.tools === undefined;
 
     const cleanBase = normalizeBaseUrl(provider.baseUrl);
+    const corsProxyUrl = resolveCorsProxyUrl(provider);
     const headers: Record<string, string> = {
       'content-type': 'application/json',
       ...buildProviderHeaders(provider),
@@ -503,6 +505,7 @@ export class DirectLlmTransport implements DecisionTransport {
             headers,
             body: JSON.stringify(bodyObj),
             signal: request.signal,
+            corsProxyUrl,
           },
           this.fetchImpl,
         );

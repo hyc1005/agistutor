@@ -33,6 +33,7 @@ jobs:
       - name: Type-check, unit tests & build
         env:
           VITE_BASE: /agistutor/
+          VITE_LLM_PROXY_URL: ${{ vars.VITE_LLM_PROXY_URL }}
         run: npm run build && npm test
 
       - name: Setup Pages

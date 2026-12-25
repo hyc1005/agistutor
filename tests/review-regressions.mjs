@@ -149,7 +149,7 @@ try {
   const progressBeforeHome = await page.evaluate(() => localStorage.getItem('agistutor:uc-davis-central-v1:progress'));
   await page.goto(`${base}/#/`, { waitUntil: 'networkidle' });
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('AGISTutor');
-  await expect(page.locator('.hero-floating-tools a[href="#/studio"]')).toBeVisible();
+  await expect(page.locator('nav a[href="#/studio"]')).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem('agistutor:uc-davis-central-v1:progress'))).toBe(progressBeforeHome);
   expect(errors).toEqual([]);
   console.log('Review regressions passed: editor fixes, live rendering, continuous wheel zoom, buffer ordering and side-effect-free curriculum home.');

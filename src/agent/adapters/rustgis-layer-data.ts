@@ -622,5 +622,426 @@ export async function highlight(layer:Layer, args:Args, budget:CommandBudget) {
       equals(focus,result.classes[0][1].fill) && equals(other,result.other?.fill) &&
       (labelField===undefined || (labels?.enabled===true && labels.field===labelField && labels.where===where));
   });
-  return {matched:count,layer:layer.name,field,value:key,verified:true,unchanged:!commands.length};
+  return {
+    matched: count,
+    layer: layer.name,
+    field,
+    value: key,
+    verified: true,
+    unchanged: !commands.length,
+  };
+}
+
+const FRIENDLY_FIELD_MAP: Record<string, string> = {
+  gdp_md: 'GDP（百万美元）',
+  gdp_md_est: 'GDP 估计（百万美元）',
+  gdp_year: 'GDP 年份',
+  pop_est: '估算人口',
+  pop_rank: '人口等级',
+  pop_year: '人口年份',
+  population: '人口',
+  density: '密度',
+  pop_density: '人口密度',
+  area: '面积',
+  area_km2: '面积（km²）',
+  length: '长度',
+  elevation: '高程',
+  depth: '深度',
+  score: '综合评分',
+  continent: '所属大洲',
+  subregion: '子区域',
+  region_un: '联合国分区',
+  income_grp: '收入分组',
+  economy: '经济体类型',
+  sovereignt: '主权归属',
+  name: '名称',
+  name_zh: '中文名',
+  name_en: '英文名',
+  admin: '行政区',
+  province: '省份',
+  city: '城市',
+  county: '区县',
+};
+
+export function friendlyFieldLabel(field: string): string {
+  const key = field.trim();
+  const mapped = FRIENDLY_FIELD_MAP[key.toLowerCase()];
+  if (mapped) return mapped;
+  return key.replace(/[_-]+/g, ' ');
+}
+
+function sqlIdent(field: string): string {
+  return /^[\p{L}_][\p{L}\p{N}_]*$/u.test(field) ? field : '"' + field.replaceAll('"', '""') + '"';
+}
+
+function sqlLiteral(value: string | number): string {
+  return typeof value === 'string' ? `'${value.replaceAll("'", "''")}'` : String(value);
+}
+
+export function sqlWhereEquals(field: string, value: string | number): string {
+  return `${sqlIdent(field)} = ${sqlLiteral(value)}`;
+}
+
+export function sqlWhereIn(field: string, values: Array<string | number>): string {
+  const unique = Array.from(new Set(values));
+  if (unique.length === 1) return sqlWhereEquals(field, unique[0]);
+  return `${sqlIdent(field)} IN (${unique.map(sqlLiteral).join(', ')})`;
+}
+
+export interface FeatureMetricItem {
+  field: string;
+  label: string;
+  value: number;
+  formatted: string;
+  min: number;
+  max: number;
+  ratio: number;
+  rank: number;
+  total: number;
+}
+
+export interface FeatureProfile {
+  layerName: string;
+  featureIndex: number;
+  keyField: string;
+  keyValue: string;
+  subtitle?: string;
+  primaryMetric?: FeatureMetricItem;
+  metrics: FeatureMetricItem[];
+  attributes: Array<{ field: string; label: string; value: string }>;
+  extent?: [number, number, number, number];
+}
+
+export interface StudioRankingEntry extends RankingEntry {
+  rank: number;
+  ratio: number;
+}
+
+export interface StudioRankingModel extends QuantitativeRanking {
+  metricLabel: string;
+  minValue: number;
+  maxValue: number;
+  meanValue: number;
+  entries: StudioRankingEntry[];
+}
+
+export interface FeatureCompareRow {
+  field: string;
+  label: string;
+  leftValue: number;
+  rightValue: number;
+  leftFormatted: string;
+  rightFormatted: string;
+  diff: number;
+  diffFormatted: string;
+  diffPct: number | null;
+  maxAbs: number;
+}
+
+export interface FeatureCompareModel {
+  layerName: string;
+  keyField: string;
+  left: FeatureProfile;
+  right: FeatureProfile;
+  rows: FeatureCompareRow[];
+}
+
+function paddedFeatureExtent(feature: unknown): [number, number, number, number] | undefined {
+  const box = bounds([feature]);
+  if (!box) return undefined;
+  const { left, right, bottom, top } = box;
+  const cx = (left + right) / 2;
+  const cy = (bottom + top) / 2;
+  const spanX = Math.max(right - left, 0.25);
+  const spanY = Math.max(top - bottom, 0.25);
+  const padX = Math.min(20, spanX * 0.45);
+  const padY = Math.min(15, spanY * 0.45);
+  const minX = Math.max(-180, left - padX);
+  const maxX = Math.min(180, right + padX);
+  const minY = Math.max(-85, bottom - padY);
+  const maxY = Math.min(85, top + padY);
+  if (!(maxX > minX && maxY > minY) || !Number.isFinite(cx) || !Number.isFinite(cy)) return undefined;
+  return [minX, minY, maxX, maxY];
+}
+
+export function computeUnionExtent(
+  extents: Array<[number, number, number, number] | undefined>,
+): [number, number, number, number] | undefined {
+  const valid = extents.filter((e): e is [number, number, number, number] => Array.isArray(e) && e.length === 4);
+  if (!valid.length) return undefined;
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const [x0, y0, x1, y1] of valid) {
+    if (x0 < minX) minX = x0;
+    if (y0 < minY) minY = y0;
+    if (x1 > maxX) maxX = x1;
+    if (y1 > maxY) maxY = y1;
+  }
+  const spanX = Math.max(maxX - minX, 0.5);
+  const spanY = Math.max(maxY - minY, 0.5);
+  const padX = Math.min(18, spanX * 0.14);
+  const padY = Math.min(14, spanY * 0.14);
+  return [
+    Math.max(-180, minX - padX),
+    Math.max(-85, minY - padY),
+    Math.min(180, maxX + padX),
+    Math.min(85, maxY + padY),
+  ];
+}
+
+function activeLayerMetricField(layer: Layer): string | undefined {
+  const diag = diagramMetricField(layer);
+  if (diag) return diag;
+  const r = layer.renderer as Renderer | undefined;
+  return r?.Graduated?.field ?? r?.Proportional?.field;
+}
+
+/**
+ * Local full ranking model for Studio Ranking Widget.
+ * Reuses active graduated/diagram/proportional metric, respects definition_query,
+ * and computes normalized bar ratios without ever sending geometry to any LLM.
+ */
+export function buildStudioRanking(
+  layers: Layer[],
+  opts: { language?: 'zh' | 'en'; preferredLayer?: string } = {},
+): StudioRankingModel | null {
+  const language = opts.language === 'en' ? 'en' : 'zh';
+  const visible = layers.filter(l => l.visible !== false && (l.transparency ?? 0) < 100);
+  const ordered = opts.preferredLayer
+    ? [
+        ...visible.filter(l => l.name === opts.preferredLayer),
+        ...visible.filter(l => l.name !== opts.preferredLayer),
+      ]
+    : visible;
+
+  const base = quantitativeRanking(ordered, { language, maxPerSide: 5 });
+  if (!base) return null;
+  const layer = ordered.find(l => (l.name ?? '') === base.layer);
+  if (!layer) return null;
+
+  const fields = layer.dataset?.fields ?? [];
+  const metricIdx = fields.findIndex(f => f.name === base.metricField);
+  const labelIdx = fields.findIndex(f => f.name === base.labelField);
+  if (metricIdx < 0 || labelIdx < 0) return null;
+
+  let features: unknown[];
+  try {
+    features = filterFeatures(layer);
+  } catch {
+    return null;
+  }
+
+  const byLabel = new Map<string, number>();
+  for (const feat of features) {
+    const rawLabel = attribute(feat, labelIdx);
+    const rawVal = attribute(feat, metricIdx);
+    if (typeof rawLabel !== 'string' || typeof rawVal !== 'number' || !Number.isFinite(rawVal)) continue;
+    const label = rawLabel.trim();
+    if (!label || /@|\d{11,}/.test(label) || !/^[\p{L}\p{N} ·.,'()\/&-]{1,40}$/u.test(label)) continue;
+    const prev = byLabel.get(label);
+    if (prev === undefined || rawVal > prev) byLabel.set(label, rawVal);
+  }
+  if (byLabel.size < 3) return null;
+
+  const sorted = [...byLabel.entries()]
+    .map(([label, value]) => ({ label, value, formatted: formatCompactNumber(value) }))
+    .sort((a, b) => (b.value - a.value) || a.label.localeCompare(b.label));
+
+  const maxValue = sorted[0].value;
+  const minValue = sorted[sorted.length - 1].value;
+  const meanValue = sorted.reduce((acc, item) => acc + item.value, 0) / sorted.length;
+  const denom = maxValue > 0 ? maxValue : Math.max(1e-9, Math.abs(maxValue - minValue));
+
+  const entries: StudioRankingEntry[] = sorted.map((item, idx) => ({
+    ...item,
+    rank: idx + 1,
+    ratio: maxValue > 0
+      ? Math.max(0.04, Math.min(1, item.value / denom))
+      : Math.max(0.04, Math.min(1, (item.value - minValue) / denom)),
+  }));
+
+  return {
+    ...base,
+    metricLabel: friendlyFieldLabel(base.metricField),
+    minValue,
+    maxValue,
+    meanValue,
+    entries,
+  };
+}
+
+/**
+ * Extract sanitized local feature profiles for the Rich Feature Inspector & Compare cards.
+ * Runs 100% locally in the browser against RawProjectSnapshot.
+ */
+export function extractLayerFeatureProfiles(
+  layer: Layer,
+  opts: { language?: 'zh' | 'en'; limit?: number } = {},
+): FeatureProfile[] {
+  const language = opts.language === 'en' ? 'en' : 'zh';
+  const fields = layer.dataset?.fields ?? [];
+  if (!fields.length) return [];
+
+  let features: unknown[];
+  try {
+    features = filterFeatures(layer);
+  } catch {
+    features = layer.dataset?.features ?? [];
+  }
+  if (!features.length) return [];
+
+  const primaryField = activeLayerMetricField(layer);
+  let labelIdx = pickLabelField(layer, features, primaryField ?? '', language);
+  if (labelIdx < 0) {
+    labelIdx = fields.findIndex(f => f.name && !SENSITIVE_FIELD.test(f.name) && TEXT_TYPE.test(String(f.ty ?? '')));
+  }
+  const keyField = labelIdx >= 0 ? (fields[labelIdx].name ?? 'id') : (fields[0].name ?? 'id');
+
+  const subtitleIdx = fields.findIndex((f, i) => {
+    if (i === labelIdx || !f.name || SENSITIVE_FIELD.test(f.name)) return false;
+    if (!TEXT_TYPE.test(String(f.ty ?? ''))) return false;
+    return /^(continent|subregion|region|province|category|type|group|economy|income_grp|class|status)/i.test(f.name);
+  });
+
+  // Collect candidate numeric metric columns (primary metric first)
+  const numericIndices: number[] = [];
+  if (primaryField) {
+    const pIdx = fields.findIndex(f => f.name === primaryField);
+    if (pIdx >= 0 && !SENSITIVE_FIELD.test(primaryField) && NUMERIC_TYPE.test(String(fields[pIdx].ty ?? ''))) {
+      numericIndices.push(pIdx);
+    }
+  }
+  for (let i = 0; i < fields.length && numericIndices.length < 5; i++) {
+    const f = fields[i];
+    const name = f.name ?? '';
+    if (!name || numericIndices.includes(i) || SENSITIVE_FIELD.test(name)) continue;
+    if (/^(id|fid|ogc_fid|objectid|adcode|gid|index|year|.*_year)$/i.test(name)) continue;
+    if (NUMERIC_TYPE.test(String(f.ty ?? ''))) numericIndices.push(i);
+  }
+
+  // Precompute min/max and rank lookup per numeric metric
+  const metricStats = new Map<number, { min: number; max: number; sortedDesc: number[] }>();
+  for (const colIdx of numericIndices) {
+    const vals: number[] = [];
+    for (const feat of features) {
+      const v = attribute(feat, colIdx);
+      if (typeof v === 'number' && Number.isFinite(v)) vals.push(v);
+    }
+    if (!vals.length) continue;
+    vals.sort((a, b) => b - a);
+    metricStats.set(colIdx, { min: vals[vals.length - 1], max: vals[0], sortedDesc: vals });
+  }
+
+  const maxCount = Math.max(1, Math.min(opts.limit ?? 300, features.length));
+  const profiles: FeatureProfile[] = [];
+  const seenKeys = new Set<string>();
+
+  for (let idx = 0; idx < features.length && profiles.length < maxCount; idx++) {
+    const feat = features[idx];
+    const rawKey = labelIdx >= 0 ? attribute(feat, labelIdx) : attribute(feat, 0);
+    const keyValue = rawKey != null && String(rawKey).trim()
+      ? String(rawKey).trim()
+      : `要素 #${idx + 1}`;
+    if (seenKeys.has(keyValue)) continue;
+    seenKeys.add(keyValue);
+
+    const rawSub = subtitleIdx >= 0 ? attribute(feat, subtitleIdx) : null;
+    const subtitle = typeof rawSub === 'string' && rawSub.trim() && rawSub.trim() !== keyValue
+      ? rawSub.trim()
+      : undefined;
+
+    const metrics: FeatureMetricItem[] = [];
+    for (const colIdx of numericIndices) {
+      const stat = metricStats.get(colIdx);
+      const val = attribute(feat, colIdx);
+      if (!stat || typeof val !== 'number' || !Number.isFinite(val)) continue;
+      const fieldName = fields[colIdx].name ?? '';
+      const span = stat.max - stat.min;
+      const ratio = span > 0 ? Math.max(0.03, Math.min(1, (val - stat.min) / span)) : 1;
+      const rank = stat.sortedDesc.indexOf(val) + 1;
+      metrics.push({
+        field: fieldName,
+        label: friendlyFieldLabel(fieldName),
+        value: val,
+        formatted: formatCompactNumber(val),
+        min: stat.min,
+        max: stat.max,
+        ratio,
+        rank: rank > 0 ? rank : stat.sortedDesc.length,
+        total: stat.sortedDesc.length,
+      });
+    }
+
+    const attributes: Array<{ field: string; label: string; value: string }> = [];
+    for (let i = 0; i < fields.length && attributes.length < 6; i++) {
+      if (i === labelIdx || i === subtitleIdx || numericIndices.includes(i)) continue;
+      const name = fields[i].name ?? '';
+      if (!name || SENSITIVE_FIELD.test(name)) continue;
+      const v = attribute(feat, i);
+      if (v == null) continue;
+      const str = String(v).trim();
+      if (!str || str.length > 48 || /@|\d{11,}/.test(str)) continue;
+      attributes.push({ field: name, label: friendlyFieldLabel(name), value: str });
+    }
+
+    const primaryMetric = (primaryField ? metrics.find(m => m.field === primaryField) : undefined) ?? metrics[0];
+    profiles.push({
+      layerName: layer.name ?? 'unnamed',
+      featureIndex: idx,
+      keyField,
+      keyValue,
+      subtitle,
+      primaryMetric,
+      metrics,
+      attributes,
+      extent: paddedFeatureExtent(feat),
+    });
+  }
+
+  // Sort by primary metric descending if available so inspector & dropdowns surface key features first
+  if (profiles.some(p => p.primaryMetric)) {
+    profiles.sort((a, b) => (b.primaryMetric?.value ?? -Infinity) - (a.primaryMetric?.value ?? -Infinity));
+  }
+  return profiles;
+}
+
+export function buildFeatureCompare(
+  profiles: FeatureProfile[],
+  leftKey: string | null,
+  rightKey: string | null,
+): FeatureCompareModel | null {
+  if (!profiles.length || !leftKey || !rightKey) return null;
+  const left = profiles.find(p => p.keyValue === leftKey);
+  const right = profiles.find(p => p.keyValue === rightKey);
+  if (!left || !right) return null;
+
+  const rightByField = new Map(right.metrics.map(m => [m.field, m]));
+  const rows: FeatureCompareRow[] = [];
+  for (const lm of left.metrics) {
+    const rm = rightByField.get(lm.field);
+    if (!rm) continue;
+    const diff = rm.value - lm.value;
+    const diffPct = lm.value !== 0 ? (diff / Math.abs(lm.value)) * 100 : null;
+    const maxAbs = Math.max(Math.abs(lm.value), Math.abs(rm.value), 1e-9);
+    const sign = diff > 0 ? '+' : '';
+    rows.push({
+      field: lm.field,
+      label: lm.label,
+      leftValue: lm.value,
+      rightValue: rm.value,
+      leftFormatted: lm.formatted,
+      rightFormatted: rm.formatted,
+      diff,
+      diffFormatted: `${sign}${formatCompactNumber(diff)}`,
+      diffPct,
+      maxAbs,
+    });
+  }
+
+  return {
+    layerName: left.layerName,
+    keyField: left.keyField,
+    left,
+    right,
+    rows,
+  };
 }

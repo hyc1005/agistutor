@@ -13,6 +13,13 @@ import { AdvancedJson } from './editor-json';
 import { AuthorGuide } from './author-guide';
 import { DataPanel, ReviewPanel, ScenePanel, StagePanel } from './editor-panels';
 import { sampleCourse } from './editor-sample';
+import { earthShowcaseConfig } from './earth-custom-showcase';
+import {
+  EditorImpactBanner,
+  LiveDataSummaryBar,
+  LiveSceneCardPreview,
+  type EditorFocusArea,
+} from './editor-live-preview';
 import {
   STEP_TITLES, collectProblems, emptyConfig, emptyScene, emptyStage, maxSuffix, serialize,
   type Draft, type Problem, type Resolved, type Upload,
@@ -36,25 +43,26 @@ function withoutLayer(scene: LessonScene, layerId: string): LessonScene {
   };
 }
 
-function TaskPreview({ stage, names }: { stage: Stage; names: Map<string, string> }) {
+function TaskPreview({ stage, names, activeField }: { stage: Stage; names: Map<string, string>; activeField?: EditorFocusArea }) {
   const [open, setOpen] = useState(false);
+  const hl = (area: EditorFocusArea) => (activeField === area ? ' live-hl' : '');
   return <article className="task-card preview-task">
     <div className="task-header"><span className="eyebrow">任务卡预览</span></div>
-    <h1>{stage.title || '未命名关卡'}</h1>
-    <p>{stage.body || '还没有填写任务正文。'}</p>
-    {!!stage.steps.length && <div className="task-section">
+    <h1 className={hl('stage-title').trim() || undefined}>{stage.title || '未命名关卡'}</h1>
+    <p className={hl('stage-body').trim() || undefined}>{stage.body || '还没有填写任务正文。'}</p>
+    {!!stage.steps.length && <div className={`task-section${hl('stage-hints')}`}>
       <div className="task-section-heading"><h2>操作步骤</h2>
         <button type="button" className="text-button" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? '收起操作提示' : '查看操作提示'}</button>
       </div>
       {open && <ol className="hints">{stage.steps.map((step, index) => <li key={index}>{step || '（空提示）'}</li>)}</ol>}
     </div>}
-    {stage.attributeQuery && <div className="task-section query-example">
+    {stage.attributeQuery && <div className={`task-section query-example${hl('stage-query')}`}>
       <h2>查询条件（SQL WHERE 子句）</h2>
       <pre><code>{stage.attributeQuery.where || '（尚未填写条件）'}</code></pre>
       <p>图层：{names.get(stage.attributeQuery.layerId) ?? stage.attributeQuery.layerId} · 预期选中 {stage.attributeQuery.expectedFeatureIds.length} 个对象</p>
       <p className="small-note">手动路径：主页 › 选择 › 按属性选择，新建选择。学生端提供「打开按属性查询」与「检查选择结果」。预览不执行查询，不创建进度。</p>
     </div>}
-    <div className="task-section"><h2>本关图层</h2>
+    <div className={`task-section${hl('stage-layers')}`}><h2>本关图层</h2>
       <ul className="preview-layers">{stage.layers.map((ref) => <li key={ref.id}>
         <span>{names.get(ref.id) ?? ref.id}</span><span className="status-chip">{ref.visible ? '初始显示' : '初始隐藏'}</span>
       </li>)}</ul>
@@ -84,7 +92,8 @@ export default function CourseEditor({ initial, onExit }: Props) {
   const [mapStatus, setMapStatus] = useState({ ready: false, failed: false });
   const [previewing, setPreviewing] = useState(false);
   const [previewIndex, setPreviewIndex] = useState(0);
-  const [samplePrompt, setSamplePrompt] = useState(false);
+  const [samplePrompt, setSamplePrompt] = useState<'campus' | 'earth' | null>(null);
+  const [activeField, setActiveField] = useState<EditorFocusArea>(null);
   const [jsonOpen, setJsonOpen] = useState(false);
   const [jsonText, setJsonText] = useState(() => serialize(start.config));
   const [jsonError, setJsonError] = useState('');
@@ -277,19 +286,20 @@ export default function CourseEditor({ initial, onExit }: Props) {
     });
   }
 
-  function applySample() {
+  function applySample(kind: 'campus' | 'earth' = 'campus') {
     try {
-      adopt(validateCourseConfig(sampleCourse), new Map());
-      setSamplePrompt(false);
+      const source = kind === 'earth' ? earthShowcaseConfig : sampleCourse;
+      adopt(validateCourseConfig(source), new Map());
+      setSamplePrompt(null);
     } catch (problem) {
       setFileErrors([problemText(problem)]);
     }
   }
 
-  function requestSample() {
+  function requestSample(kind: 'campus' | 'earth' = 'campus') {
     const hasInput = config.layers.length > 0 || config.scenes.length > 0 || config.title.trim().length > 0;
-    if (hasInput) setSamplePrompt(true);
-    else applySample();
+    if (hasInput) setSamplePrompt(kind);
+    else applySample(kind);
   }
 
   function addScene() {
@@ -454,24 +464,37 @@ export default function CourseEditor({ initial, onExit }: Props) {
   const jsonInvalid = !!jsonError;
   const layerNames = new Map(resolved.list.map((layer) => [layer.id, layer.name]));
 
+  const mapHighlighted = activeField === 'scene-layers'
+    || activeField === 'scene-focus'
+    || activeField === 'scene-labels'
+    || activeField === 'scene-table';
+
   function renderPreview() {
     if (step === 0) {
-      if (!resolved.list.length) return <p className="small-note">上传数据后，这里会显示全部图层。</p>;
-      return <SceneMap layers={resolved.list} scene={dataScene} camera={sceneCameraOf(dataScene, resolved.list)}
-        variant="custom" padding={20} authorMode dataVersion={`data:${version}`} attribution={config.attribution || '作者预览'}
-        onStatus={setMapStatus} />;
+      if (!resolved.list.length) return <p className="small-note">上传数据或点击「载入地概示范课程」后，这里会实时显示图层结构与地图。</p>;
+      return <>
+        <LiveDataSummaryBar config={config} resolved={resolved} activeField={activeField} />
+        <SceneMap layers={resolved.list} scene={dataScene} camera={sceneCameraOf(dataScene, resolved.list)}
+          variant="custom" padding={20} authorMode dataVersion={`data:${version}`} attribution={config.attribution || '作者预览'}
+          onStatus={setMapStatus} />
+      </>;
     }
     if (step === 1) {
-      if (!activeScene) return <p className="small-note">添加讲解步骤后，这里会显示当前步骤的地图。</p>;
+      if (!activeScene) return <p className="small-note">添加讲解步骤后，这里会实时显示学生端讲解卡与当前步骤的地图。</p>;
       if (!resolved.list.length) return <p className="small-note">还没有有效图层，地图区域无法绘制。</p>;
-      return <SceneMap layers={resolved.list} scene={activeScene} camera={sceneCameraOf(activeScene, resolved.list)}
-        variant="custom" padding={24} bottomInset={bottomInset} legend={deriveLegend(activeScene, resolved.list)}
-        authorMode picking={picking} onToggleFocus={toggleFocus} dataVersion={`scene:${version}`}
-        attribution={config.attribution || '作者预览'} onStatus={setMapStatus} ref={mapHandle} />;
+      return <>
+        <LiveSceneCardPreview scenes={config.scenes} scene={activeScene} activeField={activeField} onSelectScene={setSceneId} />
+        <div className={mapHighlighted ? 'editor-map-shell is-highlighted' : 'editor-map-shell'} data-preview-slot="scene-map">
+          <SceneMap layers={resolved.list} scene={activeScene} camera={sceneCameraOf(activeScene, resolved.list)}
+            variant="custom" padding={24} bottomInset={bottomInset} legend={deriveLegend(activeScene, resolved.list)}
+            authorMode picking={picking} onToggleFocus={toggleFocus} dataVersion={`scene:${version}`}
+            attribution={config.attribution || '作者预览'} onStatus={setMapStatus} ref={mapHandle} />
+        </div>
+      </>;
     }
     if (step === 2) {
       if (!activeStage) return <p className="small-note">添加实操关卡后，这里会显示初始地图与任务卡。</p>;
-      if (stageTab === 'task') return <TaskPreview stage={activeStage} names={layerNames} />;
+      if (stageTab === 'task') return <TaskPreview stage={activeStage} names={layerNames} activeField={activeField} />;
       if (!resolved.list.length) return <p className="small-note">还没有有效图层，初始地图无法绘制。</p>;
       return <SceneMap layers={resolved.list} scene={stageScene} camera={stageCamera} variant="custom" padding={20}
         authorMode dataVersion={`stage:${version}`} attribution={config.attribution || '作者预览'}
@@ -496,13 +519,13 @@ export default function CourseEditor({ initial, onExit }: Props) {
     </div>
     <AuthorGuide step={step} />
     {samplePrompt && <div className="feedback" role="alert">
-      <p>当前草稿会被示例课程替换。</p>
-      <button type="button" className="button compact" onClick={applySample}>替换草稿</button>
-      <button type="button" className="text-button" onClick={() => setSamplePrompt(false)}>取消</button>
+      <p>当前草稿会被{samplePrompt === 'earth' ? '「地概示范课程（板块与地震）」' : '「校园设施示例课程」'}替换。</p>
+      <button type="button" className="button compact" onClick={() => applySample(samplePrompt)}>替换草稿</button>
+      <button type="button" className="text-button" onClick={() => setSamplePrompt(null)}>取消</button>
     </div>}
     <ol className="editor-steps" aria-label="编辑步骤">
       {STEP_TITLES.map((title, index) => <li key={title}>
-        <button type="button" aria-current={step === index ? 'step' : undefined} disabled={index > furthestStep} onClick={() => setStep(index)}>
+        <button type="button" aria-current={step === index ? 'step' : undefined} disabled={index > furthestStep} onClick={() => { setStep(index); setActiveField(null); }}>
           <span>{index + 1}</span>{title}
         </button>
       </li>)}
@@ -513,15 +536,17 @@ export default function CourseEditor({ initial, onExit }: Props) {
         <fieldset className="editor-fieldset" disabled={jsonInvalid || busy}>
           {step === 0 && <DataPanel config={config} resolved={resolved} fileErrors={fileErrors} update={update}
             onUpload={(list) => void uploadFiles(list)} onRemoveLayer={removeLayer} onMoveLayer={moveLayer}
-            onReadConfig={(file) => void readConfig(file)} onSample={requestSample} busy={busy} />}
+            onReadConfig={(file) => void readConfig(file)} onSample={() => requestSample('campus')}
+            onEarthSample={() => requestSample('earth')} onFocusArea={setActiveField} busy={busy} />}
           {step === 1 && <ScenePanel config={config} resolved={resolved} sceneId={activeScene?.id ?? ''}
             onSelectScene={setSceneId} update={update} onAddScene={addScene} onRemoveScene={removeScene}
             onMoveScene={moveScene} picking={picking} onPicking={setPicking} mapStatus={mapStatus}
             onFitBounds={fitSceneBounds} onSaveView={saveSceneView} onRestoreView={() => mapHandle.current?.resetView()}
-            hasSavedBounds={!!activeScene?.map.bounds} onUseSample={requestSample} />}
+            hasSavedBounds={!!activeScene?.map.bounds} onUseSample={() => requestSample('campus')} onFocusArea={setActiveField} />}
           {step === 2 && <StagePanel config={config} resolved={resolved} stageIndex={stageIndex}
             onSelectStage={setStageIndex} update={update} onAddStage={addStage} onRemoveStage={removeStage}
-            onMoveStage={moveStage} onSetView={setStageView} onClearView={clearStageView} mapStatus={mapStatus} />}
+            onMoveStage={moveStage} onSetView={setStageView} onClearView={clearStageView} mapStatus={mapStatus}
+            onFocusArea={setActiveField} />}
           {step === 3 && <ReviewPanel config={config} problems={problems} packageSize={packageSize}
             onJump={jump} onPreview={() => setPreviewing(!previewing)} previewing={previewing}
             saving={saving} onSave={() => void save()} savedId={savedId} error={saveError} />}
@@ -542,24 +567,25 @@ export default function CourseEditor({ initial, onExit }: Props) {
 
       <aside className="editor-preview" aria-label="预览" aria-busy={busy}>
         <div className="preview-bar">
-          <h2>{step === 0 ? '数据预览' : step === 1 ? '本步骤预览' : step === 2 ? '关卡预览' : '讲解预览'}</h2>
+          <h2>{step === 0 ? '数据实时预览' : step === 1 ? '本步骤实时预览' : step === 2 ? '关卡实时预览' : '讲解预览'}</h2>
           {step === 2 && <div className="preview-tabs" role="group" aria-label="关卡预览类型">
             <button type="button" className="button compact" aria-pressed={stageTab === 'map'} onClick={() => setStageTab('map')}>初始地图</button>
             <button type="button" className="button compact" aria-pressed={stageTab === 'task'} onClick={() => setStageTab('task')}>任务卡</button>
           </div>}
         </div>
+        <EditorImpactBanner area={activeField} />
         {renderPreview()}
       </aside>
     </div>
 
     <div className="editor-footer">
-      <button type="button" className="button" disabled={step === 0} onClick={() => setStep(step - 1)}>上一步</button>
+      <button type="button" className="button" disabled={step === 0} onClick={() => { setStep(step - 1); setActiveField(null); }}>上一步</button>
       <div className="editor-step-note">
         {stepProblems.length
           ? <ul>{stepProblems.slice(0, 4).map((problem, index) => <li key={index}>{problem.message}</li>)}</ul>
           : <span>本步内容完整。</span>}
       </div>
-      <button type="button" className="button primary" disabled={step === 3 || stepProblems.length > 0} onClick={() => setStep(step + 1)}>下一步</button>
+      <button type="button" className="button primary" disabled={step === 3 || stepProblems.length > 0} onClick={() => { setStep(step + 1); setActiveField(null); }}>下一步</button>
     </div>
   </main>;
 }

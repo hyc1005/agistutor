@@ -1,7 +1,9 @@
 # AGISTutor 课程设计贡献指南（Course Design Contributing Guide）
 
-欢迎参与 **AGISTutor** 的 14 门 GIS 与地球科学交互课程共建！  
-本项目当前的核心主线是**以《地球科学概论》（`01-earth`）为唯一标杆模板，逐门打磨高质量、可交互、艺术品级的课程舞台与配套手册**。
+欢迎参与 **AGISTutor** 的 GIS 与地球科学交互课程共建！  
+本项目当前有两条并行的核心贡献主线：
+1. **14 门主干课程精修**：以《地球科学概论》（`01-earth`）为唯一标杆模板，逐门打磨高质量、可交互、艺术品级的课程舞台与配套手册；
+2. **优化与共建自定义课程体系（`#/courses` & Course SDK）**：持续提升零代码建课体验、丰富官方示范课程包与安全课程 SDK 能力，让更多一线教师与学习者能低门槛创作和分享交互式 GIS 课程。
 
 动手设计前，请先花 3 分钟通读以下两份约束文档：
 - **课程硬模板与代码骨架**：[docs/COURSE_TEMPLATE.md](docs/COURSE_TEMPLATE.md)
@@ -58,7 +60,30 @@ AGISTutor 主干课程固定为 **14 门（4 阶段 × 4 能力域）**，不在
 
 ---
 
-## 3. 每门课完整交付与验收清单
+## 3. 自定义课程与 Course SDK 优化（核心共建重点）
+
+除了 14 门主干课程外，**自定义课程体系（`#/courses`）** 是 AGISTutor 面向一线教师与社区创作者的核心扩展能力，目前支持**标准交互工作台路线**与 **GeoJSON + RustGIS 地图实操路线**双轨并行。非常欢迎从以下方向参与优化与共建：
+
+### 3.1 重点贡献方向
+1. **官方与社区示范课程包（`.json`）扩充**
+   - 参考《地球科学概论》双轨官方示范样板（工作台版 `src/earth-workbench-showcase.ts` + 板块/地震带 GeoJSON 实操版 `src/earth-custom-showcase.ts`），为水文分析、遥感解译、城市选址、专题制图等常见教学场景贡献可一键「学生视角体验」「复制并改写」「导出分享」的高质量教学范例。
+2. **零代码建课体验与实时预览打磨**
+   - 优化 4 步 GeoJSON 建课器（`src/course-editor.tsx`、`src/editor-panels.tsx`、`src/editor-live-preview.tsx`）与标准工作台建课器（`src/workbench-course-editor.tsx`）：包括表单字段与右侧实时预览联动高亮、WGS84 GeoJSON 校验与友好报错提示、移动端排版适配、以及交互式课程结构解剖图（`src/custom-course-anatomy.tsx`）。
+3. **Course SDK（`src/course-sdk/`）能力与安全边界演进**
+   - 在保证浏览器端安全隔离与 `version: 1` 课程包向后兼容的前提下，扩展 `AGISTutorCourseSDK` 内置教学控件（如精密滑条 `TactileSlider`、下拉选择 `CustomSelect`、分段切换、数据读数卡与自测校验），同时确保所有新增控件原生支持 Light Studio 与 Precision Obsidian 双主题。
+
+### 3.2 自定义课程改动验收
+提交自定义课程或 SDK 相关 PR 前，除常规构建与单测外，建议同步跑通以下回归：
+
+```bash
+npm run test:exercise                   # 建课器与自定义实操流程
+npm run test:custom-query               # 自定义属性查询检查关卡
+node tests/earth-showcase-browser.mjs   # 地概双轨示范样板与实时预览回归
+```
+
+---
+
+## 4. 每门课完整交付与验收清单
 
 每完成一门课程的精修或设计，须按以下顺序完成交付并通过自动化验收：
 

@@ -17,8 +17,17 @@ export function recipient(selection = getActiveSelection()) {
 export function visualTurn(attachment: AgentAttachment, valid: () => boolean,
   send: typeof fetch = fetch, selection = getActiveSelection()): DecisionTransport {
   let used = false;
+  let proxyFallbackUsed = false;
+  let completed = false;
   const guarded: typeof fetch = (url, init) => {
-    if (used || !valid() || init?.signal?.aborted) throw new Error('图片授权已失效');
+    const isLocalProxy = typeof url === 'string' && url === '/api/llm-proxy';
+    if (completed || !valid() || init?.signal?.aborted) throw new Error('图片授权已失效');
+    if (isLocalProxy) {
+      if (!used || proxyFallbackUsed) throw new Error('图片授权已失效');
+      proxyFallbackUsed = true;
+      return send(url, { ...init, redirect: 'error', credentials: 'same-origin', referrerPolicy: 'no-referrer' });
+    }
+    if (used) throw new Error('图片授权已失效');
     used = true;
     return send(url, {...init, redirect:'error', credentials:'omit', referrerPolicy:'no-referrer'});
   };
@@ -27,14 +36,18 @@ export function visualTurn(attachment: AgentAttachment, valid: () => boolean,
     id:'single-teaching-image',
     async completeTurn(request) {
       const last = request.messages.at(-1);
-      if (!recipient(selection) || last?.role !== 'user' || !valid() || used) throw new Error('无法确认读图授权');
+      if (!recipient(selection) || last?.role !== 'user' || !valid() || used || completed) throw new Error('无法确认读图授权');
       const system = request.messages.filter(m => m.role === 'system');
       const content = last.content.includes('<host_context') ? last.content : request.hostContext.summary + '\n' + last.content;
-      const result = await direct.completeTurn({...request, tools:[], messages:[
-        ...system, {...last, content, attachments:[attachment]},
-      ]});
-      if (result.toolCalls.length || !result.content.trim()) throw new Error('未收到图像解释');
-      return result;
+      try {
+        const result = await direct.completeTurn({...request, tools:[], messages:[
+          ...system, {...last, content, attachments:[attachment]},
+        ]});
+        if (result.toolCalls.length || !result.content.trim()) throw new Error('未收到图像解释');
+        return result;
+      } finally {
+        completed = true;
+      }
     },
   };
 }

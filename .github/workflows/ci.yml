@@ -32,4 +32,4 @@ jobs:
       - name: Type-check, subpath build & unit tests
         env:
           VITE_BASE: /agistutor/
-        run: npm run build && npm test
+        run: npm run build && npm test && npm run test:studio

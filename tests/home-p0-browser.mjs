@@ -25,13 +25,12 @@ const errors = [];
     await expect(orbTrigger).toBeVisible();
     await orbTrigger.click();
 
-    const popover = page.locator('#agent-orb-popover');
-    await expect(popover).toBeVisible();
-    await expect(popover).toContainText('AI 地理助教');
-    await expect(popover).toContainText('即将接入');
+    const agentDialog = page.getByRole('dialog', { name: 'AI 地理助教' });
+    await expect(agentDialog).toBeVisible();
+    await expect(agentDialog).toContainText('AI 地理助教');
 
-    await page.keyboard.press('Escape');
-    await expect(popover).toHaveCount(0);
+    await agentDialog.getByRole('button', { name: '关闭' }).click();
+    await expect(agentDialog).toHaveCount(0);
 
     const polarCanvas = page.locator('.polar-finale-canvas');
     await expect(polarCanvas).toBeVisible();
@@ -94,7 +93,8 @@ const errors = [];
     await expect(page.locator('.earth-orb-fixed')).toHaveClass(/is-phase-dock/);
 
     await page.locator('.earth-orb-trigger').click();
-    await expect(page.locator('#agent-orb-popover')).toBeVisible();
+    const agentDialog = page.getByRole('dialog', { name: 'AI 地理助教' });
+    await expect(agentDialog).toBeVisible();
 
     const checkSelectors = async (selectors) => {
       return page.evaluate((sels) => {
@@ -120,7 +120,7 @@ const errors = [];
     ]);
     expect(violations, '13px floor (graph view + droplet orb)').toEqual([]);
 
-    await page.keyboard.press('Escape');
+    await agentDialog.getByRole('button', { name: '关闭' }).click();
 
     // Act 3: Bottom scroll -> orb drops & unfolds into North Pole Earth
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
@@ -146,5 +146,49 @@ const errors = [];
   }
 }
 
-console.log('HOME P0 BROWSER REGRESSION PASSED (3-act droplet orb + reduced-motion + mobile pan-y + 13px floor)');
+// 4. Dual-viewport multi-scaling contract: 1280x720 (150%) vs 1920x1080 (100%)
+{
+  const measureHero = async (width, height) => {
+    const { browser, page, errors: errs } = await launch({ width, height });
+    try {
+      await page.addInitScript(() => {
+        localStorage.setItem('agistutor:theme', 'light');
+        localStorage.setItem('agistutor:locale', 'zh');
+      });
+      await page.goto(`${base}/#/`, { waitUntil: 'domcontentloaded' });
+      await expect(page.locator('.hero-stage h1')).toBeVisible({ timeout: 10000 });
+      await page.waitForTimeout(550);
+      return await page.evaluate(() => {
+        const hero = document.querySelector('.hero-stage').getBoundingClientRect();
+        const next = document.querySelector('.starter-strip, .home-split').getBoundingClientRect();
+        const orb = document.querySelector('.earth-orb-fixed').getBoundingClientRect();
+        const h1 = parseFloat(getComputedStyle(document.querySelector('.hero-copy-col h1')).fontSize);
+        return {
+          vh: window.innerHeight,
+          heroH: hero.height,
+          act2Top: next.top,
+          orbW: orb.width,
+          h1,
+          overflowX: document.documentElement.scrollWidth - window.innerWidth,
+        };
+      });
+    } finally {
+      await browser.close();
+      errors.push(...errs);
+    }
+  };
+
+  const m720 = await measureHero(1280, 720);
+  const m1080 = await measureHero(1920, 1080);
+
+  for (const [label, m] of [['1280x720', m720], ['1920x1080', m1080]]) {
+    expect(m.heroH, `${label} hero fills 100svh`).toBeGreaterThanOrEqual(m.vh - 1);
+    expect(m.act2Top, `${label} Act 2 must not peek`).toBeGreaterThanOrEqual(m.vh - 1);
+    expect(m.overflowX, `${label} zero horizontal overflow`).toBeLessThanOrEqual(2);
+  }
+  expect(m1080.orbW, '1920x1080 droplet scales up proportionally').toBeGreaterThan(m720.orbW * 1.35);
+  expect(m1080.h1, '1920x1080 hero h1 scales up proportionally').toBeGreaterThan(m720.h1 * 1.25);
+}
+
+console.log('HOME P0 BROWSER REGRESSION PASSED (3-act droplet orb + reduced-motion + mobile pan-y + 13px floor + 1280x720/1920x1080 scaling)');
 report(errors);

@@ -51,6 +51,9 @@ export class CommandBudget {
     this.blocked='';
     this.recovered=0;
   }
+  hasBudget(count=1){
+    return this.commands.length+count<=this.limit;
+  }
   reserve(count:number){
     if(this.commands.length+count>this.limit){
       this.required=count;
@@ -87,6 +90,15 @@ export class CommandBudget {
         if (command==='layer.addDataText'||command==='layer.addSample') {
           const before=project?.maps?.[project.active_map??0]?.layers?.length??0;
           await this.confirm(p=>(p.maps?.[p.active_map??0]?.layers?.length??0)>before);
+        } else if (command==='select.clear') {
+          await this.confirm(p=>(p.maps?.[p.active_map??0]?.layers??[]).every(l=>!Array.isArray(l.selection)||l.selection.length===0));
+        } else if (command==='layer.move'&&typeof params.layer==='string'&&typeof params.index==='number') {
+          const targetIdx=Math.max(0,Math.floor(params.index));
+          await this.confirm(p=>{
+            const list=p.maps?.[p.active_map??0]?.layers??[];
+            const idx=list.findIndex(l=>l.name===params.layer);
+            return idx===Math.min(targetIdx,Math.max(0,list.length-1));
+          });
         } else if (command==='labels.enable'&&typeof params.on==='boolean'&&targetLayer(project,params.layer)) {
           await this.confirm(p=>(targetLayer(p,params.layer)?.labels as {enabled?:boolean})?.enabled===params.on);
         } else if (command==='layer.symbology'&&typeof params.type==='string'&&targetLayer(project,params.layer)) {

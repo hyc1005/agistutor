@@ -1,7 +1,7 @@
 .studio-progress {display:inline-flex;align-items:center;flex-wrap:wrap;font-size:13px;gap:8px;min-height:30px;line-height:1.5}
-.studio-progress.is-compact {min-height:22px;font-size:12px;gap:6px}
+.studio-progress.is-compact {min-height:24px;font-size:13px;gap:6px}
 .studio-progress small {font-variant-numeric:tabular-nums;opacity:.75}
-.studio-progress-hint {font-size:12px;color:var(--muted,#525d6e)}
+.studio-progress-hint {font-size:13px;color:var(--muted,#525d6e)}
 .studio-rose {display:grid;width:23px;height:23px;flex:none;color:var(--ink,currentColor)}
 .studio-progress.is-compact .studio-rose {width:18px;height:18px}
 .studio-rose>* {grid-area:1/1;width:100%;height:100%}
@@ -31,3 +31,268 @@
 }
 html[data-reply-motion="off"] .studio-progress *{animation:none!important;transition:none!important}
 html[data-reply-motion="off"] .studio-progress:is([data-phase=thinking],[data-phase=working])>.studio-progress-label{background:none;-webkit-text-fill-color:currentColor}
+
+/* Felt-style Collapsible Transparent Spatial Step Rail (>= 13px floor, dual-theme) */
+.spatial-chain-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.spatial-chain-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  color: var(--ink, #111827);
+}
+.spatial-chain-sep {
+  color: var(--muted, #525d6e);
+}
+.spatial-chain-preview {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--muted, #525d6e);
+}
+.spatial-step-head {
+  align-items: flex-start;
+  font-size: 13px;
+}
+.spatial-step-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 auto;
+  text-align: left;
+}
+.spatial-step-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink, #111827);
+  line-height: 1.4;
+}
+.spatial-step-summary {
+  font-size: 13px;
+  color: var(--muted, #525d6e);
+  line-height: 1.4;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.spatial-sql-badge {
+  flex: none;
+  font-family: var(--mono, "IBM Plex Mono", ui-monospace, monospace);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: var(--mint, #e6f4f1);
+  color: var(--accent, #0f766e);
+  border: 1px solid color-mix(in srgb, var(--accent, #0f766e) 28%, transparent);
+}
+.spatial-sql-pre {
+  border-left: 3px solid var(--accent, #0f766e);
+  font-size: 13px;
+}
+.spatial-cmd-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.spatial-cmd-list li {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--muted, #525d6e);
+}
+.spatial-cmd-list code {
+  font-family: var(--mono, "IBM Plex Mono", ui-monospace, monospace);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink, #111827);
+  background: var(--surface, #f8fafc);
+  border: 1px solid var(--line, #e2e8f0);
+  border-radius: 4px;
+  padding: 1px 6px;
+}
+.spatial-teaching-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--mint, #e6f4f1);
+  border: 1px solid color-mix(in srgb, var(--accent, #0f766e) 24%, transparent);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink, #111827);
+}
+.spatial-teaching-tag {
+  flex: none;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent, #0f766e);
+}
+.spatial-teaching-note p {
+  margin: 0;
+}
+.spatial-chain .agent-trace-meta,
+.spatial-chain .agent-trace-bundle-label,
+.spatial-chain .agent-trace-section-label,
+.spatial-chain .agent-trace-pre,
+.spatial-chain .agent-trace-copy-btn {
+  font-size: 13px;
+}
+.spatial-chain-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding: 6px 10px 8px;
+  border-top: 1px solid var(--line, #e2e8f0);
+}
+.spatial-save-recipe-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 7px;
+  border: 1px solid var(--line-strong, #cbd5e1);
+  background: var(--panel, #ffffff);
+  color: var(--ink, #111827);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+.spatial-save-recipe-btn.is-saved {
+  border-color: var(--accent, #0f766e);
+  background: var(--mint, #e6f4f1);
+  color: var(--accent, #0f766e);
+}
+@media (hover: hover) and (pointer: fine) {
+  .spatial-save-recipe-btn:hover {
+    border-color: var(--accent, #0f766e);
+    background: var(--surface-hover, #f1f5f9);
+  }
+}
+
+/* Compact Zero-WebGL Map Result Card inside Teaching Assistant Drawer */
+.compact-map-card {
+  margin-top: 10px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--line-strong, #cbd5e1);
+  background: var(--surface, #f8fafc);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 13px;
+}
+.compact-map-card-title-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.compact-map-card-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent, #0f766e);
+}
+.compact-map-card-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink, #111827);
+}
+.compact-map-card-sub {
+  font-size: 13px;
+  color: var(--muted, #525d6e);
+}
+.compact-map-ramp {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.compact-map-ramp-bar {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  height: 10px;
+  border-radius: 999px;
+  overflow: hidden;
+  border: 1px solid var(--line, #e2e8f0);
+}
+.compact-map-ramp-swatch {
+  display: block;
+  height: 100%;
+}
+.compact-map-ramp-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--muted, #525d6e);
+}
+.compact-map-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.compact-map-meta-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--panel, #ffffff);
+  border: 1px solid var(--line, #e2e8f0);
+  font-size: 13px;
+  color: var(--muted, #525d6e);
+}
+.compact-map-meta-chip strong {
+  font-family: var(--mono, "IBM Plex Mono", ui-monospace, monospace);
+  font-weight: 600;
+  color: var(--ink, #111827);
+}
+.compact-map-open-btn {
+  appearance: none;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1.5px solid var(--accent-hover, #0d5e58);
+  background: var(--accent, #0f766e);
+  color: var(--on-accent, #ffffff);
+  box-shadow: 0 2px 0 var(--accent-hover, #0d5e58);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: transform 100ms var(--ease-emil, cubic-bezier(0.23, 1, 0.32, 1)), background-color 140ms ease;
+}
+.compact-map-open-btn:active {
+  transform: translateY(1.5px) scale(0.985);
+}
+@media (hover: hover) and (pointer: fine) {
+  .compact-map-open-btn:hover {
+    background: var(--accent-hover, #0d5e58);
+  }
+}

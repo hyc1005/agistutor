@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { bell, hash, noise, ridge, river, riverHeight, tectonics, waterCycle } from './earth-model';
+import { bell, hash, noise, outerSphereEmphasis, ridge, river, riverHeight, tectonics, waterCycle, watershedParticleFade } from './earth-model';
 import { pigment, type Exhibit, type Studio } from './ui/diorama-studio';
 import type { OuterSphereId, TectonicSimMode } from './earth-interactive-stages';
 
@@ -27,12 +27,14 @@ const mountain = `
   c=mix(c,vec3(.96,.975,.96),snow);
   c=mix(vec3(.84,.74,.54),c,smoothstep(.01,.13,h));
   c+=grit;
-  if(kind==0.) c*=1.-.32*emphasis.y-.24*emphasis.w-.24*emphasis.x;
+  if(kind==0.) c*=1.-.32*emphasis.y-.24*emphasis.w-.24*max(0.,emphasis.x-emphasis.z);
   c*=mix(vec3(.54,.62,.73),vec3(1.21,1.15,1.05),light)*st.x;
   c*=mix(vec3(1.),vec3(.72,.84,.99),night);
   if(st.y>0. && kind==0.){
     float ripples=noise2(vec2(v.x*35.+time*speed*3.,v.z*86.));
-    c=mix(c,mix(vec3(.21,.62,.65),vec3(.02,.75,.96),emphasis.x)+ripples*.25,smoothstep(.0,.35,st.y));
+    vec3 riverCol=mix(vec3(.21,.62,.65),vec3(.02,.75,.96),emphasis.x);
+    riverCol=mix(riverCol,vec3(.14,.74,.64),emphasis.z*.85);
+    c=mix(c,riverCol+ripples*.25,smoothstep(.0,.35,st.y));
   }
   if(kind==1. && length(v.xz-vec2(1.35,-.15))<.17 && volcano>.26)
     c=vec3(1.,.41,.12)+detail*.23;
@@ -46,7 +48,10 @@ const sea = `
   float fresnel=pow(1.-clamp(dot(waveNormal,normalize(cameraPosition-v)),0.,1.),4.);
   c+=.095*fresnel+.28*smoothstep(.57,.84,wave)+.11*(wave-.5)+.04*grain();
   c=mix(c,vec3(.87,.94,.87),1.-smoothstep(.0,.045,st.x+.035*(wave-.5)));
-  if(kind==0.) c+=emphasis.x*vec3(.01,.16,.19)-.12*(emphasis.y+emphasis.z+emphasis.w);
+  if(kind==0.) {
+    float photic=exp(-st.x*2.4);
+    c+=emphasis.x*vec3(.01,.16,.19)+emphasis.z*mix(vec3(.02,.07,.08),vec3(.04,.22,.19),photic)-.12*(emphasis.y+emphasis.w);
+  }
   gl_FragColor=vec4(c*(1.-night*.25),1.);
 `;
 
@@ -224,8 +229,8 @@ export const landscape: Exhibit<Landscape> = (studio, initial) => {
         const {heat,snowlineM}=waterCycle(value);
         u.line.value=snowlineM/2900;
         u.speed.value=(.38+heat)*(props.focus==='hydrosphere'?1.4:1);
-        weights.set(+(props.focus==='hydrosphere'), +(props.focus==='atmosphere'),
-          +(props.focus==='biosphere'), +(props.focus==='lithosphere'));
+        const [wWater, wAir, wLife, wRock] = outerSphereEmphasis(props.focus);
+        weights.set(wWater, wAir, wLife, wRock);
         u.emphasis.value.lerp(weights, reduced ? 1 : 1-Math.exp(-12*dt));
         u.forest.value=u.emphasis.value.z;
       }
@@ -306,6 +311,7 @@ function watershed({scene,time,night}:Studio,points:{x:number;y:number;z:number;
   const aquifer=particles(scene,37,0x9de6dd,.03,.8);
   const runoff=particles(scene,52,0xe5ffff,.057);
   const leaves=particles(scene,90,0x64ffbc,.056);
+  const marineLife=particles(scene,36,0x5eead4,.044);
   const seep=particles(scene,66,0x60eeff,.054);
   const rootFlow=particles(scene,40,0xa2ff89,.048);
   // Place the underground paths just in front of the exposed cross-section.
@@ -322,7 +328,7 @@ function watershed({scene,time,night}:Studio,points:{x:number;y:number;z:number;
     t+=(time.value-last)*(.45+heat);
     last=time.value;
     const {x:water,y:air,z:life,w:rock}=emphasis;
-    const fade=1-.85*(life+rock+water);
+    const fade=watershedParticleFade(water, life, rock);
     trees.material.color.setRGB(1-.38*life,1+1.1*life,1-.32*life);
     vapor.cloud.material.opacity=fade*(.72+.28*air);
     vapor.cloud.material.size=.028+.036*air;
@@ -336,7 +342,9 @@ function watershed({scene,time,night}:Studio,points:{x:number;y:number;z:number;
       return [x,Math.max(0,riverHeight(x))+.045,river(x)];
     });
     leaves.cloud.visible=rootFlow.cloud.visible=life>.01 && sites.length>0;
+    marineLife.cloud.visible=life>.01;
     leaves.cloud.material.opacity=rootFlow.cloud.material.opacity=life;
+    marineLife.cloud.material.opacity=life*.85;
     if(leaves.cloud.visible){
       leaves.set(i=>{
         const site=sites[Math.floor(hash(i,19)*sites.length)];
@@ -344,6 +352,15 @@ function watershed({scene,time,night}:Studio,points:{x:number;y:number;z:number;
         return [site.x+.18*f,site.y+.14+f*.95,site.z];
       });
       rootFlow.set(i=>soilPath(i,true));
+    }
+    if(marineLife.cloud.visible){
+      marineLife.set(i=>{
+        const drift=(hash(i,23)+t*.08)%1;
+        const x=-3.65+hash(i,11)*2.15+.28*Math.sin(t*.9+i);
+        const z=(hash(i,17)-.5)*4.2+.16*Math.cos(t*.7+i*1.3);
+        const y=.035+.05*Math.sin(drift*Math.PI*2+i);
+        return [x,y,z];
+      });
     }
     seep.cloud.visible=rock>.01;
     seep.cloud.material.opacity=rock;

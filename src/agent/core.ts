@@ -56,7 +56,7 @@ export class AgentCore {
   constructor(options: AgentCoreOptions) {
     this.adapter = options.adapter;
     this.transport = options.transport;
-    this.maxSteps = options.maxSteps ?? (this.adapter.budget ? 24 : DEFAULT_MAX_STEPS);
+    this.maxSteps = options.maxSteps ?? (this.adapter.budget ? 32 : DEFAULT_MAX_STEPS);
     this.remainingRequests=options.remainingRequests;
     this.archiveThresholdBytes=options.archiveThresholdBytes??48_000;
     this.sameFailureLimit = options.sameFailureLimit ?? DEFAULT_SAME_FAILURE_LIMIT;

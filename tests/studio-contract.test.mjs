@@ -6,7 +6,7 @@ import {AgentCore} from '../src/agent/core.ts';
 import {RustGisBridge} from '../src/agent/adapters/rustgis-bridge.ts';
 import {RustGisStudioAdapter} from '../src/agent/adapters/rustgis-studio-adapter.ts';
 import {focusExtent,filterFeatures,formatRankingText,inspectLayer,quantitativeRanking} from '../src/agent/adapters/rustgis-layer-data.ts';
-import {preflightNativeCommand,renderCommandCatalog,RUSTGIS_COMMANDS} from '../src/agent/adapters/rustgis-command-registry.ts';
+import {preflightNativeCommand,renderCommandCatalog,renderCompactCommandCatalog,RUSTGIS_COMMANDS,searchCommandCatalog} from '../src/agent/adapters/rustgis-command-registry.ts';
 import {parseOpenAiSseStream} from '../src/agent/transports/direct-llm.ts';
 
 function setup(fail=false) {
@@ -356,6 +356,37 @@ test('local RustGIS command preflight normalizes aliases and blocks invalid comm
   for(const spec of RUSTGIS_COMMANDS){
     assert.ok(Array.isArray(catalog[spec.namespace])&&catalog[spec.namespace].length>0);
   }
+
+  // Compact catalog includes all namespaces and collapses whole groups (all-or-count) when budget is tight
+  const compact=renderCompactCommandCatalog();
+  for(const spec of RUSTGIS_COMMANDS){
+    const shortName=spec.command.slice(spec.namespace.length+1);
+    assert.ok(compact.includes(shortName),`compact catalog missing ${spec.command}`);
+  }
+  assert.ok(adapter.systemPrompt.includes('可用原生命令目录'));
+  const tight=renderCompactCommandCatalog(80);
+  assert.match(tight,/按 namespace="/);
+  for(const line of tight.split('\n')){
+    const ns=line.match(/^- ([a-z]+)\.\*/)?.[1];
+    assert.ok(ns,`unexpected catalog line: ${line}`);
+    if(!line.includes('按 namespace=')){
+      for(const spec of RUSTGIS_COMMANDS.filter(s=>s.namespace===ns)){
+        assert.ok(line.includes(spec.command.slice(ns.length+1)));
+      }
+    }
+  }
+
+  // Enhanced list_engine_commands / searchCommandCatalog: exact command, alias, multi-token, and unknown hint
+  assert.equal(searchCommandCatalog({command:'map.graticule'}).map?.length,1);
+  assert.equal(searchCommandCatalog({search:'file.sample'}).layer?.[0]?.startsWith('layer.addSample'),true);
+  assert.ok((searchCommandCatalog({search:'layer 填充'}).layer?.length??0)>=1);
+  assert.deepEqual(searchCommandCatalog({command:'map.notARealCommand'}),{});
+  const exactRes=await adapter.callTool('list_engine_commands',{command:'map.graticule'});
+  assert.equal(exactRes.ok,true);
+  assert.equal(exactRes.data.map?.length,1);
+  const missRes=await adapter.callTool('list_engine_commands',{command:'map.notARealCommand'});
+  assert.equal(missRes.ok,false);
+  assert.match(missRes.content,/map\.\*/);
 
   // Top-level Studio tool mistakenly passed to run_rustgis_command gets clear redirect
   assert.throws(()=>preflightNativeCommand('list_engine_commands',{}),/工作台顶层工具/);
