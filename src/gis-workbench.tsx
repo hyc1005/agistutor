@@ -65,6 +65,70 @@ const AED_POINTS = [
 
 const SOUTH_ZONE = 'M 40 140 L 380 140 L 380 230 L 40 230 Z';
 const FLOOD_ZONE = 'M 60 100 L 220 90 L 240 200 L 80 210 Z';
+// 04 Intersects 专用积水区：上边压到图书馆底边之下，再在图书馆与教学楼 A 之间抬起，
+// 绕开教学楼 A 上方，右边落在教学楼 A 与食堂之间，底边在宿舍楼之下。
+// 边界不穿过任何建筑的名称与「命中 / 未命中」文字；与图书馆不相交，与教学楼 A、宿舍楼相交。
+const QUERY_FLOOD_ZONE = 'M 54 118 L 174 118 L 174 90 L 262 90 L 262 226 L 54 226 Z';
+const QUERY_FLOOD_POLY: readonly (readonly [number, number])[] = [
+  [54, 118],
+  [174, 118],
+  [174, 90],
+  [262, 90],
+  [262, 226],
+  [54, 226],
+];
+
+function pointInPoly(px: number, py: number, poly: readonly (readonly [number, number])[]) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i];
+    const [xj, yj] = poly[j];
+    if (yi > py !== yj > py && px < ((xj - xi) * (py - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+function segmentsCross(
+  a: readonly [number, number],
+  b: readonly [number, number],
+  c: readonly [number, number],
+  d: readonly [number, number],
+) {
+  const cross = (p: readonly [number, number], q: readonly [number, number], r: readonly [number, number]) =>
+    (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+  const d1 = cross(c, d, a);
+  const d2 = cross(c, d, b);
+  const d3 = cross(a, b, c);
+  const d4 = cross(a, b, d);
+  if (((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))) return true;
+  const onSeg = (p: readonly [number, number], q: readonly [number, number], r: readonly [number, number]) =>
+    Math.min(p[0], q[0]) <= r[0] && r[0] <= Math.max(p[0], q[0]) && Math.min(p[1], q[1]) <= r[1] && r[1] <= Math.max(p[1], q[1]);
+  if (d1 === 0 && onSeg(c, d, a)) return true;
+  if (d2 === 0 && onSeg(c, d, b)) return true;
+  if (d3 === 0 && onSeg(a, b, c)) return true;
+  if (d4 === 0 && onSeg(a, b, d)) return true;
+  return false;
+}
+
+/** Intersects：建筑矩形与积水区多边形有公共部分（含触边）即为相交 */
+function rectIntersectsPoly(b: { x: number; y: number; w: number; h: number }, poly: readonly (readonly [number, number])[]) {
+  const corners: [number, number][] = [
+    [b.x, b.y],
+    [b.x + b.w, b.y],
+    [b.x + b.w, b.y + b.h],
+    [b.x, b.y + b.h],
+  ];
+  if (corners.some(([x, y]) => pointInPoly(x, y, poly))) return true;
+  if (poly.some(([x, y]) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h)) return true;
+  for (let i = 0; i < corners.length; i++) {
+    const a = corners[i];
+    const c = corners[(i + 1) % corners.length];
+    for (let k = 0; k < poly.length; k++) {
+      if (segmentsCross(a, c, poly[k], poly[(k + 1) % poly.length])) return true;
+    }
+  }
+  return false;
+}
 const LANDUSE = 'M 50 40 L 360 40 L 360 130 L 50 130 Z';
 
 function LegendSwatch({ color, label }: { color: string; label: string }) {
@@ -205,12 +269,10 @@ export function GisWorkbench() {
   const queryHits = useMemo(() => {
     return BUILDINGS.filter((b) => {
       const attrOk = b.area >= areaMin;
-      const cx = b.x + b.w / 2;
       const cy = b.y + b.h / 2;
       const inSouth = cy >= 140;
-      const nearFlood = cx >= 60 && cx <= 240 && cy >= 90 && cy <= 210;
       if (pred === 'within') return attrOk && inSouth;
-      if (pred === 'intersects') return attrOk && nearFlood;
+      if (pred === 'intersects') return attrOk && rectIntersectsPoly(b, QUERY_FLOOD_POLY);
       // nearby: south buildings within ~40m conceptual buffer of path L1 (y≈150)
       return attrOk && Math.abs(cy - 150) <= 40;
     });
@@ -746,7 +808,7 @@ export function GisWorkbench() {
                 <path d={SOUTH_ZONE} fill="var(--gis-fill-violet)" stroke="var(--gis-violet)" strokeWidth="1.6" strokeDasharray="6 4" />
               )}
               {pred === 'intersects' && (
-                <path d={FLOOD_ZONE} fill="var(--gis-fill-rose)" stroke="var(--gis-rose)" strokeWidth="1.6" strokeDasharray="6 4" />
+                <path d={QUERY_FLOOD_ZONE} fill="var(--gis-fill-rose)" stroke="var(--gis-rose)" strokeWidth="1.6" strokeDasharray="6 4" />
               )}
               {pred === 'nearby' && (
                 <path
