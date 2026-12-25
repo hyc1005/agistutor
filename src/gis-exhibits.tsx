@@ -71,8 +71,8 @@ export function ComponentsExhibit({
   const stations: { id: ComponentId; x: number; y: number; icon: ReactNode }[] = [
     {
       id: 'hardware',
-      x: 118,
-      y: 86,
+      x: 150,
+      y: 96,
       icon: (
         <g>
           <circle cx="0" cy="-6" r="10" fill="none" stroke="currentColor" strokeWidth="2.2" />
@@ -83,8 +83,8 @@ export function ComponentsExhibit({
     },
     {
       id: 'software',
-      x: 662,
-      y: 86,
+      x: 630,
+      y: 96,
       icon: (
         <g>
           <rect x="-16" y="-14" width="32" height="22" rx="3" fill="none" stroke="currentColor" strokeWidth="2.2" />
@@ -95,8 +95,8 @@ export function ComponentsExhibit({
     },
     {
       id: 'people',
-      x: 118,
-      y: 318,
+      x: 150,
+      y: 310,
       icon: (
         <g>
           <circle cx="0" cy="-10" r="7" fill="currentColor" />
@@ -106,8 +106,8 @@ export function ComponentsExhibit({
     },
     {
       id: 'method',
-      x: 662,
-      y: 318,
+      x: 630,
+      y: 310,
       icon: (
         <g>
           <rect x="-14" y="-16" width="28" height="10" rx="2" fill="currentColor" opacity="0.35" />
@@ -173,17 +173,17 @@ export function ComponentsExhibit({
       {/* central hub — spatial object */}
       <g filter="url(#gisExSoft)">
         <rect
-          x="248"
+          x="260"
           y="118"
-          width="284"
+          width="260"
           height="196"
           rx="18"
           fill="var(--gis-sheet)"
           stroke={active.hue}
           strokeWidth="2.6"
         />
-        <rect x="248" y="118" width="284" height="36" rx="18" fill={active.fill} />
-        <rect x="248" y="136" width="284" height="18" fill={active.fill} />
+        <rect x="260" y="118" width="260" height="36" rx="18" fill={active.fill} />
+        <rect x="260" y="136" width="260" height="18" fill={active.fill} />
         <text x="390" y="142" textAnchor="middle" className="gis-halo" fontSize="16" fontWeight="800" fill={active.hue}>
           {active.name} · {hub.title}
         </text>
@@ -531,8 +531,8 @@ export function QueryExhibit({
       caption={pred === 'within' ? '紫区 = Within 南区' : pred === 'intersects' ? '红区 = Intersects 积水' : '暖色带 = 邻近步道'}
     >
       {/* map plate */}
-      <rect x="100" y="72" width="580" height="300" rx="16" fill="var(--gis-lawn)" stroke="var(--gis-pave-edge)" strokeWidth="2" filter="url(#gisExSoft)" />
-      <rect x="100" y="72" width="580" height="36" fill="var(--gis-lawn-deep)" opacity="0.3" />
+      <rect x="120" y="78" width="540" height="290" rx="16" fill="var(--gis-lawn)" stroke="var(--gis-pave-edge)" strokeWidth="2" filter="url(#gisExSoft)" />
+      <rect x="120" y="78" width="540" height="34" fill="var(--gis-lawn-deep)" opacity="0.3" />
 
       {/* predicate region as filled hero */}
       {pred === 'within' && (
@@ -612,7 +612,7 @@ export function OverlayExhibit({
   hitCount: number;
   hitName?: string;
 }) {
-  const cx = 280;
+  const cx = 260;
   const layers = [
     {
       id: 'land',
@@ -700,26 +700,26 @@ export function OverlayExhibit({
       )}
 
       {/* result card on the right */}
-      <g filter="url(#gisExSoft)" transform="translate(520 120)">
-        <rect x="0" y="0" width="200" height="220" rx="16" fill="var(--gis-sheet)" stroke={overlayOn ? 'var(--gis-amber)' : 'var(--gis-pave-edge)'} strokeWidth="2.4" />
-        <text x="100" y="38" textAnchor="middle" fontSize="16" fontWeight="800" fill="var(--gis-plate-muted)">
+      <g filter="url(#gisExSoft)" transform="translate(470 115)">
+        <rect x="0" y="0" width="190" height="210" rx="16" fill="var(--gis-sheet)" stroke={overlayOn ? 'var(--gis-amber)' : 'var(--gis-pave-edge)'} strokeWidth="2.4" />
+        <text x="95" y="36" textAnchor="middle" fontSize="16" fontWeight="800" fill="var(--gis-plate-muted)">
           求交结果
         </text>
         {overlayOn ? (
           <g>
-            <rect x="40" y="58" width="120" height="78" rx="10" fill="var(--gis-roof)" stroke="var(--gis-amber)" strokeWidth="3.2" />
-            <text x="100" y="104" textAnchor="middle" fontSize="16" fontWeight="800" fill="var(--gis-plate-ink)" className="gis-halo">
+            <rect x="35" y="54" width="120" height="72" rx="10" fill="var(--gis-roof)" stroke="var(--gis-amber)" strokeWidth="3.2" />
+            <text x="95" y="98" textAnchor="middle" fontSize="16" fontWeight="800" fill="var(--gis-plate-ink)" className="gis-halo">
               {hitName ?? '命中建筑'}
             </text>
-            <text x="100" y="168" textAnchor="middle" fontSize="36" fontWeight="800" fill="var(--gis-amber)">
+            <text x="95" y="158" textAnchor="middle" fontSize="34" fontWeight="800" fill="var(--gis-amber)">
               {hitCount}
             </text>
-            <text x="100" y="196" textAnchor="middle" fontSize="14" fill="var(--gis-plate-muted)">
+            <text x="95" y="186" textAnchor="middle" fontSize="14" fill="var(--gis-plate-muted)">
               栋同时满足
             </text>
           </g>
         ) : (
-          <text x="100" y="130" textAnchor="middle" fontSize="14" fill="var(--gis-plate-muted)">
+          <text x="95" y="125" textAnchor="middle" fontSize="14" fill="var(--gis-plate-muted)">
             打开三层后执行求交
           </text>
         )}
