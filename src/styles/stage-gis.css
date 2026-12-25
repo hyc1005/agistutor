@@ -22,6 +22,34 @@
   --gis-cell-mixed: rgba(217, 119, 6, 0.5);
   --gis-cell-out: rgba(15, 118, 110, 0.05);
   --gis-halo: rgba(255, 255, 255, 0.88);
+
+  /* 出版级校园剖面：与地概地块同一套纸面、天光与地层色 */
+  --gis-paper: #f5f2ea;
+  --gis-air: #c2d8df;
+  --gis-shade: #46332742;
+  --gis-lawn: #c5d6a4;
+  --gis-lawn-deep: #a9c286;
+  --gis-pave: #e6dcc8;
+  --gis-pave-edge: #cbbfa8;
+  --gis-soil-l: #8d7358;
+  --gis-soil-r: #6d5844;
+  --gis-soil-band: #c4a27a;
+  --gis-soil-band-2: #7f9aa3;
+  --gis-soil-base: #4a4038;
+  --gis-roof: #c98462;
+  --gis-roof-lit: #e0a484;
+  --gis-wall-l: #f3e6d4;
+  --gis-wall-r: #d9c2a6;
+  --gis-roof-b: #7f9d8c;
+  --gis-roof-b-lit: #a9c2b2;
+  --gis-tree: #5e8a52;
+  --gis-tree-lit: #86ad6e;
+  --gis-trunk: #7a5a3c;
+  --gis-window: #6d8f9a;
+  --gis-plate-ink: #2c3a36;
+  --gis-plate-muted: #5c6b64;
+  --gis-sheet: rgba(255, 252, 246, 0.94);
+  --gis-sheet-line: rgba(90, 78, 60, 0.22);
 }
 
 html[data-theme="dark"] {
@@ -46,27 +74,179 @@ html[data-theme="dark"] {
   --gis-cell-mixed: rgba(251, 191, 36, 0.48);
   --gis-cell-out: rgba(148, 163, 184, 0.07);
   --gis-halo: rgba(15, 21, 28, 0.86);
+
+  --gis-paper: #151e27;
+  --gis-air: #304658;
+  --gis-shade: #05090fcc;
+  --gis-lawn: #3d5a45;
+  --gis-lawn-deep: #314a3a;
+  --gis-pave: #4a463c;
+  --gis-pave-edge: #6a6254;
+  --gis-soil-l: #5c4a3a;
+  --gis-soil-r: #46382c;
+  --gis-soil-band: #8a6d4e;
+  --gis-soil-band-2: #4e6d78;
+  --gis-soil-base: #2a2420;
+  --gis-roof: #c48468;
+  --gis-roof-lit: #d9a088;
+  --gis-wall-l: #cbb59a;
+  --gis-wall-r: #a89074;
+  --gis-roof-b: #6f9484;
+  --gis-roof-b-lit: #8fb3a2;
+  --gis-tree: #4e7a48;
+  --gis-tree-lit: #6f9a60;
+  --gis-trunk: #8a6848;
+  --gis-window: #8fb4be;
+  --gis-plate-ink: #e7eef0;
+  --gis-plate-muted: #b7c4c8;
+  --gis-sheet: rgba(18, 26, 34, 0.92);
+  --gis-sheet-line: rgba(210, 220, 220, 0.22);
+}
+
+/* 与地球科学概论同一套目录、外壳、图题栏与右栏 */
+.course-detail:has([data-agent-course="gis"]) .detail-head {
+  padding-bottom: 0;
+  border: 0;
+  margin-bottom: 12px;
+}
+
+.course-detail:has([data-agent-course="gis"]) .detail-head-actions {
+  display: none;
+}
+
+.studio-deck[data-agent-course="gis"] {
+  & .studio-nav-bar {
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 0;
+  }
+  & .studio-nav-meta,
+  & .studio-pager [aria-disabled="true"],
+  & .exhibit-frame-title em { display: none; }
+
+  & .studio-pill,
+  & .studio-pill.is-active {
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    padding: 10px 9px;
+    min-height: 42px;
+    font-size: 14px;
+    transform: none;
+  }
+  & .studio-pill.is-active {
+    color: var(--accent);
+    box-shadow: inset 0 -2px var(--accent);
+  }
+  & :is(.studio-canvas, .studio-solo) {
+    background: transparent;
+    border: 0;
+    padding: 0;
+    box-shadow: none;
+    border-radius: 0;
+  }
+  & .studio-solo {
+    padding: 8px 0 0;
+  }
+  & .studio-mission {
+    padding: 4px 0;
+    background: transparent;
+    font-size: 14px;
+  }
+  & .studio-mission.is-done { color: var(--accent); }
+  & .exhibit-frame-head { min-height: 0; padding: 2px 0 13px; }
+  & .exhibit-frame-title strong { font-size: 16px; }
+  & .chapter-readout-question { font-size: 15px; }
+  & .chapter-readout-head h3 { font-size: 22px; line-height: 1.35; }
+  & .chapter-readout-tag { color: var(--muted); font-family: inherit; }
+  & .chapter-readout-conclusion { font-size: 15px; line-height: 1.75; color: var(--ink); }
+  & .chapter-readout-metrics {
+    gap: 12px 22px;
+    padding-block: 8px;
+    font-variant-numeric: tabular-nums;
+  }
+  & .chapter-readout-metrics strong { font-size: 16px; }
+  & .button.compact { box-shadow: none; min-height: 36px; }
+  & .button.compact:active { transform: translateY(1px); }
+  & .studio-pager { border-top: 1px solid var(--line); padding-top: 14px; }
+  & .ex-quiz-prompt { font-size: 20px; }
+}
+
+.gis-window {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 12px;
+  background:
+    radial-gradient(ellipse 46% 8% at 50% 92%, var(--gis-shade), transparent),
+    linear-gradient(172deg, var(--gis-air), var(--gis-paper) 52%);
+}
+
+.gis-window svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.gis-meter {
+  position: absolute;
+  top: 10px;
+  left: 14px;
+  pointer-events: none;
+  display: grid;
+  gap: 2px;
+  color: var(--gis-plate-ink);
+  z-index: 2;
+}
+
+.gis-meter strong {
+  font: normal clamp(26px, 5.4cqw, 42px) / 1.05 Georgia, "Songti SC", serif;
+  letter-spacing: -0.03em;
+}
+
+.gis-meter strong small {
+  font-size: 0.48em;
+  letter-spacing: 0;
+  margin-left: 2px;
+}
+
+.gis-meter span {
+  font-size: 13px;
+  color: var(--gis-plate-muted);
+}
+
+.gis-caption {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 10px;
+  text-align: center;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.gis-caption span {
+  display: inline-block;
+  padding: 4px 10px;
+  background: color-mix(in srgb, var(--panel) 92%, transparent);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.gis-modes {
+  justify-content: center;
+  gap: 6px;
 }
 
 .gis-canvas-pane {
   width: 100%;
   height: 100%;
   min-height: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  justify-content: center;
-  gap: 6px;
-  padding: 4px 2px;
-  box-sizing: border-box;
-}
-
-.gis-canvas-pane svg {
-  width: 100%;
-  height: auto;
-  max-height: 100%;
-  display: block;
-  flex: 1 1 auto;
 }
 
 .gis-legend-row {
@@ -112,7 +292,7 @@ html[data-theme="dark"] {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--ink);
   cursor: pointer;
   user-select: none;
@@ -141,15 +321,6 @@ html[data-theme="dark"] {
   .gis-case-link a:hover {
     border-bottom-color: var(--accent);
   }
-
-  .gis-side-buttons .button:hover:not(:disabled) {
-    filter: brightness(1.04);
-  }
-
-  .gis-hit-row:hover {
-    outline: 2px solid var(--gis-teal);
-    outline-offset: 1px;
-  }
 }
 
 .gis-attr-table {
@@ -168,13 +339,13 @@ html[data-theme="dark"] {
 
 .gis-attr-table th {
   font-weight: 600;
-  color: var(--gis-muted);
+  color: var(--muted);
   font-size: 13px;
 }
 
 .gis-attr-table tr.is-hit td {
   background: var(--gis-fill);
-  color: var(--gis-ink);
+  color: var(--ink);
   font-weight: 600;
 }
 
@@ -203,7 +374,7 @@ html[data-theme="dark"] {
 .gis-halo {
   paint-order: stroke;
   stroke: var(--gis-halo);
-  stroke-width: 3px;
+  stroke-width: 3.5px;
   stroke-linejoin: round;
 }
 
@@ -216,22 +387,142 @@ html[data-theme="dark"] {
   opacity: 0.55;
 }
 
-/* 手机上右侧助教地球停在属性表右缘旁：只在本课把表格右缘向内收，避开地球 */
-@media (max-width: 720px) {
-  .gis-ch01-table-bg {
-    width: 138px;
-  }
-
-  .gis-ch01-hit {
-    width: 130px;
-  }
-
-  .gis-ch01-rule {
-    x2: 392px;
-  }
-
-  .gis-ch01-area {
-    transform: translateX(-12px);
-  }
+.gis-plate-label {
+  font-size: 15px;
+  font-weight: 700;
 }
 
+@media (max-width: 820px) {
+  .course-detail:has([data-agent-course="gis"]) {
+    padding-top: 16px;
+  }
+  .course-detail:has([data-agent-course="gis"]) .detail-head {
+    margin-block: 6px;
+    padding-top: 0;
+  }
+  .studio-deck[data-agent-course="gis"] .studio-pill { padding-inline: 5px; }
+  .studio-deck[data-agent-course="gis"] .studio-rail-list { gap: 2px; padding-right: 8px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-agent-course="gis"] :is(.studio-slide-next, .studio-slide-prev) { animation: none; }
+}
+
+.gis-sheet {
+  position: absolute;
+  top: auto;
+  bottom: 46px;
+  right: 10px;
+  z-index: 3;
+  width: 158px;
+  padding: 10px 12px 8px;
+  background: var(--gis-sheet);
+  border: 1px solid var(--gis-sheet-line);
+  border-radius: 6px;
+  box-shadow: 0 10px 22px -16px var(--gis-shade);
+  color: var(--gis-plate-ink);
+}
+
+.gis-sheet table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.gis-sheet caption {
+  text-align: left;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--gis-plate-muted);
+  margin-bottom: 6px;
+}
+
+.gis-sheet th,
+.gis-sheet td {
+  padding: 3px 2px;
+  text-align: left;
+  font-weight: 500;
+}
+
+.gis-sheet th {
+  color: var(--gis-plate-muted);
+  font-weight: 600;
+  border-bottom: 1px solid var(--gis-sheet-line);
+}
+
+.gis-sheet td, .gis-sheet th { white-space: nowrap; }
+
+.gis-sheet td:last-child,
+.gis-sheet th:last-child {
+  text-align: right;
+}
+
+.gis-sheet tr.is-hit td {
+  background: var(--gis-fill);
+  font-weight: 700;
+}
+
+.gis-sheet-link {
+  position: absolute;
+  right: 100%;
+  top: 18px;
+  width: 92px;
+  height: 54px;
+  overflow: visible;
+}
+
+.gis-sheet-same {
+  position: absolute;
+  right: calc(100% + 18px);
+  top: -2px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--gis-teal);
+  white-space: nowrap;
+}
+
+@media (max-width: 720px) {
+  .gis-window { display: flex; flex-direction: column; }
+  .gis-window svg { flex: 1 1 auto; min-height: 0; height: auto; }
+  .gis-sheet {
+    position: relative;
+    width: auto;
+    top: auto;
+    bottom: auto;
+    right: auto;
+    margin: 0 64px 8px 8px;
+    padding: 6px 8px;
+  }
+  .gis-caption { display: none; }
+  .gis-sheet caption { font-size: 13px; }
+  .gis-sheet table { font-size: 12px; }
+  .gis-sheet-link,
+  .gis-sheet-same { display: none; }
+}
+
+.gis-ext-scene {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.gis-ext-scene .gis-window {
+  border-radius: 0;
+}
+
+.gis-sheet--plate {
+  width: 156px;
+  top: 6px;
+  bottom: auto;
+  right: 6px;
+  padding: 6px 8px 4px;
+}
+
+.gis-ext-scene svg text {
+  font-size: 20px;
+}
+.gis-ext-scene .gis-plate-label {
+  font-size: 20px;
+}
+
+.gis-window svg text { font-size: 17px; }
