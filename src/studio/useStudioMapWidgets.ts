@@ -19,6 +19,8 @@ export interface StudioMapWidgetsController {
   hasData: boolean;
   dockOpen: boolean;
   setDockOpen: (open: boolean) => void;
+  stayClosed: boolean;
+  setStayClosed: (closed: boolean) => void;
   activeTab: ActiveWidgetTab;
   setActiveTab: (tab: ActiveWidgetTab) => void;
   layerNames: string[];
@@ -51,20 +53,33 @@ export interface StudioMapWidgetsController {
   askTutorFeature: (profile: FeatureProfile) => void;
 }
 
+const STAY_CLOSED_KEY = 'agis.studio.widgets.stayClosed';
+
+function readStayClosedPref(): boolean {
+  try {
+    return typeof localStorage !== 'undefined' && localStorage.getItem(STAY_CLOSED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
 export function useStudioMapWidgets({
   project,
   bridge,
   bridgeReady,
+  agentTriggered = false,
   onAskTutor,
   onNotice,
 }: {
   project: RawProjectSnapshot | null;
   bridge: RustGisBridge;
   bridgeReady: boolean;
+  agentTriggered?: boolean;
   onAskTutor: (prompt: string) => void;
   onNotice: (msg: string) => void;
 }): StudioMapWidgetsController {
   const [dockOpen, setDockOpen] = useState(false);
+  const [stayClosed, setStayClosedState] = useState<boolean>(readStayClosedPref);
   const [activeTab, setActiveTab] = useState<ActiveWidgetTab>('ranking');
   const [preferredLayer, setPreferredLayer] = useState<string | null>(null);
   const [rankingOrder, setRankingOrder] = useState<'top' | 'bottom'>('top');
@@ -84,6 +99,23 @@ export function useStudioMapWidgets({
   const handleSetDockOpen = useCallback((open: boolean) => {
     userDismissedDockRef.current = !open;
     setDockOpen(open);
+  }, []);
+
+  const handleSetStayClosed = useCallback((closed: boolean) => {
+    setStayClosedState(closed);
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(STAY_CLOSED_KEY, closed ? '1' : '0');
+      }
+    } catch {
+      /* ignore */
+    }
+    if (closed) {
+      userDismissedDockRef.current = true;
+      setDockOpen(false);
+    } else {
+      userDismissedDockRef.current = false;
+    }
   }, []);
 
   const visibleLayers = useMemo(() => {
@@ -137,18 +169,18 @@ export function useStudioMapWidgets({
     }
   }, [preferredLayer, visibleLayers]);
 
-  // Auto-open Ranking card when a genuinely new thematic ranking becomes available
+  // Auto-open Ranking card ONLY when the Agent actively updates the map and user has not pinned dock closed
   useEffect(() => {
     if (!ranking) return;
     const sig = `${ranking.layer}|${ranking.metricField}`;
     if (sig !== lastRankingSigRef.current) {
       lastRankingSigRef.current = sig;
-      if (!userDismissedDockRef.current) {
+      if (agentTriggered && !stayClosed && !userDismissedDockRef.current) {
         setDockOpen(true);
         setActiveTab('ranking');
       }
     }
-  }, [ranking]);
+  }, [ranking, agentTriggered, stayClosed]);
 
   // Keep compare slots populated with top 2 distinct features when layer changes
   useEffect(() => {
@@ -173,7 +205,8 @@ export function useStudioMapWidgets({
     });
   }, [profiles]);
 
-  // Sync Inspector card automatically when the user clicks a feature on the RustGIS canvas
+  // Sync Inspector selection silently in background when user clicks a feature on the RustGIS canvas
+  // (never force-open the dock on manual clicks so it does not obstruct the map view)
   useEffect(() => {
     if (!activeLayer || !profiles.length) return;
     const sel = Array.isArray(activeLayer.selection) ? activeLayer.selection : [];
@@ -189,11 +222,12 @@ export function useStudioMapWidgets({
       if (targetIdx >= 0) {
         setInspectorIndex(targetIdx);
         setFocusedKey(profiles[targetIdx].keyValue);
-        setActiveTab('inspector');
-        setDockOpen(true);
+        if (dockOpen) {
+          setActiveTab('inspector');
+        }
       }
     }
-  }, [activeLayer, profiles]);
+  }, [activeLayer, profiles, dockOpen]);
 
   const activeProfile = profiles[inspectorIndex] ?? null;
 
@@ -374,6 +408,8 @@ export function useStudioMapWidgets({
     hasData: visibleLayers.length > 0 && profiles.length > 0,
     dockOpen,
     setDockOpen: handleSetDockOpen,
+    stayClosed,
+    setStayClosed: handleSetStayClosed,
     activeTab,
     setActiveTab,
     layerNames,

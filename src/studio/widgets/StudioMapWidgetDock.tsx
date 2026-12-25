@@ -92,6 +92,8 @@ export function StudioMapWidgetDock({
   const {
     dockOpen,
     setDockOpen,
+    stayClosed,
+    setStayClosed,
     activeTab,
     setActiveTab,
     layerNames,
@@ -131,11 +133,12 @@ export function StudioMapWidgetDock({
           type="button"
           className="sw-collapsed-pill"
           aria-expanded="false"
+          title={stayClosed ? '已开启常关（点击手动展开空间微件）' : '点击展开空间微件（平时不因手动点击弹出）'}
           onClick={() => setDockOpen(true)}
         >
           <Keyline name="layers" size={15} />
-          <span>空间微件</span>
-          {ranking && <span className="sw-pill-dot" aria-hidden="true" />}
+          <span>{stayClosed ? '空间微件 · 常关' : '空间微件'}</span>
+          {ranking && !stayClosed && <span className="sw-pill-dot" aria-hidden="true" />}
         </button>
       </div>
     );
@@ -175,15 +178,30 @@ export function StudioMapWidgetDock({
             </span>
           )}
         </div>
-        <button
-          type="button"
-          className="sw-collapse-btn"
-          aria-label="关闭空间微件"
-          title="关闭面板"
-          onClick={() => setDockOpen(false)}
-        >
-          <Keyline name="x" size={15} />
-        </button>
+        <div className="sw-dock-head-actions">
+          <button
+            type="button"
+            className={`sw-pin-closed-btn${stayClosed ? ' is-active' : ''}`}
+            aria-pressed={stayClosed}
+            title={
+              stayClosed
+                ? '已开启常关：连 Agent 调用时也不自动展开（点击恢复仅 Agent 调用时展开）'
+                : '开启常关：始终收起，连 Agent 调用时也不自动展开，仅手动点击打开'
+            }
+            onClick={() => setStayClosed(!stayClosed)}
+          >
+            {stayClosed ? '已常关' : '常关'}
+          </button>
+          <button
+            type="button"
+            className="sw-collapse-btn"
+            aria-label="关闭空间微件"
+            title="关闭面板"
+            onClick={() => setDockOpen(false)}
+          >
+            <Keyline name="x" size={15} />
+          </button>
+        </div>
       </div>
 
       <div className="sw-dock-tabs">

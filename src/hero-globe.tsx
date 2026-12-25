@@ -989,7 +989,11 @@ export function HeroGlobe({
       io?.disconnect();
       ro?.disconnect();
       document.removeEventListener('visibilitychange', onVisibility);
-      globe?.destroy();
+      if (globe) {
+        globe.destroy();
+        const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
+        gl?.getExtension('WEBGL_lose_context')?.loseContext();
+      }
     };
   }, [isDark]);
 

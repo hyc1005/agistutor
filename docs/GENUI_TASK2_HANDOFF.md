@@ -48,22 +48,26 @@
 - **`dev-only` 严格 `fail-closed` 本地 KB 核验**（[kb-grounding.ts](../src/agent/gis-primitives/kb-grounding.ts) + [KbGroundingBar.tsx](../src/agent/ui/primitives/KbGroundingBar.tsx)）：同步接入 L1.5 与 L2，生产构建零依赖、无 `AGIS_LOCAL_KB_DIR` 时静默省略、绝不透出 `local-private` 原文 `excerpt`。
 - **离线门禁全绿**：`npm run build`、`npm run test:studio`（114/114）、`npm test`（125/125）、`npm run test:primitives`、`npm run test:widgets`。
 
-### 2. 首轮人工实测发现的 GenUI 专属待修项（暂未修改，下一轮优先处理）
-1. **[P0 逻辑串台] `concept_flow_card` 单模式传参时不应暴露无关的另一模式 Tab**
-   - **现象**：模型回答「生物碎屑石灰岩 vs 大理岩」调用 `concept_flow_card(mode: 'compare', items: [...])` 时，卡片仍显示「处理流水线」Tab；点击后切出默认兜底的「原始多光谱影像 → NDVI」遥感流水线，严重串台。
-   - **根因**：[registry.ts](../src/agent/gis-primitives/registry.ts) 在未传 `steps` 时无条件填充 `DEFAULT_PIPELINE_STEPS`，且 [ConceptFlowPrimitive.tsx](../src/agent/ui/primitives/ConceptFlowPrimitive.tsx) 无条件渲染双 Tab。
-   - **修复方案**：记录 `hasCustomItems` / `hasCustomSteps`（或单模式传参时另一侧置空）；当仅提供对比项（或仅提供流水线步骤）时**隐藏模式切换 Tab**，杜绝跨学科串台。
-2. **[P0 语义建模缺陷] `concept_flow_card` 对比卡片字段写死工程口径，套用到自然地学实体明显错位**
-   - **现象**：石灰岩 / 大理岩对比卡强制出现「典型适用」「边界与易错」栏，对岩石/地貌/自然现象类概念语义不通。
-   - **根因**：[types.ts](../src/agent/gis-primitives/types.ts) 与 [ConceptFlowPrimitive.tsx](../src/agent/ui/primitives/ConceptFlowPrimitive.tsx) 硬编码了 `essence` / `useCase` / `limitation` 三栏标签。
-   - **修复方案**：升级 `ConceptCompareItem` 支持动态语义键值对 `rows: Array<{ label: string; value: string }>`（2–4 行，由模型按学科自定义，如地质岩石用「成因环境 / 结构构造 / 判别要点」，空间算法用「核心原理 / 适用场景 / 易错边界」），仅在旧字段回退时兼容展示。
-3. **[P1 交互冗余] 移除对比卡片内每项底部的「深入追问此概念」按钮**
-   - **现象**：每张对比项底部重复出现「深入追问此概念」按钮，在 366px 窄栏中挤占高度且与卡片底栏「按当前状态追问」及划词追问重复。
-   - **修复方案**：删除 [ConceptFlowPrimitive.tsx](../src/agent/ui/primitives/ConceptFlowPrimitive.tsx) 各对比项内嵌的「深入追问此概念」按钮，保持视觉清爽。
+### 2. 首轮人工实测发现的 GenUI 专属待修项（✅ 已修复并提交 `e4cd512`）
+1. **[P0 逻辑串台 · 已修复]** `concept_flow_card` 单模式传参（只传 `items` 或只传 `steps`）时，另一侧置空且隐藏模式切换 `tablist`，杜绝跨学科串台。
+2. **[P0 语义建模缺陷 · 已修复]** `ConceptCompareItem` 升级为学科自适应维度 `rows: Array<{ label, value }>`（2–4 行，兼容旧 `essence`/`useCase`/`limitation` 自动回退），同步更新 [registry.ts](../src/agent/gis-primitives/registry.ts) 与 [guides.ts](../src/agent/gis-primitives/guides.ts)。
+3. **[P1 交互冗余 · 已修复]** 移除 [ConceptFlowPrimitive.tsx](../src/agent/ui/primitives/ConceptFlowPrimitive.tsx) 各对比子卡内嵌的「深入追问此概念」按钮。
 
-### 3. 下阶段延伸规划（方案已出，待用户拍板后启动）
+### 3. 全站 WebGL 上下文配额红线与 Studio 微件收敛（2026-12-25 新增硬约束）
+- **实测暴露的系统性风险**：当用户连续访问首页（水波/地球 WebGL）、地球科学 3D 展台与 Studio RustGIS 画布时，旧代码未显式调用 `forceContextLoss()` / `WEBGL_lose_context.loseContext()`，且 `useStudio` 挂载即创建多个 `WebGLRenderer`，容易耗尽 Chromium 8–16 个 WebGL 上下文上限，导致 **RustGIS 启动失败（`canvas.getContext() returned null; webgl2 not available`）与地概第一课 3D 组件同时失活**。
+- **已落地修复**：
+  1. **全站零泄漏释放**：在 [diorama-studio.ts](../src/ui/diorama-studio.ts)、[earth-3d.tsx](../src/earth-3d.tsx)、[terrain-scene.tsx](../src/terrain-scene.tsx)、[home-water-shaders.ts](../src/home-water-shaders.ts)、[hero-globe.tsx](../src/hero-globe.tsx) 与 [public/rustgis/index.html](../public/rustgis/index.html) 卸载时统一显式释放 WebGL 上下文；
+  2. **3D 展台 4 槽位配额池 + 视口懒挂载**：[diorama-studio.ts](../src/ui/diorama-studio.ts) 改为进入视口附近（`rootMargin: 200px`）才创建 `WebGLRenderer`，超过 4 个时自动驱逐最久不可见的离屏上下文并支持 `webglcontextlost` 恢复；
+  3. **RustGIS 自愈与空间微件常关**：[public/rustgis/index.html](../public/rustgis/index.html) 增加离屏 WebGL2 探针与 WebGPU 回退提示，[StudioPage.tsx](../src/studio/StudioPage.tsx) 失败时提供「重启画布」按钮；[useStudioMapWidgets.ts](../src/studio/useStudioMapWidgets.ts) 与 [StudioMapWidgetDock.tsx](../src/studio/widgets/StudioMapWidgetDock.tsx) 改为默认不因手动点击弹出、仅在 Agent 制图时展开，并新增持久化「常关」开关。
+- **后续开发硬约束（务必延续）**：
+  - 任何新增 Three.js / WebGL / MapLibre / WASM 画布组件，卸载时**必须**显式释放底层 WebGL 上下文；
+  - 同页多 3D 展台禁止挂载即创建上下文，必须视口懒挂载或受全局槽位池约束，始终为 RustGIS 留出 WebGL2 余量；
+  - 所有 WebGL 视图必须监听 `webglcontextlost` 并提供自动恢复或 2D/静态降级。
+
+### 4. 下阶段延伸规划（待用户测试验收后启动）
 - **视觉审美约束与量化展板图谱（Visual Taste & Plate Atlas）**：引入「拆解 → 抽象（双轨品味账本：保留用户原话 + Agent 提炼边界）→ 制作 → 审图检验」闭环与「三色结构块面 + `main% / text% / whitespace%` 量化版式图谱」，统一提升 L1.5 / L2 与 Studio 出版成图美感（详见会话方案稿 `visual_taste_system_plan.md`）。
-- **总项目外壳与工作台体验问题**：已剥离并归档至 [PROJECT_UX_FEEDBACK_HANDOFF.md](PROJECT_UX_FEEDBACK_HANDOFF.md)，由总项目线跟进，不与 GenUI 原语改动混杂。
+- **L1.5 八大原语英文版补齐**：待中文版交互与视觉验收稳定后补齐英文版并接入 `src/i18n.ts`。
+- **总项目外壳与工作台体验问题**：已剥离并归档至 [PROJECT_UX_FEEDBACK_HANDOFF.md](PROJECT_UX_FEEDBACK_HANDOFF.md)，核心项已由总项目合入当前分支。
 
 ---
 

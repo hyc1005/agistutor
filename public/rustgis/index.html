@@ -30,4 +30,59 @@ window.addEventListener('mousemove', event => {
 }, { passive: true, capture: true });
 document.documentElement.addEventListener('mouseleave', () => { hoverPointer = null; notifyHover(false); });
 window.parent.postMessage({ rustgis: 'loading' }, location.origin);
-import init,*as bindings from './rustgis-web-5b70f1f73d59e40d.js';try{const wasm=await init({module_or_path:new URL('./rustgis-web-5b70f1f73d59e40d_bg.wasm',import.meta.url)});window.wasmBindings=bindings;dispatchEvent(new CustomEvent('TrunkApplicationStarted',{detail:{wasm}}));}catch(error){document.getElementById('rustgis_loading').textContent='RustGIS 加载失败：'+error.message;window.parent.postMessage({rustgis:'loadError',message:error.message},location.origin);}</script></body></html>
+// Track the WebGL2 context created by RustGIS so unloading the iframe immediately releases the GPU slot
+let trackedGl = null;
+const origGetContext = HTMLCanvasElement.prototype.getContext;
+HTMLCanvasElement.prototype.getContext = function(type, ...args) {
+  const ctx = origGetContext.call(this, type, ...args);
+  if (ctx && (type === 'webgl2' || type === 'webgl') && this.id === 'rustgis_canvas') {
+    trackedGl = ctx;
+  }
+  return ctx;
+};
+const releaseTrackedGl = () => {
+  try { trackedGl?.getExtension('WEBGL_lose_context')?.loseContext(); } catch {}
+  trackedGl = null;
+};
+window.addEventListener('pagehide', releaseTrackedGl);
+window.addEventListener('beforeunload', releaseTrackedGl);
+
+// Pre-probe WebGL2 on a disposable offscreen canvas before booting wgpu
+const params = new URLSearchParams(location.search);
+let canBoot = true;
+if (params.has('webgl')) {
+  let probeOk = false;
+  try {
+    const probe = document.createElement('canvas');
+    const gl = origGetContext.call(probe, 'webgl2');
+    if (gl) {
+      probeOk = true;
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
+    }
+  } catch {}
+  if (!probeOk) {
+    if ('gpu' in navigator && !params.has('webgpu_fallback')) {
+      params.delete('webgl');
+      params.set('webgpu_fallback', '1');
+      location.replace(`${location.pathname}?${params.toString()}`);
+      canBoot = false;
+    } else {
+      canBoot = false;
+      const msg = '浏览器 WebGL2 上下文暂不可用（常见原因：同时打开过多 3D/地图标签页耗尽上下文，或浏览器未开启硬件加速）。请关闭多余标签页后点击右上角「重启画布」或刷新页面。';
+      document.getElementById('rustgis_loading').textContent = msg;
+      window.parent.postMessage({ rustgis: 'loadError', message: msg }, location.origin);
+    }
+  }
+}
+if (canBoot) {
+  import('./rustgis-web-5b70f1f73d59e40d.js').then(async (mod) => {
+    const { default: init, ...bindings } = mod;
+    const wasm = await init({ module_or_path: new URL('./rustgis-web-5b70f1f73d59e40d_bg.wasm', import.meta.url) });
+    window.wasmBindings = bindings;
+    dispatchEvent(new CustomEvent('TrunkApplicationStarted', { detail: { wasm } }));
+  }).catch((error) => {
+    const msg = error?.message || String(error);
+    document.getElementById('rustgis_loading').textContent = 'RustGIS 加载失败：' + msg;
+    window.parent.postMessage({ rustgis: 'loadError', message: msg }, location.origin);
+  });
+}</script></body></html>

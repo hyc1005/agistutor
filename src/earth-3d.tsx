@@ -561,6 +561,8 @@ export function EarthTectonics3D({
       dom.removeEventListener('pointercancel', onUp);
       for (const item of disposables) item.dispose();
       renderer.dispose();
+      renderer.forceContextLoss();
+      dom.remove();
     };
   }, []);
 
@@ -807,6 +809,8 @@ export function GeoidPotato3D({ exaggeration, showEllipsoid }: { exaggeration: n
       geo.dispose();
       ellipGeo.dispose();
       renderer.dispose();
+      renderer.forceContextLoss();
+      dom.remove();
     };
   }, []);
 

@@ -121,6 +121,7 @@ export default function StudioPage() {
 
   const [mountedPanel, setMountedPanel] = useState<WorkspacePanelId | null>(null);
   const [panelVisible, setPanelVisible] = useState(false);
+  const [iframeKey, setIframeKey] = useState(0);
   const mountedPanelRef = useRef<WorkspacePanelId | null>(mountedPanel);
   mountedPanelRef.current = mountedPanel;
 
@@ -638,7 +639,7 @@ export default function StudioPage() {
       offProj();
       detach();
     };
-  }, [mountedPanel, bridge]);
+  }, [mountedPanel, bridge, iframeKey]);
 
   useEffect(() => {
     if (mountedPanel === 'rustgis' && bridgeStatus === 'ready') {
@@ -1018,6 +1019,7 @@ export default function StudioPage() {
     project: rustgisProject,
     bridge,
     bridgeReady: bridgeStatus === 'ready',
+    agentTriggered: running,
     onAskTutor: (prompt) => {
       void handleSend(prompt);
     },
@@ -1030,8 +1032,10 @@ export default function StudioPage() {
     if (!requested || !mapWidgets.hasData) return;
     pendingWidgetTabRef.current = undefined;
     mapWidgets.setActiveTab(requested);
-    mapWidgets.setDockOpen(true);
-  }, [mapWidgets.hasData, mapWidgets.setActiveTab, mapWidgets.setDockOpen]);
+    if (!mapWidgets.stayClosed) {
+      mapWidgets.setDockOpen(true);
+    }
+  }, [mapWidgets.hasData, mapWidgets.stayClosed, mapWidgets.setActiveTab, mapWidgets.setDockOpen]);
 
   const providerState = useProviderState();
   const activeSelection = getActiveSelection(providerState);
@@ -1723,6 +1727,20 @@ export default function StudioPage() {
                   <span className={`studio-status-dot ${statusDotClass}`} />
                   <span>{statusText}</span>
                 </span>
+                {bridgeStatus === 'error' && (
+                  <button
+                    type="button"
+                    className="studio-float-btn"
+                    onClick={() => {
+                      setBridgeStatus('loading');
+                      setCapability('unknown');
+                      setIframeKey((k) => k + 1);
+                    }}
+                    title="重建 WebGL2/WebGPU 画布实例"
+                  >
+                    {en ? 'Reload canvas' : '重启画布'}
+                  </button>
+                )}
                 <span className="studio-float-sep" aria-hidden="true" />
               </>
             )}
@@ -1755,6 +1773,7 @@ export default function StudioPage() {
 
           <div className="studio-canvas-wrap">
             <iframe
+              key={iframeKey}
               ref={iframeRef}
               className="studio-iframe"
               src={iframeSrc}
