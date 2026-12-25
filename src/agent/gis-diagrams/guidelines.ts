@@ -11,7 +11,10 @@ export const GIS_DIAGRAM_CORE_GUIDELINE = `# AGISTutor GIS 动态示意规范（
 4. 视觉克制与日夜自适应：
    - 外层背景透明，零霓虹/渐变/发光/emoji；字号 ≥ 13px（次要标注 ≥ 12px）。
    - 使用宿主变量：var(--ink)、var(--muted)、var(--accent)、var(--on-accent)、var(--surface)、var(--panel)、var(--line)、var(--font-sans)、var(--mono)。
-   - SVG 直接用预置矿物色阶类（日夜自动反转）：.c-teal（主青绿）、.c-slate（灰岩中性）、.c-ochre（高程赭石）、.c-cobalt（水文深蓝）、.c-moss（植被苔绿）、.c-terracotta（警示红陶）；文字类 .t / .th / .ts、箭头线 .arr、虚引线 .leader。
+   - SVG 直接用预置矿物色阶与出版肌理（日夜自动反转）：
+     - 色阶类：.c-teal / .c-slate / .c-ochre / .c-cobalt / .c-moss / .c-terracotta；文字类 .t / .th / .ts、箭头线 .arr（配 marker-end="url(#agis-arrow)" 或 url(#agis-arrow-accent)）、虚引线 .leader。
+     - 预置矿物渐变（直接 fill="url(#...)"，替代生硬平涂）：#agis-grad-teal / #agis-grad-slate / #agis-grad-ochre / #agis-grad-cobalt / #agis-grad-moss / #agis-grad-terracotta；物理流体/煤层渐变：#agis-grad-gas / #agis-grad-oil / #agis-grad-water / #agis-grad-coal。
+     - 预置地质岩性透明肌理（叠在渐变层之上）：#agis-pat-sandstone（砂岩点纹）、#agis-pat-shale（页岩层理）、#agis-pat-limestone（灰岩砖纹）、#agis-pat-granite（花岗岩基底）、#agis-pat-peat（泥炭有机纹）。
 5. 复杂度预算、留白美学与点击下钻：
    - 极简克制：每张图只聚焦 1 个核心空间/机理关系，**必须以真实几何/剖面/流程图形为主体（SVG 占 ≥70% 视觉面积）**，严禁用纯文字方框列表充当示意图；留白 ≥ 30%，单图 ≤ 3 套矿物色阶、标注 ≤ 8 字。
    - 细节不硬塞图内，为关键节点绑定 onclick="window.askTutor('具体追问')"，用户点击后自动填入输入框供追问。

@@ -150,12 +150,38 @@ function buildMineralSvgCss(): string {
     .join('\n');
 
   return `
+:root {
+  --agis-hatch-ink: rgba(23, 53, 62, 0.22);
+  --agis-teal-1: #dff0ec; --agis-teal-2: #c5e2db;
+  --agis-slate-1: #e9eef3; --agis-slate-2: #d4dde6;
+  --agis-ochre-1: #f5ebd4; --agis-ochre-2: #e6d1a4;
+  --agis-cobalt-1: #dfeef8; --agis-cobalt-2: #bfdcf0;
+  --agis-moss-1: #e4f0dc; --agis-moss-2: #c9dfb9;
+  --agis-terracotta-1: #f4e2dd; --agis-terracotta-2: #e3c2b8;
+  --agis-gas-1: #f0d58c; --agis-gas-2: #d6a947;
+  --agis-oil-1: #7a412c; --agis-oil-2: #4c2518;
+  --agis-water-1: #5a9bc8; --agis-water-2: #2f6c9a;
+  --agis-coal-1: #454d58; --agis-coal-2: #242a32;
+}
+html[data-theme="dark"] {
+  --agis-hatch-ink: rgba(226, 232, 240, 0.22);
+  --agis-teal-1: #163a37; --agis-teal-2: #0f2927;
+  --agis-slate-1: #232d3b; --agis-slate-2: #17202b;
+  --agis-ochre-1: #3e2e17; --agis-ochre-2: #2b1f0f;
+  --agis-cobalt-1: #14324a; --agis-cobalt-2: #0d2233;
+  --agis-moss-1: #1f331c; --agis-moss-2: #142212;
+  --agis-terracotta-1: #3d211d; --agis-terracotta-2: #291512;
+  --agis-gas-1: #d4a445; --agis-gas-2: #8c651c;
+  --agis-oil-1: #8f4a32; --agis-oil-2: #542819;
+  --agis-water-1: #3c82b5; --agis-water-2: #1d4c70;
+  --agis-coal-1: #374151; --agis-coal-2: #181e27;
+}
 svg text { font-family: var(--font-sans); fill: var(--ink); }
 svg .t { font-size: 13px; fill: var(--ink); }
-svg .th { font-size: 13.5px; font-weight: 600; fill: var(--ink); }
+svg .th { font-size: 13.5px; font-weight: 580; fill: var(--ink); }
 svg .ts { font-size: 12px; fill: var(--muted); }
-svg .arr, svg .edge { stroke: var(--muted); stroke-width: 1.5; fill: none; }
-svg .leader { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; fill: none; }
+svg .arr, svg .edge { stroke: var(--muted); stroke-width: 1.4; fill: none; }
+svg .leader { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 2.5 3; fill: none; opacity: 0.78; }
 ${rampDefs}
 svg :is(${rampClasses}):is(rect, circle, ellipse, polygon, path):not([fill]),
 svg :is(${rampClasses}) :is(rect, circle, ellipse, polygon, path):not([fill]) { fill: var(--rf); }
@@ -371,6 +397,50 @@ if (typeof ResizeObserver !== 'undefined') {
 })();`;
 }
 
+const EDITORIAL_SVG_DEFS = `<svg aria-hidden="true" width="0" height="0" style="position:absolute;width:0;height:0;overflow:hidden;pointer-events:none">
+<defs>
+  <linearGradient id="agis-grad-teal" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--agis-teal-1)"/><stop offset="100%" stop-color="var(--agis-teal-2)"/></linearGradient>
+  <linearGradient id="agis-grad-slate" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--agis-slate-1)"/><stop offset="100%" stop-color="var(--agis-slate-2)"/></linearGradient>
+  <linearGradient id="agis-grad-ochre" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--agis-ochre-1)"/><stop offset="100%" stop-color="var(--agis-ochre-2)"/></linearGradient>
+  <linearGradient id="agis-grad-cobalt" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--agis-cobalt-1)"/><stop offset="100%" stop-color="var(--agis-cobalt-2)"/></linearGradient>
+  <linearGradient id="agis-grad-moss" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--agis-moss-1)"/><stop offset="100%" stop-color="var(--agis-moss-2)"/></linearGradient>
+  <linearGradient id="agis-grad-terracotta" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--agis-terracotta-1)"/><stop offset="100%" stop-color="var(--agis-terracotta-2)"/></linearGradient>
+  <linearGradient id="agis-grad-gas" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--agis-gas-1)"/><stop offset="100%" stop-color="var(--agis-gas-2)"/></linearGradient>
+  <linearGradient id="agis-grad-oil" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--agis-oil-1)"/><stop offset="100%" stop-color="var(--agis-oil-2)"/></linearGradient>
+  <linearGradient id="agis-grad-water" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--agis-water-1)"/><stop offset="100%" stop-color="var(--agis-water-2)"/></linearGradient>
+  <linearGradient id="agis-grad-coal" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--agis-coal-1)"/><stop offset="100%" stop-color="var(--agis-coal-2)"/></linearGradient>
+  <pattern id="agis-pat-sandstone" width="12" height="12" patternUnits="userSpaceOnUse">
+    <circle cx="2.5" cy="3" r="0.85" fill="var(--agis-hatch-ink)"/>
+    <circle cx="8.5" cy="2" r="0.65" fill="var(--agis-hatch-ink)"/>
+    <circle cx="6" cy="7.5" r="0.8" fill="var(--agis-hatch-ink)"/>
+    <circle cx="10.5" cy="10" r="0.7" fill="var(--agis-hatch-ink)"/>
+    <circle cx="1.5" cy="10.5" r="0.6" fill="var(--agis-hatch-ink)"/>
+  </pattern>
+  <pattern id="agis-pat-shale" width="18" height="8" patternUnits="userSpaceOnUse">
+    <line x1="1" y1="2.5" x2="8" y2="2.5" stroke="var(--agis-hatch-ink)" stroke-width="0.9" stroke-linecap="round"/>
+    <line x1="10" y1="6.5" x2="17" y2="6.5" stroke="var(--agis-hatch-ink)" stroke-width="0.9" stroke-linecap="round"/>
+  </pattern>
+  <pattern id="agis-pat-limestone" width="20" height="12" patternUnits="userSpaceOnUse">
+    <line x1="0" y1="6" x2="20" y2="6" stroke="var(--agis-hatch-ink)" stroke-width="0.75"/>
+    <line x1="0" y1="12" x2="20" y2="12" stroke="var(--agis-hatch-ink)" stroke-width="0.75"/>
+    <line x1="6" y1="0" x2="6" y2="6" stroke="var(--agis-hatch-ink)" stroke-width="0.75"/>
+    <line x1="16" y1="6" x2="16" y2="12" stroke="var(--agis-hatch-ink)" stroke-width="0.75"/>
+  </pattern>
+  <pattern id="agis-pat-granite" width="16" height="16" patternUnits="userSpaceOnUse">
+    <path d="M3 4h3M4.5 2.5v3M11 11h3M12.5 9.5v3M11 3l2 2M3 12l2-2" stroke="var(--agis-hatch-ink)" stroke-width="0.85" stroke-linecap="round" fill="none"/>
+  </pattern>
+  <pattern id="agis-pat-peat" width="22" height="10" patternUnits="userSpaceOnUse">
+    <path d="M1 3.5 Q5.5 2 10 3.5 M11 7.5 Q16 6 21 7.5" stroke="var(--agis-hatch-ink)" stroke-width="0.9" stroke-linecap="round" fill="none"/>
+  </pattern>
+  <marker id="agis-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M1.5 2 L8.5 5 L1.5 8" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </marker>
+  <marker id="agis-arrow-accent" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M1.5 2 L8.5 5 L1.5 8" fill="none" stroke="var(--accent)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </marker>
+</defs>
+</svg>`;
+
 export function assembleGisDocument(
   sanitizedHtml: string,
   theme: AgisDiagramThemeSnapshot,
@@ -391,6 +461,7 @@ ${buildMineralSvgCss()}
 <script>${buildBridgeScript(bridgeToken)}</script>
 </head>
 <body>
+${EDITORIAL_SVG_DEFS}
 <div id="agis-root">${sanitizedHtml}</div>
 </body>
 </html>`;
