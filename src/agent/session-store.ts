@@ -1,5 +1,6 @@
 import type { AgentUsageStats } from './types';
 import type { GisDiagramInstance } from './gis-diagrams/types';
+import type { GisPrimitiveInstance } from './gis-primitives/types';
 import type { GisWidgetInstance, WidgetAnchor } from './gis-widgets/types';
 
 export interface ToolTraceEntry {
@@ -17,7 +18,7 @@ export interface ToolTraceEntry {
 
 export interface SharedChatItem {
   id: string;
-  kind: 'user' | 'assistant' | 'tool' | 'widget' | 'diagram';
+  kind: 'user' | 'assistant' | 'tool' | 'widget' | 'primitive' | 'diagram';
   text: string;
   reasoning?: string;
   streamKey?: string;
@@ -36,6 +37,7 @@ export interface SharedChatItem {
   silentUsage?: AgentUsageStats[];
   toolTrace?: ToolTraceEntry;
   widget?: GisWidgetInstance;
+  primitive?: GisPrimitiveInstance;
   diagram?: GisDiagramInstance;
   widgetAnchor?: WidgetAnchor;
 }
@@ -57,6 +59,13 @@ export function setStudioHandoff(payload: StudioHandoffPayload): void {
       usage: item.usage ? { ...item.usage } : undefined,
       toolTrace: item.toolTrace ? { ...item.toolTrace } : undefined,
       widget: item.widget ? { ...item.widget, props: { ...item.widget.props } } : undefined,
+      primitive: item.primitive
+        ? {
+            ...item.primitive,
+            props: structuredClone(item.primitive.props),
+            groundedTerms: item.primitive.groundedTerms ? [...item.primitive.groundedTerms] : undefined,
+          }
+        : undefined,
       diagram: item.diagram
         ? {
             ...item.diagram,

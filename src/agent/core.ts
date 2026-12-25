@@ -217,6 +217,8 @@ export class AgentCore {
       const closing=!!budget&&remaining===1&&(maxSteps>3||allowance!==undefined);
       const tools = this.adapter.listTools().filter(tool => !plan?.readOnly ||
         tool.name === 'render_gis_widget' ||
+        tool.name === 'render_gis_primitive' ||
+        tool.name === 'get_gis_primitive_guide' ||
         tool.name === 'render_gis_diagram' ||
         tool.name === 'get_gis_diagram_guide' ||
         (/图层|画布|字段|工程|地图|版面|投影|图例|命令|参数|layer|canvas|layout|projection|legend|command/i.test(trimmed) && ['inspect_project','inspect_layout','list_engine_commands','inspect_layer_data'].includes(tool.name)));
@@ -331,7 +333,10 @@ export class AgentCore {
         }
 
         const completedOffset=budget?.completed.length??0;
-        const isVisualTool = call.name === 'render_gis_widget' || call.name === 'render_gis_diagram';
+        const isVisualTool =
+          call.name === 'render_gis_widget' ||
+          call.name === 'render_gis_primitive' ||
+          call.name === 'render_gis_diagram';
         let result: ToolResult;
         if (isVisualTool && widgetCountInTurn >= 1) {
           result = {

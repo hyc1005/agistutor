@@ -43,7 +43,7 @@ export function canSafelyRegenerate(
   if (userItem.attachmentNames && userItem.attachmentNames.length > 0) return false;
   for (let i = userIdx + 1; i <= idx; i++) {
     const it = items[i];
-    if (it.kind === 'widget' || it.kind === 'diagram') continue;
+    if (it.kind === 'widget' || it.kind === 'primitive' || it.kind === 'diagram') continue;
     if (it.kind === 'tool' || it.toolTrace) return false;
   }
   return true;

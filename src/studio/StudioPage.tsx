@@ -36,6 +36,7 @@ import {ReplyLabButton} from '../agent/ui/ReplyLabButton';
 import {useReplyScroll} from '../agent/ui/useReplyScroll';
 import { AgentMarkdown } from '../agent/ui/AgentMarkdown';
 import { GisWidgetCard } from '../agent/ui/GisWidgetCard';
+import { GisPrimitiveCard } from '../agent/ui/GisPrimitiveCard';
 import { GisDiagramCard } from '../agent/ui/GisDiagramCard';
 import {
   DEFAULT_ANCHOR_FOLLOW_UP_TEXT,
@@ -812,7 +813,10 @@ export default function StudioPage() {
       : liveStatus;
   const timelineEntries = groupTimelineItems(items, running);
   const activeWidgetIds = new Set(
-    items.filter((i) => i.kind === 'widget' || i.kind === 'diagram').slice(-2).map((i) => i.id),
+    items
+      .filter((i) => i.kind === 'widget' || i.kind === 'primitive' || i.kind === 'diagram')
+      .slice(-2)
+      .map((i) => i.id),
   );
   const hasActiveChain = timelineEntries.some((e) => e.kind === 'chain' && e.active);
   const lastTimelineItem = items.at(-1);
@@ -1053,6 +1057,17 @@ export default function StudioPage() {
                         onAskFollowUp={(prompt, anchor) => void handleSend(prompt, anchor)}
                         onPinAnchor={(anchor) => {
                           setWidgetAnchor(anchor);
+                          editor.current?.focus();
+                        }}
+                      />
+                    )}
+                    {item.kind === 'primitive' && item.primitive && (
+                      <GisPrimitiveCard
+                        primitive={item.primitive}
+                        collapsedByDefault={!activeWidgetIds.has(item.id)}
+                        running={running}
+                        onAskTutor={(prompt) => {
+                          setInput(prompt);
                           editor.current?.focus();
                         }}
                       />

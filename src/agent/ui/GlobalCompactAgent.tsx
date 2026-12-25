@@ -18,6 +18,7 @@ import {useReplyScroll} from './useReplyScroll';
 import { AgentMarkdown } from './AgentMarkdown';
 import { AgentStatus } from './AgentStatus';
 import { GisWidgetCard } from './GisWidgetCard';
+import { GisPrimitiveCard } from './GisPrimitiveCard';
 import { GisDiagramCard } from './GisDiagramCard';
 import {
   DEFAULT_ANCHOR_FOLLOW_UP_TEXT,
@@ -371,7 +372,10 @@ function TeachingSession({ sessionKey }: { sessionKey: string }) {
           ) : (() => {
             const entries = groupTimelineItems(items, running);
             const activeWidgetIds = new Set(
-              items.filter((i) => i.kind === 'widget' || i.kind === 'diagram').slice(-2).map((i) => i.id),
+              items
+                .filter((i) => i.kind === 'widget' || i.kind === 'primitive' || i.kind === 'diagram')
+                .slice(-2)
+                .map((i) => i.id),
             );
             const hasActiveChain = entries.some((e) => e.kind === 'chain' && e.active);
             const lastItem = items.at(-1);
@@ -452,6 +456,17 @@ function TeachingSession({ sessionKey }: { sessionKey: string }) {
                         }
                         onPinAnchor={(anchor) => {
                           setWidgetAnchor(anchor);
+                          composerRef.current?.focus();
+                        }}
+                      />
+                    )}
+                    {item.kind === 'primitive' && item.primitive && (
+                      <GisPrimitiveCard
+                        primitive={item.primitive}
+                        collapsedByDefault={!activeWidgetIds.has(item.id)}
+                        running={running}
+                        onAskTutor={(prompt) => {
+                          setInput(prompt);
                           composerRef.current?.focus();
                         }}
                       />

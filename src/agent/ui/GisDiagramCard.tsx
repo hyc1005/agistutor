@@ -6,7 +6,9 @@ import {
 } from '../gis-diagrams/assemble-gis-document';
 import type { GisDiagramInstance } from '../gis-diagrams/types';
 import { useReplyPreferences } from './reply-prefs';
+import { KbGroundingBar } from './primitives/KbGroundingBar';
 import './gis-widget-card.css';
+import './gis-primitive-card.css';
 
 interface GisDiagramCardProps {
   diagram: GisDiagramInstance;
@@ -177,11 +179,6 @@ export function GisDiagramCard({
             >
               教学示意
             </span>
-            {diagram.groundedTerms && diagram.groundedTerms.length > 0 && (
-              <span className="gis-widget-muted-hint">
-                术语核验：{diagram.groundedTerms.join(' · ')}
-              </span>
-            )}
           </div>
           {!isCollapsed && (
             <div className="gis-widget-actions">
@@ -232,6 +229,14 @@ export function GisDiagramCard({
             />
           </div>
         )}
+
+        <KbGroundingBar
+          title={diagram.title}
+          summary={diagram.summary}
+          explicitTerms={diagram.groundedTerms}
+          running={running}
+          onAskTutor={onAskTutor}
+        />
 
         <footer className="gis-widget-foot">
           <p className="gis-widget-caption">{diagram.summary}</p>

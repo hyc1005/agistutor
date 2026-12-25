@@ -1,5 +1,6 @@
 import {actionLabel} from '../studio-policy.ts';
 import { isGisDiagramInstance } from '../gis-diagrams/types.ts';
+import { isGisPrimitiveInstance } from '../gis-primitives/types.ts';
 import { isGisWidgetInstance } from '../gis-widgets/types.ts';
 import type { SharedChatItem } from '../session-store';
 import type { AgentEvent } from '../types';
@@ -188,6 +189,31 @@ export function reduceAgentEvent(
         activeAssistantId: state.activeAssistantId,
       };
     }
+    if (event.result.ok && isGisPrimitiveInstance(event.result.data)) {
+      const primItemId = allocateUniqueItemId(`primitive_${event.result.callId}`, state.items);
+      const uniqueCallId = primItemId.slice('primitive_'.length);
+      const primData = {
+        ...event.result.data,
+        callId:
+          event.result.data.callId && primItemId === `primitive_${event.result.callId}`
+            ? event.result.data.callId
+            : uniqueCallId,
+      };
+      const primItem: SharedChatItem = {
+        id: primItemId,
+        kind: 'primitive',
+        text: primData.summary,
+        primitive: primData,
+      };
+      const items = runningIdx >= 0
+        ? state.items.map((item, idx) => (idx === runningIdx ? primItem : item))
+        : [...state.items, primItem];
+      return {
+        items,
+        liveStatus: '正在整理结果…',
+        activeAssistantId: state.activeAssistantId,
+      };
+    }
     if (event.result.ok && isGisDiagramInstance(event.result.data)) {
       const diagramItemId = allocateUniqueItemId(`diagram_${event.result.callId}`, state.items);
       const uniqueCallId = diagramItemId.slice('diagram_'.length);
@@ -320,7 +346,7 @@ export function groupTimelineItems(items: SharedChatItem[], running = false): Ti
         }
         phases.push(thought);
       }
-      if (!progress && (item.kind === 'widget' || item.kind === 'diagram' || item.text.trim() || item.citations?.length || item.isError)) {
+      if (!progress && (item.kind === 'widget' || item.kind === 'primitive' || item.kind === 'diagram' || item.text.trim() || item.citations?.length || item.isError)) {
         result.push({kind:'single',item});
       }
     }
