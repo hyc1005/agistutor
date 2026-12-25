@@ -663,23 +663,32 @@ const DEFAULT_COMPARE_ITEMS: readonly ConceptCompareItem[] = [
 const DEFAULT_PIPELINE_STEPS: readonly ConceptPipelineStep[] = [
   {
     title: '1. 原始多光谱影像',
-    input: 'DN 原始计数值',
-    operator: '辐射定标与大气校正',
-    output: '地表反射率（Red / NIR）',
+    summary: '辐射定标与大气校正',
+    rows: [
+      { label: '输入数据', value: 'DN 原始计数值' },
+      { label: '处理步骤', value: '辐射定标与大气校正' },
+      { label: '输出成果', value: '地表反射率（Red / NIR）' },
+    ],
     askPrompt: '为什么遥感定量分析前要做辐射定标与大气校正？',
   },
   {
     title: '2. 波段代数运算',
-    input: 'Red 与 NIR 波段',
-    operator: 'NDVI = (NIR - Red) / (NIR + Red)',
-    output: '[-1, 1] 归一化植被指数栅格',
+    summary: '计算归一化植被指数 NDVI',
+    rows: [
+      { label: '输入数据', value: 'Red 与 NIR 波段' },
+      { label: '处理步骤', value: 'NDVI = (NIR - Red) / (NIR + Red)' },
+      { label: '输出成果', value: '[-1, 1] 归一化植被指数栅格' },
+    ],
     askPrompt: 'NDVI 在高郁闭度森林中为什么会出现饱和现象？',
   },
   {
     title: '3. 矢量边界裁剪与统计',
-    input: 'NDVI 栅格 + 研究区多边形',
-    operator: '裁剪 (Clip) + 分区统计',
-    output: '各子区域植被覆盖均值与分级图',
+    summary: '按研究区裁剪并分区统计',
+    rows: [
+      { label: '输入数据', value: 'NDVI 栅格 + 研究区多边形' },
+      { label: '处理步骤', value: '裁剪 (Clip) + 分区统计' },
+      { label: '输出成果', value: '各子区域植被覆盖均值与分级图' },
+    ],
     askPrompt: '矢量裁剪与分区统计在空间分析中如何配合使用？',
   },
 ];
@@ -692,7 +701,10 @@ function cloneDefaultCompareItems(): ConceptCompareItem[] {
 }
 
 function cloneDefaultPipelineSteps(): ConceptPipelineStep[] {
-  return DEFAULT_PIPELINE_STEPS.map((x) => ({ ...x }));
+  return DEFAULT_PIPELINE_STEPS.map((x) => ({
+    ...x,
+    rows: x.rows.map((r) => ({ ...r })),
+  }));
 }
 
 function normalizeCompareRows(r: Record<string, unknown>): ConceptCompareRow[] {
@@ -753,6 +765,41 @@ function parseCustomCompareItems(raw: unknown): ConceptCompareItem[] {
   return out.length >= 2 ? out : [];
 }
 
+function normalizePipelineStepRows(r: Record<string, unknown>): ConceptCompareRow[] {
+  const rows: ConceptCompareRow[] = [];
+  if (Array.isArray(r.rows)) {
+    for (const rawRow of r.rows) {
+      if (rows.length >= 3) break;
+      if (!rawRow || typeof rawRow !== 'object' || Array.isArray(rawRow)) continue;
+      const rowRec = rawRow as Record<string, unknown>;
+      const label = trimText(rowRec.label, 14, '');
+      const value = trimText(rowRec.value, 90, '');
+      if (label && value) {
+        rows.push({ label, value });
+      }
+    }
+  }
+  if (rows.length >= 2) return rows;
+
+  const legacyPairs: Array<[string, string]> = [
+    ['前置条件', trimText(r.input, 90, '')],
+    ['关键过程', trimText(r.operator, 90, '')],
+    ['阶段结果', trimText(r.output, 90, '')],
+  ];
+  for (const [label, value] of legacyPairs) {
+    if (rows.length >= 3) break;
+    if (value && !rows.some((existing) => existing.label === label)) {
+      rows.push({ label, value });
+    }
+  }
+  if (rows.length > 0) return rows;
+
+  return [
+    { label: '关键过程', value: '阶段演变或处理要点' },
+    { label: '阶段结果', value: '主要变化与产出' },
+  ];
+}
+
 function parseCustomPipelineSteps(raw: unknown): ConceptPipelineStep[] {
   if (!Array.isArray(raw) || raw.length < 2) return [];
   const out: ConceptPipelineStep[] = [];
@@ -762,11 +809,18 @@ function parseCustomPipelineSteps(raw: unknown): ConceptPipelineStep[] {
     const r = item as Record<string, unknown>;
     const title = trimText(r.title, 26, '');
     if (!title) continue;
+    const rows = normalizePipelineStepRows(r);
+    const explicitSummary = trimText(r.summary, 24, '');
+    const fallbackSummary = trimText(
+      rows[1]?.value ?? rows[0]?.value ?? '',
+      20,
+      '',
+    );
+    const summary = explicitSummary || fallbackSummary;
     out.push({
       title,
-      input: trimText(r.input, 48, '输入数据'),
-      operator: trimText(r.operator, 56, '处理算子'),
-      output: trimText(r.output, 48, '输出结果'),
+      ...(summary ? { summary } : {}),
+      rows,
       ...(typeof r.askPrompt === 'string' && r.askPrompt.trim()
         ? { askPrompt: trimText(r.askPrompt, 90, '') }
         : {}),
@@ -777,7 +831,7 @@ function parseCustomPipelineSteps(raw: unknown): ConceptPipelineStep[] {
 
 const conceptFlowSpec: GisPrimitiveSpec<'concept_flow_card'> = {
   id: 'concept_flow_card',
-  title: 'GIS 概念对照与处理流水线图板',
+  title: 'GIS 概念对照与阶段演化图板',
   getEvidenceTier: () => 'structured-primitive',
   propHints: {
     mode: 'compare|pipeline',
@@ -815,7 +869,7 @@ const conceptFlowSpec: GisPrimitiveSpec<'concept_flow_card'> = {
     const defaultTopic =
       mode === 'compare'
         ? items.map((i) => i.name).join(' vs ')
-        : 'GIS / 遥感处理流水线';
+        : '';
     return {
       mode,
       topic: trimText(o.topic, 32, defaultTopic),
@@ -828,13 +882,15 @@ const conceptFlowSpec: GisPrimitiveSpec<'concept_flow_card'> = {
     if (p.mode === 'compare') {
       const names = p.items.map((i) => i.name).join(' vs ');
       const dims = [...new Set(p.items.flatMap((i) => i.rows.map((r) => r.label)))].slice(0, 4).join('、');
-      return `结构化概念对照（${p.topic}）：从${dims || '核心特征'}等维度对比 ${names}。`;
+      return `结构化概念对照（${p.topic || names}）：从${dims || '核心特征'}等维度对比 ${names}。`;
     }
     const flow = p.steps.map((s) => s.title).join(' → ');
     const cur = p.steps[Math.min(p.activeStep, Math.max(0, p.steps.length - 1))];
+    const curBrief = cur?.summary || cur?.rows[0]?.value || '';
+    const prefix = p.topic ? `阶段演化/流程（${p.topic}）` : '阶段演化/流程';
     return cur
-      ? `GIS 处理流水线（${p.topic}）：${flow}；当前聚焦「${cur.title}」（${cur.operator}）。`
-      : `GIS 处理流水线（${p.topic}）。`;
+      ? `${prefix}：${flow}；当前聚焦「${cur.title}」${curBrief ? `（${curBrief}）` : ''}。`
+      : `${prefix}。`;
   },
   extractGroundingText(p): string {
     if (p.mode === 'compare') {
@@ -849,7 +905,11 @@ const conceptFlowSpec: GisPrimitiveSpec<'concept_flow_card'> = {
     }
     return [
       p.topic,
-      ...p.steps.flatMap((s) => [s.title, s.input, s.operator, s.output]),
+      ...p.steps.flatMap((s) => [
+        s.title,
+        s.summary ?? '',
+        ...s.rows.flatMap((r) => [r.label, r.value]),
+      ]),
     ].join(' ');
   },
 };

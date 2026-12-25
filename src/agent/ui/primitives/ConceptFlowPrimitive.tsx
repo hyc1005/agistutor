@@ -2,6 +2,7 @@ import type {
   ConceptCompareItem,
   ConceptCompareRow,
   ConceptFlowCardProps,
+  ConceptPipelineStep,
 } from '../../gis-primitives/types';
 
 interface Props {
@@ -19,6 +20,15 @@ function resolveCompareRows(item: ConceptCompareItem): ConceptCompareRow[] {
   return fallback;
 }
 
+function resolveStepRows(step: ConceptPipelineStep): ConceptCompareRow[] {
+  if (Array.isArray(step.rows) && step.rows.length > 0) return step.rows;
+  const fallback: ConceptCompareRow[] = [];
+  if (step.input) fallback.push({ label: '前置条件', value: step.input });
+  if (step.operator) fallback.push({ label: '关键过程', value: step.operator });
+  if (step.output) fallback.push({ label: '阶段结果', value: step.output });
+  return fallback;
+}
+
 export function ConceptFlowPrimitive({ value, onChange, onAskTutor }: Props) {
   const canCompare = value.items.length >= 2;
   const canPipeline = value.steps.length >= 2;
@@ -30,34 +40,37 @@ export function ConceptFlowPrimitive({ value, onChange, onAskTutor }: Props) {
         ? 'compare'
         : 'pipeline';
   const activeStep = value.steps[Math.min(value.activeStep, Math.max(0, value.steps.length - 1))];
+  const showToolbar = Boolean(value.topic.trim()) || showModeTabs;
 
   return (
     <div className="gis-prim-body" data-primitive="concept_flow_card">
-      <div className="gis-prim-toolbar">
-        <strong>{value.topic}</strong>
-        {showModeTabs && (
-          <div className="gis-prim-pills" role="tablist" aria-label="概念图板视图模式">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={effectiveMode === 'compare'}
-              className={`gis-prim-pill${effectiveMode === 'compare' ? ' is-active' : ''}`}
-              onClick={() => onChange({ ...value, mode: 'compare' })}
-            >
-              易混概念对照
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={effectiveMode === 'pipeline'}
-              className={`gis-prim-pill${effectiveMode === 'pipeline' ? ' is-active' : ''}`}
-              onClick={() => onChange({ ...value, mode: 'pipeline' })}
-            >
-              处理流水线
-            </button>
-          </div>
-        )}
-      </div>
+      {showToolbar && (
+        <div className="gis-prim-toolbar">
+          {value.topic.trim() && <strong>{value.topic}</strong>}
+          {showModeTabs && (
+            <div className="gis-prim-pills" role="tablist" aria-label="概念图板视图模式">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={effectiveMode === 'compare'}
+                className={`gis-prim-pill${effectiveMode === 'compare' ? ' is-active' : ''}`}
+                onClick={() => onChange({ ...value, mode: 'compare' })}
+              >
+                易混概念对照
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={effectiveMode === 'pipeline'}
+                className={`gis-prim-pill${effectiveMode === 'pipeline' ? ' is-active' : ''}`}
+                onClick={() => onChange({ ...value, mode: 'pipeline' })}
+              >
+                阶段与流程
+              </button>
+            </div>
+          )}
+        </div>
+      )}
 
       {effectiveMode === 'compare' ? (
         <div className="gis-prim-compare-grid">
@@ -91,7 +104,7 @@ export function ConceptFlowPrimitive({ value, onChange, onAskTutor }: Props) {
                   onClick={() => onChange({ ...value, activeStep: idx })}
                 >
                   <strong>{step.title}</strong>
-                  <span className="gis-prim-note">算子：{step.operator}</span>
+                  {step.summary && <span className="gis-prim-flow-summary">{step.summary}</span>}
                 </button>
               );
             })}
@@ -100,18 +113,12 @@ export function ConceptFlowPrimitive({ value, onChange, onAskTutor }: Props) {
           {activeStep && (
             <div className="gis-prim-stage">
               <div className="gis-prim-metrics">
-                <div className="gis-prim-metric">
-                  <span className="gis-prim-metric-label">输入</span>
-                  <span className="gis-prim-metric-value">{activeStep.input}</span>
-                </div>
-                <div className="gis-prim-metric">
-                  <span className="gis-prim-metric-label">核心算子</span>
-                  <span className="gis-prim-metric-value">{activeStep.operator}</span>
-                </div>
-                <div className="gis-prim-metric">
-                  <span className="gis-prim-metric-label">输出结果</span>
-                  <span className="gis-prim-metric-value">{activeStep.output}</span>
-                </div>
+                {resolveStepRows(activeStep).map((row, rowIdx) => (
+                  <div key={`${row.label}_${rowIdx}`} className="gis-prim-metric">
+                    <span className="gis-prim-metric-label">{row.label}</span>
+                    <span className="gis-prim-metric-value">{row.value}</span>
+                  </div>
+                ))}
               </div>
               <div className="gis-prim-toolbar" style={{ marginTop: 10 }}>
                 <div className="gis-prim-pills">
@@ -144,7 +151,7 @@ export function ConceptFlowPrimitive({ value, onChange, onAskTutor }: Props) {
                     onClick={() =>
                       onAskTutor(
                         activeStep.askPrompt ??
-                          `请详细解释流水线步骤「${activeStep.title}」中「${activeStep.operator}」的原理与注意事项。`,
+                          `请结合当前主题，详细解释「${activeStep.title}」的关键机制与常见误区。`,
                       )
                     }
                   >

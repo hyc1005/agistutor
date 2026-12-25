@@ -193,10 +193,17 @@ export interface ConceptCompareItem {
 
 export interface ConceptPipelineStep {
   title: string;
-  input: string;
-  operator: string;
-  output: string;
+  /** Compact 1-line preview shown on the step card (optional, <= 24 chars) */
+  summary?: string;
+  /** 2-3 discipline-adaptive detail rows (e.g. 触发条件/关键过程/地质结果 or 输入数据/处理步骤/输出成果) */
+  rows: ConceptCompareRow[];
   askPrompt?: string;
+  /** @deprecated Legacy fallback fields, normalized into `rows` */
+  input?: string;
+  /** @deprecated Legacy fallback fields, normalized into `rows` */
+  operator?: string;
+  /** @deprecated Legacy fallback fields, normalized into `rows` */
+  output?: string;
 }
 
 export interface ConceptFlowCardProps {

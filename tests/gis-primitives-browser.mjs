@@ -153,6 +153,45 @@ try {
     }
   }
 
+  // Verify pipeline-only natural earth evolution card: no 'GIS / 遥感处理流水线' & no '算子' jargon
+  queuePrimitiveTurn(
+    'call_pipe_1',
+    'concept_flow_card',
+    {
+      mode: 'pipeline',
+      steps: [
+        {
+          title: '1. 湿热沼泽繁盛',
+          summary: '石松类高速固碳',
+          rows: [
+            { label: '环境条件', value: '低纬度湿热沼泽' },
+            { label: '关键过程', value: '植物快速生长与大量落叶' },
+            { label: '阶段结果', value: '丰富有机质来源' },
+          ],
+        },
+        {
+          title: '2. 缺氧堆积泥炭',
+          summary: '水体缺氧抑制分解',
+          rows: [
+            { label: '环境条件', value: '滞水缺氧沼泽底床' },
+            { label: '关键过程', value: '细菌分解受抑、遗体埋藏' },
+            { label: '阶段结果', value: '形成巨厚泥炭层' },
+          ],
+        },
+      ],
+    },
+    '石炭纪成煤阶段已展示。',
+  );
+  await page.locator('.compact-agent-composer textarea').fill('讲讲石炭纪高氧成煤期');
+  await page.locator('.compact-agent-composer button[type="submit"]').click();
+  const pipeCard = page.locator('.gis-primitive-card[data-primitive-id="concept_flow_card"]').last();
+  await expect(pipeCard).toBeVisible({ timeout: 15000 });
+  await expect(pipeCard.locator('[role="tablist"]')).toHaveCount(0);
+  await expect(pipeCard).toContainText('环境条件');
+  await expect(pipeCard).not.toContainText('GIS / 遥感处理流水线');
+  await expect(pipeCard).not.toContainText('算子');
+  await expect(page.locator('.compact-agent-messages')).toContainText('石炭纪成煤阶段已展示。', { timeout: 15000 });
+
   // Test interactive slider + follow-up fill (does not auto-send) + Zoom Modal + Escape on profile_cross_section
   const profCard = page.locator('.gis-primitive-card[data-primitive-id="profile_cross_section"]').last();
   await profCard.getByRole('button', { name: '按当前状态追问' }).click();

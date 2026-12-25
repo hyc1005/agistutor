@@ -73,15 +73,15 @@ export const GIS_PRIMITIVE_GUIDES: Record<GisPrimitiveId, string> = {
 - 最小示例：
 {"primitiveId":"profile_cross_section","props":{"mode":"terrain_profile","observerIdx":0,"targetIdx":9,"observerHeightM":15}}`,
 
-  concept_flow_card: `# concept_flow_card（GIS / 地学概念对照与处理流水线）
-- 证据层：structured-primitive（结构化教学骨架，开发态自动衔接本地 KB 术语/易错/关系）
+  concept_flow_card: `# concept_flow_card（地学/GIS 概念对照与阶段演化图板）
+- 证据层：structured-primitive（开发态自动衔接本地 KB 术语/易错/关系）
 - props 字段：
   - mode: "compare" | "pipeline"（单模式只传对应数组，不传另一侧，自动隐藏切换 Tab）
-  - topic: 简短主题（≤28字）
-  - compare 时传 items（2–3 项）：{name, badge?, rows: [{label, value}]}（每项 2–4 行，按学科自定义维度标签：如岩石/地貌用「成因环境/结构构造/判别要点」，空间算法用「核心原理/适用场景/易错边界」；兼容旧字段）
-  - pipeline 时传 steps（2–6 项）：{title, input, operator, output, askPrompt?}；activeStep: 0 起
+  - topic?: 简短副主题（≤28字，可省略以免与卡片 title 重复）
+  - compare 传 items（2–3 项）：{name, badge?, rows: [{label, value}]}（2–4 行，按学科自定义维度）
+  - pipeline 传 steps（2–6 项）：{title, summary?, rows: [{label, value}], askPrompt?}；summary≤20字单行预览；rows 为 2–3 行学科维度（地质/自然演化用「触发条件/关键过程/地质结果」，GIS流程用「输入数据/处理步骤/输出成果」，严禁对自然过程写「算子/输入/输出」）；activeStep: 0 起
 - 最小示例：
-{"primitiveId":"concept_flow_card","props":{"mode":"compare","topic":"生物碎屑石灰岩 vs 大理岩","items":[{"name":"生物碎屑石灰岩","badge":"沉积岩","rows":[{"label":"成因环境","value":"浅海碳酸盐沉积固结"},{"label":"结构构造","value":"可见生物碎屑与层理"},{"label":"判别要点","value":"稀盐酸剧烈起泡"}]},{"name":"大理岩","badge":"变质岩","rows":[{"label":"成因环境","value":"石灰岩受热/区域变质重结晶"},{"label":"结构构造","value":"等粒变晶结构、块状构造"},{"label":"判别要点","value":"糖粒状断口、稀盐酸起泡"}]}]}}`,
+{"primitiveId":"concept_flow_card","props":{"mode":"pipeline","steps":[{"title":"1. 湿热沼泽繁盛","summary":"高大石松类高速固碳","rows":[{"label":"环境条件","value":"低纬度湿热沼泽"},{"label":"关键过程","value":"植物快速生长与大量落叶"},{"label":"阶段结果","value":"丰富有机质来源"}]},{"title":"2. 缺氧堆积泥炭","summary":"水体缺氧抑制分解","rows":[{"label":"环境条件","value":"滞水缺氧沼泽底床"},{"label":"关键过程","value":"细菌分解受抑、遗体埋藏"},{"label":"阶段结果","value":"形成巨厚泥炭层"}]}]}}`,
 };
 
 export function getGisPrimitiveGuide(id: GisPrimitiveId): string {

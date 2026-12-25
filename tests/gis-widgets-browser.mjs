@@ -344,6 +344,9 @@ try {
   assert.ok(diagramOverflowDark <= 2, `L2 diagram card overflowed dark Studio: ${diagramOverflowDark}`);
   await page.evaluate(() => document.documentElement.removeAttribute('data-theme'));
 
+  // Wait for the assistant turn to finish (running=false) before clicking askTutor inside the iframe
+  await expect(page.locator('button.studio-send-btn')).toBeVisible({ timeout: 15000 });
+
   // Clicking a node calls window.askTutor -> fills composer textarea WITHOUT firing an LLM request (quota safe!)
   const reqCountBeforeDiagramClick = llmRequests.length;
   await frameLoc.getByRole('button', { name: '① 填洼' }).click();

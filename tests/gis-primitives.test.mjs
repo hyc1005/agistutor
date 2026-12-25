@@ -498,8 +498,42 @@ test('concept_flow_card single-mode isolation and discipline-adaptive rows with 
   assert.match(rockSummary, /成因环境/);
   assert.doesNotMatch(rockSummary, /适用场景与关键限制/);
 
-  // 2. Pipeline-only payload: items must stay empty (no unrelated GCS/PCS default compare items)
+  // 2. Pipeline-only payload: items stay empty, omitted topic stays empty (no 'GIS / 遥感处理流水线'), adaptive rows preserved
   const pipeOnly = spec.validateAndNormalize({
+    mode: 'pipeline',
+    steps: [
+      {
+        title: '1. 湿热沼泽繁盛',
+        summary: '高大石松类高速固碳',
+        rows: [
+          { label: '环境条件', value: '低纬度湿热沼泽' },
+          { label: '关键过程', value: '植物快速生长与大量落叶' },
+          { label: '阶段结果', value: '丰富有机质来源' },
+        ],
+      },
+      {
+        title: '2. 缺氧堆积泥炭',
+        rows: [
+          { label: '环境条件', value: '滞水缺氧沼泽底床' },
+          { label: '关键过程', value: '细菌分解受抑、遗体埋藏' },
+          { label: '阶段结果', value: '形成巨厚泥炭层' },
+        ],
+      },
+    ],
+  });
+  assert.equal(pipeOnly.mode, 'pipeline');
+  assert.equal(pipeOnly.topic, '', 'Omitted pipeline topic must stay empty instead of GIS / 遥感处理流水线');
+  assert.equal(pipeOnly.items.length, 0, 'Pipeline-only call must not populate unrelated default compare items');
+  assert.equal(pipeOnly.steps.length, 2);
+  assert.equal(pipeOnly.steps[0].summary, '高大石松类高速固碳');
+  assert.equal(pipeOnly.steps[0].rows[0].label, '环境条件');
+  assert.ok(pipeOnly.steps[1].summary && pipeOnly.steps[1].summary.length <= 24);
+  assert.deepEqual(spec.validateAndNormalize(pipeOnly), pipeOnly, 'Pipeline-only normalization must be idempotent');
+  const pipeSummary = spec.computeGroundTruthSummary(pipeOnly);
+  assert.doesNotMatch(pipeSummary, /GIS \/ 遥感处理流水线|算子/);
+
+  // 2b. Legacy pipeline input/operator/output fallback normalizes into rows without '算子' jargon
+  const legacyPipe = spec.validateAndNormalize({
     mode: 'pipeline',
     topic: '地形坡度提取流程',
     steps: [
@@ -507,10 +541,11 @@ test('concept_flow_card single-mode isolation and discipline-adaptive rows with 
       { title: '2. 计算坡度', input: '高程矩阵', operator: 'Horn 3×3 差分', output: '坡度栅格' },
     ],
   });
-  assert.equal(pipeOnly.mode, 'pipeline');
-  assert.equal(pipeOnly.items.length, 0, 'Pipeline-only call must not populate unrelated default compare items');
-  assert.equal(pipeOnly.steps.length, 2);
-  assert.deepEqual(spec.validateAndNormalize(pipeOnly), pipeOnly, 'Pipeline-only normalization must be idempotent');
+  assert.deepEqual(
+    legacyPipe.steps[0].rows.map((r) => r.label),
+    ['前置条件', '关键过程', '阶段结果'],
+  );
+  assert.deepEqual(spec.validateAndNormalize(legacyPipe), legacyPipe, 'Legacy pipeline fallback must be idempotent');
 
   // 3. Dual-mode payload keeps both sides so mode-switch tabs can render
   const dual = spec.validateAndNormalize({
