@@ -83,3 +83,20 @@
 - **截图证据**：`audit_spatial_geometry_lab_light.png`、`audit_spatial_geometry_lab_dark.png`、`audit_spatial_structure_stepper_light.png`、`audit_spatial_structure_stepper_dark.png`。
 - **门禁结果**：`npm run build` 与 `npm test`（133/133）通过。
 - **下轮目标**：进入第 6 轮（终轮），运行全套 5 项离线门禁总回归并生成最终视觉对比汇总 artifact。
+
+---
+
+## 第 6 轮（2026-12-26 01:24）— 全套 5 项离线门禁总回归与最终视觉汇总
+
+- **修改文件（均在白名单内）**：
+  - [docs/GENUI_ITERATION_LOG.md](GENUI_ITERATION_LOG.md)
+- **复核确认**：
+  - 重截 `audit_spatial_geometry_lab_light.png` 确认 `F1` 标注已精准落入 L 型红色楼翼内部，与 `查询 Q` 零重叠，SQL 代码块柔和无硬框。
+- **全套 5 项离线门禁总回归（0 报错全绿，总耗时 38s）**：
+  - `npm run build`（`tsc --noEmit && vite build`）：**通过**
+  - `npm run test:studio`：**127 / 127 通过**
+  - `npm test`：**133 / 133 通过**
+  - `npm run test:primitives`：**通过**（8 原语 × 窄/宽屏 × 日/夜双主题 + 本地 KB fail-closed）
+  - `npm run test:widgets`：**通过**（4 个 L1 图示 + L2 离线沙箱暗黑热切换与安全追问）
+- **白名单审计**：全部 6 轮提交严格限定在 GenUI 白名单目录内，未触碰任何 `src/studio/`、`public/rustgis/`、`src/earth-*.tsx` 或主项目制图线文件，未合并 `main`，未 `push`。
+- **最终视觉汇总**：见会话 artifact `genui_final_gallery.md`。
