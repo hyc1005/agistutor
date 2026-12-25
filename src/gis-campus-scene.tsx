@@ -165,6 +165,7 @@ function Building({
   sub,
   labelFill = 'var(--gis-plate-ink)',
   dim = false,
+  height,
 }: {
   b: CampusBuilding;
   fill?: string;
@@ -176,8 +177,9 @@ function Building({
   sub?: string;
   labelFill?: string;
   dim?: boolean;
+  height?: number;
 }) {
-  const z = HEIGHT[b.id] ?? 26;
+  const z = height ?? HEIGHT[b.id] ?? 26;
   const x0 = b.x;
   const y0 = b.y;
   const x1 = b.x + b.w;
@@ -224,7 +226,145 @@ function Building({
   );
 }
 
+
+export function CampusTree(props: { x: number; y: number; s?: number }) {
+  return <Tree {...props} />;
+}
+
+/** Flexible isometric ground pad (soil edge + lawn), for concept-specific compositions. */
+export function CampusGroundPad({
+  x0 = 40,
+  y0 = 30,
+  x1 = 380,
+  y1 = 240,
+  depth = 34,
+  paths = true,
+}: {
+  x0?: number;
+  y0?: number;
+  x1?: number;
+  y1?: number;
+  depth?: number;
+  paths?: boolean;
+}) {
+  const top = poly([
+    [x0, y0],
+    [x1, y0],
+    [x1, y1],
+    [x0, y1],
+  ]);
+  const leftA = iso(x0, y0);
+  const leftB = iso(x0, y1);
+  const rightA = iso(x1, y0);
+  const rightB = iso(x1, y1);
+  const side = (a: [number, number], b: [number, number], fill: string) => (
+    <polygon
+      points={`${a[0]},${a[1]} ${b[0]},${b[1]} ${b[0]},${b[1] + depth} ${a[0]},${a[1] + depth}`}
+      fill={fill}
+    />
+  );
+  const band = (a: [number, number], b: [number, number], yA: number, yB: number, fill: string) => (
+    <polygon
+      points={`${a[0]},${a[1] + yA} ${b[0]},${b[1] + yA} ${b[0]},${b[1] + yB} ${a[0]},${a[1] + yB}`}
+      fill={fill}
+    />
+  );
+  const midX = (x0 + x1) / 2;
+  const midY = (y0 + y1) / 2;
+  return (
+    <g>
+      <ellipse cx={(iso(midX, y1)[0] + iso(x1, midY)[0]) / 2} cy={iso(midX, y1)[1] + depth + 18} rx={210} ry={16} fill="var(--gis-shade)" opacity="0.5" />
+      {side(leftB, rightB, 'var(--gis-soil-l)')}
+      {side(rightA, rightB, 'var(--gis-soil-r)')}
+      {band(leftB, rightB, 8, 14, 'var(--gis-soil-band)')}
+      {band(leftB, rightB, 20, 25, 'var(--gis-soil-band-2)')}
+      {band(rightA, rightB, 8, 14, 'var(--gis-soil-band)')}
+      {band(rightA, rightB, 20, 25, 'var(--gis-soil-band-2)')}
+      {band(leftB, rightB, 28, depth, 'var(--gis-soil-base)')}
+      {band(rightA, rightB, 28, depth, 'var(--gis-soil-base)')}
+      <polygon points={top} fill="var(--gis-lawn)" />
+      <polygon
+        points={poly([
+          [x0 + 16, y0 + 14],
+          [x0 + 110, y0 + 14],
+          [x0 + 110, y0 + 80],
+          [x0 + 16, y0 + 80],
+        ])}
+        fill="var(--gis-lawn-deep)"
+        opacity="0.5"
+      />
+      {paths && (
+        <>
+          <path
+            d={pathFrom(`M ${x0 + 20} ${midY} L ${x1 - 20} ${midY}`)}
+            fill="none"
+            stroke="var(--gis-pave)"
+            strokeWidth="14"
+            strokeLinecap="round"
+          />
+          <path
+            d={pathFrom(`M ${midX} ${y0 + 16} L ${midX} ${y1 - 16}`)}
+            fill="none"
+            stroke="var(--gis-pave)"
+            strokeWidth="12"
+            strokeLinecap="round"
+          />
+        </>
+      )}
+    </g>
+  );
+}
+
+/** Concept plate: same material language as chapter 03, meet (not slice) to avoid clipping. */
+export function CampusScenicPlate({
+  meterValue,
+  meterUnit,
+  meterLabel,
+  caption,
+  children,
+  className,
+}: {
+  meterValue: string;
+  meterUnit?: string;
+  meterLabel: string;
+  caption: string;
+  children?: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div className={`gis-window${className ? ` ${className}` : ''}`}>
+      <svg viewBox="0 0 780 430" preserveAspectRatio="xMidYMid meet" role="img" aria-label={caption}>
+        <defs>
+          <linearGradient id="gisScenicSky" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="var(--gis-air)" />
+            <stop offset="1" stopColor="var(--gis-paper)" />
+          </linearGradient>
+          <filter id="gisScenicGrain" x="0" y="0" width="100%" height="100%">
+            <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="7" result="n" />
+            <feColorMatrix in="n" type="saturate" values="0" />
+          </filter>
+        </defs>
+        <rect x="0" y="0" width="780" height="430" fill="url(#gisScenicSky)" />
+        <ellipse cx="150" cy="40" rx="70" ry="12" fill="var(--gis-paper)" opacity="0.5" />
+        <ellipse cx="620" cy="56" rx="90" ry="14" fill="var(--gis-paper)" opacity="0.4" />
+        {children}
+      </svg>
+      <div className="gis-meter" aria-hidden="true">
+        <strong>
+          {meterValue}
+          {meterUnit ? <small>{meterUnit}</small> : null}
+        </strong>
+        <span>{meterLabel}</span>
+      </div>
+      <div className="gis-caption" aria-hidden="true">
+        <span>{caption}</span>
+      </div>
+    </div>
+  );
+}
+
 export function CampusDiorama({
+
   buildings,
   children,
   meterValue,
