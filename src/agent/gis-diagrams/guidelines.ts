@@ -16,7 +16,7 @@ export const GIS_DIAGRAM_CORE_GUIDELINE = `# AGISTutor GIS 动态示意规范（
      - 预置矿物渐变（直接 fill="url(#...)"，替代生硬平涂）：#agis-grad-teal / #agis-grad-slate / #agis-grad-ochre / #agis-grad-cobalt / #agis-grad-moss / #agis-grad-terracotta；物理流体/煤层渐变：#agis-grad-gas / #agis-grad-oil / #agis-grad-water / #agis-grad-coal。
      - 预置地质岩性透明肌理（叠在渐变层之上）：#agis-pat-sandstone（砂岩点纹）、#agis-pat-shale（页岩层理）、#agis-pat-limestone（灰岩砖纹）、#agis-pat-granite（花岗岩基底）、#agis-pat-peat（泥炭有机纹）。
 5. 复杂度预算、留白美学与点击下钻：
-   - 极简克制：每张图只聚焦 1 个核心空间/机理关系，**必须以真实几何/剖面/流程图形为主体（SVG 占 ≥70% 视觉面积）**，严禁用纯文字方框列表充当示意图；留白 ≥ 30%，单图 ≤ 3 套矿物色阶、标注 ≤ 8 字。
+   - 极简克制：每张图只聚焦 1 个核心空间/机理关系，**必须以真实几何/剖面/流程图形为主体（SVG 占 ≥70% 视觉面积）**，严禁用纯文字方框列表充当示意图；留白 ≥ 30%，单图 ≤ 3 套矿物色阶、标注 ≤ 8 字；**文字与曲线/箭头/标注间保持 ≥ 14px 净距，严禁文字压线或互撞**。
    - 细节不硬塞图内，为关键节点绑定 onclick="window.askTutor('具体追问')"，用户点击后自动填入输入框供追问。
 6. 两层动效：按钮/卡片只做 0.15s 背景/边框过渡（禁缩放弹跳）；核心 GIS 过程（水流、扫描、网格分裂、抽稀）可做清晰的步骤切换或平滑过渡。`;
 
