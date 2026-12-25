@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { useEffect, useRef, useState } from 'react';
+import { useWebglSuspended } from './webgl-budget';
 
 const STUDIO_RIM_COLOR = {
   light: '#fcfaf5',
@@ -36,32 +37,12 @@ export function disposeScene(scene: T.Scene) {
   resources.forEach((r) => r.dispose());
 }
 
-const MAX_ACTIVE_STUDIO_CONTEXTS = 4;
-
-interface ActiveStudioSlot {
-  visible: () => boolean;
-  lastSeen: () => number;
-  evict: () => void;
-}
-
-const activeStudioSlots = new Set<ActiveStudioSlot>();
-
-function enforceStudioContextBudget(current: ActiveStudioSlot) {
-  if (activeStudioSlots.size < MAX_ACTIVE_STUDIO_CONTEXTS) return;
-  const candidates = [...activeStudioSlots]
-    .filter((s) => s !== current && !s.visible())
-    .sort((a, b) => a.lastSeen() - b.lastSeen());
-  while (activeStudioSlots.size >= MAX_ACTIVE_STUDIO_CONTEXTS && candidates.length > 0) {
-    const victim = candidates.shift()!;
-    victim.evict();
-  }
-}
-
 export function useStudio<P>(create: Exhibit<P>, props: P) {
   const ref = useRef<HTMLCanvasElement>(null);
   const latest = useRef(props);
   const refresh = useRef<() => void>(() => {});
   const [failed, fail] = useState(false);
+  const suspended = useWebglSuspended();
 
   useEffect(() => {
     latest.current = props;
@@ -69,113 +50,40 @@ export function useStudio<P>(create: Exhibit<P>, props: P) {
   });
 
   useEffect(() => {
+    if (suspended) return;
     const canvas = ref.current;
     if (!canvas) return;
+
+    let renderer: T.WebGLRenderer;
+    try {
+      renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    } catch {
+      fail(true);
+      return;
+    }
+    fail(false);
+
+    const scene = new T.Scene();
+    const camera = new T.OrthographicCamera(-5, 5, 3, -3, 0.1, 80);
+    const time = new T.Uniform(0);
+    const night = new T.Uniform(0);
+    const exhibit = create({ scene, camera, time, night, refresh: schedule }, latest.current);
+
+    const sun = new T.DirectionalLight(0xffedce, 2.1);
+    sun.position.set(-6, 8, 4);
+    const sky = new T.HemisphereLight(0xd7eaff, 0xb18c78, 1.65);
+    const rim = new T.DirectionalLight(0xffeddb, 1.45);
+    rim.position.set(2, 4, -6);
+    scene.add(sun, sky, rim);
 
     const media = matchMedia('(prefers-reduced-motion: reduce)');
     let frame = 0;
     let last = 0;
     let visible = false;
-    let lastSeen = performance.now();
-    let mounted = true;
-
-    let renderer: T.WebGLRenderer | null = null;
-    let scene: T.Scene | null = null;
-    let camera: T.OrthographicCamera | null = null;
-    let exhibit: ReturnType<Exhibit<P>> | null = null;
-    let time: T.Uniform<number> | null = null;
-    let night: T.Uniform<number> | null = null;
-    let sky: T.HemisphereLight | null = null;
-    let sun: T.DirectionalLight | null = null;
-    let rim: T.DirectionalLight | null = null;
-
-    const slot: ActiveStudioSlot = {
-      visible: () => visible,
-      lastSeen: () => lastSeen,
-      evict: () => teardownRenderer(),
-    };
-
-    const applyTheme = () => {
-      if (!night || !sky || !sun || !rim) return;
-      const dark = document.documentElement.dataset.theme === 'dark';
-      night.value = +dark;
-      sky.intensity = dark ? 1.1 : 1.65;
-      sun.color.set(dark ? 0xcde4ff : 0xffedce);
-      rim.color.set(dark ? STUDIO_RIM_COLOR.dark : STUDIO_RIM_COLOR.light);
-      rim.intensity = dark ? 2.4 : 1.45;
-    };
-
-    const syncSize = () => {
-      if (!renderer || !camera || !exhibit) return;
-      const w = canvas.clientWidth;
-      const h = canvas.clientHeight;
-      if (!w || !h) return;
-      const half = Math.max(exhibit.height, (exhibit.width * h) / w) / 2;
-      camera.top = half;
-      camera.bottom = -half;
-      camera.right = (half * w) / h;
-      camera.left = -camera.right;
-      camera.updateProjectionMatrix();
-      renderer.setPixelRatio(Math.min(devicePixelRatio, 2, 1350 / w));
-      renderer.setSize(w, h, false);
-    };
-
-    function teardownRenderer() {
-      cancelAnimationFrame(frame);
-      frame = 0;
-      activeStudioSlots.delete(slot);
-      if (scene) {
-        disposeScene(scene);
-        scene = null;
-      }
-      if (renderer) {
-        renderer.dispose();
-        renderer.forceContextLoss();
-        renderer = null;
-      }
-      camera = null;
-      exhibit = null;
-      time = null;
-      night = null;
-      sky = null;
-      sun = null;
-      rim = null;
-    }
-
-    function ensureRenderer(): boolean {
-      if (renderer) return true;
-      if (!mounted) return false;
-      enforceStudioContextBudget(slot);
-      try {
-        renderer = new T.WebGLRenderer({ canvas: canvas!, antialias: true, alpha: true });
-      } catch {
-        fail(true);
-        return false;
-      }
-      fail(false);
-      scene = new T.Scene();
-      camera = new T.OrthographicCamera(-5, 5, 3, -3, 0.1, 80);
-      time = new T.Uniform(0);
-      night = new T.Uniform(0);
-      exhibit = create({ scene, camera, time, night, refresh: schedule }, latest.current);
-
-      sun = new T.DirectionalLight(0xffedce, 2.1);
-      sun.position.set(-6, 8, 4);
-      sky = new T.HemisphereLight(0xd7eaff, 0xb18c78, 1.65);
-      rim = new T.DirectionalLight(0xffeddb, 1.45);
-      rim.position.set(2, 4, -6);
-      scene.add(sun, sky, rim);
-
-      activeStudioSlots.add(slot);
-      applyTheme();
-      syncSize();
-      return true;
-    }
 
     function draw(now: number) {
       frame = 0;
       if (!visible || document.hidden) return;
-      if (!ensureRenderer() || !renderer || !scene || !camera || !exhibit || !time) return;
       const dt = Math.min(0.08, (now - last) / 1000);
       last = now;
       if (!media.matches) time.value += dt;
@@ -190,7 +98,17 @@ export function useStudio<P>(create: Exhibit<P>, props: P) {
     refresh.current = schedule;
 
     const resize = new ResizeObserver(() => {
-      syncSize();
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+      if (!w || !h) return;
+      const half = Math.max(exhibit.height, (exhibit.width * h) / w) / 2;
+      camera.top = half;
+      camera.bottom = -half;
+      camera.right = (half * w) / h;
+      camera.left = -camera.right;
+      camera.updateProjectionMatrix();
+      renderer.setPixelRatio(Math.min(devicePixelRatio, 2, 1350 / w));
+      renderer.setSize(w, h, false);
       schedule();
     });
     resize.observe(canvas);
@@ -199,25 +117,30 @@ export function useStudio<P>(create: Exhibit<P>, props: P) {
       ([entry]) => {
         visible = entry.isIntersecting;
         if (visible) {
-          lastSeen = performance.now();
           schedule();
         } else {
           cancelAnimationFrame(frame);
           frame = 0;
         }
       },
-      { rootMargin: '200px' },
+      { rootMargin: '160px' },
     );
     intersection.observe(canvas);
 
-    const observer = new MutationObserver(() => {
-      applyTheme();
+    const theme = () => {
+      const dark = document.documentElement.dataset.theme === 'dark';
+      night.value = +dark;
+      sky.intensity = dark ? 1.1 : 1.65;
+      sun.color.set(dark ? 0xcde4ff : 0xffedce);
+      rim.color.set(dark ? STUDIO_RIM_COLOR.dark : STUDIO_RIM_COLOR.light);
+      rim.intensity = dark ? 2.4 : 1.45;
       schedule();
-    });
+    };
+    theme();
+    const observer = new MutationObserver(theme);
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
     const pick = (e: MouseEvent) => {
-      if (!camera || !exhibit) return;
       const ray = new T.Raycaster();
       const b = canvas.getBoundingClientRect();
       ray.setFromCamera(
@@ -230,20 +153,16 @@ export function useStudio<P>(create: Exhibit<P>, props: P) {
       e.preventDefault();
       cancelAnimationFrame(frame);
       frame = 0;
-    };
-    const onContextRestored = () => {
-      teardownRenderer();
-      if (visible) schedule();
+      fail(true);
     };
     canvas.addEventListener('click', pick);
     canvas.addEventListener('webglcontextlost', onContextLost);
-    canvas.addEventListener('webglcontextrestored', onContextRestored);
     media.addEventListener('change', schedule);
     document.addEventListener('visibilitychange', schedule);
 
     return () => {
-      mounted = false;
       visible = false;
+      cancelAnimationFrame(frame);
       observer.disconnect();
       intersection.disconnect();
       resize.disconnect();
@@ -251,12 +170,13 @@ export function useStudio<P>(create: Exhibit<P>, props: P) {
       document.removeEventListener('visibilitychange', schedule);
       canvas.removeEventListener('click', pick);
       canvas.removeEventListener('webglcontextlost', onContextLost);
-      canvas.removeEventListener('webglcontextrestored', onContextRestored);
-      teardownRenderer();
+      disposeScene(scene);
+      renderer.dispose();
+      renderer.forceContextLoss();
     };
-  }, [create]);
+  }, [create, suspended]);
 
-  return { ref, failed };
+  return { ref, failed: failed || suspended };
 }
 
 // Procedural mineral pigment fields authored in display space for a natural-history print palette.

@@ -1,6 +1,7 @@
 import { StaticPlate } from './earth-static';
 import { cutaway } from './earth-cutaway';
 import { useStudio } from './ui/diorama-studio';
+import { useWebglSuspended } from './ui/webgl-budget';
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { geoEquirectangular, geoGraticule10, geoPath } from 'd3-geo';
@@ -189,11 +190,13 @@ export function EarthTectonics3D({
   const [locale] = useLocale();
   const hostRef = useRef<HTMLDivElement>(null);
   const [fallback, setFallback] = useState(false);
+  const suspended = useWebglSuspended();
   const [hasDragged, setHasDragged] = useState(false);
   const stateRef = useRef({ boundaryFilter, depthFilter, showBoundaries, onSelectQuake });
   stateRef.current = { boundaryFilter, depthFilter, showBoundaries, onSelectQuake };
 
   useEffect(() => {
+    if (suspended) return;
     const host = hostRef.current;
     if (!host) return;
 
@@ -564,9 +567,9 @@ export function EarthTectonics3D({
       renderer.forceContextLoss();
       dom.remove();
     };
-  }, []);
+  }, [suspended]);
 
-  if (fallback) return <StaticPlate name="globe" title="板块边界与模拟震源"/>;
+  if (fallback || suspended) return <StaticPlate name="globe" title="板块边界与模拟震源"/>;
 
   return (
     <div className="earth-3d-wrap earth-3d-wrap--tectonics">
@@ -605,11 +608,13 @@ export function GeoidPotato3D({ exaggeration, showEllipsoid }: { exaggeration: n
   const [locale] = useLocale();
   const hostRef = useRef<HTMLDivElement>(null);
   const [fallback, setFallback] = useState(false);
+  const suspended = useWebglSuspended();
   const [hasDragged, setHasDragged] = useState(false);
   const stateRef = useRef({ exaggeration, showEllipsoid });
   stateRef.current = { exaggeration, showEllipsoid };
 
   useEffect(() => {
+    if (suspended) return;
     const host = hostRef.current;
     if (!host) return;
 
@@ -812,12 +817,14 @@ export function GeoidPotato3D({ exaggeration, showEllipsoid }: { exaggeration: n
       renderer.forceContextLoss();
       dom.remove();
     };
-  }, []);
+  }, [suspended]);
 
-  if (fallback) {
+  if (fallback || suspended) {
     return (
       <div className="earth-3d-fallback">
-        {pickText(locale, '当前浏览器未启用 WebGL，无法渲染 3D 大地水准面。', 'WebGL is disabled in this browser; unable to render the 3D geoid.')}
+        {suspended
+          ? pickText(locale, '助教侧栏已展开，3D 大地水准面已休眠以节省显存（关闭侧栏自动恢复）。', '3D geoid paused while the tutor drawer is open (close drawer to resume).')
+          : pickText(locale, '当前浏览器未启用 WebGL，无法渲染 3D 大地水准面。', 'WebGL is disabled in this browser; unable to render the 3D geoid.')}
       </div>
     );
   }

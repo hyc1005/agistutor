@@ -1,4 +1,5 @@
 import { TeachingGlobe } from './TeachingGlobe';
+import { setWebglSuspended } from '../../ui/webgl-budget';
 import {
   TeachingImageButton,
   TeachingImageConfirmCard,
@@ -247,6 +248,11 @@ function TeachingSession({ sessionKey }: { sessionKey: string }) {
 
   const submitRef = useRef(submitQuestion);
   submitRef.current = submitQuestion;
+
+  useEffect(() => {
+    setWebglSuspended('teaching-drawer', open);
+    return () => setWebglSuspended('teaching-drawer', false);
+  }, [open]);
 
   useEffect(() => {
     window.__AGIS_AGENT_MOUNTED__ = true;
