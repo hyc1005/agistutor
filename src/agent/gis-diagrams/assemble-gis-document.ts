@@ -1,0 +1,390 @@
+export const AGIS_DIAGRAM_CSP =
+  "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; font-src 'none'; connect-src 'none'; frame-src 'none'; object-src 'none';";
+
+export const AGIS_THEME_VARS = [
+  '--bg',
+  '--panel',
+  '--surface',
+  '--surface-hover',
+  '--ink',
+  '--muted',
+  '--subtle',
+  '--accent',
+  '--accent-hover',
+  '--on-accent',
+  '--mint',
+  '--line',
+  '--line-strong',
+  '--font-sans',
+  '--mono',
+] as const;
+
+export interface AgisDiagramThemeSnapshot {
+  isDark: boolean;
+  vars?: Record<string, string>;
+}
+
+const DEFAULT_LIGHT_VARS: Record<(typeof AGIS_THEME_VARS)[number], string> = {
+  '--bg': '#f4f6f8',
+  '--panel': '#ffffff',
+  '--surface': '#f8fafc',
+  '--surface-hover': '#f1f5f9',
+  '--ink': '#111827',
+  '--muted': '#525d6e',
+  '--subtle': '#8892a2',
+  '--accent': '#0f766e',
+  '--accent-hover': '#0d5e58',
+  '--on-accent': '#ffffff',
+  '--mint': '#e6f4f1',
+  '--line': '#e2e8f0',
+  '--line-strong': '#cbd5e1',
+  '--font-sans':
+    '"IBM Plex Sans", "Noto Sans SC", "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", system-ui, sans-serif',
+  '--mono': '"IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace',
+};
+
+const DEFAULT_DARK_VARS: Record<(typeof AGIS_THEME_VARS)[number], string> = {
+  '--bg': '#0c1116',
+  '--panel': '#131a22',
+  '--surface': '#0f151c',
+  '--surface-hover': '#1a2430',
+  '--ink': '#edf2f7',
+  '--muted': '#94a3b8',
+  '--subtle': '#64748b',
+  '--accent': '#14b8a6',
+  '--accent-hover': '#0d9488',
+  '--on-accent': '#072926',
+  '--mint': '#122d2c',
+  '--line': '#212c38',
+  '--line-strong': '#324152',
+  '--font-sans': DEFAULT_LIGHT_VARS['--font-sans'],
+  '--mono': DEFAULT_LIGHT_VARS['--mono'],
+};
+
+/** 6 Editorial Diorama mineral SVG color ramps (light: soft fill + deep ink; dark: deep fill + light ink). */
+export const MINERAL_SVG_RAMPS: Record<
+  string,
+  {
+    lightFill: string;
+    lightStroke: string;
+    lightTitle: string;
+    lightSub: string;
+    darkFill: string;
+    darkStroke: string;
+    darkTitle: string;
+    darkSub: string;
+  }
+> = {
+  teal: {
+    lightFill: '#e6f4f1',
+    lightStroke: '#0f766e',
+    lightTitle: '#084c47',
+    lightSub: '#0f766e',
+    darkFill: '#102e2c',
+    darkStroke: '#2dd4bf',
+    darkTitle: '#ccfbf1',
+    darkSub: '#5eead4',
+  },
+  slate: {
+    lightFill: '#f1f5f9',
+    lightStroke: '#64748b',
+    lightTitle: '#1e293b',
+    lightSub: '#475569',
+    darkFill: '#1e293b',
+    darkStroke: '#94a3b8',
+    darkTitle: '#e2e8f0',
+    darkSub: '#cbd5e1',
+  },
+  ochre: {
+    lightFill: '#fef3c7',
+    lightStroke: '#b45309',
+    lightTitle: '#78350f',
+    lightSub: '#92400e',
+    darkFill: '#33230f',
+    darkStroke: '#f59e0b',
+    darkTitle: '#fef3c7',
+    darkSub: '#fcd34d',
+  },
+  cobalt: {
+    lightFill: '#e0f2fe',
+    lightStroke: '#0369a1',
+    lightTitle: '#0c4a6e',
+    lightSub: '#0369a1',
+    darkFill: '#0e293d',
+    darkStroke: '#38bdf8',
+    darkTitle: '#e0f2fe',
+    darkSub: '#7dd3fc',
+  },
+  moss: {
+    lightFill: '#ecfccb',
+    lightStroke: '#4d7c0f',
+    lightTitle: '#365314',
+    lightSub: '#4d7c0f',
+    darkFill: '#1e2d13',
+    darkStroke: '#a3e635',
+    darkTitle: '#ecfccb',
+    darkSub: '#bef264',
+  },
+  terracotta: {
+    lightFill: '#fee2e2',
+    lightStroke: '#b91c1c',
+    lightTitle: '#7f1d1d',
+    lightSub: '#991b1b',
+    darkFill: '#351717',
+    darkStroke: '#f87171',
+    darkTitle: '#fee2e2',
+    darkSub: '#fca5a5',
+  },
+};
+
+function buildMineralSvgCss(): string {
+  const rampClasses = Object.keys(MINERAL_SVG_RAMPS)
+    .map((n) => `.c-${n}`)
+    .join(', ');
+  const rampDefs = Object.entries(MINERAL_SVG_RAMPS)
+    .map(
+      ([name, r]) =>
+        `svg .c-${name} { --rf: ${r.lightFill}; --rs: ${r.lightStroke}; --rt: ${r.lightTitle}; --rb: ${r.lightSub}; }\n` +
+        `html[data-theme="dark"] svg .c-${name} { --rf: ${r.darkFill}; --rs: ${r.darkStroke}; --rt: ${r.darkTitle}; --rb: ${r.darkSub}; }`,
+    )
+    .join('\n');
+
+  return `
+svg text { font-family: var(--font-sans); fill: var(--ink); }
+svg .t { font-size: 13px; fill: var(--ink); }
+svg .th { font-size: 13.5px; font-weight: 600; fill: var(--ink); }
+svg .ts { font-size: 12px; fill: var(--muted); }
+svg .arr, svg .edge { stroke: var(--muted); stroke-width: 1.5; fill: none; }
+svg .leader { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; fill: none; }
+${rampDefs}
+svg :is(${rampClasses}):is(rect, circle, ellipse, polygon, path):not([fill]),
+svg :is(${rampClasses}) :is(rect, circle, ellipse, polygon, path):not([fill]) { fill: var(--rf); }
+svg :is(${rampClasses}):is(rect, circle, ellipse, polygon, path):not([stroke]),
+svg :is(${rampClasses}) :is(rect, circle, ellipse, polygon, path):not([stroke]) { stroke: var(--rs); }
+svg :is(${rampClasses}) text:not(.ts) { fill: var(--rt); }
+svg :is(${rampClasses}) text.ts { fill: var(--rb); }
+`;
+}
+
+function sanitizeCssVarValue(raw: string): string {
+  return raw.replace(/[;<>{}\r\n]/g, '').trim();
+}
+
+function buildRootVarsCss(theme: AgisDiagramThemeSnapshot): string {
+  const base = theme.isDark ? DEFAULT_DARK_VARS : DEFAULT_LIGHT_VARS;
+  const merged: Record<string, string> = { ...base };
+  if (theme.vars) {
+    for (const key of AGIS_THEME_VARS) {
+      const candidate = theme.vars[key];
+      if (typeof candidate === 'string' && candidate.trim()) {
+        merged[key] = sanitizeCssVarValue(candidate);
+      }
+    }
+  }
+  const lines = Object.entries(merged)
+    .map(([k, v]) => `  ${k}: ${v};`)
+    .join('\n');
+  return `:root {\n${lines}\n}`;
+}
+
+export function captureHostThemeSnapshot(): AgisDiagramThemeSnapshot {
+  if (typeof document === 'undefined' || typeof getComputedStyle === 'undefined') {
+    return { isDark: false };
+  }
+  const root = document.documentElement;
+  const isDark = root.getAttribute('data-theme') === 'dark';
+  const style = getComputedStyle(root);
+  const vars: Record<string, string> = {};
+  for (const key of AGIS_THEME_VARS) {
+    const val = style.getPropertyValue(key).trim();
+    if (val) vars[key] = val;
+  }
+  return { isDark, vars };
+}
+
+const BASE_STYLES_CSS = `
+* { box-sizing: border-box; margin: 0; }
+html, body {
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  line-height: 1.55;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+#agis-root { width: 100%; padding: 2px 0; }
+h1, h2, h3, h4 { color: var(--ink); font-weight: 600; line-height: 1.35; }
+h3 { font-size: 15px; margin-bottom: 6px; }
+h4 { font-size: 14px; margin-bottom: 4px; }
+p { color: var(--ink); margin-bottom: 6px; }
+small, .muted { color: var(--muted); font-size: 12.5px; }
+button {
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 5px 11px;
+  border: 1px solid var(--line-strong);
+  border-radius: 7px;
+  background: var(--panel);
+  color: var(--ink);
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+button:hover:not(:disabled) {
+  background: var(--surface-hover);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+button.primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+  color: var(--on-accent);
+}
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+input[type="range"] {
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+code {
+  font-family: var(--mono);
+  font-size: 12.5px;
+  background: var(--surface);
+  color: var(--ink);
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1px solid var(--line);
+}
+.card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px;
+}
+.badge {
+  display: inline-flex;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--mint);
+  color: var(--accent);
+  border: 1px solid var(--line);
+}
+table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+th, td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: left; }
+th { font-weight: 600; color: var(--muted); }
+[onclick*="askTutor"] { cursor: pointer; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+`;
+
+function buildBridgeScript(bridgeToken: string): string {
+  const safeToken = JSON.stringify(bridgeToken);
+  return `(function(){
+var TOKEN = ${safeToken};
+var lastHeight = 0;
+var lastAskAt = 0;
+var pwFields = [];
+document.addEventListener('input', function(e) {
+  var t = e.target;
+  if (!t || (t.type !== 'password' && pwFields.indexOf(t) < 0)) return;
+  if (pwFields.indexOf(t) < 0) pwFields.push(t);
+  t._agisVal = t.value;
+}, true);
+function stripSecrets(text) {
+  if (typeof text !== 'string') return '';
+  var out = text;
+  var dots = '••••••';
+  pwFields.concat([].slice.call(document.querySelectorAll('input[type="password"]'))).forEach(function(f) {
+    [f.value, f._agisVal].forEach(function(v) { if (v) out = out.split(v).join(dots); });
+  });
+  return out.trim().slice(0, 240);
+}
+function reportSize() {
+  var root = document.getElementById('agis-root');
+  var raw = root ? Math.ceil(root.getBoundingClientRect().height + 8) : document.documentElement.scrollHeight;
+  var clamped = Math.max(120, Math.min(640, raw || 120));
+  if (Math.abs(clamped - lastHeight) < 2) return;
+  lastHeight = clamped;
+  window.parent.postMessage({ type: 'agis-resize', token: TOKEN, height: clamped }, '*');
+}
+window.askTutor = function(prompt, label) {
+  if (typeof prompt !== 'string' || !prompt.trim()) return;
+  if (navigator.userActivation && !navigator.userActivation.isActive) return;
+  var now = Date.now();
+  if (now - lastAskAt < 1500) return;
+  lastAskAt = now;
+  var clean = stripSecrets(prompt);
+  if (!clean) return;
+  window.parent.postMessage({
+    type: 'agis-ask',
+    token: TOKEN,
+    prompt: clean,
+    label: typeof label === 'string' ? label.trim().slice(0, 40) : undefined
+  }, '*');
+};
+document.addEventListener('click', function(e) {
+  var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+  if (a) e.preventDefault();
+}, true);
+window.addEventListener('message', function(e) {
+  var d = e.data;
+  if (!d || typeof d !== 'object' || d.token !== TOKEN) return;
+  if (d.type === 'agis-theme') {
+    if (d.isDark) document.documentElement.setAttribute('data-theme', 'dark');
+    else document.documentElement.removeAttribute('data-theme');
+    if (d.vars && typeof d.vars === 'object') {
+      Object.keys(d.vars).forEach(function(k) {
+        if (k.indexOf('--') === 0 && typeof d.vars[k] === 'string') {
+          document.documentElement.style.setProperty(k, d.vars[k]);
+        }
+      });
+    }
+  }
+});
+if (typeof ResizeObserver !== 'undefined') {
+  var ro = new ResizeObserver(reportSize);
+  window.addEventListener('DOMContentLoaded', function() {
+    var root = document.getElementById('agis-root');
+    if (root) ro.observe(root);
+    reportSize();
+    setTimeout(reportSize, 80);
+    setTimeout(reportSize, 320);
+  });
+} else {
+  window.addEventListener('load', reportSize);
+}
+})();`;
+}
+
+export function assembleGisDocument(
+  sanitizedHtml: string,
+  theme: AgisDiagramThemeSnapshot,
+  bridgeToken: string,
+): string {
+  const themeAttr = theme.isDark ? ' data-theme="dark"' : '';
+  return `<!doctype html>
+<html lang="zh-CN"${themeAttr}>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="${AGIS_DIAGRAM_CSP}">
+<style>
+${buildRootVarsCss(theme)}
+${BASE_STYLES_CSS}
+${buildMineralSvgCss()}
+</style>
+<script>${buildBridgeScript(bridgeToken)}</script>
+</head>
+<body>
+<div id="agis-root">${sanitizedHtml}</div>
+</body>
+</html>`;
+}

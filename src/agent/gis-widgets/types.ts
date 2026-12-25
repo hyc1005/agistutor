@@ -1,10 +1,13 @@
 import type { EvidenceTier } from '../gis-blocks/types';
 
-export type GisWidgetId =
-  | 'projection_earth'
-  | 'projection_area_study'
-  | 'idw_surface'
-  | 'variogram_curve';
+export const GIS_WIDGET_IDS = [
+  'projection_earth',
+  'projection_area_study',
+  'idw_surface',
+  'variogram_curve',
+] as const;
+
+export type GisWidgetId = (typeof GIS_WIDGET_IDS)[number];
 
 export type ProjectionName = 'mercator' | 'equal_earth' | 'orthographic';
 
@@ -41,6 +44,22 @@ export interface GisWidgetPropsMap {
   variogram_curve: VariogramCurveProps;
 }
 
+export interface WidgetPropAdjustment {
+  field: string;
+  from: unknown;
+  to: unknown;
+  hint: string;
+}
+
+export interface WidgetAnchor<T extends GisWidgetId = GisWidgetId> {
+  callId: string;
+  widgetId: T;
+  title: string;
+  label: string;
+  props: GisWidgetPropsMap[T];
+  truth: string;
+}
+
 export interface GisWidgetInstance<T extends GisWidgetId = GisWidgetId> {
   callId: string;
   widgetId: T;
@@ -56,16 +75,12 @@ export interface GisWidgetSpec<T extends GisWidgetId = GisWidgetId> {
   id: T;
   title: string;
   initialHeight: number;
+  propHints: Record<string, string>;
   validateAndNormalize(raw: Record<string, unknown> | undefined): GisWidgetPropsMap[T];
   computeGroundTruthSummary(props: GisWidgetPropsMap[T]): string;
 }
 
-const VALID_WIDGET_IDS = new Set<string>([
-  'projection_earth',
-  'projection_area_study',
-  'idw_surface',
-  'variogram_curve',
-]);
+const VALID_WIDGET_IDS = new Set<string>(GIS_WIDGET_IDS);
 
 export function isGisWidgetId(value: unknown): value is GisWidgetId {
   return typeof value === 'string' && VALID_WIDGET_IDS.has(value);

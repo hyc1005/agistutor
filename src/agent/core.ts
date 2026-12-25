@@ -217,6 +217,8 @@ export class AgentCore {
       const closing=!!budget&&remaining===1&&(maxSteps>3||allowance!==undefined);
       const tools = this.adapter.listTools().filter(tool => !plan?.readOnly ||
         tool.name === 'render_gis_widget' ||
+        tool.name === 'render_gis_diagram' ||
+        tool.name === 'get_gis_diagram_guide' ||
         (/图层|画布|字段|工程|地图|版面|投影|图例|命令|参数|layer|canvas|layout|projection|legend|command/i.test(trimmed) && ['inspect_project','inspect_layout','list_engine_commands','inspect_layer_data'].includes(tool.name)));
       const toolChoice:'auto'|'none'=closing?'none':'auto';
       const toolMap = new Map<string, ToolDefinition>(closing?[]:tools.map((t) => [t.name, t]));
@@ -329,18 +331,19 @@ export class AgentCore {
         }
 
         const completedOffset=budget?.completed.length??0;
+        const isVisualTool = call.name === 'render_gis_widget' || call.name === 'render_gis_diagram';
         let result: ToolResult;
-        if (call.name === 'render_gis_widget' && widgetCountInTurn >= 1) {
+        if (isVisualTool && widgetCountInTurn >= 1) {
           result = {
             callId: call.id,
             name: call.name,
             ok: false,
-            content: '本轮回复已展示 1 个交互图示（每轮上限 1 个）。请直接基于已展示的图示与真值完成讲解，不要重复调用 render_gis_widget。',
+            content: '本轮回复已展示 1 个交互图示/教学示意（每轮上限 1 个）。请直接基于已展示的图示完成讲解，不要重复调用图示工具。',
             error: 'widget_limit_reached',
           };
         } else {
           result = await this.executeCall(call, toolMap.get(call.name), signal);
-          if (call.name === 'render_gis_widget' && result.ok) {
+          if (isVisualTool && result.ok) {
             widgetCountInTurn += 1;
             if (result.data && typeof result.data === 'object' && !Array.isArray(result.data)) {
               const d = result.data as Record<string, unknown>;

@@ -1,5 +1,6 @@
 import type { AgentUsageStats } from './types';
-import type { GisWidgetInstance } from './gis-widgets/types';
+import type { GisDiagramInstance } from './gis-diagrams/types';
+import type { GisWidgetInstance, WidgetAnchor } from './gis-widgets/types';
 
 export interface ToolTraceEntry {
   waiting?: boolean;
@@ -16,7 +17,7 @@ export interface ToolTraceEntry {
 
 export interface SharedChatItem {
   id: string;
-  kind: 'user' | 'assistant' | 'tool' | 'widget';
+  kind: 'user' | 'assistant' | 'tool' | 'widget' | 'diagram';
   text: string;
   reasoning?: string;
   streamKey?: string;
@@ -35,6 +36,8 @@ export interface SharedChatItem {
   silentUsage?: AgentUsageStats[];
   toolTrace?: ToolTraceEntry;
   widget?: GisWidgetInstance;
+  diagram?: GisDiagramInstance;
+  widgetAnchor?: WidgetAnchor;
 }
 
 export interface StudioHandoffPayload {
@@ -54,6 +57,15 @@ export function setStudioHandoff(payload: StudioHandoffPayload): void {
       usage: item.usage ? { ...item.usage } : undefined,
       toolTrace: item.toolTrace ? { ...item.toolTrace } : undefined,
       widget: item.widget ? { ...item.widget, props: { ...item.widget.props } } : undefined,
+      diagram: item.diagram
+        ? {
+            ...item.diagram,
+            groundedTerms: item.diagram.groundedTerms ? [...item.diagram.groundedTerms] : undefined,
+          }
+        : undefined,
+      widgetAnchor: item.widgetAnchor
+        ? { ...item.widgetAnchor, props: { ...item.widgetAnchor.props } }
+        : undefined,
     })),
     pendingPrompt: payload.pendingPrompt,
     openPanel: payload.openPanel,

@@ -1,7 +1,11 @@
 import { getActiveSelection } from '../providers/registry.ts';
 import { getEffectiveReplyPreferences } from '../ui/reply-prefs.ts';
 import type { ToolDefinition, ToolResult } from '../types.ts';
-import { GIS_WIDGET_IDS, GIS_WIDGET_REGISTRY } from './registry.ts';
+import {
+  diffExplicitAdjustments,
+  GIS_WIDGET_IDS,
+  GIS_WIDGET_REGISTRY,
+} from './registry.ts';
 import { isGisWidgetId, type GisWidgetInstance } from './types.ts';
 
 export const RENDER_GIS_WIDGET_TOOL_NAME = 'render_gis_widget';
@@ -9,29 +13,50 @@ export const RENDER_GIS_WIDGET_TOOL_NAME = 'render_gis_widget';
 export const RENDER_GIS_WIDGET_TOOL_DEF: ToolDefinition = {
   name: RENDER_GIS_WIDGET_TOOL_NAME,
   description:
-    '在回复中嵌入受控的交互式 GIS 教学图示并返回本地权威计算真值（每轮最多调用 1 次）。仅在问题直接涉及投影变形（projection_earth）、格陵兰与非洲面积对比（projection_area_study）、IDW 空间插值（idw_surface）或球状半变异函数（variogram_curve）时先调用此工具，再在下一步严格引用返回的真值数据讲解；普通概念问答、软件操作步骤、RustGIS 画布编辑或用户仅追问已展示图示的调参结果时不要调用。',
+    '嵌入交互 GIS 图示并返回本地真值（每轮限 1 次）。仅在涉及投影变形、格陵兰/非洲面积对比、IDW 插值或球状半变异函数时调用，随后严格按返回真值讲解；常规问答、画布编辑或仅解释已有图示参数时勿调用。',
   parameters: {
     type: 'object',
     properties: {
       widgetId: {
         type: 'string',
-        enum: GIS_WIDGET_IDS,
+        enum: [...GIS_WIDGET_IDS],
         description:
           'projection_earth(projection:mercator|equal_earth|orthographic,lat:10-75,lon:-180-180); projection_area_study(mode:side_by_side|overlay,showMercatorScale); idw_surface(power:1-4,probeX:0-100,probeY:0-100,showWeights); variogram_curve(range:10-100,nugget:0-0.4,sill,distance:0-120,showParams)',
       },
       props: {
         type: 'object',
-        description: '对应组件的初始参数对象（可选，缺省值将自动补全并裁剪至合法区间）。',
+        description: '初始参数（可选，缺省补全并裁剪至合法区间）。',
       },
       caption: {
         type: 'string',
-        description: '可选的简短图注（≤60字）。',
+        description: '可选图注（≤60字）。',
       },
     },
     required: ['widgetId'],
   },
   risk: 'safe',
 };
+
+function assertWidgetInstanceContract(instance: GisWidgetInstance): string | null {
+  if (!instance.summary || !instance.summary.trim()) {
+    return 'empty_summary';
+  }
+  if (/\b(?:NaN|Infinity|-Infinity)\b/.test(instance.summary)) {
+    return 'non_finite_summary';
+  }
+  if (!Number.isFinite(instance.initialHeight) || instance.initialHeight <= 0) {
+    return 'invalid_height';
+  }
+  if (instance.caption && Array.from(instance.caption).length > 80) {
+    return 'caption_too_long';
+  }
+  for (const val of Object.values(instance.props)) {
+    if (typeof val === 'number' && !Number.isFinite(val)) {
+      return 'non_finite_prop';
+    }
+  }
+  return null;
+}
 
 export function canExposeGisWidgetTool(): boolean {
   try {
@@ -74,14 +99,14 @@ export function executeRenderGisWidget(
     };
   }
 
+  const rawRecord = rawProps as Record<string, unknown> | undefined;
   const spec = GIS_WIDGET_REGISTRY[widgetId];
-  const normalizedProps = spec.validateAndNormalize(
-    rawProps as Record<string, unknown> | undefined,
-  );
+  const normalizedProps = spec.validateAndNormalize(rawRecord);
+  const adjustments = diffExplicitAdjustments(widgetId, rawRecord, normalizedProps as never);
   const summary = spec.computeGroundTruthSummary(normalizedProps as never);
   const caption =
     typeof args.caption === 'string' && args.caption.trim()
-      ? args.caption.trim().slice(0, 80)
+      ? Array.from(args.caption.trim()).slice(0, 80).join('')
       : undefined;
 
   const instance: GisWidgetInstance = {
@@ -95,9 +120,25 @@ export function executeRenderGisWidget(
     evidenceTier: 'local-authoritative',
   };
 
+  const contractErr = assertWidgetInstanceContract(instance);
+  if (contractErr) {
+    return {
+      ok: false,
+      content: `图示契约预检未通过（${contractErr}），请改为纯文本讲解。`,
+      error: 'invalid_contract',
+    };
+  }
+
+  const adjustmentNote =
+    adjustments.length > 0
+      ? `\n[参数已规范化] ${adjustments
+          .map((a) => `${a.field}: ${String(a.from)}→${String(a.to)}（合法 ${a.hint}）`)
+          .join('；')}；生效参数：${JSON.stringify(normalizedProps)}`
+      : '';
+
   return {
     ok: true,
-    content: `[本地权威计算真值] ${summary}\n图示已挂载，请在下一步直接基于以上真值数值进行严谨讲解，不要编造冲突数值，也不要重复调用 render_gis_widget。`,
+    content: `[本地权威计算真值] ${summary}${adjustmentNote}\n图示已挂载，请在下一步直接基于以上真值数值进行严谨讲解，不要编造冲突数值，也不要重复调用 render_gis_widget。`,
     data: instance,
   };
 }

@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { formatWidgetFollowUpPrompt } from '../gis-widgets/registry';
+import { buildWidgetAnchor, formatWidgetFollowUpPrompt } from '../gis-widgets/registry';
 import type {
   GisWidgetInstance,
   IdwSurfaceProps,
   ProjectionAreaStudyProps,
   ProjectionEarthProps,
   VariogramCurveProps,
+  WidgetAnchor,
 } from '../gis-widgets/types';
 import { useReplyPreferences } from './reply-prefs';
 import { EmbeddedAreaStudy, EmbeddedEarth } from './visual-lab/Earth';
@@ -20,7 +21,8 @@ interface GisWidgetCardProps {
   /** When true, older historical cards start collapsed to protect browser WebGL/Canvas context limits. */
   collapsedByDefault?: boolean;
   running?: boolean;
-  onAskFollowUp?: (prompt: string) => void;
+  onAskFollowUp?: (prompt: string, anchor: WidgetAnchor) => void;
+  onPinAnchor?: (anchor: WidgetAnchor) => void;
 }
 
 function renderWidgetBody(
@@ -59,6 +61,10 @@ function renderWidgetBody(
           onChange={(next) => onChange(next)}
         />
       );
+    default: {
+      const _exhaustive: never = widget.widgetId;
+      return _exhaustive;
+    }
   }
 }
 
@@ -67,6 +73,7 @@ export function GisWidgetCard({
   collapsedByDefault = false,
   running = false,
   onAskFollowUp,
+  onPinAnchor,
 }: GisWidgetCardProps) {
   const { gisBlocks } = useReplyPreferences();
   const [liveProps, setLiveProps] = useState<GisWidgetInstance['props']>(() => ({
@@ -119,8 +126,15 @@ export function GisWidgetCard({
 
   function handleFollowUp() {
     if (!onAskFollowUp || running) return;
+    const anchor = buildWidgetAnchor(widget.callId, widget.widgetId, liveProps as never);
     const prompt = formatWidgetFollowUpPrompt(widget.widgetId, liveProps as never);
-    onAskFollowUp(prompt);
+    onAskFollowUp(prompt, anchor);
+  }
+
+  function handlePinAnchor() {
+    if (!onPinAnchor || running) return;
+    const anchor = buildWidgetAnchor(widget.callId, widget.widgetId, liveProps as never);
+    onPinAnchor(anchor);
   }
 
   return (
@@ -187,15 +201,30 @@ export function GisWidgetCard({
 
         <footer className="gis-widget-foot">
           <p className="gis-widget-caption">{widget.caption || widget.summary}</p>
-          {onAskFollowUp && (
-            <button
-              type="button"
-              className="gis-widget-btn is-primary"
-              disabled={running}
-              onClick={handleFollowUp}
-            >
-              带当前参数追问
-            </button>
+          {(onPinAnchor || onAskFollowUp) && (
+            <div className="gis-widget-foot-actions">
+              {onPinAnchor && (
+                <button
+                  type="button"
+                  className="gis-widget-btn"
+                  disabled={running}
+                  onClick={handlePinAnchor}
+                  title="将当前参数钉选到输入框上方，补充自定义问题后发送"
+                >
+                  引用参数
+                </button>
+              )}
+              {onAskFollowUp && (
+                <button
+                  type="button"
+                  className="gis-widget-btn is-primary"
+                  disabled={running}
+                  onClick={handleFollowUp}
+                >
+                  带当前参数追问
+                </button>
+              )}
+            </div>
           )}
         </footer>
       </section>
@@ -236,20 +265,37 @@ export function GisWidgetCard({
                   {renderWidgetBody(widget, liveProps, true, setLiveProps)}
                 </div>
               </div>
-              {onAskFollowUp && (
+              {(onPinAnchor || onAskFollowUp) && (
                 <footer className="gis-widget-foot">
                   <p className="gis-widget-caption">{widget.caption || widget.summary}</p>
-                  <button
-                    type="button"
-                    className="gis-widget-btn is-primary"
-                    disabled={running}
-                    onClick={() => {
-                      setZoomOpen(false);
-                      handleFollowUp();
-                    }}
-                  >
-                    带当前参数追问
-                  </button>
+                  <div className="gis-widget-foot-actions">
+                    {onPinAnchor && (
+                      <button
+                        type="button"
+                        className="gis-widget-btn"
+                        disabled={running}
+                        onClick={() => {
+                          setZoomOpen(false);
+                          handlePinAnchor();
+                        }}
+                      >
+                        引用参数
+                      </button>
+                    )}
+                    {onAskFollowUp && (
+                      <button
+                        type="button"
+                        className="gis-widget-btn is-primary"
+                        disabled={running}
+                        onClick={() => {
+                          setZoomOpen(false);
+                          handleFollowUp();
+                        }}
+                      >
+                        带当前参数追问
+                      </button>
+                    )}
+                  </div>
                 </footer>
               )}
             </div>

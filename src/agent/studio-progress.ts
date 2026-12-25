@@ -1,6 +1,6 @@
 import type {AgentMessage,HostContext,ToolCall,ToolResult} from './types';
 
-const reads=new Set(['inspect_project','inspect_layer_data','inspect_layout','list_engine_commands','list_workspace_panels','render_gis_widget']);
+const reads=new Set(['inspect_project','inspect_layer_data','inspect_layout','list_engine_commands','list_workspace_panels','render_gis_widget','render_gis_diagram','get_gis_diagram_guide']);
 const exportsMap=new Set(['layout.export','share.exportMap']);
 const nativeReadCommands=new Set(['map.projections','ui.theme','ui.language']);
 

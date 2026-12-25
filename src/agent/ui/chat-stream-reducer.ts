@@ -1,4 +1,5 @@
 import {actionLabel} from '../studio-policy.ts';
+import { isGisDiagramInstance } from '../gis-diagrams/types.ts';
 import { isGisWidgetInstance } from '../gis-widgets/types.ts';
 import type { SharedChatItem } from '../session-store';
 import type { AgentEvent } from '../types';
@@ -14,6 +15,14 @@ export const INITIAL_CHAT_TIMELINE: ChatTimelineState = {
   liveStatus: null,
   activeAssistantId: null,
 };
+
+function allocateUniqueItemId(base: string, items: readonly SharedChatItem[]): string {
+  const used = new Set(items.map((item) => item.id));
+  if (!used.has(base)) return base;
+  let suffix = 2;
+  while (used.has(`${base}__${suffix}`)) suffix += 1;
+  return `${base}__${suffix}`;
+}
 
 /**
  * 100% pure reducer applying an `AgentEvent` to the rendered chat timeline.
@@ -134,7 +143,7 @@ export function reduceAgentEvent(
       items: [
         ...state.items,
         {
-          id: `tool_${event.call.id}`,
+          id: allocateUniqueItemId(`tool_${event.call.id}`, state.items),
           kind: 'tool',
           text: `执行 ${event.call.name}`,
           toolTrace: {
@@ -152,21 +161,52 @@ export function reduceAgentEvent(
   }
 
   if (event.type === 'tool_end') {
-    const itemId = `tool_${event.result.callId}`;
+    const runningIdx = state.items.findLastIndex(
+      (item) => item.toolTrace?.callId === event.result.callId && item.toolTrace.status === 'running',
+    );
     if (event.result.ok && isGisWidgetInstance(event.result.data)) {
-      const widgetData = event.result.data.callId
-        ? event.result.data
-        : { ...event.result.data, callId: event.result.callId };
+      const widgetItemId = allocateUniqueItemId(`widget_${event.result.callId}`, state.items);
+      const uniqueCallId = widgetItemId.slice('widget_'.length);
+      const widgetData = {
+        ...event.result.data,
+        callId: event.result.data.callId && widgetItemId === `widget_${event.result.callId}`
+          ? event.result.data.callId
+          : uniqueCallId,
+      };
       const widgetItem: SharedChatItem = {
-        id: `widget_${event.result.callId}`,
+        id: widgetItemId,
         kind: 'widget',
         text: widgetData.summary,
         widget: widgetData,
       };
-      const exists = state.items.some((item) => item.id === itemId);
-      const items = exists
-        ? state.items.map((item) => (item.id === itemId ? widgetItem : item))
+      const items = runningIdx >= 0
+        ? state.items.map((item, idx) => (idx === runningIdx ? widgetItem : item))
         : [...state.items, widgetItem];
+      return {
+        items,
+        liveStatus: '正在整理结果…',
+        activeAssistantId: state.activeAssistantId,
+      };
+    }
+    if (event.result.ok && isGisDiagramInstance(event.result.data)) {
+      const diagramItemId = allocateUniqueItemId(`diagram_${event.result.callId}`, state.items);
+      const uniqueCallId = diagramItemId.slice('diagram_'.length);
+      const diagramData = {
+        ...event.result.data,
+        callId:
+          event.result.data.callId && diagramItemId === `diagram_${event.result.callId}`
+            ? event.result.data.callId
+            : uniqueCallId,
+      };
+      const diagramItem: SharedChatItem = {
+        id: diagramItemId,
+        kind: 'diagram',
+        text: diagramData.summary,
+        diagram: diagramData,
+      };
+      const items = runningIdx >= 0
+        ? state.items.map((item, idx) => (idx === runningIdx ? diagramItem : item))
+        : [...state.items, diagramItem];
       return {
         items,
         liveStatus: '正在整理结果…',
@@ -176,20 +216,19 @@ export function reduceAgentEvent(
     const resultText = event.result.ok
       ? event.result.content
       : event.result.error ?? event.result.content;
-    const exists = state.items.some((item) => item.id === itemId);
-    const items = exists
-      ? state.items.map((item) =>
-          item.id === itemId && item.toolTrace
+    const items = runningIdx >= 0
+      ? state.items.map((item, idx) =>
+          idx === runningIdx && item.toolTrace
             ? {
                 ...item,
-                isError: !event.result.ok&&!event.result.waiting,
+                isError: !event.result.ok && !event.result.waiting,
                 toolTrace: {
                   ...item.toolTrace,
                   status: event.result.ok ? ('ok' as const) : ('error' as const),
                   resultText,
-                  commands:event.result.commands,
-                  waiting:event.result.waiting,
-                  recovered:event.result.recovered,
+                  commands: event.result.commands,
+                  waiting: event.result.waiting,
+                  recovered: event.result.recovered,
                   finishedAt: now,
                 },
               }
@@ -198,7 +237,7 @@ export function reduceAgentEvent(
       : [
           ...state.items,
           {
-            id: `${event.result.callId}_res`,
+            id: allocateUniqueItemId(`${event.result.callId}_res`, state.items),
             kind: 'tool' as const,
             text: resultText,
             isError: !event.result.ok,
@@ -206,7 +245,7 @@ export function reduceAgentEvent(
         ];
     return {
       items,
-      liveStatus: event.result.waiting?null:event.result.ok?'正在整理结果…':'操作未完成，正在检查…',
+      liveStatus: event.result.waiting ? null : event.result.ok ? '正在整理结果…' : '操作未完成，正在检查…',
       activeAssistantId: state.activeAssistantId,
     };
   }
@@ -281,7 +320,7 @@ export function groupTimelineItems(items: SharedChatItem[], running = false): Ti
         }
         phases.push(thought);
       }
-      if (!progress && (item.kind === 'widget' || item.text.trim() || item.citations?.length || item.isError)) {
+      if (!progress && (item.kind === 'widget' || item.kind === 'diagram' || item.text.trim() || item.citations?.length || item.isError)) {
         result.push({kind:'single',item});
       }
     }

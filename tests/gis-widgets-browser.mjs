@@ -55,6 +55,31 @@ try {
     });
   }
 
+  function queueDiagramTurn(callId, args, finalReply) {
+    mockQueue.push({
+      choices: [
+        {
+          message: {
+            content: '',
+            tool_calls: [
+              {
+                id: callId,
+                type: 'function',
+                function: {
+                  name: 'render_gis_diagram',
+                  arguments: JSON.stringify(args),
+                },
+              },
+            ],
+          },
+        },
+      ],
+    });
+    mockQueue.push({
+      choices: [{ message: { content: finalReply } }],
+    });
+  }
+
   // ---------------------------------------------------------------------------
   // 1. Teaching sidebar (366px width) on #/curriculum/earth (light & dark theme)
   // ---------------------------------------------------------------------------
@@ -130,18 +155,60 @@ try {
   // Inline card must sync with the updated 45° value from zoom modal
   await expect(earthCard).toContainText('2.00 倍');
 
-  // Follow-up button sends updated ground truth (2.00x) and anti-duplicate guidance
+  // Follow-up button sends updated ground truth (2.00x) with hidden <widget_anchor> and clean user bubble
   mockQueue.push({ choices: [{ message: { content: '北纬 45° 变形比降为 2.00x。' } }] });
   const reqCountBeforeFollowUp = llmRequests.length;
   await earthCard.getByRole('button', { name: '带当前参数追问' }).click();
   await expect.poll(() => llmRequests.length).toBeGreaterThan(reqCountBeforeFollowUp);
   const followUpPayload = JSON.stringify(llmRequests.at(-1));
+  assert.match(followUpPayload, /<widget_anchor>/);
   assert.match(followUpPayload, /2\.00x/);
   assert.match(followUpPayload, /不要重复调用 render_gis_widget/);
+  const latestUserBubbleText = await page.locator('.compact-agent-messages .studio-msg-user').last().innerText();
+  assert.equal(latestUserBubbleText.includes('<widget_anchor>'), false, 'User bubble must never expose raw <widget_anchor> XML');
 
-  // Reset button restores initial 60° (4.00 倍)
+  // Pin anchor chip -> custom follow-up -> derive new immutable card while keeping old card untouched (45° / 2.00 倍)
+  await earthCard.getByRole('button', { name: '引用参数' }).click();
+  const anchorChip = page.locator('.gis-widget-anchor-chip');
+  await expect(anchorChip).toBeVisible();
+  await expect(anchorChip).toContainText('45°N');
+
+  queueWidgetTurn(
+    'call_earth_derived',
+    'projection_earth',
+    { projection: 'equal_earth', lat: 45 },
+    'Equal Earth 北纬 45° 局部面积变形比恒为 1.00x。',
+  );
+  const reqCountBeforeDerived = llmRequests.length;
+  await page.locator('.compact-agent-composer textarea').fill('换成 Equal Earth 投影对比一下');
+  await page.locator('.compact-agent-composer button[type="submit"]').click();
+  await expect(anchorChip).toHaveCount(0);
+  await expect.poll(() => llmRequests.length).toBeGreaterThan(reqCountBeforeDerived);
+  const derivedReq = llmRequests[reqCountBeforeDerived];
+  const derivedUserContent = String(derivedReq.messages.at(-1)?.content ?? '');
+  const anchorMatch = derivedUserContent.match(/<widget_anchor>([\s\S]*?)<\/widget_anchor>/);
+  assert.ok(anchorMatch, 'Derived request must include <widget_anchor> block');
+  const parsedAnchor = JSON.parse(anchorMatch[1]);
+  assert.equal(parsedAnchor.widgetId, 'projection_earth');
+  assert.equal(parsedAnchor.props.lat, 45);
+  assert.match(parsedAnchor.truth, /2\.00x/);
+
+  const derivedUserBubble = page.locator('.compact-agent-messages .studio-msg-user').last();
+  await expect(derivedUserBubble).toContainText('换成 Equal Earth 投影对比一下');
+  await expect(derivedUserBubble).toContainText('墨卡托 · 45°N');
+  assert.equal((await derivedUserBubble.innerText()).includes('<widget_anchor>'), false);
+
+  const earthCards = page.locator('.gis-widget-card[data-widget-id="projection_earth"]');
+  await expect(earthCards).toHaveCount(2, { timeout: 15000 });
+  const derivedEarthCard = earthCards.nth(1);
+  await expect(derivedEarthCard).toContainText('1.00 倍', { timeout: 15000 });
+  // Immutable invariant: original card keeps user's 45° (2.00 倍) untouched
+  await expect(earthCard).toContainText('2.00 倍');
+
+  // Reset button restores initial 60° (4.00 倍) on the original card only
   await earthCard.getByRole('button', { name: '复位' }).click();
   await expect(earthCard).toContainText('4.00 倍');
+  await expect(derivedEarthCard).toContainText('1.00 倍');
 
   // Turn 2: idw_surface with showWeights=true in 366px sidebar (must stack vertically without overflow)
   queueWidgetTurn(
@@ -172,18 +239,22 @@ try {
   const varioOverflow = await varioCard.evaluate((el) => el.scrollWidth - el.clientWidth);
   assert.ok(varioOverflow <= 2, `variogram_curve with params overflowed 366px sidebar: ${varioOverflow}`);
 
-  // Long-session collapse protection: oldest of 3 widgets is collapsed; clicking reactivate mounts it
+  // Long-session collapse protection: at most 2 active islands before manual reactivate
+  const activeIslandsCount = await page.locator('.compact-agent-messages .gis-widget-island').count();
+  assert.ok(activeIslandsCount <= 2, `Expected <= 2 active widget islands, got ${activeIslandsCount}`);
   await expect(earthCard.locator('.gis-widget-collapsed')).toBeVisible();
   await earthCard.getByRole('button', { name: '重新激活交互图示' }).click();
   await expect(earthCard.locator('.gis-widget-island')).toBeVisible();
 
-  // Dark theme check in sidebar
+  // Dark theme check in 366px sidebar (styling + zero horizontal overflow)
   await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
   const darkBtnBg = await earthCard
     .locator('.gis-widget-head .gis-widget-btn')
     .first()
     .evaluate((el) => getComputedStyle(el).backgroundColor);
   assert.notEqual(darkBtnBg, 'rgba(0, 0, 0, 0)', 'Dark theme .gis-widget-btn must remain styled');
+  const darkSidebarOverflow = await varioCard.evaluate((el) => el.scrollWidth - el.clientWidth);
+  assert.ok(darkSidebarOverflow <= 2, `Dark theme 366px card overflowed horizontally: ${darkSidebarOverflow}`);
   await page.evaluate(() => document.documentElement.removeAttribute('data-theme'));
 
   // ---------------------------------------------------------------------------
@@ -206,17 +277,93 @@ try {
   await expect(areaCard).toBeVisible({ timeout: 15000 });
   await expect(areaCard).toContainText('格陵兰岛', { timeout: 15000 });
 
-  // Switch to overlay mode (ephemeral change)
+  // Switch to overlay mode (ephemeral change) & verify Studio anchor chip + light/dark zero overflow
   await areaCard.getByRole('button', { name: '轮廓叠加' }).click();
   await expect(areaCard.getByRole('button', { name: '轮廓叠加' })).toHaveAttribute('aria-pressed', 'true');
+  const studioLightOverflow = await areaCard.evaluate((el) => el.scrollWidth - el.clientWidth);
+  assert.ok(studioLightOverflow <= 2, `Studio light card overflowed horizontally: ${studioLightOverflow}`);
 
-  // Toggle gisBlocks=false -> graceful text summary degradation
+  await areaCard.getByRole('button', { name: '引用参数' }).click();
+  const studioAnchorChip = page.locator('.studio-context-strip .studio-ctx-chip', { hasText: '引用图示' });
+  await expect(studioAnchorChip).toBeVisible();
+  await expect(studioAnchorChip).toContainText('等积叠加');
+
+  await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
+  const studioDarkOverflow = await areaCard.evaluate((el) => el.scrollWidth - el.clientWidth);
+  assert.ok(studioDarkOverflow <= 2, `Studio dark card overflowed horizontally: ${studioDarkOverflow}`);
+  await page.evaluate(() => document.documentElement.removeAttribute('data-theme'));
+
+  await studioAnchorChip.getByRole('button', { name: '移除图示引用' }).click();
+  await expect(studioAnchorChip).toHaveCount(0);
+
+  // L2 Sandboxed GIS Diagram in Studio: strict sandbox="allow-scripts", auto-height, live dark theme push, safe askTutor fill (no auto-send)
+  queueDiagramTurn(
+    'call_diag_1',
+    {
+      title: 'D8 单流向算法步骤',
+      summary: '点击任一步骤节点可填入输入框继续追问。',
+      module: 'algorithm',
+      html: `<div style="display:flex;gap:8px;flex-wrap:wrap;padding:8px 0">
+        <button type="button" class="primary" onclick="window.askTutor('为什么 D8 算法第一步要先填洼？', '填洼')">① 填洼</button>
+        <button type="button" onclick="window.askTutor('8 邻域最大坡降怎么算？', '坡降')">② 8 邻域坡降</button>
+      </div>
+      <svg viewBox="0 0 320 120" style="width:100%;height:auto;display:block">
+        <g class="c-teal"><rect x="8" y="16" width="90" height="44" rx="6"/><text class="th" x="53" y="43" text-anchor="middle">① 填洼</text></g>
+        <g class="c-cobalt"><rect x="118" y="16" width="90" height="44" rx="6"/><text class="th" x="163" y="43" text-anchor="middle">② 流向码</text></g>
+      </svg>`,
+    },
+    'D8 算法四步原理示意已展示，点击节点可继续追问。',
+  );
+  await studioInput.fill('画一下 D8 单流向算法步骤示意');
+  await page.locator('button.studio-send-btn').click();
+
+  const diagramCard = page.locator('.gis-diagram-card').first();
+  await expect(diagramCard).toBeVisible({ timeout: 15000 });
+  await expect(diagramCard).toContainText('教学示意');
+
+  const diagramIframe = diagramCard.locator('iframe.gis-diagram-iframe');
+  await expect(diagramIframe).toBeVisible();
+  assert.equal(await diagramIframe.getAttribute('sandbox'), 'allow-scripts', 'L2 iframe must strictly isolate without allow-same-origin');
+  assert.equal(await diagramIframe.getAttribute('referrerpolicy'), 'no-referrer');
+
+  const diagramMetricsLight = await diagramCard.evaluate((el) => {
+    const iframe = el.querySelector('iframe.gis-diagram-iframe');
+    return {
+      overflowX: el.scrollWidth - el.clientWidth,
+      iframeHeight: iframe ? Math.round(iframe.getBoundingClientRect().height) : 0,
+    };
+  });
+  assert.ok(diagramMetricsLight.overflowX <= 2, `L2 diagram card overflowed light Studio: ${diagramMetricsLight.overflowX}`);
+  assert.ok(diagramMetricsLight.iframeHeight >= 120, `L2 iframe should auto-size >= 120px, got ${diagramMetricsLight.iframeHeight}`);
+
+  // Live dark-mode push into sandboxed iframe without reloading
+  await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
+  const frameLoc = diagramCard.frameLocator('iframe.gis-diagram-iframe');
+  await expect(frameLoc.locator('html')).toHaveAttribute('data-theme', 'dark', { timeout: 5000 });
+  const diagramOverflowDark = await diagramCard.evaluate((el) => el.scrollWidth - el.clientWidth);
+  assert.ok(diagramOverflowDark <= 2, `L2 diagram card overflowed dark Studio: ${diagramOverflowDark}`);
+  await page.evaluate(() => document.documentElement.removeAttribute('data-theme'));
+
+  // Clicking a node calls window.askTutor -> fills composer textarea WITHOUT firing an LLM request (quota safe!)
+  const reqCountBeforeDiagramClick = llmRequests.length;
+  await frameLoc.getByRole('button', { name: '① 填洼' }).click();
+  await expect(studioInput).toHaveValue('为什么 D8 算法第一步要先填洼？', { timeout: 5000 });
+  assert.equal(llmRequests.length, reqCountBeforeDiagramClick, 'window.askTutor must NOT auto-send LLM requests');
+  await studioInput.fill('');
+
+  // Toggle read-only source view & back
+  await diagramCard.getByRole('button', { name: '查看源码' }).click();
+  await expect(diagramCard.locator('pre.gis-diagram-source')).toBeVisible();
+  await diagramCard.getByRole('button', { name: '返回图示' }).click();
+  await expect(diagramIframe).toBeVisible();
+
+  // Toggle gisBlocks=false -> graceful text summary degradation (both L1 widget and L2 diagram degrade!)
   await page.evaluate(async () => {
     const { setDevReplyOverride } = await import('/src/agent/ui/reply-prefs.ts');
     setDevReplyOverride({ gisBlocks: false });
   });
-  await expect(page.locator('.gis-widget-degraded')).toBeVisible();
-  await expect(page.locator('.gis-widget-degraded')).toContainText('已关闭交互图示 · 文本摘要');
+  await expect(page.locator('.gis-widget-degraded')).toHaveCount(2);
+  await expect(page.locator('.gis-widget-degraded').first()).toContainText('已关闭交互图示 · 文本摘要');
 
   // Re-enable gisBlocks
   await page.evaluate(async () => {

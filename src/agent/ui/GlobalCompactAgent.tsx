@@ -18,6 +18,12 @@ import {useReplyScroll} from './useReplyScroll';
 import { AgentMarkdown } from './AgentMarkdown';
 import { AgentStatus } from './AgentStatus';
 import { GisWidgetCard } from './GisWidgetCard';
+import { GisDiagramCard } from './GisDiagramCard';
+import {
+  DEFAULT_ANCHOR_FOLLOW_UP_TEXT,
+  formatAnchoredUserInput,
+} from '../gis-widgets/registry';
+import type { WidgetAnchor } from '../gis-widgets/types';
 import { canSafelyRegenerate, ReplyActionBar } from './ReplyActionBar';
 import { SelectionExplainPopover } from './SelectionExplainPopover';
 import { ExecutionTimeline, ToolTraceRow } from './ToolTraceGroup';
@@ -52,6 +58,7 @@ function TeachingSession({ sessionKey }: { sessionKey: string }) {
   const [sources, setSources] = useState<Record<string, string[]>>({});
   const [lastImageQuestion, setLastImageQuestion] = useState<{ id:string; text:string }>();
   const [quote, setQuote] = useState('');
+  const [widgetAnchor, setWidgetAnchor] = useState<WidgetAnchor | null>(null);
   const [selection, setSelection] = useState('');
   useEffect(() => {
     const change = () => setSelection(selectedProse());
@@ -117,13 +124,23 @@ function TeachingSession({ sessionKey }: { sessionKey: string }) {
     };
   }, [open, excluded]);
 
-  async function submitQuestion(text: string, page = getAgentContext(), consent?: ImageConsent, quoteOverride?: string) {
-    const trimmed = text.trim();
+  async function submitQuestion(
+    text: string,
+    page = getAgentContext(),
+    consent?: ImageConsent,
+    quoteOverride?: string,
+    anchorOverride?: WidgetAnchor | null,
+  ) {
+    const effectiveAnchor = anchorOverride !== undefined ? anchorOverride : widgetAnchor;
+    const trimmed = text.trim() || (effectiveAnchor ? DEFAULT_ANCHOR_FOLLOW_UP_TEXT : '');
     if (!trimmed || page.route !== (location.hash || '#/')) return;
     if (abortRef.current) {
       if (consent) return;
-      setQueue(list => [...list, { intent:'general', prompt:text, context:page }]);
+      setQueue(list => [...list, { intent:'general', prompt:trimmed, context:page }]);
       return;
+    }
+    if (anchorOverride === undefined && widgetAnchor) {
+      setWidgetAnchor(null);
     }
     const effectiveQuote = quoteOverride !== undefined ? quoteOverride : quote;
     const reading = page.lab ? { visible:[], neighbors:[], quote:effectiveQuote || undefined } : page.reading ?? readLesson(trimmed, effectiveQuote || undefined);
@@ -134,7 +151,10 @@ function TeachingSession({ sessionKey }: { sessionKey: string }) {
     setTurnStartedAt(startedAt);
     const id = 'question-' + startedAt;
     setTimeline((prev) => ({
-      items: [...prev.items, { id, kind: 'user', text: trimmed }],
+      items: [
+        ...prev.items,
+        { id, kind: 'user', text: trimmed, widgetAnchor: effectiveAnchor ?? undefined },
+      ],
       liveStatus: '正在思考…',
       activeAssistantId: null,
     }));
@@ -157,7 +177,7 @@ function TeachingSession({ sessionKey }: { sessionKey: string }) {
         ...supplied.visible, ...supplied.neighbors.map((line:string) => '补充 · ' + line),
       ].filter((line): line is string => Boolean(line));
       setSources(prev => ({...prev, [id]: evidence}));
-      const route = consent
+      const route = consent || effectiveAnchor
         ? { decision: 'llm' as const }
         : await getDecisionRouter().route(trimmed, ctx, controller.signal);
       if (route.decision === 'local_kb') {
@@ -176,7 +196,10 @@ function TeachingSession({ sessionKey }: { sessionKey: string }) {
           activeAssistantId: null,
         }));
       } else {
-        await agent.runTurn(trimmed, controller.signal);
+        const modelPrompt = effectiveAnchor
+          ? formatAnchoredUserInput(trimmed, effectiveAnchor)
+          : trimmed;
+        await agent.runTurn(modelPrompt, controller.signal);
         if (consent) setSources(prev => ({...prev, [id]: evidence.map(line => line.replace(/^申请读图 · /, '已发送图片 · '))}));
       }
     } catch (err) {
@@ -317,6 +340,18 @@ function TeachingSession({ sessionKey }: { sessionKey: string }) {
               setInput('');
             }} />}
           {quote && <div>引用：{quote}<button type="button" onClick={() => setQuote('')}>移除引用</button></div>}
+          {widgetAnchor && (
+            <div className="gis-widget-anchor-chip" title={widgetAnchor.truth}>
+              <span>引用图示 · {widgetAnchor.label}</span>
+              <button
+                type="button"
+                aria-label="移除图示引用"
+                onClick={() => setWidgetAnchor(null)}
+              >
+                ×
+              </button>
+            </div>
+          )}
           {selection && <button type="button" onMouseDown={e => e.preventDefault()}
             onClick={pinSelection}>引用到助教</button>}
           {pending && <div role="status">另有提问待发送（{queue.length}） · {pending.context.activeMedia?.title ?? pending.prompt}
@@ -336,7 +371,7 @@ function TeachingSession({ sessionKey }: { sessionKey: string }) {
           ) : (() => {
             const entries = groupTimelineItems(items, running);
             const activeWidgetIds = new Set(
-              items.filter((i) => i.kind === 'widget').slice(-2).map((i) => i.id),
+              items.filter((i) => i.kind === 'widget' || i.kind === 'diagram').slice(-2).map((i) => i.id),
             );
             const hasActiveChain = entries.some((e) => e.kind === 'chain' && e.active);
             const lastItem = items.at(-1);
@@ -351,7 +386,16 @@ function TeachingSession({ sessionKey }: { sessionKey: string }) {
                 const item = entry.item;
                 return (
                   <div key={item.streamKey ?? item.id} className="studio-msg">
-                    {item.kind === 'user' && <div className="studio-msg-user">{item.text}</div>}
+                    {item.kind === 'user' && (
+                      <div className="studio-msg-user">
+                        {item.widgetAnchor && (
+                          <div className="gis-widget-anchor-badge" title={item.widgetAnchor.truth}>
+                            图示参数 · {item.widgetAnchor.label}
+                          </div>
+                        )}
+                        {item.text}
+                      </div>
+                    )}
                     {item.kind === 'user' && sources[item.id] && <details className="teaching-sources">
                       <summary>{sources[item.id][0]?.slice(0,45) || '暂无正文引用'}</summary>
                       {sources[item.id].map((line,i) => <p key={i}>{line}</p>)}
@@ -382,7 +426,14 @@ function TeachingSession({ sessionKey }: { sessionKey: string }) {
                               running={running}
                               onRegenerate={
                                 turnUser
-                                  ? () => void submitQuestion(turnUser.text, getAgentContext())
+                                  ? () =>
+                                      void submitQuestion(
+                                        turnUser.text,
+                                        getAgentContext(),
+                                        undefined,
+                                        undefined,
+                                        turnUser.widgetAnchor ?? null,
+                                      )
                                   : undefined
                               }
                               onQuote={(excerpt) => setQuote(excerpt)}
@@ -396,7 +447,24 @@ function TeachingSession({ sessionKey }: { sessionKey: string }) {
                         widget={item.widget}
                         collapsedByDefault={!activeWidgetIds.has(item.id)}
                         running={running}
-                        onAskFollowUp={(prompt) => void submitQuestion(prompt, getAgentContext())}
+                        onAskFollowUp={(prompt, anchor) =>
+                          void submitQuestion(prompt, getAgentContext(), undefined, undefined, anchor)
+                        }
+                        onPinAnchor={(anchor) => {
+                          setWidgetAnchor(anchor);
+                          composerRef.current?.focus();
+                        }}
+                      />
+                    )}
+                    {item.kind === 'diagram' && item.diagram && (
+                      <GisDiagramCard
+                        diagram={item.diagram}
+                        collapsedByDefault={!activeWidgetIds.has(item.id)}
+                        running={running}
+                        onAskTutor={(prompt) => {
+                          setInput(prompt);
+                          composerRef.current?.focus();
+                        }}
                       />
                     )}
                     {item.kind === 'tool' && (
@@ -462,6 +530,7 @@ function TeachingSession({ sessionKey }: { sessionKey: string }) {
                   setLastImageQuestion(undefined);
                   setQueue([]);
                   setQuote('');
+                  setWidgetAnchor(null);
                   setTimeline(INITIAL_CHAT_TIMELINE);
                 }}
               >
@@ -479,7 +548,7 @@ function TeachingSession({ sessionKey }: { sessionKey: string }) {
                 <Keyline name="square" /> 停止
               </button>
             ) : (
-              <button type="submit" className="agent-primary-btn" disabled={!input.trim()}>
+              <button type="submit" className="agent-primary-btn" disabled={!input.trim() && !widgetAnchor}>
                 <Keyline name="send" /> 发送
               </button>
             )}

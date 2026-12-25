@@ -6,6 +6,14 @@ import {
   RENDER_GIS_WIDGET_TOOL_DEF,
   RENDER_GIS_WIDGET_TOOL_NAME,
 } from '../agent/gis-widgets/tool.ts';
+import {
+  executeGetGisDiagramGuide,
+  executeRenderGisDiagram,
+  GET_GIS_DIAGRAM_GUIDE_TOOL_DEF,
+  GET_GIS_DIAGRAM_GUIDE_TOOL_NAME,
+  RENDER_GIS_DIAGRAM_TOOL_DEF,
+  RENDER_GIS_DIAGRAM_TOOL_NAME,
+} from '../agent/gis-diagrams/tool.ts';
 
 export type WorkspacePanelId = 'rustgis';
 
@@ -25,7 +33,7 @@ export const WORKSPACE_PANELS: readonly WorkspacePanelMeta[] = [
   },
 ];
 
-const WORKSPACE_SYSTEM_PROMPT = `你是 AGISTutor 独立 AI 制图工作台（#/studio）主 Agent：普通 GIS 问答直接作答；需操作地图而画布未打开时，先调 open_workspace_panel({"panel":"rustgis"}) 再执行。仅按工具回执报告成功，结论优先。`;
+const WORKSPACE_SYSTEM_PROMPT = `你是 AGISTutor 独立 AI 制图工作台（#/studio）主 Agent：普通 GIS 问答直接作答；需操作地图而画布未打开时，先调 open_workspace_panel({"panel":"rustgis"}) 再执行。仅按工具回执报告成功，结论优先。若用户消息附带 <widget_anchor>，其中的 props 与 truth 为当前页面本地权威参数与计算结果：仅需解释时直接引用 truth（勿重复调用 render_gis_widget）；当用户明确要求修改参数或切换对比视角时，基于 props 合并变更并调用 render_gis_widget 派生新图示，勿声称修改了原图。涉及投影变形、格陵兰/非洲面积对比、IDW 插值或球状半变异函数时必须优先调用 render_gis_widget；仅当需要绘制其他 GIS 概念、空间拓扑、数据结构或算法流程示意时，先调用 get_gis_diagram_guide 再调用 render_gis_diagram。`;
 
 /**
  * Composite HostAdapter for `#/studio`.
@@ -120,7 +128,11 @@ export class StudioWorkspaceAdapter implements HostAdapter {
       },
     ];
     if (canExposeGisWidgetTool()) {
-      baseTools.push(RENDER_GIS_WIDGET_TOOL_DEF);
+      baseTools.push(
+        RENDER_GIS_WIDGET_TOOL_DEF,
+        GET_GIS_DIAGRAM_GUIDE_TOOL_DEF,
+        RENDER_GIS_DIAGRAM_TOOL_DEF,
+      );
     }
 
     const active = this.getActivePanel();
@@ -172,6 +184,12 @@ export class StudioWorkspaceAdapter implements HostAdapter {
     }
     if (name === RENDER_GIS_WIDGET_TOOL_NAME) {
       return executeRenderGisWidget(args);
+    }
+    if (name === GET_GIS_DIAGRAM_GUIDE_TOOL_NAME) {
+      return executeGetGisDiagramGuide(args);
+    }
+    if (name === RENDER_GIS_DIAGRAM_TOOL_NAME) {
+      return executeRenderGisDiagram(args);
     }
 
     const active = this.getActivePanel();

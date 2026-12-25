@@ -4,16 +4,21 @@ import {
   estimateIDW,
   sphericalSemivariogram,
 } from '../../geostat-math.ts';
-import type {
-  GisWidgetId,
-  GisWidgetPropsMap,
-  GisWidgetSpec,
-  IdwSurfaceProps,
-  ProjectionAreaStudyProps,
-  ProjectionEarthProps,
-  ProjectionName,
-  VariogramCurveProps,
+import {
+  GIS_WIDGET_IDS,
+  type GisWidgetId,
+  type GisWidgetPropsMap,
+  type GisWidgetSpec,
+  type IdwSurfaceProps,
+  type ProjectionAreaStudyProps,
+  type ProjectionEarthProps,
+  type ProjectionName,
+  type VariogramCurveProps,
+  type WidgetAnchor,
+  type WidgetPropAdjustment,
 } from './types.ts';
+
+export { GIS_WIDGET_IDS };
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
@@ -33,19 +38,30 @@ function roundTo(value: number, digits: number): number {
   return Math.round(value * factor) / factor;
 }
 
-function normalizeProjection(raw: unknown): ProjectionName {
-  if (typeof raw !== 'string') return 'mercator';
+const PROJECTION_ALIASES: Record<string, ProjectionName> = {
+  mercator: 'mercator',
+  web_mercator: 'mercator',
+  webmercator: 'mercator',
+  墨卡托: 'mercator',
+  equal_earth: 'equal_earth',
+  equalearth: 'equal_earth',
+  等积: 'equal_earth',
+  等面积: 'equal_earth',
+  orthographic: 'orthographic',
+  ortho: 'orthographic',
+  globe: 'orthographic',
+  正射: 'orthographic',
+  正射地球: 'orthographic',
+};
+
+function parseProjectionAlias(raw: unknown): ProjectionName | null {
+  if (typeof raw !== 'string') return null;
   const key = raw.trim().toLowerCase().replace(/[\s-]+/g, '_');
-  if (key === 'mercator' || key === 'web_mercator' || key === 'webmercator' || key === '墨卡托') {
-    return 'mercator';
-  }
-  if (key === 'equal_earth' || key === 'equalearth' || key === '等积' || key === '等面积') {
-    return 'equal_earth';
-  }
-  if (key === 'orthographic' || key === 'ortho' || key === 'globe' || key === '正射' || key === '正射地球') {
-    return 'orthographic';
-  }
-  return 'mercator';
+  return PROJECTION_ALIASES[key] ?? null;
+}
+
+function normalizeProjection(raw: unknown): ProjectionName {
+  return parseProjectionAlias(raw) ?? 'mercator';
 }
 
 /**
@@ -73,6 +89,11 @@ const projectionEarthSpec: GisWidgetSpec<'projection_earth'> = {
   id: 'projection_earth',
   title: '地球与投影变形交互图',
   initialHeight: 380,
+  propHints: {
+    projection: 'mercator|equal_earth|orthographic',
+    lat: '10–75',
+    lon: '-180–180',
+  },
   validateAndNormalize(raw): ProjectionEarthProps {
     const obj = raw ?? {};
     return {
@@ -106,6 +127,10 @@ const projectionAreaStudySpec: GisWidgetSpec<'projection_area_study'> = {
   id: 'projection_area_study',
   title: '格陵兰岛与非洲面积对比',
   initialHeight: 340,
+  propHints: {
+    mode: 'side_by_side|overlay',
+    showMercatorScale: 'boolean',
+  },
   validateAndNormalize(raw): ProjectionAreaStudyProps {
     const obj = raw ?? {};
     const mode = obj.mode === 'overlay' ? 'overlay' : 'side_by_side';
@@ -124,6 +149,12 @@ const idwSurfaceSpec: GisWidgetSpec<'idw_surface'> = {
   id: 'idw_surface',
   title: '反距离权重插值（IDW）交互面',
   initialHeight: 440,
+  propHints: {
+    power: '1–4',
+    probeX: '0–100',
+    probeY: '0–100',
+    showWeights: 'boolean',
+  },
   validateAndNormalize(raw): IdwSurfaceProps {
     const obj = raw ?? {};
     return {
@@ -155,6 +186,13 @@ const variogramCurveSpec: GisWidgetSpec<'variogram_curve'> = {
   id: 'variogram_curve',
   title: '球状半变异函数交互曲线',
   initialHeight: 400,
+  propHints: {
+    range: '10–100',
+    nugget: '0–0.4',
+    sill: 'nugget+0.1–nugget+1.2',
+    distance: '0–120',
+    showParams: 'boolean',
+  },
   validateAndNormalize(raw): VariogramCurveProps {
     const obj = raw ?? {};
     const range = Math.round(clamp(toFiniteNumber(obj.range, 50), 10, 100));
@@ -201,10 +239,125 @@ export const GIS_WIDGET_REGISTRY: { [K in GisWidgetId]: GisWidgetSpec<K> } = {
   variogram_curve: variogramCurveSpec,
 };
 
-export const GIS_WIDGET_IDS = Object.keys(GIS_WIDGET_REGISTRY) as GisWidgetId[];
-
 export function getGisWidgetSpec<K extends GisWidgetId>(id: K): GisWidgetSpec<K> {
   return GIS_WIDGET_REGISTRY[id];
+}
+
+export function diffExplicitAdjustments<K extends GisWidgetId>(
+  widgetId: K,
+  raw: Record<string, unknown> | undefined,
+  normalized: GisWidgetPropsMap[K],
+): WidgetPropAdjustment[] {
+  if (!raw) return [];
+  const spec = GIS_WIDGET_REGISTRY[widgetId];
+  const normRecord = normalized as unknown as Record<string, unknown>;
+  const adjustments: WidgetPropAdjustment[] = [];
+
+  for (const [field, hint] of Object.entries(spec.propHints)) {
+    if (!(field in raw) || raw[field] === undefined) continue;
+    const rawVal = raw[field];
+    const normVal = normRecord[field];
+
+    if (typeof normVal === 'number') {
+      const parsed =
+        typeof rawVal === 'number'
+          ? rawVal
+          : typeof rawVal === 'string' && rawVal.trim() !== ''
+            ? Number(rawVal)
+            : Number.NaN;
+      if (!Number.isFinite(parsed) || parsed !== normVal) {
+        adjustments.push({ field, from: rawVal, to: normVal, hint });
+      }
+    } else if (typeof normVal === 'boolean') {
+      if (typeof rawVal !== 'boolean') {
+        adjustments.push({ field, from: rawVal, to: normVal, hint });
+      }
+    } else if (widgetId === 'projection_earth' && field === 'projection') {
+      if (parseProjectionAlias(rawVal) === null) {
+        adjustments.push({ field, from: rawVal, to: normVal, hint });
+      }
+    } else if (rawVal !== normVal) {
+      adjustments.push({ field, from: rawVal, to: normVal, hint });
+    }
+  }
+
+  return adjustments;
+}
+
+const PROJECTION_SHORT_LABELS: Record<ProjectionName, string> = {
+  mercator: '墨卡托',
+  equal_earth: 'Equal Earth',
+  orthographic: '正射地球',
+};
+
+export function formatWidgetAnchorLabel<K extends GisWidgetId>(
+  widgetId: K,
+  props: GisWidgetPropsMap[K],
+): string {
+  switch (widgetId) {
+    case 'projection_earth': {
+      const p = props as ProjectionEarthProps;
+      return `${PROJECTION_SHORT_LABELS[p.projection]} · ${p.lat}°N`;
+    }
+    case 'projection_area_study': {
+      const p = props as ProjectionAreaStudyProps;
+      return p.mode === 'overlay'
+        ? p.showMercatorScale
+          ? '面积对比 · 墨卡托叠加'
+          : '面积对比 · 等积叠加'
+        : '面积对比 · 并排';
+    }
+    case 'idw_surface': {
+      const p = props as IdwSurfaceProps;
+      return `IDW · p=${p.power.toFixed(1)} (${p.probeX},${p.probeY})`;
+    }
+    case 'variogram_curve': {
+      const p = props as VariogramCurveProps;
+      return `半变异 · a=${p.range}, h=${p.distance}`;
+    }
+  }
+}
+
+const ANCHOR_TRUTH_MAX_CHARS = 220;
+
+function truncateChars(text: string, maxChars: number): string {
+  const chars = Array.from(text);
+  if (chars.length <= maxChars) return text;
+  return `${chars.slice(0, maxChars - 1).join('')}…`;
+}
+
+export function buildWidgetAnchor<K extends GisWidgetId>(
+  callId: string,
+  widgetId: K,
+  props: GisWidgetPropsMap[K],
+): WidgetAnchor<K> {
+  const spec = GIS_WIDGET_REGISTRY[widgetId];
+  const normalized = spec.validateAndNormalize(props as unknown as Record<string, unknown>);
+  const summary = spec.computeGroundTruthSummary(normalized);
+  return {
+    callId,
+    widgetId,
+    title: spec.title,
+    label: formatWidgetAnchorLabel(widgetId, normalized),
+    props: normalized,
+    truth: truncateChars(summary, ANCHOR_TRUTH_MAX_CHARS),
+  };
+}
+
+export function serializeWidgetAnchor(anchor: WidgetAnchor): string {
+  return JSON.stringify({
+    callId: anchor.callId,
+    widgetId: anchor.widgetId,
+    props: anchor.props,
+    truth: truncateChars(anchor.truth, ANCHOR_TRUTH_MAX_CHARS),
+  });
+}
+
+export const DEFAULT_ANCHOR_FOLLOW_UP_TEXT = '请基于当前图示参数解释地理原理与数值变化。';
+
+export function formatAnchoredUserInput(userText: string, anchor: WidgetAnchor): string {
+  const cleanText = userText.trim() || DEFAULT_ANCHOR_FOLLOW_UP_TEXT;
+  return `<widget_anchor>${serializeWidgetAnchor(anchor)}</widget_anchor>\n${cleanText}`;
 }
 
 export function formatWidgetFollowUpPrompt<K extends GisWidgetId>(

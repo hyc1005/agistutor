@@ -1,0 +1,55 @@
+import { GIS_DIAGRAM_MODULES, type GisDiagramModule } from './types.ts';
+
+export const GIS_DIAGRAM_CORE_GUIDELINE = `# AGISTutor GIS 动态示意规范（L2 沙箱）
+
+输出纯 HTML/SVG 内容片段（禁止 DOCTYPE/html/head/body，总长 ≤ 20 KB），在离线零外网沙箱中渲染。
+
+## 铁律
+1. 仅用于教学原理、空间拓扑、数据结构与算法步骤示意；涉及投影变形、格陵兰/非洲面积对比、IDW 插值、球状半变异函数时必须改用 render_gis_widget。禁止编造真实地点统计数值。
+2. 零外链：禁止外部 <script src>、<link>、图片 URL、<iframe>、eval()、localStorage。所有图形用原生 SVG / Canvas 2D / 原生 JS 实现。
+3. 结构顺序：<style>（≤15 行）→ 主体 HTML/SVG → <script> 置底。禁止 position: fixed（会破坏自适应高度）。
+4. 视觉克制与日夜自适应：
+   - 外层背景透明，零霓虹/渐变/发光/emoji；字号 ≥ 13px（次要标注 ≥ 12px）。
+   - 使用宿主变量：var(--ink)、var(--muted)、var(--accent)、var(--on-accent)、var(--surface)、var(--panel)、var(--line)、var(--font-sans)、var(--mono)。
+   - SVG 直接用预置矿物色阶类（日夜自动反转）：.c-teal（主青绿）、.c-slate（灰岩中性）、.c-ochre（高程赭石）、.c-cobalt（水文深蓝）、.c-moss（植被苔绿）、.c-terracotta（警示红陶）；文字类 .t / .th / .ts、箭头线 .arr、虚引线 .leader。
+5. 复杂度预算与点击下钻：
+   - 单图 ≤ 2 套色阶、单排 ≤ 4 个框、框内副标 ≤ 10 字，留足留白。
+   - 细节不硬塞图内，为关键节点绑定 onclick="window.askTutor('具体追问')"，用户点击后自动填入输入框供追问。
+6. 两层动效：按钮/卡片只做 0.15s 背景/边框过渡（禁缩放弹跳）；核心 GIS 过程（水流、扫描、网格分裂、抽稀）可做清晰的步骤切换或平滑过渡。`;
+
+export const GIS_DIAGRAM_MODULE_GUIDELINES: Record<GisDiagramModule, string> = {
+  topology: `## 模块：空间拓扑与叠加（topology）
+- 用半透明/描边叠加区分输入要素 A（.c-teal）与 B（.c-cobalt），结果高亮用 .c-ochre 或虚线轮廓。
+- 九交模型（DE-9IM）建议左图（A/B 空间关系）+ 右侧 3×3 精简矩阵，点击不同关系按钮切换图形与矩阵。
+- 缓冲区/裁剪/相交/擦除需标清“原要素 → 算子 → 结果”三态切换，避免文字压住几何边界。`,
+
+  algorithm: `## 模块：GIS 数据结构与算法步骤（algorithm）
+- 顶部或底部放单行控制栏（上一步 / 下一步 / 复位 + 当前步序号），画布占 ≥70% 高度。
+- 四叉树/R-Tree 用嵌套矩形与等距树节点联动高亮；D8 汇流用 3×3 或 5×5 高程格网展示 8 邻域坡降与流向箭头；Douglas-Peucker 标出垂距最大点与阈值 ε 滑条。
+- 步进变化优先突出当前激活像元/节点（var(--accent) 描边），勿一次性展示全部中间态。`,
+
+  workflow: `## 模块：遥感与制图流水线（workflow）
+- 单行横向流程 ≤ 4 步（超 4 步折成 2 行），节点尺寸统一、对齐同一中轴线，箭头用 SVG marker + .arr。
+- 遥感波段运算（如 NDVI=(NIR-Red)/(NIR+Red)）可配极简滑块模拟不同地物（植被/水体/裸土）反射率并实时更新结果条。
+- 每个阶段节点可绑定 window.askTutor(...) 供点击深入追问该步骤原理。`,
+
+  concept: `## 模块：GIS 核心概念与易混对照（concept）
+- 易混概念（如地理坐标系 vs 投影坐标系、矢量 vs 栅格、精密度 vs 准确度）采用左右双栏等宽对比卡，顶部 1 行核心差异 + 中部极简 SVG 图示 + 底部 1 行适用场景。
+- 避免纯文字大段罗列，每个对比维度控制在 12 字以内，点击任意维度可触发 window.askTutor(...) 展开讲解。`,
+};
+
+export function getGisDiagramGuidelines(modules?: readonly GisDiagramModule[]): string {
+  const picked = modules && modules.length > 0 ? modules : [];
+  const seen = new Set<GisDiagramModule>();
+  const sections: string[] = [GIS_DIAGRAM_CORE_GUIDELINE];
+  for (const mod of picked) {
+    if (seen.has(mod) || !(mod in GIS_DIAGRAM_MODULE_GUIDELINES)) continue;
+    seen.add(mod);
+    sections.push(GIS_DIAGRAM_MODULE_GUIDELINES[mod]);
+  }
+  return sections.join('\n\n');
+}
+
+export function listGisDiagramModules(): readonly GisDiagramModule[] {
+  return GIS_DIAGRAM_MODULES;
+}

@@ -1,9 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  buildWidgetAnchor,
   computeProjectionAreaRatio,
+  DEFAULT_ANCHOR_FOLLOW_UP_TEXT,
+  diffExplicitAdjustments,
+  formatAnchoredUserInput,
   formatWidgetFollowUpPrompt,
+  GIS_WIDGET_IDS,
   GIS_WIDGET_REGISTRY,
+  serializeWidgetAnchor,
 } from '../src/agent/gis-widgets/registry.ts';
 import {
   canExposeGisWidgetTool,
@@ -11,7 +17,7 @@ import {
   RENDER_GIS_WIDGET_TOOL_DEF,
   RENDER_GIS_WIDGET_TOOL_NAME,
 } from '../src/agent/gis-widgets/tool.ts';
-import { isGisWidgetInstance } from '../src/agent/gis-widgets/types.ts';
+import { isGisWidgetId, isGisWidgetInstance } from '../src/agent/gis-widgets/types.ts';
 import { AgentCore } from '../src/agent/core.ts';
 import {
   DirectLlmTransport,
@@ -355,12 +361,35 @@ test('Timeline reducer, grouping, regeneration exemption, policy labels, progres
   assert.equal(grouped[1].kind, 'single');
   assert.equal(grouped[1].item.kind, 'widget');
 
-  // Handoff deep-clones widget props
-  setStudioHandoff({ items: state.items });
+  // Handoff deep-clones widget props and widgetAnchor
+  const handoffAnchor = buildWidgetAnchor('c_w1', 'projection_earth', {
+    projection: 'mercator',
+    lat: 60,
+    lon: -10,
+  });
+  const itemsWithAnchor = [
+    { ...state.items[0], widgetAnchor: handoffAnchor },
+    ...state.items.slice(1),
+  ];
+  setStudioHandoff({ items: itemsWithAnchor });
   const handed = consumeStudioHandoff();
   assert.ok(handed?.items[1].widget);
   handed.items[1].widget.props.lat = 30;
   assert.equal(state.items[1].widget.props.lat, 60);
+  assert.ok(handed?.items[0].widgetAnchor);
+  handed.items[0].widgetAnchor.props.lat = 15;
+  assert.equal(handoffAnchor.props.lat, 60);
+
+  // CoursePageAdapter & StudioWorkspaceAdapter both document <widget_anchor> rules
+  assert.match(new CoursePageAdapter().systemPrompt, /<widget_anchor>/);
+  assert.match(
+    new StudioWorkspaceAdapter({
+      getActivePanel: () => null,
+      setActivePanel: () => {},
+      getPanelAdapter: () => null,
+    }).systemPrompt,
+    /<widget_anchor>/,
+  );
 
   // StudioProgress treats render_gis_widget as read-only
   const progress = new StudioProgress('换色', { hostId: 's', summary: '', fingerprint: 'v1', state: {} });
@@ -402,4 +431,164 @@ test('Timeline reducer, grouping, regeneration exemption, policy labels, progres
   assert.equal(ws.listTools().some((t) => t.name === RENDER_GIS_WIDGET_TOOL_NAME), false);
   setDevReplyOverride(null);
   assert.equal(canExposeGisWidgetTool(), true);
+});
+
+test('Phase 1 static gates: tool size budget, registry parity, idempotence, and explicit adjustment receipts', () => {
+  // 1. Always-loaded tool schema size budget (both chars and UTF-8 bytes)
+  const serializedTool = JSON.stringify(RENDER_GIS_WIDGET_TOOL_DEF);
+  const utf8Bytes = Buffer.byteLength(serializedTool, 'utf8');
+  assert.ok(
+    serializedTool.length <= 820,
+    `RENDER_GIS_WIDGET_TOOL_DEF exceeded 820 chars: ${serializedTool.length}`,
+  );
+  assert.ok(
+    utf8Bytes <= 1150,
+    `RENDER_GIS_WIDGET_TOOL_DEF exceeded 1150 UTF-8 bytes: ${utf8Bytes}`,
+  );
+
+  // 2. Registry / GIS_WIDGET_IDS / tool enum / type-guard 1:1 parity
+  const registryKeys = Object.keys(GIS_WIDGET_REGISTRY);
+  const toolEnum = RENDER_GIS_WIDGET_TOOL_DEF.parameters.properties.widgetId.enum;
+  assert.deepEqual([...GIS_WIDGET_IDS], registryKeys);
+  assert.deepEqual(toolEnum, [...GIS_WIDGET_IDS]);
+  for (const id of GIS_WIDGET_IDS) {
+    assert.equal(isGisWidgetId(id), true);
+    assert.equal(GIS_WIDGET_REGISTRY[id].id, id);
+    assert.ok(Object.keys(GIS_WIDGET_REGISTRY[id].propHints).length > 0);
+  }
+
+  // 3. Normalization idempotence & finite non-empty ground-truth invariants across extreme/invalid inputs
+  const hostilePayloads = [
+    undefined,
+    {},
+    { projection: 'robinson', lat: Number.NaN, lon: Number.POSITIVE_INFINITY },
+    { mode: 'invalid', showMercatorScale: 'yes' },
+    { power: -5, probeX: 999, probeY: 'bad', showWeights: 1 },
+    { range: 0, nugget: 99, sill: -10, distance: -50, showParams: 'true' },
+    { range: 999, nugget: -2, sill: Number.NaN, distance: 9999 },
+  ];
+  for (const id of GIS_WIDGET_IDS) {
+    const spec = GIS_WIDGET_REGISTRY[id];
+    for (const raw of hostilePayloads) {
+      const once = spec.validateAndNormalize(raw);
+      const twice = spec.validateAndNormalize(once);
+      assert.deepEqual(twice, once, `${id} normalization must be idempotent`);
+      const summary = spec.computeGroundTruthSummary(once);
+      assert.ok(summary.trim().length > 0, `${id} summary must be non-empty`);
+      assert.equal(/\b(?:NaN|Infinity|-Infinity)\b/.test(summary), false, `${id} summary has non-finite number: ${summary}`);
+      for (const v of Object.values(once)) {
+        if (typeof v === 'number') assert.ok(Number.isFinite(v), `${id} normalized prop must be finite`);
+      }
+    }
+  }
+
+  // 4. Explicit clipping receipt: reports clipped explicit args, silent on omitted defaults & valid aliases
+  const clipped = executeRenderGisWidget(
+    { widgetId: 'projection_earth', props: { projection: 'mercator', lat: 120, lon: -999 } },
+    'call_clip',
+  );
+  assert.equal(clipped.ok, true);
+  assert.match(clipped.content, /\[参数已规范化\]/);
+  assert.match(clipped.content, /lat: 120→75/);
+  assert.match(clipped.content, /lon: -999→-180/);
+
+  const validAliasAndDefaults = executeRenderGisWidget(
+    { widgetId: 'projection_earth', props: { projection: 'Web-Mercator', lat: 60 } },
+    'call_clean',
+  );
+  assert.equal(validAliasAndDefaults.ok, true);
+  assert.doesNotMatch(validAliasAndDefaults.content, /\[参数已规范化\]/);
+
+  const unknownProj = diffExplicitAdjustments(
+    'projection_earth',
+    { projection: 'robinson' },
+    GIS_WIDGET_REGISTRY.projection_earth.validateAndNormalize({ projection: 'robinson' }),
+  );
+  assert.equal(unknownProj.length, 1);
+  assert.equal(unknownProj[0].field, 'projection');
+  assert.equal(unknownProj[0].to, 'mercator');
+
+  // 5. WidgetAnchor serialization always produces valid JSON and safely truncates truth <= 220 chars
+  for (const id of GIS_WIDGET_IDS) {
+    const spec = GIS_WIDGET_REGISTRY[id];
+    const defaults = spec.validateAndNormalize(undefined);
+    const anchor = buildWidgetAnchor(`c_${id}`, id, defaults);
+    assert.ok(anchor.label.trim().length > 0);
+    assert.ok(Array.from(anchor.truth).length <= 220);
+    const json = serializeWidgetAnchor(anchor);
+    const parsed = JSON.parse(json);
+    assert.equal(parsed.widgetId, id);
+    assert.equal(parsed.callId, `c_${id}`);
+    assert.deepEqual(parsed.props, defaults);
+    const wrapped = formatAnchoredUserInput('', anchor);
+    assert.ok(wrapped.startsWith('<widget_anchor>'));
+    assert.ok(wrapped.includes(DEFAULT_ANCHOR_FOLLOW_UP_TEXT));
+  }
+});
+
+test('Phase 1 DeepSeek/Ollama duplicate call_0 across turns never collides or overwrites earlier cards/tools', () => {
+  const exec1 = executeRenderGisWidget({ widgetId: 'projection_earth', props: { lat: 60 } }, 'call_0');
+  const exec2 = executeRenderGisWidget({ widgetId: 'idw_surface', props: { power: 3 } }, 'call_0');
+
+  let state = {
+    ...INITIAL_CHAT_TIMELINE,
+    items: [{ id: 'u1', kind: 'user', text: 'turn 1' }],
+  };
+  // Turn 1: tool + widget both using call_0
+  state = reduceAgentEvent(state, {
+    type: 'tool_start',
+    call: { id: 'call_0', name: 'inspect_current_page', args: {} },
+    risk: 'safe',
+  });
+  state = reduceAgentEvent(state, {
+    type: 'tool_end',
+    result: { callId: 'call_0', name: 'inspect_current_page', ok: true, content: 'page-1' },
+  });
+  state = reduceAgentEvent(state, {
+    type: 'tool_start',
+    call: { id: 'call_0', name: RENDER_GIS_WIDGET_TOOL_NAME, args: { widgetId: 'projection_earth' } },
+    risk: 'safe',
+  });
+  state = reduceAgentEvent(state, {
+    type: 'tool_end',
+    result: { callId: 'call_0', name: RENDER_GIS_WIDGET_TOOL_NAME, ...exec1 },
+  });
+
+  // Turn 2: model reuses call_0 again!
+  state = {
+    ...state,
+    items: [...state.items, { id: 'u2', kind: 'user', text: 'turn 2' }],
+  };
+  state = reduceAgentEvent(state, {
+    type: 'tool_start',
+    call: { id: 'call_0', name: 'inspect_current_page', args: {} },
+    risk: 'safe',
+  });
+  state = reduceAgentEvent(state, {
+    type: 'tool_end',
+    result: { callId: 'call_0', name: 'inspect_current_page', ok: true, content: 'page-2' },
+  });
+  state = reduceAgentEvent(state, {
+    type: 'tool_start',
+    call: { id: 'call_0', name: RENDER_GIS_WIDGET_TOOL_NAME, args: { widgetId: 'idw_surface' } },
+    risk: 'safe',
+  });
+  state = reduceAgentEvent(state, {
+    type: 'tool_end',
+    result: { callId: 'call_0', name: RENDER_GIS_WIDGET_TOOL_NAME, ...exec2 },
+  });
+
+  const ids = state.items.map((i) => i.id);
+  assert.equal(new Set(ids).size, ids.length, `All item IDs must be unique, got: ${ids.join(', ')}`);
+
+  const tools = state.items.filter((i) => i.kind === 'tool');
+  assert.equal(tools.length, 2);
+  assert.equal(tools[0].toolTrace?.resultText, 'page-1');
+  assert.equal(tools[1].toolTrace?.resultText, 'page-2');
+
+  const widgets = state.items.filter((i) => i.kind === 'widget');
+  assert.equal(widgets.length, 2);
+  assert.equal(widgets[0].widget?.widgetId, 'projection_earth');
+  assert.equal(widgets[1].widget?.widgetId, 'idw_surface');
+  assert.notEqual(widgets[0].widget?.callId, widgets[1].widget?.callId);
 });
