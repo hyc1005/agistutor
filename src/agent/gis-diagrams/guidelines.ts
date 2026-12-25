@@ -34,8 +34,10 @@ export const GIS_DIAGRAM_MODULE_GUIDELINES: Record<GisDiagramModule, string> = {
 - 每个阶段节点可绑定 window.askTutor(...) 供点击深入追问该步骤原理。`,
 
   concept: `## 模块：地学与 GIS 核心概念图解（concept）
-- 必须用**真实的几何/剖面/循环 SVG 插图**帮助学生一眼看懂（如背斜上拱与向斜下弯的岩层剖面、地形倒置侵蚀虚线、碳氧循环闭环箭头），严禁画纯文字对比框或表单。
-- 图面保持教科书插图质感：标注简洁（≤ 8 字）、用虚引线 .leader 指向关键部位，可配 1 组 2 态极简切换按钮（如「初期构造 / 侵蚀倒置」），点击关键部位触发 window.askTutor(...)。`,
+- 必须用**真实的几何/剖面/循环 SVG 插图**帮助学生一眼看懂，严禁画纯文字对比框或表单。
+- **自然曲线与 clipPath 裁切铁律**：画侵蚀面、不整合面、地形倒置或地层剖面时，先画**完整连续的平滑三次贝塞尔（C/S）岩层**，再用 <clipPath> 沿自然起伏的地表曲线整体裁切——**严禁手算折线拼断层**（否则边缘僵硬难看）；被侵蚀掉的原有构造用细虚线留在 <clipPath> 外。
+- **物理现象图形化**：油气水（气顶/油层/地下水透镜体）、水流、风向、岩浆通道等必须画成可辨识的几何形状与柔和色块，不能只贴文字标签。
+- 图面保持教科书插图质感：标注简洁（≤ 8 字）、用虚引线 .leader 指向关键部位，可配 1 组 2 态极简切换按钮，点击关键部位触发 window.askTutor(...)。`,
 };
 
 export function getGisDiagramGuidelines(modules?: readonly GisDiagramModule[]): string {
