@@ -215,3 +215,23 @@ html[data-theme="dark"] {
 .gis-legend-row span.is-muted {
   opacity: 0.55;
 }
+
+/* 手机上右侧助教地球停在属性表右缘旁：只在本课把表格右缘向内收，避开地球 */
+@media (max-width: 720px) {
+  .gis-ch01-table-bg {
+    width: 138px;
+  }
+
+  .gis-ch01-hit {
+    width: 130px;
+  }
+
+  .gis-ch01-rule {
+    x2: 392px;
+  }
+
+  .gis-ch01-area {
+    transform: translateX(-12px);
+  }
+}
+

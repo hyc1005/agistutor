@@ -50,10 +50,11 @@ const BUILDINGS = [
   { id: 'B5', name: '实验楼', x: 250, y: 48, w: 60, h: 36, area: 2160, zone: 'north' },
 ] as const;
 
+// 步道走在楼间空隙：L2 贴西侧、L3 走图书馆/宿舍楼与教学楼 A 之间，避免竖线穿过楼名与点名
 const PATHS = [
-  { id: 'L1', d: 'M 40 120 L 160 120 L 210 150 L 360 150' },
-  { id: 'L2', d: 'M 110 40 L 110 220' },
-  { id: 'L3', d: 'M 210 60 L 210 200' },
+  { id: 'L1', d: 'M 34 124 L 171 124 L 188 146 L 366 146' },
+  { id: 'L2', d: 'M 48 36 L 48 224' },
+  { id: 'L3', d: 'M 171 36 L 171 224' },
 ] as const;
 
 const AED_POINTS = [
@@ -353,7 +354,7 @@ export function GisWorkbench() {
                 </g>
               )}
 
-              <rect x="262" y="6" width="150" height="222" rx="10" fill="var(--panel)" stroke="var(--line)" strokeWidth="1.2" />
+              <rect className="gis-ch01-table-bg" x="262" y="6" width="150" height="222" rx="10" fill="var(--panel)" stroke="var(--line)" strokeWidth="1.2" />
               <text x="272" y="24" fontSize="13" fontWeight="700" fill="var(--gis-muted)">
                 属性 · 建筑表
               </text>
@@ -363,24 +364,24 @@ export function GisWorkbench() {
               <text x="300" y="46" fontSize="13" fill="var(--gis-muted)">
                 名称
               </text>
-              <text x="404" y="46" textAnchor="end" fontSize="13" fill="var(--gis-muted)">
+              <text className="gis-ch01-area" x="404" y="46" textAnchor="end" fontSize="13" fill="var(--gis-muted)">
                 面积 m²
               </text>
-              <line x1="270" y1="52" x2="404" y2="52" stroke="var(--line)" strokeWidth="1" />
+              <line className="gis-ch01-rule" x1="270" y1="52" x2="404" y2="52" stroke="var(--line)" strokeWidth="1" />
               {BUILDINGS.map((b, i) => {
                 const y = 72 + i * 30;
                 const focus = b.id === 'B1';
                 const queried = component === 'software' && b.area >= 2800;
                 return (
                   <g key={b.id}>
-                    {(focus || queried) && <rect x="266" y={y - 19} width="142" height="27" rx="5" fill="var(--gis-fill)" />}
+                    {(focus || queried) && <rect className="gis-ch01-hit" x="266" y={y - 19} width="142" height="27" rx="5" fill="var(--gis-fill)" />}
                     <text x="272" y={y} fontSize="13" fontWeight={focus ? 700 : 500} fill="var(--gis-ink)">
                       {b.id}
                     </text>
                     <text x="300" y={y} fontSize="13" fontWeight={focus ? 700 : 500} fill="var(--gis-ink)">
                       {b.name}
                     </text>
-                    <text x="404" y={y} textAnchor="end" fontSize="13" fontWeight={focus ? 700 : 500} fill="var(--gis-ink)">
+                    <text className="gis-ch01-area" x="404" y={y} textAnchor="end" fontSize="13" fontWeight={focus ? 700 : 500} fill="var(--gis-ink)">
                       {b.area}
                     </text>
                   </g>
@@ -493,15 +494,15 @@ export function GisWorkbench() {
               ))}
               {geom === 'line' && (
                 <g>
-                  <circle cx="40" cy="120" r="4" fill="var(--panel)" stroke="var(--gis-amber)" strokeWidth="2" />
-                  <circle cx="360" cy="150" r="4" fill="var(--panel)" stroke="var(--gis-amber)" strokeWidth="2" />
-                  <text className="gis-halo" x="262" y="142" fontSize="13" fontWeight="700" fill="var(--gis-amber)">
+                  <circle cx="34" cy="124" r="4" fill="var(--panel)" stroke="var(--gis-amber)" strokeWidth="2" />
+                  <circle cx="366" cy="146" r="4" fill="var(--panel)" stroke="var(--gis-amber)" strokeWidth="2" />
+                  <text className="gis-halo" x="262" y="166" fontSize="13" fontWeight="700" fill="var(--gis-amber)">
                     L1 东西步道
                   </text>
-                  <text className="gis-halo" x="118" y="70" fontSize="13" fontWeight="700" fill="var(--gis-amber)">
+                  <text className="gis-halo" x="56" y="52" fontSize="13" fontWeight="700" fill="var(--gis-amber)">
                     L2 西侧步道
                   </text>
-                  <text className="gis-halo" x="218" y="112" fontSize="13" fontWeight="700" fill="var(--gis-amber)">
+                  <text className="gis-halo" x="180" y="52" fontSize="13" fontWeight="700" fill="var(--gis-amber)">
                     L3 中央步道
                   </text>
                 </g>
@@ -514,17 +515,27 @@ export function GisWorkbench() {
               ))}
               {geom === 'point' &&
                 AED_POINTS.map((p) => (
-                  <text key={p.id} className="gis-halo" x={p.x + 16} y={p.y + 5} fontSize="13" fontWeight="700" fill="var(--gis-rose)">
+                  // 北门、宿舍两点的名称放到点左侧，避开 L3（x=171）
+                  <text
+                    key={p.id}
+                    className="gis-halo"
+                    x={p.id === 'P2' ? p.x + 16 : p.x - 16}
+                    y={p.y + 5}
+                    textAnchor={p.id === 'P2' ? 'start' : 'end'}
+                    fontSize="13"
+                    fontWeight="700"
+                    fill="var(--gis-rose)"
+                  >
                     {p.name}
                   </text>
                 ))}
               {showTopo && (
                 <g>
-                  <path d="M 150 84 L 188 118" stroke="var(--gis-violet)" strokeWidth="1.8" strokeDasharray="4 3" />
-                  <text className="gis-halo" x="150" y="80" fontSize="13" fontWeight="700" fill="var(--gis-violet)">
+                  <path d="M 150 84 L 188 112" stroke="var(--gis-violet)" strokeWidth="1.8" strokeDasharray="4 3" />
+                  <text className="gis-halo" x="181" y="76" fontSize="13" fontWeight="700" fill="var(--gis-violet)">
                     邻接
                   </text>
-                  <text className="gis-halo" x="166" y="140" fontSize="13" fontWeight="700" fill="var(--gis-amber)">
+                  <text className="gis-halo" x="92" y="146" fontSize="13" fontWeight="700" fill="var(--gis-amber)">
                     连通
                   </text>
                 </g>
