@@ -399,7 +399,7 @@ async function runCase(page, id, runKey, spec, dir, log) {
       buffer: Buffer.from(JSON.stringify(spec.geo)),
     });
     await page.waitForFunction(count => window.snap?.maps[0].layers.some(l => l.dataset.features.length === count), spec.geo.features.length, { timeout: 60000 });
-    await page.getByText(/路线 B 同源引擎已就绪/).first().waitFor({ timeout: 60000 });
+    await page.locator('.studio-canvas-float-bar button:not([disabled])', { hasText: '导出工程' }).waitFor({ timeout: 60000 });
   } else if (spec.setup === 'nyc_shapefile') {
     const nycGeo = await readShapefileGeoJson(join(spec.dataDir, 'nyc_parks'));
     await page.locator('input[type=file]').setInputFiles({
@@ -408,10 +408,10 @@ async function runCase(page, id, runKey, spec, dir, log) {
       buffer: Buffer.from(JSON.stringify(nycGeo)),
     });
     await page.waitForFunction(count => window.snap?.maps[0].layers.some(l => l.dataset.features.length === count), nycGeo.features.length, { timeout: 60000 });
-    await page.getByText(/路线 B 同源引擎已就绪/).first().waitFor({ timeout: 60000 });
+    await page.locator('.studio-canvas-float-bar button:not([disabled])', { hasText: '导出工程' }).waitFor({ timeout: 60000 });
   } else if (spec.setup === 'sample') {
     await button('打开 RustGIS 画布').click();
-    await page.getByText(/路线 B 同源引擎已就绪/).first().waitFor({ timeout: 60000 });
+    await page.locator('.studio-canvas-float-bar button:not([disabled])', { hasText: '导出工程' }).waitFor({ timeout: 60000 });
     await page.evaluate(async sampleName => {
       const iframe = document.querySelector('iframe.studio-iframe');
       iframe.contentWindow.postMessage({ rustgis: 'run', id: 'preload-sample', command: 'layer.addSample', params: { name: sampleName } }, location.origin);

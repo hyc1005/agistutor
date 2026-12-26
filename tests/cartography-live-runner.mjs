@@ -128,7 +128,7 @@ async function runOne({ model, caseDef, variant, runIndex }) {
 
     // Open RustGIS WASM engine
     await page.getByRole('button', { name: '打开 RustGIS 画布', exact: true }).click();
-    await page.getByText(/路线 B 同源引擎已就绪/).first().waitFor({ timeout: 60000 });
+    await page.locator('.studio-canvas-float-bar button:not([disabled])', { hasText: '导出工程' }).waitFor({ timeout: 60000 });
 
     // Upload case GeoJSON files in order if required
     if (caseDef.initialState.source === 'upload' && caseDef.initialState.files.length > 0) {
