@@ -15,3 +15,8 @@ artifacts/
 /src/examples.tsx
 /course-review.html
 /docs/cartography/
+
+# RustGIS WASM build artifacts (synced from GitHub Release via scripts/sync-rustgis.mjs)
+/public/rustgis/rustgis-web-*.js
+/public/rustgis/rustgis-web-*_bg.wasm
+/public/rustgis/snippets/

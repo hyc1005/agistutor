@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build",
+    "sync:rustgis": "node scripts/sync-rustgis.mjs",
+    "check:rustgis": "node scripts/sync-rustgis.mjs --check",
     "preview": "vite preview --host 127.0.0.1",
     "test:studio": "node --test tests/agent-core.test.mjs tests/provider-registry.test.mjs tests/studio-policy.test.mjs tests/studio-contract.test.mjs tests/studio-budget.test.mjs tests/studio-review.test.mjs tests/studio-score.test.mjs tests/studio-widgets.test.mjs tests/studio-phase2.test.mjs tests/studio-raster-gp.test.mjs",
     "test:globe": "node tests/teaching-globe-browser.mjs",
