@@ -1,7 +1,7 @@
 import type {AgentMessage,HostContext,ToolCall,ToolResult} from './types';
 import {sqlWhereEquals} from './adapters/rustgis-layer-data.ts';
 
-const reads=new Set(['inspect_project','inspect_layer_data','inspect_layout','list_engine_commands','list_workspace_panels','discover_gp_tools']);
+const reads=new Set(['inspect_project','inspect_layer_data','inspect_raster_layer','inspect_layout','list_engine_commands','list_workspace_panels','discover_gp_tools']);
 const exportsMap=new Set(['layout.export','share.exportMap']);
 const nativeReadCommands=new Set(['map.projections','ui.theme','ui.language','gp.tools','gp.env','gp.geolibre','raster.info']);
 
@@ -505,13 +505,28 @@ function describeSpatialStep(trace: TraceLike): Omit<SpatialStepRecord, 'id' | '
               : undefined,
     };
   }
+  if (name === 'inspect_raster_layer') {
+    const layer = typeof args.layer === 'string' ? args.layer : '栅格图层';
+    return {
+      kind: 'inspect',
+      title: `核查栅格图层「${layer}」`,
+      summary: '读取栅格元数据、空间参考与逐波段统计',
+      commands,
+    };
+  }
   if (name === 'style_dem_relief') {
     const layer = typeof args.layer === 'string' ? args.layer : 'DEM';
     const ramp = typeof args.ramp === 'string' ? args.ramp : 'Terrain';
+    const shadingText =
+      args.shading === 'none'
+        ? ''
+        : args.shading === 'native'
+          ? ` · 原生晕渲预设(${typeof args.reliefPreset === 'string' ? args.reliefPreset : 'classic'})`
+          : ' · 纹理晕渲正片叠底';
     return {
       kind: 'symbology',
       title: `配置「${layer}」地形晕渲与色带`,
-      summary: `色带 ${ramp}${args.shading === 'none' ? '' : ' · 纹理晕渲正片叠底'}${args.contours ? ' · 叠加等高线' : ''}`,
+      summary: `色带 ${ramp}${shadingText}${args.contours ? ' · 叠加等高线' : ''}`,
       commands,
       teachingNote: '地形晕渲图将高程分层色带与正片叠底（Multiply）阴影叠加，兼顾绝对高程读数与三维地貌立体感。',
     };

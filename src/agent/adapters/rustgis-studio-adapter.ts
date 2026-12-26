@@ -16,8 +16,11 @@ import {
 } from './rustgis-gp-registry.ts';
 import {
   executeDiscoverGpTools,
+  executeInspectRasterLayer,
   executeRunGeoprocessing,
   executeStyleDemRelief,
+  RASTER_RELIEF_PRESETS,
+  RASTER_STRETCH_TYPES,
   rasterStyleSummary,
 } from './rustgis-raster-gp.ts';
 import type { HostAdapter, HostContext, ToolDefinition } from '../types';
@@ -354,8 +357,20 @@ export class RustGisStudioAdapter implements HostAdapter {
         risk: 'undoable',
       },
       {
+        name: 'inspect_raster_layer',
+        description: '读取栅格/DEM 元数据、CRS、像元大小与逐波段统计。',
+        parameters: {
+          type: 'object',
+          properties: {
+            layer: { type: 'string' },
+          },
+          required: ['layer'],
+        },
+        risk: 'safe',
+      },
+      {
         name: 'style_dem_relief',
-        description: 'DEM/栅格地形制图：设高程色带、纹理/原生晕渲叠底与可选等高线或 3D 地形。',
+        description: 'DEM/栅格地形制图：设色带、拉伸、纹理/原生预设晕渲与等高线或 3D 地形。',
         parameters: {
           type: 'object',
           properties: {
@@ -363,6 +378,16 @@ export class RustGisStudioAdapter implements HostAdapter {
             ramp: { type: 'string' },
             invert: { type: 'boolean' },
             shading: { type: 'string', enum: ['texture', 'native', 'none'] },
+            reliefPreset: { type: 'string', enum: [...RASTER_RELIEF_PRESETS] },
+            stretch: {
+              type: 'object',
+              properties: {
+                type: { type: 'string', enum: [...RASTER_STRETCH_TYPES] },
+                low: { type: 'number' },
+                high: { type: 'number' },
+              },
+              required: ['type'],
+            },
             shadingAlpha: { type: 'number' },
             shadingTransparency: { type: 'number' },
             contours: {
@@ -621,6 +646,9 @@ export class RustGisStudioAdapter implements HostAdapter {
     }
     if (name === 'run_geoprocessing') {
       return executeRunGeoprocessing(this.bridge, this.budget, args);
+    }
+    if (name === 'inspect_raster_layer') {
+      return executeInspectRasterLayer(this.bridge, args);
     }
     if (name === 'style_dem_relief') {
       return executeStyleDemRelief(this.bridge, this.budget, args);

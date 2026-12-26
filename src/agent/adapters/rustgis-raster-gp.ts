@@ -206,6 +206,79 @@ export async function executeRunGeoprocessing(
   };
 }
 
+export const RASTER_RELIEF_PRESETS = [
+  'classic',
+  'alpine',
+  'plain',
+  'softPrint',
+  'rollingHills',
+  'coastalEscarpment',
+] as const;
+
+export type RasterReliefPreset = (typeof RASTER_RELIEF_PRESETS)[number];
+
+export const RASTER_STRETCH_TYPES = [
+  'none',
+  'minMax',
+  'percentClip',
+  'stdDev',
+  'standardDeviation',
+  'histogramEqualize',
+] as const;
+
+export async function executeInspectRasterLayer(
+  bridge: RustGisBridge,
+  args: Record<string, unknown>,
+) {
+  const layerName = typeof args.layer === 'string' ? args.layer.trim() : '';
+  if (!layerName) throw new Error('inspect_raster_layer 缺少必填参数 layer（栅格图层名）');
+
+  const project = bridge.getProjectSnapshot().project;
+  const layers = activeLayersOf(project);
+  const target = layers.find((l) => l.name === layerName);
+  if (!target) {
+    const rasters = layers.filter(isRasterLayer).map((l) => l.name).filter(Boolean);
+    throw new Error(
+      `找不到图层「${layerName}」${rasters.length ? `，当前栅格图层：${rasters.join('、')}` : '，当前画布暂无栅格图层'}`,
+    );
+  }
+  if (!isRasterLayer(target)) {
+    throw new Error(`「${layerName}」是矢量图层，inspect_raster_layer 仅适用于栅格/DEM 图层（矢量请用 inspect_layer_data）。`);
+  }
+
+  const meta = typeof target.id === 'number' ? bridge.rasterMeta?.get(target.id) : undefined;
+  const summary = rasterStyleSummary(target, meta);
+
+  if (bridge.capabilities?.raster) {
+    const info = await bridge.runCommand('raster.info', { layer: layerName }, 8000);
+    const payload = {
+      ok: true,
+      source: 'native' as const,
+      layer: layerName,
+      info,
+      style: summary,
+    };
+    return {
+      ok: true,
+      content: JSON.stringify(payload),
+      data: payload,
+    };
+  }
+
+  const payload = {
+    ok: true,
+    source: 'snapshot' as const,
+    layer: layerName,
+    style: summary,
+    note: '当前 WASM 未开放 raster.info，仅返回工程快照摘要（不含逐波段像元统计）。',
+  };
+  return {
+    ok: true,
+    content: JSON.stringify(payload),
+    data: payload,
+  };
+}
+
 export async function executeStyleDemRelief(
   bridge: RustGisBridge,
   budget: CommandBudget,
@@ -233,6 +306,29 @@ export async function executeStyleDemRelief(
     args.shading === 'none' || args.shading === 'native' || args.shading === 'texture'
       ? args.shading
       : 'texture';
+  const requestedPreset = typeof args.reliefPreset === 'string' ? args.reliefPreset.trim() : '';
+  if (
+    requestedPreset &&
+    !(RASTER_RELIEF_PRESETS as readonly string[]).includes(requestedPreset)
+  ) {
+    throw new Error(
+      `未知地形晕渲预设「${requestedPreset}」，可选值：${RASTER_RELIEF_PRESETS.join(' / ')}`,
+    );
+  }
+  const reliefPreset: RasterReliefPreset =
+    (requestedPreset as RasterReliefPreset) || 'classic';
+  const stretch =
+    args.stretch && typeof args.stretch === 'object' && !Array.isArray(args.stretch)
+      ? (args.stretch as { type?: unknown; low?: unknown; high?: unknown })
+      : undefined;
+  if (stretch) {
+    const stType = typeof stretch.type === 'string' ? stretch.type.trim() : '';
+    if (!(RASTER_STRETCH_TYPES as readonly string[]).includes(stType)) {
+      throw new Error(
+        `未知拉伸类型「${stType}」，可选值：${RASTER_STRETCH_TYPES.join(' / ')}`,
+      );
+    }
+  }
   const shadingAlpha =
     typeof args.shadingAlpha === 'number' && Number.isFinite(args.shadingAlpha)
       ? Math.max(0.1, Math.min(1.5, args.shadingAlpha))
@@ -253,17 +349,20 @@ export async function executeStyleDemRelief(
     throw new Error('contours.interval 必须为正数等高距');
   }
 
+  const canUseNativeRaster = Boolean(bridge.capabilities?.raster);
+  const useNativeShading = shading === 'native' && canUseNativeRaster;
   const plannedSteps =
     1 +
     (invert !== undefined ? 1 : 0) +
-    (shading !== 'none' ? 3 : 0) +
+    (stretch && canUseNativeRaster ? 1 : 0) +
+    (useNativeShading ? 1 : shading !== 'none' ? 3 : 0) +
     (contours ? 1 : 0) +
     (terrain3d ? 1 : 0);
   budget.reserve(plannedSteps);
 
   const applied: string[] = [];
   const createdLayerNames: string[] = [];
-  const canUseNativeRaster = Boolean(bridge.capabilities?.raster);
+  let reliefWarnings: unknown[] | undefined;
 
   // 1. Apply hypsometric color ramp
   await budget.runCommand('layer.ramp', { layer: layerName, ramp });
@@ -278,11 +377,26 @@ export async function executeStyleDemRelief(
     }
   }
 
-  // 3. Apply shaded relief (native raster.reliefPreset if exposed, else GP textureShading + Multiply blend)
+  // 3. Optional native raster stretch
+  if (stretch && canUseNativeRaster && typeof stretch.type === 'string') {
+    const stretchParams: Record<string, unknown> = { layer: layerName, type: stretch.type.trim() };
+    if (typeof stretch.low === 'number' && Number.isFinite(stretch.low)) stretchParams.low = stretch.low;
+    if (typeof stretch.high === 'number' && Number.isFinite(stretch.high)) stretchParams.high = stretch.high;
+    await budget.runCommand('raster.stretch', stretchParams);
+    applied.push(`raster.stretch(${stretch.type.trim()})`);
+  }
+
+  // 4. Apply shaded relief (native raster.reliefPreset if exposed, else GP textureShading + Multiply blend)
   let shadingMode: 'native' | 'texture' | 'none' = 'none';
-  if (shading === 'native' && canUseNativeRaster) {
-    await budget.runCommand('raster.reliefPreset', { layer: layerName, preset: 'terrain' });
-    applied.push('raster.reliefPreset');
+  if (useNativeShading) {
+    const presetReply = await budget.runCommand('raster.reliefPreset', {
+      layer: layerName,
+      preset: reliefPreset,
+    });
+    if (presetReply && typeof presetReply === 'object' && Array.isArray((presetReply as { warnings?: unknown[] }).warnings)) {
+      reliefWarnings = (presetReply as { warnings: unknown[] }).warnings;
+    }
+    applied.push(`raster.reliefPreset(${reliefPreset})`);
     shadingMode = 'native';
   } else if (shading !== 'none') {
     const reliefName = `${layerName}_relief`;
@@ -301,7 +415,7 @@ export async function executeStyleDemRelief(
     shadingMode = 'texture';
   }
 
-  // 4. Optional contour lines or elevation bands
+  // 5. Optional contour lines or elevation bands
   if (contours && typeof contours.interval === 'number') {
     const outputType = contours.outputType === 'Polygons' ? 'Polygons' : 'Lines';
     const contourName = `${layerName}_${outputType === 'Polygons' ? 'elev_bands' : 'contours'}`;
@@ -323,7 +437,7 @@ export async function executeStyleDemRelief(
     applied.push(`contour(${actualContour}, interval=${contours.interval})`);
   }
 
-  // 5. Optional 3D terrain elevation binding
+  // 6. Optional 3D terrain elevation binding
   if (terrain3d) {
     await budget.runCommand('map.terrain', { layer: layerName, on: true });
     applied.push('map.terrain(on)');
@@ -334,10 +448,15 @@ export async function executeStyleDemRelief(
     layer: layerName,
     ramp,
     shadingMode,
+    ...(useNativeShading ? { reliefPreset } : {}),
+    ...(reliefWarnings?.length ? { warnings: reliefWarnings } : {}),
     createdLayers: createdLayerNames,
     applied,
     ...(shading === 'native' && !canUseNativeRaster
       ? { note: '当前 WASM 未开放 raster.reliefPreset，已自动降级为原生 textureShading + Multiply 正片叠底晕渲。' }
+      : {}),
+    ...(stretch && !canUseNativeRaster
+      ? { stretchNote: '当前 WASM 未开放 raster.stretch，已跳过拉伸设置。' }
       : {}),
   };
   return {

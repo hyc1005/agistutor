@@ -129,11 +129,47 @@ try {
     const demSummary = ctx.state.layers.find((l) => l.name === 'matrix_dem');
     const summaryHasEmbedded = ctx.summary.includes('SUkqAAg');
 
-    // 3. Two-stage GP discovery
+    // 3. Phase 2 native raster.* inspection, stretch, dra, resampling, reliefPreset & analysis.*
+    const rasterInspect = await callOk('inspect_raster_layer', { layer: 'matrix_dem' });
+    await callOk('run_rustgis_command', {
+      command: 'raster.stretch',
+      params: { layer: 'matrix_dem', type: 'percentClip', low: 2, high: 2 },
+    });
+    const rasterInspectAfterStretch = await callOk('inspect_raster_layer', { layer: 'matrix_dem' });
+    await callOk('run_rustgis_command', { command: 'raster.resampling', params: { layer: 'matrix_dem', type: 'bilinear' } });
+    await callOk('run_rustgis_command', { command: 'raster.dra', params: { layer: 'matrix_dem', on: true } });
+
+    const nativeRelief = await callOk('style_dem_relief', {
+      layer: 'matrix_dem',
+      ramp: 'Terrain',
+      shading: 'native',
+      reliefPreset: 'alpine',
+    });
+
+    const viewshed = await callOk('run_rustgis_command', {
+      command: 'analysis.viewshed',
+      params: { layer: 'matrix_dem', lon: 116.16, lat: 39.84, height: 10, radius: 5000 },
+    });
+    const lineOfSight = await callOk('run_rustgis_command', {
+      command: 'analysis.lineOfSight',
+      params: { layer: 'matrix_dem', from: [116.05, 39.75], to: [116.25, 39.95] },
+    });
+
+    // Verify disk-writing raster commands remain strictly denied by the WASM embed sandbox itself
+    let deniedSaveReliefOk = false;
+    let deniedSaveReliefErr = '';
+    try {
+      await bridge.runCommand('raster.saveReliefPreset', {}, 4000);
+      deniedSaveReliefOk = true;
+    } catch (err) {
+      deniedSaveReliefErr = err instanceof Error ? err.message : String(err);
+    }
+
+    // 4. Two-stage GP discovery
     const terrainSearch = await callOk('discover_gp_tools', { query: 'terrain' });
     const contourDetail = await callOk('discover_gp_tools', { toolId: 'contour' });
 
-    // 4. High-level DEM relief cartography (ramp + textureShading + Multiply + contour)
+    // 5. High-level DEM relief cartography (ramp + textureShading + Multiply + contour)
     const relief = await callOk('style_dem_relief', {
       layer: 'matrix_dem',
       ramp: 'Terrain',
@@ -141,7 +177,7 @@ try {
       contours: { interval: 300, outputType: 'Lines' },
     });
 
-    // 5. Geoprocessing zonalStats & buffer (with GIS102 WebMercator notice)
+    // 6. Geoprocessing zonalStats & buffer (with GIS102 WebMercator notice)
     const zonal = await callOk('run_geoprocessing', {
       tool: 'zonalStats',
       params: { raster: 'matrix_dem', polygons: 'zones', stats: 'min,max,mean,count', prefix: 'elev', output: 'zones_elev' },
@@ -151,10 +187,10 @@ try {
       params: { input: 'zones', distance: 1, units: 'kilometers', output: 'zones_buf' },
     });
 
-    // 6. Verify vector-only command rejected on raster layer before WASM
+    // 7. Verify vector-only command rejected on raster layer before WASM
     const badVecOnRaster = await adapter.callTool('edit_layer_style', { layer: 'matrix_dem', color: '#ff0000' });
 
-    // 7. Verify publication layout works with raster + relief + contours
+    // 8. Verify publication layout works with raster + relief + contours
     const pub = await callOk('publish_map', {
       name: 'DEM_Matrix_Layout',
       title: '模拟山区 DEM 地形晕渲图',
@@ -170,6 +206,22 @@ try {
       demSummary,
       summaryHasEmbedded,
       viewport: ctx.state.viewport,
+      rasterInspect: {
+        source: rasterInspect.source,
+        crs: rasterInspect.info?.crs,
+        dataType: rasterInspect.info?.dataType,
+        validPixels: rasterInspect.info?.bands?.[0]?.validPixels,
+        stretched: rasterInspectAfterStretch.info?.stretchSettings,
+      },
+      nativeRelief,
+      viewshed: viewshed.data ?? viewshed.value,
+      lineOfSight: {
+        layer: (lineOfSight.data ?? lineOfSight.value)?.layer,
+        visible: (lineOfSight.data ?? lineOfSight.value)?.visible,
+        profileLen: (lineOfSight.data ?? lineOfSight.value)?.profile?.length ?? 0,
+      },
+      deniedSaveReliefOk,
+      deniedSaveReliefErr,
       terrainMatchedCount: terrainSearch.matchedCount,
       contourCandidates: contourDetail.tool.params[0].candidateLayers,
       relief,
@@ -184,12 +236,29 @@ try {
   assert.deepEqual(errors, [], 'zero console/page errors');
   assert.equal(report.cap, 'route-b-full');
   assert.equal(report.capabilities.gp, true);
+  assert.equal(report.capabilities.raster, true, 'Phase 2 WASM should expose raster.*');
+  assert.equal(report.capabilities.analysis, true, 'Phase 2 WASM should expose analysis.*');
   assert.ok(report.gpToolsCount >= 50, 'should discover >=50 native GP tools');
   assert.equal(report.demSummary?.kind, 'raster');
   assert.equal(report.demSummary?.raster?.width, 32);
   assert.equal(report.demSummary?.raster?.bands, 1);
   assert.equal(report.summaryHasEmbedded, false, 'must never leak base64 embedded raster into LLM context');
   assert.notEqual(report.viewport, 'no_visible_features');
+  assert.equal(report.rasterInspect.source, 'native');
+  assert.equal(report.rasterInspect.crs, 'EPSG:4326');
+  assert.equal(report.rasterInspect.dataType, 'Float32');
+  assert.equal(report.rasterInspect.validPixels, 1024);
+  assert.equal(report.rasterInspect.stretched?.type, 'percentClip');
+  assert.equal(report.rasterInspect.stretched?.low, 2);
+  assert.equal(report.rasterInspect.stretched?.high, 2);
+  assert.equal(report.nativeRelief.shadingMode, 'native');
+  assert.equal(report.nativeRelief.reliefPreset, 'alpine');
+  assert.equal(report.viewshed?.width, 32);
+  assert.equal(report.viewshed?.height, 32);
+  assert.ok(report.viewshed?.visibleCells > 0);
+  assert.ok(report.lineOfSight.profileLen > 10);
+  assert.equal(report.deniedSaveReliefOk, false, 'disk-writing raster command must stay blocked');
+  assert.match(report.deniedSaveReliefErr, /only the app's own commands/);
   assert.ok(report.terrainMatchedCount >= 3);
   assert.ok(report.contourCandidates.includes('matrix_dem'));
   assert.equal(report.relief.ok, true);

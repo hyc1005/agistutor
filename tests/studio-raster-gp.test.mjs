@@ -19,6 +19,7 @@ import {
   validateGpRun,
 } from '../src/agent/adapters/rustgis-gp-registry.ts';
 import { rasterStyleSummary } from '../src/agent/adapters/rustgis-raster-gp.ts';
+import { preflightNativeCommand } from '../src/agent/adapters/rustgis-command-registry.ts';
 
 const SAMPLE_GP_TOOLS = [
   {
@@ -276,7 +277,8 @@ test('adapter guards vector tools on rasters, gates raster.* by capability, and 
     runCommand: async (command, params) => {
       calls.push([command, params]);
       if (command === 'layer.ramp') {
-        project.maps[0].layers[0].raster.style.renderer.Stretch.ramp = params.ramp;
+        const l = project.maps[0].layers.find((x) => x.name === params.layer);
+        if (l?.raster?.style?.renderer?.Stretch) l.raster.style.renderer.Stretch.ramp = params.ramp;
         return null;
       }
       if (command === 'layer.blend') {
@@ -323,7 +325,7 @@ test('adapter guards vector tools on rasters, gates raster.* by capability, and 
   assert.equal(calls.length, 0);
 
   // 2. raster.* blocked gracefully when bridge.capabilities.raster === false
-  const blockedRaster = await adapter.callTool('run_rustgis_command', { command: 'raster.reliefPreset', params: { layer: 'dem_wuyi' } });
+  const blockedRaster = await adapter.callTool('run_rustgis_command', { command: 'raster.reliefPreset', params: { layer: 'dem_wuyi', preset: 'alpine' } });
   assert.equal(blockedRaster.ok, false);
   assert.match(blockedRaster.content, /style_dem_relief/);
   assert.equal(calls.length, 0);
@@ -364,4 +366,74 @@ test('adapter guards vector tools on rasters, gates raster.* by capability, and 
   bridge.capabilities.raster = true;
   const nativeRes = await adapter.callTool('run_rustgis_command', { command: 'raster.info', params: { layer: 'dem_wuyi' } });
   assert.equal(nativeRes.ok, true);
+
+  // 6. inspect_raster_layer native path + vector rejection + fallback snapshot path
+  const inspectNative = await adapter.callTool('inspect_raster_layer', { layer: 'dem_wuyi' });
+  assert.equal(inspectNative.ok, true);
+  assert.equal(JSON.parse(inspectNative.content).source, 'native');
+  const inspectVec = await adapter.callTool('inspect_raster_layer', { layer: 'zones' });
+  assert.equal(inspectVec.ok, false);
+  assert.match(inspectVec.content, /矢量图层/);
+
+  bridge.capabilities.raster = false;
+  const inspectFallback = await adapter.callTool('inspect_raster_layer', { layer: 'dem_wuyi' });
+  assert.equal(inspectFallback.ok, true);
+  assert.equal(JSON.parse(inspectFallback.content).source, 'snapshot');
+
+  // 7. style_dem_relief native raster.reliefPreset + stretch (rejects invalid preset name like 'terrain')
+  bridge.capabilities.raster = true;
+  const badPreset = await adapter.callTool('style_dem_relief', {
+    layer: 'dem_wuyi',
+    shading: 'native',
+    reliefPreset: 'terrain',
+  });
+  assert.equal(badPreset.ok, false);
+  assert.match(badPreset.content, /alpine/);
+
+  calls.length = 0;
+  const nativeRelief = await adapter.callTool('style_dem_relief', {
+    layer: 'dem_wuyi',
+    ramp: 'Terrain',
+    shading: 'native',
+    reliefPreset: 'alpine',
+    stretch: { type: 'percentClip', low: 2, high: 2 },
+  });
+  assert.equal(nativeRelief.ok, true, nativeRelief.content);
+  const parsedNative = JSON.parse(nativeRelief.content);
+  assert.equal(parsedNative.shadingMode, 'native');
+  assert.equal(parsedNative.reliefPreset, 'alpine');
+  assert.deepEqual(calls.map((c) => c[0]), ['layer.ramp', 'raster.stretch', 'raster.reliefPreset']);
+  assert.deepEqual(calls[1][1], { layer: 'dem_wuyi', type: 'percentClip', low: 2, high: 2 });
+  assert.deepEqual(calls[2][1], { layer: 'dem_wuyi', preset: 'alpine' });
+});
+
+test('Phase 2 preflight specs match live-probed raster.* and analysis.* contracts', () => {
+  // Alias normalization: method -> type on raster.stretch / raster.resampling, name -> preset on raster.reliefPreset
+  assert.deepEqual(
+    preflightNativeCommand('raster.stretch', { layer: 'dem', method: 'percentClip', low: 2, high: 2 }),
+    { command: 'raster.stretch', params: { layer: 'dem', type: 'percentClip', low: 2, high: 2 } },
+  );
+  assert.deepEqual(
+    preflightNativeCommand('raster.resampling', { layer: 'dem', method: 'bilinear' }),
+    { command: 'raster.resampling', params: { layer: 'dem', type: 'bilinear' } },
+  );
+  assert.deepEqual(
+    preflightNativeCommand('raster.reliefPreset', { layer: 'dem', name: 'alpine' }),
+    { command: 'raster.reliefPreset', params: { layer: 'dem', preset: 'alpine' } },
+  );
+  assert.throws(() => preflightNativeCommand('raster.reliefPreset', { layer: 'dem', preset: 'terrain' }), /alpine/);
+  assert.throws(() => preflightNativeCommand('raster.resampling', { layer: 'dem', type: 'cubic' }), /bilinear/);
+  assert.throws(() => preflightNativeCommand('raster.symbology', { layer: 'dem', type: 'classified' }), /shadedRelief/);
+
+  // analysis.* contracts
+  assert.throws(() => preflightNativeCommand('analysis.interpolateLine', { layer: 'dem' }), /analysis\.\*/);
+  assert.throws(() => preflightNativeCommand('analysis.viewshed', { layer: 'dem' }), /lon/);
+  assert.deepEqual(
+    preflightNativeCommand('analysis.viewshed', { layer: 'dem', lon: 116.16, lat: 39.84, height: 10 }),
+    { command: 'analysis.viewshed', params: { layer: 'dem', lon: 116.16, lat: 39.84, height: 10 } },
+  );
+  assert.deepEqual(
+    preflightNativeCommand('analysis.lineOfSight', { layer: 'dem', from: [116.05, 39.75], to: [116.25, 39.95] }),
+    { command: 'analysis.lineOfSight', params: { layer: 'dem', from: [116.05, 39.75], to: [116.25, 39.95] } },
+  );
 });
