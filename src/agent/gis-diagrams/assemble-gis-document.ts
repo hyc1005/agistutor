@@ -177,9 +177,9 @@ html[data-theme="dark"] {
   --agis-coal-1: #374151; --agis-coal-2: #181e27;
 }
 svg text { font-family: var(--font-sans); fill: var(--ink); }
-svg .t { font-size: 13px; fill: var(--ink); }
-svg .th { font-size: 13.5px; font-weight: 580; fill: var(--ink); }
-svg .ts { font-size: 12px; fill: var(--muted); }
+svg .t, svg .th, svg .ts { font-size: var(--agis-label, 13px); }
+svg .th { font-weight: 580; }
+svg .ts { fill: var(--muted); }
 svg .arr, svg .edge { stroke: var(--muted); stroke-width: 1.4; fill: none; }
 svg .leader { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 2.5 3; fill: none; opacity: 0.78; }
 ${rampDefs}
@@ -244,7 +244,8 @@ html[data-theme="dark"], html[data-theme="dark"] body {
   color-scheme: dark;
   background: var(--panel);
 }
-#agis-root { width: 100%; padding: 4px 2px; }
+#agis-root { width: 100%; padding: 4px 0; }
+#agis-root svg { max-width: 100%; }
 h1, h2, h3, h4 { color: var(--ink); font-weight: 580; line-height: 1.35; letter-spacing: -0.015em; text-wrap: balance; }
 h3 { font-size: 15px; margin-bottom: 8px; }
 h4 { font-size: 14px; margin-bottom: 6px; }
@@ -253,7 +254,7 @@ small, .muted { color: var(--muted); font-size: 13px; line-height: 1.45; }
 button {
   font-family: inherit;
   font-size: 13px;
-  font-weight: 480;
+  font-weight: 400;
   line-height: 1.38;
   padding: 5px 11px;
   border: 1px solid var(--line);
@@ -285,7 +286,7 @@ input[type="range"] {
 }
 code {
   font-family: var(--mono);
-  font-size: 12.5px;
+  font-size: 13px;
   background: var(--surface);
   color: var(--ink);
   padding: 1px 5px;
@@ -301,8 +302,8 @@ code {
 .badge {
   display: inline-flex;
   align-items: center;
-  font-size: 12px;
-  font-weight: 500;
+  font-size: 13px;
+  font-weight: 400;
   padding: 2px 8px;
   border-radius: 999px;
   background: var(--mint);
@@ -342,6 +343,16 @@ function stripSecrets(text) {
 }
 function reportSize() {
   var root = document.getElementById('agis-root');
+  // The SVG viewBox scales text as well as geometry. Correct the bundled label classes.
+  if (root) root.querySelectorAll('svg[viewBox]').forEach(function(svg) {
+    var matrix = svg.getScreenCTM();
+    if (!matrix) return;
+    var scale = Math.hypot(matrix.a, matrix.b);
+    if (scale > 0) {
+      var size = (13.2 / scale) + 'px';
+      if (svg.style.getPropertyValue('--agis-label') !== size) svg.style.setProperty('--agis-label', size);
+    }
+  });
   var raw = root ? Math.ceil(root.getBoundingClientRect().height + 8) : document.documentElement.scrollHeight;
   var clamped = Math.max(120, Math.min(640, raw || 120));
   if (Math.abs(clamped - lastHeight) < 2) return;

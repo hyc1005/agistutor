@@ -1,3 +1,4 @@
+import { CardAction, CardNotes } from './GisCardTools';
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { GIS_PRIMITIVE_REGISTRY } from '../gis-primitives/registry';
@@ -187,30 +188,13 @@ export function GisPrimitiveCard({
         <header className="gis-widget-head">
           <div className="gis-widget-title-wrap">
             <h4 className="gis-widget-title">{primitive.title}</h4>
-            <span className={badgeClass} title={`证据分层：${liveTier}`}>
-              {badgeLabel}
-            </span>
           </div>
           {!isCollapsed && (
             <div className="gis-widget-actions">
               {primitive.primitiveId !== 'concept_flow_card' && (
-                <button
-                  type="button"
-                  className="gis-widget-btn"
-                  onClick={handleReset}
-                  title="恢复至初始参数"
-                >
-                  复位
-                </button>
+                <CardAction icon="reset" label="复位" onClick={handleReset} />
               )}
-              <button
-                type="button"
-                className="gis-widget-btn"
-                onClick={() => setZoomOpen(true)}
-                title="在独立大图窗口中查看"
-              >
-                放大原图
-              </button>
+              <CardAction icon="zoom" label="放大原图" onClick={() => setZoomOpen(true)} />
             </div>
           )}
         </header>
@@ -251,24 +235,14 @@ export function GisPrimitiveCard({
           onAskTutor={onAskTutor}
         />
 
-        <footer className="gis-widget-foot">
-          <p className="gis-widget-caption" title={primitive.caption || liveSummary}>
-            {primitive.caption || liveSummary}
-          </p>
+        <CardNotes evidence={badgeLabel} summary={liveSummary} caption={primitive.caption}>
           {onAskTutor && (
-            <div className="gis-widget-foot-actions">
-              <button
-                type="button"
-                className="gis-widget-btn is-primary"
-                disabled={running}
-                onClick={handleFillFollowUp}
-                title="将当前参数真值填入输入框，确认后发送追问"
-              >
-                按当前状态追问
-              </button>
-            </div>
+            <button type="button" className="gis-card-follow" aria-label="按当前状态追问"
+              disabled={running} onClick={handleFillFollowUp} title="将当前参数填入输入框，确认后发送">
+              追问 ↗
+            </button>
           )}
-        </footer>
+        </CardNotes>
       </section>
 
       {zoomOpen &&

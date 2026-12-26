@@ -1,3 +1,5 @@
+import { PlotChoice } from './PlotChoice';
+import { PlotSvg, usePlotWidth } from './PlotSvg';
 import { useMemo } from 'react';
 import { TactileSlider } from '../../../ui/TactileSlider';
 import {
@@ -57,12 +59,12 @@ export function ProfileCrossSectionPrimitive({ value, onChange }: Props) {
   const selIdx = Math.max(0, Math.min(layers.length - 1, value.selectedLayerIdx));
   const selLayer = layers[selIdx];
 
-  const W = 420;
-  const H = 210;
-  const padL = 44;
-  const padR = 16;
-  const padT = 22;
-  const padB = 34;
+  const { ref, width: W } = usePlotWidth(340);
+  const H = 222;
+  const padL = 51;
+  const padR = 13;
+  const padT = 39;
+  const padB = 32;
   const plotW = W - padL - padR;
   const plotH = H - padT - padB;
 
@@ -73,56 +75,41 @@ export function ProfileCrossSectionPrimitive({ value, onChange }: Props) {
   const xOf = (i: number) => padL + (i / Math.max(1, n - 1)) * plotW;
   const yOf = (z: number) => padT + (1 - (z - minZ) / zSpan) * plotH;
 
+  const obstruction = los.blockingIdx;
   const terrainLine = los.elevations
     .map((z, i) => `${i === 0 ? 'M' : 'L'} ${xOf(i).toFixed(1)} ${yOf(z).toFixed(1)}`)
     .join(' ');
   const terrainArea = `${terrainLine} L ${xOf(n - 1).toFixed(1)} ${(H - padB).toFixed(1)} L ${xOf(0).toFixed(1)} ${(H - padB).toFixed(1)} Z`;
 
   return (
-    <div className="gis-prim-body" data-primitive="profile_cross_section">
+    <div ref={ref} className="gis-prim-body" data-primitive="profile_cross_section">
       <div className="gis-prim-toolbar">
-        <div className="gis-prim-pills" role="tablist" aria-label="剖面图解模式">
-          {(
-            [
-              ['terrain_profile', '地形剖面与通视线 (LOS)'],
-              ['stratified_layers', '地学垂直圈层剖面'],
-            ] as Array<[ProfileMode, string]>
-          ).map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              aria-selected={value.mode === id}
-              className={`gis-prim-pill${value.mode === id ? ' is-active' : ''}`}
-              onClick={() => onChange({ ...value, mode: id })}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        {value.mode === 'terrain_profile' && (
-          <span className={`gis-prim-tag${los.visible ? '' : ' is-warn'}`}>
-            {los.visible ? '视线通视' : `第 #${los.blockingIdx} 点遮挡`}
-          </span>
-        )}
+        <PlotChoice<ProfileMode> label="剖面图解模式" value={value.mode}
+          options={[
+            { id: 'terrain_profile', label: '地形通视' },
+            { id: 'stratified_layers', label: '垂直圈层' },
+          ]}
+          onChange={(mode) => onChange({ ...value, mode })} />
+        <span className="gis-prim-note">
+          {value.mode === 'terrain_profile' ? '虚线表示通视线' : '选择层位查看特征'}
+        </span>
       </div>
 
       {value.mode === 'terrain_profile' ? (
         <>
           <div className="gis-prim-stage">
-            <svg className="gis-prim-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="地形纵断面与通视线分析图">
-              {/* Elevation baseline */}
-              <line x1={padL} y1={H - padB} x2={W - padR} y2={H - padB} stroke="var(--gp-border)" />
-              <text x={padL - 6} y={padT + 6} textAnchor="end" fontSize="13" className="is-mono">
-                {Math.round(maxZ)}m
-              </text>
-              <text x={padL - 6} y={H - padB} textAnchor="end" fontSize="13" className="is-mono">
-                {Math.round(minZ)}m
-              </text>
-
-              {/* Filled terrain profile */}
+            <PlotSvg className="gis-prim-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="地形纵断面与通视线分析图">
+              <text x={0} y={17} className="gis-axis">高程 m</text>
+              {[maxZ, Math.round((maxZ + minZ) / 2), minZ].map((z) => (
+                <g key={z}>
+                  <line x1={padL} y1={yOf(z)} x2={W - padR} y2={yOf(z)}
+                    stroke="var(--gp-border)" strokeDasharray={z === minZ ? undefined : '3 4'} />
+                  <text x={padL - 10} y={yOf(z) + 5} textAnchor="end" className="gis-axis is-mono">{z}</text>
+                </g>
+              ))}
+              {/* Preserve the exact samples: no smoothing between elevations. */}
               <path d={terrainArea} fill="var(--gp-ochre-soft)" />
-              <path d={terrainLine} fill="none" stroke="var(--gp-ochre)" strokeWidth={2.5} />
+              <path d={terrainLine} fill="none" stroke="var(--gp-terrain)" strokeWidth={1.9} strokeLinejoin="round" />
 
               {/* Observer tower */}
               <line
@@ -141,10 +128,25 @@ export function ProfileCrossSectionPrimitive({ value, onChange }: Props) {
                 x2={xOf(los.targetIdx)}
                 y2={yOf(los.targetElev)}
                 stroke={los.visible ? 'var(--gp-teal)' : 'var(--gp-terracotta)'}
-                strokeWidth={2.4}
-                strokeDasharray="6 4"
+                strokeWidth={2.1}
+                strokeDasharray="5 4"
               />
 
+              <circle cx={xOf(los.observerIdx)} cy={yOf(los.observerTopElev)} r={4}
+                fill="var(--gp-cobalt)" stroke="var(--gp-card-bg)" strokeWidth={1.5} />
+              {obstruction === null ? (
+                <text x={W - padR} y={17} textAnchor="end" style={{ fill: 'var(--gp-teal)' }}>视线通畅</text>
+              ) : (
+                <g>
+                  <line x1={xOf(obstruction)} x2={xOf(obstruction)} y1={25}
+                    y2={yOf(los.elevations[obstruction]) - 8}
+                    stroke="var(--gp-terracotta)" strokeOpacity={0.65} strokeDasharray="2 3" />
+                  <text x={Math.max(115, Math.min(W - 63, xOf(obstruction)))} y={17}
+                    textAnchor="middle" style={{ fill: 'var(--gp-terracotta)' }}>
+                    {obstruction * los.stepDistM} m 处遮挡
+                  </text>
+                </g>
+              )}
               {/* Sample points */}
               {los.elevations.map((z, i) => {
                 const isObs = i === los.observerIdx;
@@ -155,7 +157,7 @@ export function ProfileCrossSectionPrimitive({ value, onChange }: Props) {
                     <circle
                       cx={xOf(i)}
                       cy={yOf(z)}
-                      r={isObs || isTgt || isBlk ? 6 : 3.5}
+                      r={isBlk || isTgt ? 5 : isObs ? 2.8 : 2}
                       fill={
                         isBlk
                           ? 'var(--gp-terracotta)'
@@ -163,18 +165,18 @@ export function ProfileCrossSectionPrimitive({ value, onChange }: Props) {
                             ? 'var(--gp-cobalt)'
                             : isTgt
                               ? 'var(--gp-teal)'
-                              : 'var(--gp-ochre)'
+                              : 'var(--gp-terrain)'
                       }
                     />
-                    {i % 2 === 0 && (
-                      <text x={xOf(i)} y={H - 10} textAnchor="middle" fontSize="13" className="is-mono">
-                        {i * los.stepDistM}m
+                    {(i === 0 || i === Math.floor((n - 1) / 2) || i === n - 1) && (
+                      <text x={xOf(i)} y={H - 7} textAnchor={i === n - 1 ? 'end' : 'middle'} className="gis-axis is-mono">
+                        {i * los.stepDistM}{i === n - 1 ? ' m' : ''}
                       </text>
                     )}
                   </g>
                 );
               })}
-            </svg>
+            </PlotSvg>
           </div>
 
           <div className="gis-prim-split">
@@ -188,7 +190,7 @@ export function ProfileCrossSectionPrimitive({ value, onChange }: Props) {
               onChange={(observerHeightM) => onChange({ ...value, observerHeightM })}
             />
             <TactileSlider
-              label="目标点位索引"
+              label="目标位置"
               value={value.targetIdx}
               min={1}
               max={n - 1}
@@ -290,7 +292,7 @@ export function ProfileCrossSectionPrimitive({ value, onChange }: Props) {
                   </p>
                 </div>
               )}
-              <p className="gis-prim-note">点击左侧任意圈层/层位切换检视其深度范围与核心物理特征。</p>
+              <p className="gis-prim-note">选择圈层，查看深度与物理特征。</p>
             </div>
           </div>
         </>

@@ -1,3 +1,5 @@
+import { PlotChoice } from './PlotChoice';
+import { PlotSvg, usePlotWidth } from './PlotSvg';
 import { useMemo } from 'react';
 import { TactileSlider } from '../../../ui/TactileSlider';
 import {
@@ -33,11 +35,11 @@ const ALL_TARGETS: SpectralTargetId[] = [
 ];
 
 export function SpectralBandPrimitive({ value, onChange }: Props) {
-  const W = 420;
-  const H = 220;
-  const padL = 44;
-  const padR = 14;
-  const padT = 18;
+  const { ref, width: W } = usePlotWidth(354);
+  const H = 228;
+  const padL = 52;
+  const padR = 20;
+  const padT = 32;
   const padB = 34;
   const plotW = W - padL - padR;
   const plotH = H - padT - padB;
@@ -65,66 +67,41 @@ export function SpectralBandPrimitive({ value, onChange }: Props) {
     onChange({ ...value, targets: next });
   }
 
+  const preset = COMPOSITE_PRESETS.find((p) =>
+    p.r === value.redChannel && p.g === value.greenChannel && p.b === value.blueChannel,
+  );
+  const bands = [value.redChannel, value.greenChannel, value.blueChannel].join('/');
+
   return (
-    <div className="gis-prim-body" data-primitive="spectral_band_lab">
-      <div className="gis-prim-toolbar">
+    <div ref={ref} className="gis-prim-body" data-primitive="spectral_band_lab">
+      <details className="gis-spectral-targets">
+        <summary aria-label="更换对比地物">
+          {value.targets.map((id) => (
+            <span key={id}>
+              <i style={{ background: SPECTRAL_TARGETS[id].strokeVar }} />
+              {SPECTRAL_TARGETS[id].label}
+            </span>
+          ))}
+          <span className="gis-spectral-edit">更换</span>
+        </summary>
         <div className="gis-prim-pills">
-          {COMPOSITE_PRESETS.map((p) => {
-            const active =
-              value.redChannel === p.r &&
-              value.greenChannel === p.g &&
-              value.blueChannel === p.b;
+          {ALL_TARGETS.map((id) => {
+            const active = value.targets.includes(id);
             return (
-              <button
-                key={p.id}
-                type="button"
+              <button key={id} type="button" aria-pressed={active}
                 className={`gis-prim-pill${active ? ' is-active' : ''}`}
-                onClick={() =>
-                  onChange({
-                    ...value,
-                    redChannel: p.r,
-                    greenChannel: p.g,
-                    blueChannel: p.b,
-                  })
-                }
-              >
-                {p.label}
+                disabled={active ? value.targets.length === 1 : value.targets.length >= 4}
+                onClick={() => toggleTarget(id)}>
+                {SPECTRAL_TARGETS[id].label}
               </button>
             );
           })}
         </div>
-        <div className="gis-prim-pills">
-          {(['NDVI', 'NDWI', 'NDBI'] as SpectralIndexKind[]).map((idx) => (
-            <button
-              key={idx}
-              type="button"
-              className={`gis-prim-pill${value.indexKind === idx ? ' is-active' : ''}`}
-              onClick={() => onChange({ ...value, indexKind: idx })}
-            >
-              {idx}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="gis-prim-pills" aria-label="切换对比地物（最多4类）">
-        {ALL_TARGETS.map((tid) => {
-          const active = value.targets.includes(tid);
-          return (
-            <button
-              key={tid}
-              type="button"
-              className={`gis-prim-pill${active ? ' is-active' : ''}`}
-              onClick={() => toggleTarget(tid)}
-            >
-              {SPECTRAL_TARGETS[tid].label}
-            </button>
-          );
-        })}
-      </div>
+        <p className="gis-prim-note">选择 1–4 类地物进行对比。</p>
+      </details>
 
       <div className="gis-prim-stage">
-        <svg className="gis-prim-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="典型地物光谱反射率曲线">
+        <PlotSvg className="gis-prim-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="典型地物光谱反射率曲线">
           {/* Atmospheric absorption windows */}
           {value.showAtmosphere &&
             ATMOSPHERE_ABSORPTION_BANDS.map((ab, i) => (
@@ -134,25 +111,25 @@ export function SpectralBandPrimitive({ value, onChange }: Props) {
                 y={padT}
                 width={xOf(ab.maxUm) - xOf(ab.minUm)}
                 height={plotH}
-                fill="var(--gp-slate-soft)"
+                fill="var(--gp-slate-soft)" opacity={0.62}
               />
             ))}
 
           {/* Assigned RGB band columns */}
           {[
-            { id: value.redChannel, color: 'rgba(220, 38, 38, 0.16)', tag: 'R' },
-            { id: value.greenChannel, color: 'rgba(22, 163, 74, 0.16)', tag: 'G' },
-            { id: value.blueChannel, color: 'rgba(37, 99, 235, 0.16)', tag: 'B' },
+            { id: value.redChannel, color: 'var(--gp-terracotta)', tag: 'R' },
+            { id: value.greenChannel, color: 'var(--gp-moss)', tag: 'G' },
+            { id: value.blueChannel, color: 'var(--gp-cobalt)', tag: 'B' },
           ].map((ch, idx) => {
             const b = SPECTRAL_BANDS.find((sb) => sb.id === ch.id)!;
             const bx = xOf(b.minUm);
-            const bw = Math.max(10, xOf(b.maxUm) - bx);
+            const bw = xOf(b.maxUm) - bx;
             return (
               <g key={`${ch.tag}_${idx}`}>
-                <rect x={bx} y={padT} width={bw} height={plotH} fill={ch.color} />
-                <text x={bx + bw / 2} y={padT + 13} textAnchor="middle" fontSize="13" fontWeight={700}>
-                  {ch.tag}
-                </text>
+                <rect x={bx} y={padT} width={bw} height={plotH} fill={ch.color} opacity={0.10} />
+                <rect x={bx} y={padT - 5} width={bw} height={3} fill={ch.color}>
+                  <title>{ch.tag} · {b.label}</title>
+                </rect>
               </g>
             );
           })}
@@ -168,7 +145,7 @@ export function SpectralBandPrimitive({ value, onChange }: Props) {
                 stroke="var(--gp-border)"
                 strokeWidth={1}
               />
-              <text x={padL - 6} y={yOf(yVal) + 4} textAnchor="end" fontSize="13" className="is-mono">
+              <text x={padL - 6} y={yOf(yVal) + 4} textAnchor="end" className="gis-axis is-mono">
                 {(yVal * 100).toFixed(0)}%
               </text>
             </g>
@@ -179,13 +156,14 @@ export function SpectralBandPrimitive({ value, onChange }: Props) {
               x={xOf(um)}
               y={H - 8}
               textAnchor="middle"
-              fontSize="13"
-              className="is-mono"
+              className="gis-axis is-mono"
             >
-              {um}μm
+              {um}
             </text>
           ))}
 
+          <text x={padL} y={16} className="gis-axis">反射率</text>
+          <text x={W - padR} y={16} textAnchor="end" className="gis-axis">波长 μm</text>
           {/* Reflectance curves */}
           {value.targets.map((tid) => {
             const prof = SPECTRAL_TARGETS[tid];
@@ -198,22 +176,33 @@ export function SpectralBandPrimitive({ value, onChange }: Props) {
                 d={d}
                 fill="none"
                 stroke={prof.strokeVar}
-                strokeWidth={2.6}
+                strokeWidth={2.2}
+                vectorEffect="non-scaling-stroke"
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />
             );
           })}
-        </svg>
+        </PlotSvg>
       </div>
 
-      {/* Synthesized RGB swatches + spectral index table */}
+      <div className="gis-prim-toolbar">
+        <PlotChoice label="波段合成方式" value={preset?.id ?? 'custom'}
+          options={preset ? COMPOSITE_PRESETS : [{ id: 'custom', label: bands }, ...COMPOSITE_PRESETS]}
+          onChange={(id) => {
+            const p = COMPOSITE_PRESETS.find((item) => item.id === id);
+            if (p) onChange({ ...value, redChannel: p.r, greenChannel: p.g, blueChannel: p.b });
+          }} />
+        <PlotChoice<SpectralIndexKind> label="光谱指数" value={value.indexKind}
+          options={(['NDVI', 'NDWI', 'NDBI'] as const).map((id) => ({ id, label: id }))}
+          onChange={(indexKind) => onChange({ ...value, indexKind })} />
+      </div>
       <div className="gis-prim-table-wrap">
-        <table className="gis-prim-table">
+        <table className="gis-prim-table gis-spectral-table">
           <thead>
             <tr>
               <th>地物</th>
-              <th>合成显色 ({value.redChannel}/{value.greenChannel}/{value.blueChannel})</th>
+              <th>显色</th>
               <th>Red / NIR</th>
               <th>{value.indexKind}</th>
             </tr>
@@ -225,33 +214,10 @@ export function SpectralBandPrimitive({ value, onChange }: Props) {
               const idxVal = computeSpectralIndex(value.indexKind, prof.bands);
               return (
                 <tr key={tid}>
+                  <td>{prof.label}</td>
                   <td>
-                    <span
-                      style={{
-                        display: 'inline-block',
-                        width: 10,
-                        height: 10,
-                        borderRadius: 99,
-                        background: prof.strokeVar,
-                        marginRight: 6,
-                      }}
-                    />
-                    {prof.label}
-                  </td>
-                  <td>
-                    <span
-                      style={{
-                        display: 'inline-block',
-                        width: 24,
-                        height: 14,
-                        borderRadius: 4,
-                        background: hex,
-                        border: '1px solid var(--gp-border)',
-                        verticalAlign: 'middle',
-                        marginRight: 6,
-                      }}
-                    />
-                    <code>{hex}</code>
+                    <span className="gis-spectral-swatch" title={hex} role="img"
+                      aria-label={`合成色 ${hex}`} style={{ background: hex }} />
                   </td>
                   <td>
                     {prof.bands.red.toFixed(2)} / {prof.bands.nir.toFixed(2)}
@@ -267,13 +233,14 @@ export function SpectralBandPrimitive({ value, onChange }: Props) {
       </div>
 
       {/* Interactive custom NDVI calculator */}
-      <div className="gis-prim-controls">
+      <details className="gis-prim-more">
+        <summary>自定义像元 · NDVI {customNdvi.toFixed(3)}</summary>
         <div className="gis-prim-split">
           <TactileSlider
             label="自定义红光 Red"
             value={value.customRed}
             min={0.02}
-            max={0.8}
+            max={0.9}
             step={0.01}
             valueText={value.customRed.toFixed(2)}
             onChange={(customRed) => onChange({ ...value, customRed })}
@@ -282,7 +249,7 @@ export function SpectralBandPrimitive({ value, onChange }: Props) {
             label="自定义近红外 NIR"
             value={value.customNir}
             min={0.02}
-            max={0.85}
+            max={0.9}
             step={0.01}
             valueText={value.customNir.toFixed(2)}
             onChange={(customNir) => onChange({ ...value, customNir })}
@@ -291,7 +258,7 @@ export function SpectralBandPrimitive({ value, onChange }: Props) {
         <p className="gis-prim-note">
           实时像元 NDVI = <strong>{customNdvi.toFixed(3)}</strong>（{interpretNdvi(customNdvi)}）
         </p>
-      </div>
+      </details>
     </div>
   );
 }

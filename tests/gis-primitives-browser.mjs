@@ -126,6 +126,46 @@ try {
     await expect(page.locator('.compact-agent-messages')).toContainText(spec.reply, { timeout: 15000 });
     await expect(page.locator('.compact-agent-composer button[type="submit"]')).toBeVisible({ timeout: 15000 });
 
+    if (spec.id !== 'concept_flow_card') {
+      for (const dark of [true, false]) {
+        await page.evaluate((isDark) => {
+          if (isDark) document.documentElement.setAttribute('data-theme', 'dark');
+          else document.documentElement.removeAttribute('data-theme');
+        }, dark);
+        const layout = await card.evaluate((el) => {
+          const svg = el.querySelector('.gis-prim-svg');
+          const labelSizes = [...el.querySelectorAll('.gis-prim-svg text')].map((t) =>
+            parseFloat(getComputedStyle(t).fontSize) * t.getScreenCTM().a,
+          );
+          return {
+            figureTop: svg.getBoundingClientRect().top - el.getBoundingClientRect().top,
+            minSize: Math.min(...labelSizes),
+            overflow: el.scrollWidth - el.clientWidth,
+          };
+        });
+        assert.ok(layout.figureTop <= 110, `${spec.id} starts at ${layout.figureTop}px`);
+        assert.ok(layout.minSize >= 13, `${spec.id} SVG label too small: ${layout.minSize}`);
+        assert.ok(layout.overflow <= 2, `${spec.id} overflow (dark=${dark})`);
+      }
+    }
+    if (spec.id === 'spectral_band_lab') {
+      await card.locator('.gis-spectral-targets summary').click();
+      await card.getByRole('button', { name: '湿润土壤' }).click();
+      await expect(card.locator('tbody tr')).toHaveCount(4);
+      await card.locator('.gis-spectral-targets summary').click();
+      await card.getByLabel('光谱指数').selectOption('NDWI');
+      await expect(card.locator('th').last()).toHaveText('NDWI');
+      await card.locator('.gis-prim-more summary').click();
+      await expect(card.locator('.tactile-slider').first()).toBeVisible();
+      await card.getByRole('button', { name: '复位' }).click();
+      await expect(card.locator('tbody tr')).toHaveCount(3);
+      await expect(card.getByLabel('光谱指数')).toHaveValue('NDVI');
+    }
+    if (spec.id === 'spatial_structure_stepper') {
+      await card.getByRole('button', { name: '下一步' }).click();
+      await expect(card).toContainText('步 4 / 7');
+      await card.getByRole('button', { name: '上一步' }).click();
+    }
     // Check layout invariants: no horizontal overflow, zero native <input type="range">, readable >= 13px body text
     const metrics = await card.evaluate((el) => {
       const nativeRanges = el.querySelectorAll('input[type="range"]').length;
@@ -197,6 +237,10 @@ try {
 
   // Test interactive slider + follow-up fill (does not auto-send) + Zoom Modal + Escape on profile_cross_section
   const profCard = page.locator('.gis-primitive-card[data-primitive-id="profile_cross_section"]').last();
+  const notes = profCard.locator('.gis-card-meta details');
+  await notes.locator('summary').click();
+  await expect(notes.locator('p')).toContainText('地形纵断面');
+  await notes.locator('summary').click();
   await profCard.getByRole('button', { name: '按当前状态追问' }).click();
   const draftVal = await page.locator('.compact-agent-composer textarea').inputValue();
   assert.ok(draftVal.includes('地形纵断面'), `Expected live summary filled into composer, got: ${draftVal}`);

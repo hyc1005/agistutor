@@ -1,3 +1,5 @@
+import { PlotChoice } from './PlotChoice';
+import { PlotSvg } from './PlotSvg';
 import { useMemo } from 'react';
 import { TactileSlider } from '../../../ui/TactileSlider';
 import {
@@ -22,9 +24,9 @@ const MODE_TABS: Array<{ id: SurveyGnssMode; label: string }> = [
 ];
 
 const CONSTELLATION_PRESETS: Array<{ label: string; angles: number[] }> = [
-  { label: '均匀四星（优）', angles: [25, 115, 215, 305] },
-  { label: '半空分布（中）', angles: [15, 70, 125, 175] },
-  { label: '窄角聚簇（差）', angles: [30, 52, 74, 96] },
+  { label: '均匀四星', angles: [25, 115, 215, 305] },
+  { label: '半空分布', angles: [15, 70, 125, 175] },
+  { label: '窄角聚簇', angles: [30, 52, 74, 96] },
 ];
 
 export function SurveyGnssPrimitive({ value, onChange }: Props) {
@@ -47,32 +49,23 @@ export function SurveyGnssPrimitive({ value, onChange }: Props) {
     [value.biasX, value.biasY, value.spreadSigma],
   );
 
+  // Keep the reference scale across presets. When necessary scale both axes together.
+  const ellipseScale = Math.min(6, 90 / dop.semiMajorM);
+
   // Satellite 1 angle slider adjusts constellation spread live
   const sat0Angle = value.satAngles[0] ?? 25;
 
   return (
     <div className="gis-prim-body" data-primitive="survey_gnss_geometry">
       <div className="gis-prim-toolbar">
-        <div className="gis-prim-pills" role="tablist" aria-label="测绘与 GNSS 实验室模式">
-          {MODE_TABS.map((m) => (
-            <button
-              key={m.id}
-              type="button"
-              role="tab"
-              aria-selected={value.mode === m.id}
-              className={`gis-prim-pill${value.mode === m.id ? ' is-active' : ''}`}
-              onClick={() => onChange({ ...value, mode: m.id })}
-            >
-              {m.label}
-            </button>
-          ))}
-        </div>
+        <PlotChoice<SurveyGnssMode> label="测绘实验模式" value={value.mode} options={MODE_TABS}
+          onChange={(mode) => onChange({ ...value, mode })} />
       </div>
 
       {value.mode === 'gnss_trilateration_dop' && (
         <div className="gis-prim-split">
           <div className="gis-prim-stage">
-            <svg className="gis-prim-svg" viewBox="0 0 320 300" role="img" aria-label="GNSS 卫星交会与误差椭圆图">
+            <PlotSvg className="gis-prim-svg" viewBox="0 0 320 300" role="img" aria-label="GNSS 卫星交会与误差椭圆图">
               {/* Skyplot rings */}
               <circle cx={160} cy={150} r={116} fill="none" stroke="var(--gp-border)" strokeDasharray="4 4" />
               <circle cx={160} cy={150} r={64} fill="none" stroke="var(--gp-border)" strokeDasharray="3 4" />
@@ -96,17 +89,14 @@ export function SurveyGnssPrimitive({ value, onChange }: Props) {
                       strokeWidth={1.3}
                       strokeDasharray="4 3"
                     />
-                    <circle
-                      cx={sx}
-                      cy={sy}
-                      r={pseudoR}
-                      fill="none"
-                      stroke="var(--gp-teal)"
-                      strokeOpacity={0.35}
-                      strokeWidth={1.4}
+                    <path
+                      transform={`translate(${sx} ${sy}) rotate(${-deg})`}
+                      d={`M ${-pseudoR * Math.cos(0.5)} ${-pseudoR * Math.sin(0.5)}
+                        A ${pseudoR} ${pseudoR} 0 0 0 ${-pseudoR * Math.cos(0.5)} ${pseudoR * Math.sin(0.5)}`}
+                      fill="none" stroke="var(--gp-teal)" strokeOpacity={0.48} strokeWidth={1.15}
                     />
-                    <circle cx={sx} cy={sy} r={11} fill="var(--gp-cobalt)" />
-                    <text x={sx} y={sy + 4.5} textAnchor="middle" fontSize="13" fontWeight={700} style={{ fill: '#ffffff' }}>
+                    <circle cx={sx} cy={sy} r={13} fill="var(--gp-cobalt)" />
+                    <text x={sx} y={sy + 4.5} textAnchor="middle" fontWeight={580} style={{ fill: 'var(--gp-on-color)' }}>
                       S{idx + 1}
                     </text>
                   </g>
@@ -117,15 +107,18 @@ export function SurveyGnssPrimitive({ value, onChange }: Props) {
               <ellipse
                 cx={160}
                 cy={150}
-                rx={Math.min(72, Math.max(8, dop.semiMajorM * 4.5))}
-                ry={Math.min(72, Math.max(6, dop.semiMinorM * 4.5))}
+                rx={dop.semiMajorM * ellipseScale}
+                ry={dop.semiMinorM * ellipseScale}
                 transform={`rotate(${-dop.ellipseAngleDeg} 160 150)`}
                 fill="var(--gp-ochre-soft)"
                 stroke="var(--gp-ochre)"
                 strokeWidth={2.2}
               />
-              <circle cx={160} cy={150} r={4.5} fill="var(--gp-terracotta)" />
-            </svg>
+              <circle cx={160} cy={150} r={2.8} fill="var(--gp-ink)" />
+              <line x1={12} x2={12 + 5 * ellipseScale} y1={287} y2={287}
+                stroke="var(--gp-ochre)" strokeWidth={2} />
+              <text x={19 + 5 * ellipseScale} y={291} className="gis-axis">误差椭圆 5 m</text>
+            </PlotSvg>
           </div>
 
           <div className="gis-prim-controls">
@@ -135,6 +128,7 @@ export function SurveyGnssPrimitive({ value, onChange }: Props) {
                   key={p.label}
                   type="button"
                   className="gis-prim-pill"
+                  aria-pressed={p.angles.length === value.satAngles.length && p.angles.every((angle, i) => angle === value.satAngles[i])}
                   onClick={() => onChange({ ...value, satAngles: [...p.angles] })}
                 >
                   {p.label}
@@ -187,7 +181,7 @@ export function SurveyGnssPrimitive({ value, onChange }: Props) {
               </div>
               <div className="gis-prim-metric">
                 <span className="gis-prim-metric-label">几何评价</span>
-                <span className="gis-prim-metric-value">{dop.geometryGrade}</span>
+                <span className="gis-prim-prose-value">{dop.geometryGrade}</span>
               </div>
             </div>
           </div>
@@ -219,7 +213,7 @@ export function SurveyGnssPrimitive({ value, onChange }: Props) {
           </div>
 
           <TactileSlider
-            label="首站后视读数 b₁（模拟观测误差）"
+            label="首站后视读数 b₁"
             value={value.stations[0]?.backsight ?? 1.542}
             min={1.45}
             max={1.65}
@@ -292,7 +286,7 @@ export function SurveyGnssPrimitive({ value, onChange }: Props) {
       {value.mode === 'precision_accuracy_target' && (
         <div className="gis-prim-split">
           <div className="gis-prim-stage">
-            <svg className="gis-prim-svg" viewBox="0 0 260 260" role="img" aria-label="精密度与准确度靶心图">
+            <PlotSvg className="gis-prim-svg" viewBox="0 0 260 260" role="img" aria-label="精密度与准确度靶心图">
               {[100, 68, 36].map((r) => (
                 <circle key={r} cx={130} cy={130} r={r} fill="none" stroke="var(--gp-border)" strokeWidth={1.3} />
               ))}
@@ -319,7 +313,7 @@ export function SurveyGnssPrimitive({ value, onChange }: Props) {
                 />
               ))}
               <circle cx={130} cy={130} r={4} fill="var(--gp-ochre)" />
-            </svg>
+            </PlotSvg>
           </div>
           <div className="gis-prim-controls">
             <TactileSlider

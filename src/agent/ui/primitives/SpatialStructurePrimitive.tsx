@@ -1,3 +1,5 @@
+import { PlotChoice } from './PlotChoice';
+import { PlotSvg } from './PlotSvg';
 import { useMemo } from 'react';
 import { TactileSlider } from '../../../ui/TactileSlider';
 import {
@@ -71,45 +73,27 @@ export function SpatialStructurePrimitive({ value, onChange }: Props) {
 
   const S = 3.0; // 100 -> 300px
 
+  const navigation = (
+    <div className="gis-prim-toolbar">
+      <button type="button" className="gis-prim-pill" disabled={safeStep === 0}
+        onClick={() => onChange({ ...value, step: safeStep - 1 })}>上一步</button>
+      <span className="gis-prim-note">步 {safeStep + 1} / {totalSteps}</span>
+      <button type="button" className="gis-prim-pill" disabled={safeStep === totalSteps - 1}
+        onClick={() => onChange({ ...value, step: safeStep + 1 })}>下一步</button>
+    </div>
+  );
+
   return (
     <div className="gis-prim-body" data-primitive="spatial_structure_stepper">
       <div className="gis-prim-toolbar">
-        <div className="gis-prim-pills" role="tablist" aria-label="空间索引与算法步进模式">
-          {MODE_TABS.map((m) => (
-            <button
-              key={m.id}
-              type="button"
-              role="tab"
-              aria-selected={value.mode === m.id}
-              className={`gis-prim-pill${value.mode === m.id ? ' is-active' : ''}`}
-              onClick={() => onChange({ ...value, mode: m.id, step: 0 })}
-            >
-              {m.label}
-            </button>
-          ))}
-        </div>
-
-        <div className="gis-prim-pills">
-          <button
-            type="button"
-            className="gis-prim-pill"
-            disabled={safeStep <= 0}
-            onClick={() => onChange({ ...value, step: Math.max(0, safeStep - 1) })}
-          >
-            上一步
+        <PlotChoice<StructureStepperMode> label="算法" value={value.mode} options={MODE_TABS}
+          onChange={(mode) => onChange({ ...value, mode, step: 0 })} />
+        {value.mode === 'dijkstra' && (
+          <button type="button" className="gis-prim-pill" aria-pressed={value.blockFastEdge}
+            onClick={() => onChange({ ...value, blockFastEdge: !value.blockFastEdge })}>
+            {value.blockFastEdge ? '恢复 A–C' : '封闭 A–C'}
           </button>
-          <span className="gis-prim-tag">
-            步 {safeStep + 1} / {totalSteps}
-          </span>
-          <button
-            type="button"
-            className="gis-prim-pill"
-            disabled={safeStep >= totalSteps - 1}
-            onClick={() => onChange({ ...value, step: Math.min(totalSteps - 1, safeStep + 1) })}
-          >
-            下一步
-          </button>
-        </div>
+        )}
       </div>
 
       {/* Mode-specific controls */}
@@ -123,25 +107,6 @@ export function SpatialStructurePrimitive({ value, onChange }: Props) {
           valueText={`${value.quadCapacity} 个点`}
           onChange={(quadCapacity) => onChange({ ...value, quadCapacity, step: 0 })}
         />
-      )}
-
-      {value.mode === 'dijkstra' && (
-        <div className="gis-prim-pills">
-          <button
-            type="button"
-            className={`gis-prim-pill${!value.blockFastEdge ? ' is-active' : ''}`}
-            onClick={() => onChange({ ...value, blockFastEdge: false })}
-          >
-            主干 A–C 畅通
-          </button>
-          <button
-            type="button"
-            className={`gis-prim-pill${value.blockFastEdge ? ' is-active' : ''}`}
-            onClick={() => onChange({ ...value, blockFastEdge: true })}
-          >
-            封闭 A–C（强制绕行）
-          </button>
-        </div>
       )}
 
       {value.mode === 'bfs_dfs' && (
@@ -190,7 +155,7 @@ export function SpatialStructurePrimitive({ value, onChange }: Props) {
         return (
           <div className="gis-prim-split">
             <div className="gis-prim-stage">
-              <svg className="gis-prim-svg" viewBox="0 0 300 300" role="img" aria-label="四叉树 2D 网格剖分">
+              <PlotSvg className="gis-prim-svg" viewBox="0 0 300 300" role="img" aria-label="四叉树 2D 网格剖分">
                 {cur.boxes.map((b) => {
                   const isActive = b.id === cur.activeBoxId;
                   return (
@@ -216,15 +181,16 @@ export function SpatialStructurePrimitive({ value, onChange }: Props) {
                         r={isAct ? 7 : 5}
                         fill={isAct ? 'var(--gp-ochre)' : 'var(--gp-cobalt)'}
                       />
-                      <text x={pt.x * S + 9} y={pt.y * S + 4} fontSize="13" fontWeight={600}>
+                      <text x={pt.x * S + 9} y={pt.y * S + 4} fontWeight={580}>
                         {pt.id}
                       </text>
                     </g>
                   );
                 })}
-              </svg>
+              </PlotSvg>
             </div>
             <div className="gis-prim-controls">
+              {navigation}
               <div className="gis-prim-metrics">
                 <div className="gis-prim-metric">
                   <span className="gis-prim-metric-label">已插入点数</span>
@@ -251,7 +217,7 @@ export function SpatialStructurePrimitive({ value, onChange }: Props) {
         return (
           <div className="gis-prim-split">
             <div className="gis-prim-stage">
-              <svg className="gis-prim-svg" viewBox="0 0 300 300" role="img" aria-label="R-Tree 外包矩形与剪枝">
+              <PlotSvg className="gis-prim-svg" viewBox="0 0 300 300" role="img" aria-label="R-Tree 外包矩形与剪枝">
                 {RTREE_NODES.filter((n) => n.level <= 1).map((n) => {
                   const [x0, y0, x1, y1] = n.bbox;
                   const isPruned = cur.pruned.includes(n.id);
@@ -284,7 +250,7 @@ export function SpatialStructurePrimitive({ value, onChange }: Props) {
                         strokeWidth={isActive || isMatched ? 2.4 : 1.4}
                         strokeDasharray={n.level === 1 ? '6 3' : undefined}
                       />
-                      <text x={x0 * S + 6} y={y0 * S + 16} fontSize="13" fontWeight={650}>
+                      <text x={x0 * S + 6} y={y0 * S + 16} fontWeight={580}>
                         {n.id}
                       </text>
                     </g>
@@ -299,12 +265,13 @@ export function SpatialStructurePrimitive({ value, onChange }: Props) {
                   stroke="var(--gp-cobalt)"
                   strokeWidth={2.2}
                 />
-                <text x={((qx0 + qx1) / 2) * S} y={((qy0 + qy1) / 2) * S + 5} textAnchor="middle" fontSize="14" fontWeight={700}>
+                <text x={((qx0 + qx1) / 2) * S} y={((qy0 + qy1) / 2) * S + 5} textAnchor="middle" fontWeight={580}>
                   Q
                 </text>
-              </svg>
+              </PlotSvg>
             </div>
             <div className="gis-prim-controls">
+              {navigation}
               <div className="gis-prim-metrics">
                 <div className="gis-prim-metric">
                   <span className="gis-prim-metric-label">已访问</span>
@@ -333,7 +300,7 @@ export function SpatialStructurePrimitive({ value, onChange }: Props) {
         return (
           <div className="gis-prim-split">
             <div className="gis-prim-stage">
-              <svg className="gis-prim-svg" viewBox="0 0 320 220" role="img" aria-label="拓扑路网图算法步进">
+              <PlotSvg className="gis-prim-svg" viewBox="0 0 320 220" role="img" aria-label="拓扑路网图算法步进">
                 {ROAD_GRAPH_EDGES.map((e, i) => {
                   const a = nodeMap.get(e.from)!;
                   const b = nodeMap.get(e.to)!;
@@ -346,6 +313,9 @@ export function SpatialStructurePrimitive({ value, onChange }: Props) {
                         ((nid === e.from && dCur.shortestPath[idx + 1] === e.to) ||
                           (nid === e.to && dCur.shortestPath[idx + 1] === e.from)),
                     );
+                  const relaxed = dCur?.relaxedEdges.some(([u, v]) =>
+                    (u === e.from && v === e.to) || (u === e.to && v === e.from),
+                  );
                   const mx = ((a.x + b.x) / 2) * 3.1;
                   const my = ((a.y + b.y) / 2) * 2.1;
                   return (
@@ -358,14 +328,14 @@ export function SpatialStructurePrimitive({ value, onChange }: Props) {
                         stroke={
                           blocked
                             ? 'var(--gp-terracotta)'
-                            : onShortest
+                            : onShortest || relaxed
                               ? 'var(--gp-teal)'
-                              : 'var(--gp-border)'
+                              : 'var(--gp-slate)'
                         }
-                        strokeWidth={onShortest ? 3.8 : 2}
+                        strokeWidth={onShortest || relaxed ? 3 : 1.4}
                         strokeDasharray={blocked ? '4 4' : undefined}
                       />
-                      <text x={mx} y={my - 5} textAnchor="middle" fontSize="13" className="is-mono">
+                      <text x={mx} y={my + 4} textAnchor="middle" className="is-mono gis-prim-halo">
                         {blocked ? '封闭' : `${e.weight}m`}
                       </text>
                     </g>
@@ -394,21 +364,23 @@ export function SpatialStructurePrimitive({ value, onChange }: Props) {
                         x={n.x * 3.1}
                         y={n.y * 2.1 + 5}
                         textAnchor="middle"
-                        fontSize="14"
-                        fontWeight={700}
-                        style={{ fill: isCurr || isSet ? '#ffffff' : 'var(--gp-ink)' }}
+                        fontWeight={580}
+                        style={{ fill: isCurr || isSet ? 'var(--gp-on-color)' : 'var(--gp-ink)' }}
                       >
                         {n.id}
                       </text>
                     </g>
                   );
                 })}
-              </svg>
+              </PlotSvg>
             </div>
 
             <div className="gis-prim-controls">
+              {navigation}
+              <p className="gis-prim-note" aria-live="polite"><strong>{currentMeta.title}</strong> · {currentMeta.detail}</p>
               {dCur && (
-                <div className="gis-prim-table-wrap">
+                <details className="gis-prim-more gis-prim-table-wrap">
+                  <summary>节点距离与前驱</summary>
                   <table className="gis-prim-table">
                     <thead>
                       <tr>
@@ -419,7 +391,7 @@ export function SpatialStructurePrimitive({ value, onChange }: Props) {
                     </thead>
                     <tbody>
                       {ROAD_GRAPH_NODES.map((n) => (
-                        <tr key={n.id}>
+                        <tr key={n.id} className={dCur.relaxedEdges.some(([, to]) => to === n.id) ? 'gis-relaxed' : ''}>
                           <td>
                             <strong>{n.id}</strong>
                           </td>
@@ -429,11 +401,9 @@ export function SpatialStructurePrimitive({ value, onChange }: Props) {
                       ))}
                     </tbody>
                   </table>
-                </div>
+                </details>
               )}
-              <p className="gis-prim-note">
-                <strong>{currentMeta.title}</strong>：{currentMeta.detail}
-              </p>
+
             </div>
           </div>
         );
@@ -443,6 +413,7 @@ export function SpatialStructurePrimitive({ value, onChange }: Props) {
         const cur = linear[safeStep];
         return (
           <div className="gis-prim-stage">
+            {navigation}
             <div className="gis-prim-pills" style={{ marginBottom: 10 }}>
               {cur.elements.map((el, i) => (
                 <span

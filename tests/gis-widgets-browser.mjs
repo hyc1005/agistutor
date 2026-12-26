@@ -344,12 +344,31 @@ try {
   assert.ok(diagramOverflowDark <= 2, `L2 diagram card overflowed dark Studio: ${diagramOverflowDark}`);
   await page.evaluate(() => document.documentElement.removeAttribute('data-theme'));
 
+  const labelSize = await frameLoc.locator('svg .th').first().evaluate((t) =>
+    parseFloat(getComputedStyle(t).fontSize) * t.getScreenCTM().a,
+  );
+  assert.ok(labelSize >= 13, `L2 label rendered at ${labelSize}px`);
+  await expect(frameLoc.locator('html')).not.toHaveAttribute('data-theme', 'dark');
+  await expect(page.getByText('D8 算法四步原理示意已展示，点击节点可继续追问。', { exact: true }).first()).toBeVisible();
+  await expect(diagramIframe).toHaveClass(/is-ready/);
+  // The host transcript can continue scrolling after the frame has settled internally.
+  // Require stable host coordinates before sending a single real pointer click.
+  const askNode = frameLoc.getByRole('button', { name: '① 填洼' });
+  await diagramIframe.evaluate((frame) => frame.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  let previousY;
+  let stableSamples = 0;
+  await expect.poll(async () => {
+    const box = await askNode.boundingBox();
+    stableSamples = box && previousY === box.y ? stableSamples + 1 : 0;
+    previousY = box?.y;
+    return stableSamples;
+  }, { intervals: [80] }).toBeGreaterThanOrEqual(3);
   // Wait for the assistant turn to finish (running=false) before clicking askTutor inside the iframe
   await expect(page.locator('button.studio-send-btn')).toBeVisible({ timeout: 15000 });
 
   // Clicking a node calls window.askTutor -> fills composer textarea WITHOUT firing an LLM request (quota safe!)
   const reqCountBeforeDiagramClick = llmRequests.length;
-  await frameLoc.getByRole('button', { name: '① 填洼' }).click();
+  await askNode.click();
   await expect(studioInput).toHaveValue('为什么 D8 算法第一步要先填洼？', { timeout: 5000 });
   assert.equal(llmRequests.length, reqCountBeforeDiagramClick, 'window.askTutor must NOT auto-send LLM requests');
   await studioInput.fill('');

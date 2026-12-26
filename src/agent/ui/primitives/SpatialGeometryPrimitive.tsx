@@ -1,3 +1,5 @@
+import { PlotChoice } from './PlotChoice';
+import { PlotSvg } from './PlotSvg';
 import { useMemo } from 'react';
 import { TactileSlider } from '../../../ui/TactileSlider';
 import {
@@ -70,33 +72,35 @@ export function SpatialGeometryPrimitive({ value, onChange }: Props) {
     [value.queryX, value.queryY, value.querySize, value.sqlPredicate, value.dwithinDist],
   );
 
+  // Use interior anchors for the concave and diagonal features.
+  const anchors = sqlEval.rows.map(({ feature: { id, bbox: b } }) => {
+    if (id === 'F1') return [21, 20];
+    if (id === 'F2') return [68, 53];
+    return [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2];
+  });
+  const { x0, x1, y0, y1 } = sqlEval.queryRect;
+  const corners = [[x0 + 4, y0 + 4], [x1 - 4, y0 + 4], [x0 + 4, y1 - 4], [x1 - 4, y1 - 4]];
+  const [qx, qy] = corners.find(([x, y]) =>
+    anchors.every(([ax, ay]) => Math.abs(ax - x) > 6 || Math.abs(ay - y) > 6),
+  ) ?? corners[0];
+  const coarse = value.sqlStage === 'bbox_filter';
+  const rejected = sqlEval.rows.filter((row) => row.falsePositive).map((row) => row.feature.id);
+
   const S = 3.2; // maps [0..100] -> [0..320]
 
   return (
     <div className="gis-prim-body" data-primitive="spatial_geometry_lab">
       <div className="gis-prim-toolbar">
-        <div className="gis-prim-pills" role="tablist" aria-label="空间几何实验室模式">
-          {MODE_TABS.map((m) => (
-            <button
-              key={m.id}
-              type="button"
-              role="tab"
-              aria-selected={value.mode === m.id}
-              className={`gis-prim-pill${value.mode === m.id ? ' is-active' : ''}`}
-              onClick={() => onChange({ ...value, mode: m.id })}
-            >
-              {m.label}
-            </button>
-          ))}
-        </div>
+        <PlotChoice<SpatialGeometryMode> label="空间分析模式" value={value.mode} options={MODE_TABS}
+          onChange={(mode) => onChange({ ...value, mode })} />
       </div>
 
       {value.mode === 'spatial_sql_filter' && (
         <div className="gis-prim-split">
           <div className="gis-prim-stage">
-            <svg className="gis-prim-svg" viewBox="0 0 320 320" role="img" aria-label="PostGIS 两阶段空间查询图">
+            <PlotSvg className="gis-prim-svg" viewBox="0 0 320 320" role="img" aria-label="PostGIS 两阶段空间查询图">
               {/* Features + MBR BBoxes */}
-              {sqlEval.rows.map((row) => {
+              {sqlEval.rows.map((row, index) => {
                 const { feature, bboxHit, exactHit, falsePositive } = row;
                 const b = feature.bbox;
                 const fill =
@@ -128,21 +132,22 @@ export function SpatialGeometryPrimitive({ value, onChange }: Props) {
                       height={(b.y1 - b.y0) * S}
                       fill="none"
                       stroke={bboxHit ? 'var(--gp-ochre)' : 'var(--gp-border)'}
-                      strokeWidth={bboxHit ? 1.6 : 1}
+                      strokeOpacity={coarse ? 1 : falsePositive ? 0.85 : 0.18}
+                      strokeWidth={bboxHit ? 1.5 : 1}
                       strokeDasharray="4 3"
                     />
                     <polygon
                       points={ptsToAttr(feature.polygon, S)}
                       fill={fill}
                       stroke={stroke}
-                      strokeWidth={exactHit || falsePositive ? 2.2 : 1.4}
+                      strokeOpacity={bboxHit ? 1 : 0.55}
+                      strokeWidth={bboxHit ? 2 : 1.1}
                     />
                     <text
-                      x={(feature.id === 'F1' ? b.x0 + 7 : (b.x0 + b.x1) / 2) * S}
-                      y={(feature.id === 'F1' ? b.y0 + 8 : (b.y0 + b.y1) / 2) * S}
+                      x={anchors[index][0] * S}
+                      y={anchors[index][1] * S + 4}
                       textAnchor="middle"
-                      fontSize="13.5"
-                      fontWeight={600}
+                      fontWeight={580}
                     >
                       {feature.id}
                     </text>
@@ -174,46 +179,28 @@ export function SpatialGeometryPrimitive({ value, onChange }: Props) {
                 strokeWidth={2.2}
               />
               <text
-                x={((sqlEval.queryRect.x0 + sqlEval.queryRect.x1) / 2) * S}
-                y={((sqlEval.queryRect.y0 + sqlEval.queryRect.y1) / 2) * S + 5}
-                textAnchor="middle"
-                fontSize="14"
-                fontWeight={700}
-              >
-                查询 Q
-              </text>
-            </svg>
+                x={qx * S} y={qy * S + 4} textAnchor="middle"
+                className="gis-prim-halo"
+                fontWeight={580}
+                style={{ fill: 'var(--gp-cobalt)' }}
+              >Q</text>
+            </PlotSvg>
           </div>
 
           <div className="gis-prim-controls">
-            <div className="gis-prim-pills">
-              {(['ST_Intersects', 'ST_Within', 'ST_DWithin'] as SpatialSqlPredicate[]).map((pred) => (
-                <button
-                  key={pred}
-                  type="button"
-                  className={`gis-prim-pill${value.sqlPredicate === pred ? ' is-active' : ''}`}
-                  onClick={() => onChange({ ...value, sqlPredicate: pred })}
-                >
-                  {pred}
-                </button>
-              ))}
-            </div>
-
-            <div className="gis-prim-pills">
-              <button
-                type="button"
-                className={`gis-prim-pill${value.sqlStage === 'bbox_filter' ? ' is-active' : ''}`}
-                onClick={() => onChange({ ...value, sqlStage: 'bbox_filter' })}
-              >
-                阶段 1：GiST 外包框粗筛
-              </button>
-              <button
-                type="button"
-                className={`gis-prim-pill${value.sqlStage === 'exact_refine' ? ' is-active' : ''}`}
-                onClick={() => onChange({ ...value, sqlStage: 'exact_refine' })}
-              >
-                阶段 2：精确几何过滤
-              </button>
+            <div className="gis-prim-toolbar">
+              <div className="gis-prim-pills">
+                {(['bbox_filter', 'exact_refine'] as const).map((sqlStage, i) => (
+                  <button key={sqlStage} type="button" aria-pressed={value.sqlStage === sqlStage}
+                    className={`gis-prim-pill${value.sqlStage === sqlStage ? ' is-active' : ''}`}
+                    onClick={() => onChange({ ...value, sqlStage })}>
+                    {i === 0 ? '1 粗筛' : '2 精筛'}
+                  </button>
+                ))}
+              </div>
+              <PlotChoice<SpatialSqlPredicate> label="空间谓词" value={value.sqlPredicate}
+                options={(['ST_Intersects', 'ST_Within', 'ST_DWithin'] as const).map((id) => ({ id, label: id }))}
+                onChange={(sqlPredicate) => onChange({ ...value, sqlPredicate })} />
             </div>
 
             <TactileSlider
@@ -246,22 +233,16 @@ export function SpatialGeometryPrimitive({ value, onChange }: Props) {
               />
             )}
 
-            <div className="gis-prim-metrics">
-              <div className="gis-prim-metric">
-                <span className="gis-prim-metric-label">BBox 粗筛候选</span>
-                <span className="gis-prim-metric-value">{sqlEval.bboxCandidates} / 6</span>
-              </div>
-              <div className="gis-prim-metric">
-                <span className="gis-prim-metric-label">精确命中</span>
-                <span className="gis-prim-metric-value">{sqlEval.exactMatches}</span>
-              </div>
-              <div className="gis-prim-metric">
-                <span className="gis-prim-metric-label">剔除假阳性</span>
-                <span className="gis-prim-metric-value">{sqlEval.falsePositives}</span>
-              </div>
-            </div>
+            <p className="gis-prim-note" aria-live="polite">
+              {coarse
+                ? `外包框粗筛选出 ${sqlEval.bboxCandidates} 个候选，尚未检查实际几何。`
+                : `粗筛 ${sqlEval.bboxCandidates} 个候选，精确命中 ${sqlEval.exactMatches} 个。${rejected.length ? `剔除假阳性 ${rejected.join('、')}。` : '无假阳性。'}`}
+            </p>
 
-            <pre className="gis-prim-code">{sqlEval.sqlSnippet}</pre>
+            <details className="gis-prim-more">
+              <summary>查看 SQL</summary>
+              <pre className="gis-prim-code">{sqlEval.sqlSnippet}</pre>
+            </details>
           </div>
         </div>
       )}
@@ -269,13 +250,13 @@ export function SpatialGeometryPrimitive({ value, onChange }: Props) {
       {value.mode === 'de9im_topology' && (
         <div className="gis-prim-split">
           <div className="gis-prim-stage">
-            <svg className="gis-prim-svg" viewBox="0 0 320 220" role="img" aria-label="DE-9IM 空间关系示意图">
+            <PlotSvg className="gis-prim-svg" viewBox="0 0 320 220" role="img" aria-label="DE-9IM 空间关系示意图">
               {value.de9imRelation === 'disjoint' && (
                 <>
                   <rect x={28} y={54} width={104} height={110} rx={6} fill="var(--gp-teal-soft)" stroke="var(--gp-teal)" strokeWidth={2.4} />
                   <rect x={188} y={54} width={104} height={110} rx={6} fill="var(--gp-cobalt-soft)" stroke="var(--gp-cobalt)" strokeWidth={2.4} />
-                  <text x={80} y={114} textAnchor="middle" fontSize="16" fontWeight={700}>A</text>
-                  <text x={240} y={114} textAnchor="middle" fontSize="16" fontWeight={700}>B</text>
+                  <text x={80} y={114} textAnchor="middle" fontWeight={580}>A</text>
+                  <text x={240} y={114} textAnchor="middle" fontWeight={580}>B</text>
                 </>
               )}
               {value.de9imRelation === 'touches' && (
@@ -283,32 +264,32 @@ export function SpatialGeometryPrimitive({ value, onChange }: Props) {
                   <rect x={54} y={52} width={106} height={116} fill="var(--gp-teal-soft)" stroke="var(--gp-teal)" strokeWidth={2.4} />
                   <rect x={160} y={52} width={106} height={116} fill="var(--gp-cobalt-soft)" stroke="var(--gp-cobalt)" strokeWidth={2.4} />
                   <line x1={160} y1={52} x2={160} y2={168} stroke="var(--gp-ochre)" strokeWidth={4} />
-                  <text x={107} y={115} textAnchor="middle" fontSize="16" fontWeight={700}>A</text>
-                  <text x={213} y={115} textAnchor="middle" fontSize="16" fontWeight={700}>B</text>
+                  <text x={107} y={115} textAnchor="middle" fontWeight={580}>A</text>
+                  <text x={213} y={115} textAnchor="middle" fontWeight={580}>B</text>
                 </>
               )}
               {value.de9imRelation === 'overlaps' && (
                 <>
                   <rect x={46} y={48} width={144} height={120} rx={4} fill="var(--gp-teal-soft)" stroke="var(--gp-teal)" strokeWidth={2.4} />
                   <rect x={130} y={64} width={144} height={116} rx={4} fill="var(--gp-cobalt-soft)" stroke="var(--gp-cobalt)" strokeWidth={2.4} />
-                  <text x={92} y={112} textAnchor="middle" fontSize="16" fontWeight={700}>A</text>
-                  <text x={228} y={124} textAnchor="middle" fontSize="16" fontWeight={700}>B</text>
+                  <text x={92} y={112} textAnchor="middle" fontWeight={580}>A</text>
+                  <text x={228} y={124} textAnchor="middle" fontWeight={580}>B</text>
                 </>
               )}
               {value.de9imRelation === 'within' && (
                 <>
                   <rect x={56} y={32} width={208} height={156} rx={6} fill="var(--gp-cobalt-soft)" stroke="var(--gp-cobalt)" strokeWidth={2.4} />
                   <rect x={112} y={70} width={96} height={80} rx={4} fill="var(--gp-teal-soft)" stroke="var(--gp-teal)" strokeWidth={2.4} />
-                  <text x={160} y={116} textAnchor="middle" fontSize="16" fontWeight={700}>A</text>
-                  <text x={82} y={58} textAnchor="middle" fontSize="16" fontWeight={700}>B</text>
+                  <text x={160} y={116} textAnchor="middle" fontWeight={580}>A</text>
+                  <text x={82} y={58} textAnchor="middle" fontWeight={580}>B</text>
                 </>
               )}
               {value.de9imRelation === 'contains' && (
                 <>
                   <rect x={56} y={32} width={208} height={156} rx={6} fill="var(--gp-teal-soft)" stroke="var(--gp-teal)" strokeWidth={2.4} />
                   <rect x={112} y={70} width={96} height={80} rx={4} fill="var(--gp-cobalt-soft)" stroke="var(--gp-cobalt)" strokeWidth={2.4} />
-                  <text x={82} y={58} textAnchor="middle" fontSize="16" fontWeight={700}>A</text>
-                  <text x={160} y={116} textAnchor="middle" fontSize="16" fontWeight={700}>B</text>
+                  <text x={82} y={58} textAnchor="middle" fontWeight={580}>A</text>
+                  <text x={160} y={116} textAnchor="middle" fontWeight={580}>B</text>
                 </>
               )}
               {value.de9imRelation === 'covers' && (
@@ -316,26 +297,26 @@ export function SpatialGeometryPrimitive({ value, onChange }: Props) {
                   <rect x={56} y={32} width={208} height={156} fill="var(--gp-teal-soft)" stroke="var(--gp-teal)" strokeWidth={2.4} />
                   <rect x={56} y={70} width={116} height={80} fill="var(--gp-cobalt-soft)" stroke="var(--gp-cobalt)" strokeWidth={2.4} />
                   <line x1={56} y1={70} x2={56} y2={150} stroke="var(--gp-ochre)" strokeWidth={4} />
-                  <text x={224} y={62} textAnchor="middle" fontSize="16" fontWeight={700}>A</text>
-                  <text x={114} y={116} textAnchor="middle" fontSize="16" fontWeight={700}>B</text>
+                  <text x={224} y={62} textAnchor="middle" fontWeight={580}>A</text>
+                  <text x={114} y={116} textAnchor="middle" fontWeight={580}>B</text>
                 </>
               )}
               {value.de9imRelation === 'equals' && (
                 <>
                   <rect x={76} y={44} width={168} height={132} rx={6} fill="var(--gp-teal-soft)" stroke="var(--gp-teal)" strokeWidth={3} />
                   <rect x={76} y={44} width={168} height={132} rx={6} fill="none" stroke="var(--gp-cobalt)" strokeWidth={2} strokeDasharray="8 5" />
-                  <text x={160} y={116} textAnchor="middle" fontSize="16" fontWeight={700}>A = B</text>
+                  <text x={160} y={116} textAnchor="middle" fontWeight={580}>A = B</text>
                 </>
               )}
               {value.de9imRelation === 'crosses' && (
                 <>
                   <rect x={92} y={46} width={136} height={128} rx={6} fill="var(--gp-cobalt-soft)" stroke="var(--gp-cobalt)" strokeWidth={2.4} />
                   <line x1={32} y1={164} x2={288} y2={58} stroke="var(--gp-teal)" strokeWidth={3.4} />
-                  <text x={52} y={134} fontSize="15" fontWeight={700}>线 A</text>
-                  <text x={160} y={160} textAnchor="middle" fontSize="15" fontWeight={700}>面 B</text>
+                  <text x={52} y={134} fontWeight={580}>线 A</text>
+                  <text x={160} y={160} textAnchor="middle" fontWeight={580}>面 B</text>
                 </>
               )}
-            </svg>
+            </PlotSvg>
           </div>
 
           <div className="gis-prim-controls">
@@ -369,7 +350,7 @@ export function SpatialGeometryPrimitive({ value, onChange }: Props) {
                         <td
                           key={ci}
                           style={{
-                            fontWeight: val !== 'F' ? 700 : 400,
+                            fontWeight: val !== 'F' ? 580 : 400,
                             color: val !== 'F' ? 'var(--gp-teal)' : 'var(--gp-muted)',
                           }}
                         >
@@ -389,7 +370,7 @@ export function SpatialGeometryPrimitive({ value, onChange }: Props) {
       {value.mode === 'overlay_ops' && (
         <div className="gis-prim-split">
           <div className="gis-prim-stage">
-            <svg className="gis-prim-svg" viewBox="0 0 320 320" role="img" aria-label="矢量叠加分析几何图">
+            <PlotSvg className="gis-prim-svg" viewBox="0 0 320 320" role="img" aria-label="矢量叠加分析几何图">
               {value.overlayOp !== 'buffer' && (
                 <>
                   {/* Base layer outlines */}
@@ -462,8 +443,8 @@ export function SpatialGeometryPrimitive({ value, onChange }: Props) {
                       )}
                     </>
                   )}
-                  <text x={82} y={96} fontSize="15" fontWeight={700}>A</text>
-                  <text x={246} y={248} fontSize="15" fontWeight={700}>B</text>
+                  <text x={82} y={96} fontWeight={580}>A</text>
+                  <text x={246} y={248} fontWeight={580}>B</text>
                 </>
               )}
 
@@ -487,12 +468,12 @@ export function SpatialGeometryPrimitive({ value, onChange }: Props) {
                     strokeDasharray="4 3"
                   />
                   <circle cx={160} cy={160} r={5} fill="var(--gp-ochre)" />
-                  <text x={160 + (value.bufferRadius * S) / 2} y={148} textAnchor="middle" fontSize="14" fontWeight={650} className="is-mono">
+                  <text x={160 + (value.bufferRadius * S) / 2} y={148} textAnchor="middle" fontWeight={580} className="is-mono">
                     r = {value.bufferRadius}m
                   </text>
                 </>
               )}
-            </svg>
+            </PlotSvg>
           </div>
 
           <div className="gis-prim-controls">

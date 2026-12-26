@@ -507,28 +507,28 @@ const spatialStructureSpec: GisPrimitiveSpec<'spatial_structure_stepper'> = {
     if (p.mode === 'quadtree') {
       const { steps } = generateQuadtreeSteps(p.quadCapacity);
       const cur = steps[Math.min(p.step, steps.length - 1)];
-      return `四叉树空间剖分（步 ${cur.stepIndex}/${steps.length - 1}，${cur.title}）：${cur.detail}`;
+      return `四叉树空间剖分（步 ${cur.stepIndex + 1}/${steps.length}，${cur.title}）：${cur.detail}`;
     }
     if (p.mode === 'rtree') {
       const steps = generateRtreeSteps();
       const cur = steps[Math.min(p.step, steps.length - 1)];
-      return `R-Tree 范围查询剪枝（步 ${cur.stepIndex}/${steps.length - 1}，${cur.title}）：已访问 [${cur.visited.join(',')}]，剪枝跳过 [${cur.pruned.join(',') || '无'}]，候选命中 [${cur.matched.join(',') || '无'}]。`;
+      return `R-Tree 范围查询剪枝（步 ${cur.stepIndex + 1}/${steps.length}，${cur.title}）：已访问 [${cur.visited.join(',')}]，剪枝跳过 [${cur.pruned.join(',') || '无'}]，候选命中 [${cur.matched.join(',') || '无'}]。`;
     }
     if (p.mode === 'dijkstra') {
       const steps = generateDijkstraSteps(p.blockFastEdge);
       const cur = steps[Math.min(p.step, steps.length - 1)];
       const last = steps[steps.length - 1];
       const pathStr = last.shortestPath.join(' → ');
-      return `Dijkstra 路网最短路径（步 ${cur.stepIndex}/${steps.length - 1}，${cur.title}）：最优路径 ${pathStr}，路网距离 = ${last.shortestCost} m（欧氏直线仅 ${last.straightDist} m，${p.blockFastEdge ? '主干 A–C 封闭绕行' : '主干畅通'}）。`;
+      return `Dijkstra 路网最短路径（步 ${cur.stepIndex + 1}/${steps.length}，${cur.title}）：最优路径 ${pathStr}，路网距离 = ${last.shortestCost} m（欧氏直线仅 ${last.straightDist} m，${p.blockFastEdge ? '主干 A–C 封闭绕行' : '主干畅通'}）。`;
     }
     if (p.mode === 'bfs_dfs') {
       const steps = generateTraversalSteps(p.traversalKind);
       const cur = steps[Math.min(p.step, steps.length - 1)];
-      return `${p.traversalKind.toUpperCase()} 图遍历（步 ${cur.stepIndex}/${steps.length - 1}，${cur.title}）：${cur.detail}`;
+      return `${p.traversalKind.toUpperCase()} 图遍历（步 ${cur.stepIndex + 1}/${steps.length}，${cur.title}）：${cur.detail}`;
     }
     const steps = generateLinearHeapSteps(p.linearKind);
     const cur = steps[Math.min(p.step, steps.length - 1)];
-    return `数据结构操作步进（${p.linearKind}，步 ${cur.stepIndex}/${steps.length - 1}，${cur.title}）：当前状态 [${cur.elements.join(', ')}]。${cur.detail}`;
+    return `数据结构操作步进（${p.linearKind}，步 ${cur.stepIndex + 1}/${steps.length}，${cur.title}）：当前状态 [${cur.elements.join(', ')}]。${cur.detail}`;
   },
   extractGroundingText(p): string {
     return p.mode === 'dijkstra'

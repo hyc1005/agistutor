@@ -1,3 +1,5 @@
+import { PlotChoice } from './PlotChoice';
+import { PlotSvg } from './PlotSvg';
 import { useMemo } from 'react';
 import { TactileSlider } from '../../../ui/TactileSlider';
 import {
@@ -21,17 +23,16 @@ interface Props {
   onChange: (next: RasterGridInspectorProps) => void;
 }
 
-const D8_ARROWS: Record<number, string> = {
-  0: '·',
-  1: '→',
-  2: '↘',
-  4: '↓',
-  8: '↙',
-  16: '←',
-  32: '↖',
-  64: '↑',
-  128: '↗',
-};
+// Codes double every 45° clockwise from east. Zero is a sink, never a vector.
+function FlowArrow({ code, x, y }: { code: number; x: number; y: number }) {
+  return code === 0 ? (
+    <circle cx={x} cy={y} r={2.5} fill="currentColor" />
+  ) : (
+    <path transform={`translate(${x} ${y}) rotate(${Math.log2(code) * 45})`}
+      d="M-6 0H6 M1 -5L6 0 1 5" stroke="currentColor" fill="none"
+      strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" />
+  );
+}
 
 const MODE_OPTIONS: Array<{ id: RasterInspectorMode; label: string }> = [
   { id: 'd8_hydrology', label: 'D8 流向与汇流' },
@@ -56,7 +57,7 @@ export function RasterGridPrimitive({ value, onChange }: Props) {
   );
 
   const cellPx = 46;
-  const pad = 16;
+  const pad = 4;
   const gridPx = 7 * cellPx;
   const svgSize = gridPx + pad * 2;
 
@@ -80,7 +81,7 @@ export function RasterGridPrimitive({ value, onChange }: Props) {
       if (cell.acc >= value.riverThreshold) return 'var(--gp-cobalt-soft)';
       if (cell.isSink) return 'var(--gp-terracotta-soft)';
       const t = (cell.elev - minElev) / elevSpan;
-      return `color-mix(in srgb, var(--gp-ochre) ${Math.round(8 + t * 26)}%, var(--gp-card-bg))`;
+      return `color-mix(in srgb, var(--gp-ochre) ${Math.round(5 + t * 16)}%, var(--gp-card-bg))`;
     }
     if (value.mode === 'terrain_slope_aspect') {
       const s = slopeGrid[r][c].slopeDeg;
@@ -101,37 +102,18 @@ export function RasterGridPrimitive({ value, onChange }: Props) {
   return (
     <div className="gis-prim-body" data-primitive="raster_grid_inspector">
       <div className="gis-prim-toolbar">
-        <div className="gis-prim-pills" role="tablist" aria-label="栅格算子模式">
-          {MODE_OPTIONS.map((m) => (
-            <button
-              key={m.id}
-              type="button"
-              role="tab"
-              aria-selected={value.mode === m.id}
-              className={`gis-prim-pill${value.mode === m.id ? ' is-active' : ''}`}
-              onClick={() => onChange({ ...value, mode: m.id })}
-            >
-              {m.label}
-            </button>
-          ))}
-        </div>
-        <div className="gis-prim-pills">
-          {(Object.keys(RASTER_DEM_PRESETS) as RasterPresetId[]).map((pid) => (
-            <button
-              key={pid}
-              type="button"
-              className={`gis-prim-pill${value.preset === pid ? ' is-active' : ''}`}
-              onClick={() => onChange({ ...value, preset: pid })}
-            >
-              {RASTER_DEM_PRESETS[pid].label.replace(' DEM', '')}
-            </button>
-          ))}
-        </div>
+        <PlotChoice<RasterInspectorMode> label="栅格算子" value={value.mode} options={MODE_OPTIONS}
+          onChange={(mode) => onChange({ ...value, mode })} />
+        <PlotChoice label="地形预设" value={value.preset}
+          options={(Object.keys(RASTER_DEM_PRESETS) as RasterPresetId[]).map((id) => ({
+            id, label: RASTER_DEM_PRESETS[id].label.replace(' DEM', ''),
+          }))}
+          onChange={(preset) => onChange({ ...value, preset })} />
       </div>
 
       <div className="gis-prim-split">
         <div className="gis-prim-stage">
-          <svg
+          <PlotSvg
             className="gis-prim-svg"
             viewBox={`0 0 ${svgSize} ${svgSize}`}
             role="img"
@@ -143,36 +125,39 @@ export function RasterGridPrimitive({ value, onChange }: Props) {
                 const y = pad + r * cellPx;
                 const isFocus = r === value.focusRow && c === value.focusCol;
                 const d8Cell = d8.cells[r][c];
+                const hydro = value.mode === 'd8_hydrology';
+                const channel = hydro && d8Cell.acc >= value.riverThreshold;
                 const labelVal =
                   value.mode === 'd8_hydrology'
-                    ? `${D8_ARROWS[d8Cell.code]} ${d8Cell.acc}`
+                    ? String(d8Cell.acc)
                     : value.mode === 'terrain_slope_aspect'
                       ? `${slopeGrid[r][c].slopeDeg.toFixed(0)}°`
                       : value.mode === 'focal_kernel'
                         ? String(elev)
-                        : algebraRes.output[r][c].toFixed(value.algebraOp === 'reclassify' ? 0 : 2);
+                        : algebraRes.output[r][c].toFixed(value.algebraOp === 'reclassify' || value.algebraOp === 'difference' ? 0 : 2);
                 return (
                   <g
                     key={`${r}_${c}`}
-                    style={{ cursor: 'pointer' }}
+                    style={{ cursor: 'pointer', color: channel ? 'var(--gp-cobalt)' : 'var(--gp-muted)' }}
                     onClick={() => onChange({ ...value, focusRow: r, focusCol: c })}
                   >
                     <rect
-                      x={x + 1}
-                      y={y + 1}
-                      width={cellPx - 2}
-                      height={cellPx - 2}
-                      rx={5}
+                      x={x + 0.5}
+                      y={y + 0.5}
+                      width={cellPx - 1}
+                      height={cellPx - 1}
+                      rx={1.5}
                       fill={cellFill(r, c)}
-                      stroke={isFocus ? 'var(--gp-teal)' : 'var(--gp-border)'}
-                      strokeWidth={isFocus ? 2.5 : 1}
+                      stroke={isFocus ? 'var(--gp-teal)' : 'none'}
+                      strokeWidth={2}
                     />
+                    {hydro && <FlowArrow code={d8Cell.code} x={x + 11} y={y + cellPx / 2} />}
                     <text
-                      x={x + cellPx / 2}
+                      x={x + (hydro ? 31 : cellPx / 2)}
                       y={y + cellPx / 2 + 5}
+                      style={{ fill: channel ? 'var(--gp-cobalt)' : 'var(--gp-ink)' }}
                       textAnchor="middle"
-                      fontSize="13.5"
-                      fontWeight={isFocus ? 700 : 500}
+                      fontWeight={isFocus || channel ? 580 : 400}
                       className="is-mono"
                     >
                       {labelVal}
@@ -181,7 +166,7 @@ export function RasterGridPrimitive({ value, onChange }: Props) {
                 );
               }),
             )}
-          </svg>
+          </PlotSvg>
         </div>
 
         <div className="gis-prim-controls">
@@ -211,7 +196,7 @@ export function RasterGridPrimitive({ value, onChange }: Props) {
                 </div>
               </div>
               <p className="gis-prim-note">
-                点击左侧任意像元检视 D8 编码与汇流累积量；蓝色高亮为汇流 ≥ {value.riverThreshold} 的提取河道。
+                点击像元查流向码。蓝色为汇流量 ≥ {value.riverThreshold} 的河道。
               </p>
             </>
           )}

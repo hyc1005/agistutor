@@ -584,3 +584,14 @@ test('concept_flow_card single-mode isolation and discipline-adaptive rows with 
   // 5. Guide reflects rows schema and stays within size budget
   assert.match(GIS_PRIMITIVE_GUIDES.concept_flow_card, /rows/);
 });
+
+test('Stepper summaries use the same one-based frame number as the controls', () => {
+  const spec = GIS_PRIMITIVE_REGISTRY.spatial_structure_stepper;
+  for (const mode of ['dijkstra', 'quadtree', 'rtree', 'bfs_dfs', 'linear_heap']) {
+    const first = spec.validateAndNormalize({ mode, step: 0 });
+    const last = spec.validateAndNormalize({ mode, step: 999 });
+    const count = last.step + 1;
+    assert.ok(spec.computeGroundTruthSummary(first).includes(`步 1/${count}`));
+    assert.ok(spec.computeGroundTruthSummary(last).includes(`步 ${count}/${count}`));
+  }
+});

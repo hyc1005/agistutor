@@ -1,3 +1,4 @@
+import { CardAction, CardNotes } from './GisCardTools';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -173,30 +174,12 @@ export function GisDiagramCard({
         <header className="gis-widget-head">
           <div className="gis-widget-title-wrap">
             <h4 className="gis-widget-title">{diagram.title}</h4>
-            <span
-              className="gis-widget-badge is-illustrative"
-              title="动态原理示意（非本地精确数值引擎）"
-            >
-              教学示意
-            </span>
           </div>
           {!isCollapsed && (
             <div className="gis-widget-actions">
-              <button
-                type="button"
-                className="gis-widget-btn"
-                onClick={() => setShowSource((v) => !v)}
-              >
-                {showSource ? '返回图示' : '查看源码'}
-              </button>
-              <button
-                type="button"
-                className="gis-widget-btn"
-                onClick={() => setZoomOpen(true)}
-                title="在独立大图窗口中查看"
-              >
-                放大原图
-              </button>
+              <CardAction icon={showSource ? 'back' : 'source'} label={showSource ? '返回图示' : '查看源码'}
+                onClick={() => setShowSource((v) => !v)} />
+              <CardAction icon="zoom" label="放大原图" onClick={() => setZoomOpen(true)} />
             </div>
           )}
         </header>
@@ -238,9 +221,7 @@ export function GisDiagramCard({
           onAskTutor={onAskTutor}
         />
 
-        <footer className="gis-widget-foot">
-          <p className="gis-widget-caption">{diagram.summary}</p>
-        </footer>
+        <CardNotes evidence="教学示意" summary={diagram.summary} caption={diagram.summary} />
       </section>
 
       {zoomOpen &&
