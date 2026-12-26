@@ -125,18 +125,25 @@ export default function UnifiedCoursePage({
             <div className="lesson-heading">
               <div className="uni-page-top-bar">
                 <a className="back" href="#/courses">← 返回自定义课程目录</a>
-                <button
-                  type="button"
-                  className="button compact"
-                  onClick={() => requestAgentAssist({
-                    intent: 'general',
-                    prompt: isShowcase
-                      ? '请参考当前《地球科学概论》样板结构，帮我创建一门新的自定义课程（先问我想讲什么主题）。'
-                      : `我正在查看自定义课程「${course.title}」（ID: ${course.id}），请帮我优化这门课的内容或自测题。`,
-                  })}
-                >
-                  {isShowcase ? '让 AI 仿照样板建课' : '让 AI 修改本课'}
-                </button>
+                <div className="uni-page-top-actions">
+                  {!isShowcase && (
+                    <a className="button compact" href={`#/courses/edit/${course.id}`}>
+                      在工作台编辑
+                    </a>
+                  )}
+                  <button
+                    type="button"
+                    className="button compact"
+                    onClick={() => requestAgentAssist({
+                      intent: 'general',
+                      prompt: isShowcase
+                        ? '请参考当前《地球科学概论》样板结构，帮我创建一门新的自定义课程（先问我想讲什么主题）。'
+                        : `我正在查看自定义课程「${course.title}」（ID: ${course.id}），请先调用 get_custom_course 查看当前结构，帮我优化这门课的内容或自测题。`,
+                    })}
+                  >
+                    {isShowcase ? '让 AI 仿照样板建课' : '让 AI 修改本课'}
+                  </button>
+                </div>
               </div>
               {isShowcase && (
                 <div className="showcase-banner" role="note">

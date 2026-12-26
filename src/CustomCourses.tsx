@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { requestAgentAssist } from './agent-context';
 import type { CourseConfig, CustomCourse } from './custom-course';
-import { loadStudioRecipes, type StudioRecipe } from './agent/recipe-store';
 import { EARTH_UNIFIED_SHOWCASE_ID, getEarthUnifiedShowcase } from './earth-unified-showcase';
 import { pickText, useLocale } from './i18n';
 import { recordCourseInteraction } from './progress-store';
@@ -12,7 +11,6 @@ import {
   readUnifiedCourses,
   removeUnifiedCourse,
   serializeUnifiedCourse,
-  unifiedCourseFromStudioRecipe,
   upsertUnifiedCourse,
   type UnifiedCourse,
 } from './unified-course';
@@ -55,14 +53,14 @@ export default function CustomCourses({
   const [locale] = useLocale();
   const showcase = getEarthUnifiedShowcase();
   const [courses, setCourses] = useState<UnifiedCourse[]>(readUnifiedCourses);
-  const [studioRecipes] = useState<StudioRecipe[]>(loadStudioRecipes);
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [reading, setReading] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const generation = useRef(0);
 
-  // Live-refresh whenever the right-hand sidebar Agent creates/updates/deletes a course
+  // Live-refresh whenever the right-hand sidebar Agent or workspace creates/updates/deletes a course
   useEffect(() => {
     const sync = () => setCourses(readUnifiedCourses());
     window.addEventListener('agistutor:custom-courses-changed', sync);
@@ -75,7 +73,32 @@ export default function CustomCourses({
     };
   }, []);
 
+  // Close row overflow menu on outside click or Escape
+  useEffect(() => {
+    if (!openMenuId) return;
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (!target?.closest('[data-row-menu]')) {
+        setOpenMenuId(null);
+        setConfirmDeleteId(null);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpenMenuId(null);
+        setConfirmDeleteId(null);
+      }
+    };
+    window.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [openMenuId]);
+
   function exportCoursePackage(course: UnifiedCourse) {
+    setOpenMenuId(null);
     setError('');
     try {
       const json = serializeUnifiedCourse(course);
@@ -133,46 +156,42 @@ export default function CustomCourses({
     }
   }
 
-  function handleImportStudioRecipe(recipe: StudioRecipe) {
-    const created = unifiedCourseFromStudioRecipe(recipe);
-    const next = upsertUnifiedCourse(created);
-    setCourses(next);
-    toast.success(`已将 Studio 配方转为课程「${created.title}」`);
-    location.hash = `#/lesson/${created.id}`;
-  }
-
   function handleDeleteCourse(course: UnifiedCourse) {
     const next = removeUnifiedCourse(course.id);
     setCourses(next);
     setConfirmDeleteId(null);
+    setOpenMenuId(null);
     toast.success(`已删除课程「${course.title}」`);
   }
 
   return (
     <>
       {header}
-      <main className="layout lesson course-library">
-        <div className="lesson-heading">
+      <main className="layout lesson course-library hig-courses-page">
+        <div className="lesson-heading hig-page-header">
           <h1>{pickText(locale, '自定义课程', 'Custom Courses')}</h1>
           <p>
             {pickText(
               locale,
-              '直接告诉右侧 AI 助教你想上的地理/GIS 主题，由助教调用建课工具自动生成并保存；也支持导入单文件 .json 课程包或 Studio 配方。',
-              'Ask the right-hand AI Assistant to build or refine custom GIS courses directly, or import portable .json packages.',
+              '通过右侧 AI 助教自然语言建课，或进入独立建课工作台编写源码并运行预览；也支持导入单文件 .json 课程包。',
+              'Build custom GIS courses with the right-hand AI Assistant, author in the dedicated Course Workspace, or import .json packages.',
             )}
           </p>
         </div>
 
-        <div className="library-actions">
+        <div className="library-actions hig-action-bar">
           <button
             type="button"
             className="button primary"
             onClick={() => requestAgentAssist({ intent: 'general' })}
           >
-            {pickText(locale, '打开右侧 AI 助教建课', 'Create with AI Assistant')}
+            {pickText(locale, '用 AI 助教建课', 'Create with AI Assistant')}
           </button>
+          <a className="button" href="#/courses/new">
+            {pickText(locale, '+ 手动新建课程', '+ New Manual Course')}
+          </a>
           <label className="button">
-            {reading ? pickText(locale, '正在导入…', 'Importing…') : pickText(locale, '导入课程包 (.json)', 'Import Course (.json)')}
+            {reading ? pickText(locale, '正在导入…', 'Importing…') : pickText(locale, '导入课程包 (.json)', 'Import Package (.json)')}
             <input
               type="file"
               aria-label={pickText(locale, '导入课程包', 'Import Package')}
@@ -186,103 +205,116 @@ export default function CustomCourses({
               }}
             />
           </label>
-          {studioRecipes.length > 0 && (
-            <select
-              aria-label="从本地 Studio 配方一键建课"
-              className="uni-insert-select"
-              defaultValue=""
-              onChange={(e) => {
-                const picked = studioRecipes.find((r) => r.id === e.currentTarget.value);
-                if (picked) {
-                  handleImportStudioRecipe(picked);
-                  e.currentTarget.value = '';
-                }
-              }}
-            >
-              <option value="">从 Studio 配方一键建课（{studioRecipes.length}）…</option>
-              {studioRecipes.map((r) => (
-                <option key={r.id} value={r.id}>{r.title}（{r.steps.length} 步）</option>
-              ))}
-            </select>
-          )}
-          <a className="text-button" href="#/studio">
-            {pickText(locale, '去 Studio 制作配方 →', 'Open Studio →')}
-          </a>
         </div>
 
         {notice && <p role="status">{notice}</p>}
         {error && <p className="feedback" role="alert">{error}</p>}
 
-        <section aria-label={pickText(locale, '已保存的课程', 'Saved courses')} className="library-list">
-          <h2 className="panel-title">
-            {locale === 'en' ? `Saved Courses (${courses.length})` : `已保存的课程（${courses.length}）`}
-          </h2>
-          {!courses.length && (
-            <p className="detail-plain">
-              {pickText(
-                locale,
-                '暂无已保存课程。点击「打开右侧 AI 助教建课」，直接描述课程主题即可生成；或导入 .json 课程包。',
-                'No saved courses yet. Open the AI Assistant to generate one, or import a .json package.',
-              )}
-            </p>
-          )}
-          {courses.map((course) => (
-            <div key={course.id} className="course-row">
-              <a className="course-row-link" href={`#/lesson/${course.id}`}>
-                <strong>{course.title}</strong>
-                <span className="status-chip">{summarizeCourse(course)}</span>
-                <span aria-hidden="true">→</span>
-              </a>
-              <div className="course-row-actions">
-                <button
-                  type="button"
-                  className="button compact"
-                  onClick={() => requestAgentAssist({
-                    intent: 'general',
-                    prompt: `请先查看已保存课程「${course.title}」（ID: ${course.id}），帮我优化它的章节内容或补充自测题。`,
-                  })}
-                >
-                  让 AI 修改
-                </button>
-                <button
-                  type="button"
-                  className="button compact"
-                  onClick={() => exportCoursePackage(course)}
-                >
-                  导出 .json
-                </button>
-                {confirmDeleteId === course.id ? (
-                  <>
-                    <button
-                      type="button"
-                      className="button compact primary"
-                      onClick={() => handleDeleteCourse(course)}
-                    >
-                      确认删除
-                    </button>
-                    <button
-                      type="button"
-                      className="text-button"
-                      onClick={() => setConfirmDeleteId(null)}
-                    >
-                      取消
-                    </button>
-                  </>
-                ) : (
-                  <button
-                    type="button"
-                    className="text-button"
-                    onClick={() => setConfirmDeleteId(course.id)}
-                  >
-                    删除
-                  </button>
+        {/* Apple HIG Inset Grouped List */}
+        <section aria-label={pickText(locale, '已保存的课程', 'Saved courses')} className="hig-section-group">
+          <div className="hig-section-header">
+            <h2 className="panel-title">
+              {locale === 'en' ? `Saved Courses (${courses.length})` : `已保存的课程（${courses.length}）`}
+            </h2>
+          </div>
+
+          {!courses.length ? (
+            <div className="hig-empty-card">
+              <p className="detail-plain">
+                {pickText(
+                  locale,
+                  '暂无已保存课程。点击「用 AI 助教建课」直接描述主题，或点击「+ 手动新建课程」进入独立建课工作台。',
+                  'No saved courses yet. Use AI Assistant to generate one, or open the dedicated Course Workspace.',
                 )}
-              </div>
+              </p>
             </div>
-          ))}
+          ) : (
+            <div className="hig-grouped-list">
+              {courses.map((course) => {
+                const isMenuOpen = openMenuId === course.id;
+                const isConfirming = confirmDeleteId === course.id;
+                return (
+                  <div key={course.id} className="hig-grouped-row">
+                    <a className="hig-grouped-row-main" href={`#/lesson/${course.id}`}>
+                      <div className="hig-grouped-row-title">
+                        <strong>{course.title}</strong>
+                        <span className="status-chip">{summarizeCourse(course)}</span>
+                      </div>
+                      {course.subtitle && <p className="hig-grouped-row-sub">{course.subtitle}</p>}
+                    </a>
+
+                    <div className="hig-grouped-row-actions">
+                      <a className="button compact" href={`#/courses/edit/${course.id}`}>
+                        手动编辑
+                      </a>
+                      <button
+                        type="button"
+                        className="button compact"
+                        onClick={() => requestAgentAssist({
+                          intent: 'general',
+                          prompt: `请先调用 get_custom_course 查看已保存课程「${course.title}」（ID: ${course.id}），帮我优化它的章节内容或补充自测题。`,
+                        })}
+                      >
+                        AI 修改
+                      </button>
+
+                      <div className="hig-menu-anchor" data-row-menu>
+                        <button
+                          type="button"
+                          className="button compact hig-more-btn"
+                          aria-haspopup="menu"
+                          aria-expanded={isMenuOpen}
+                          aria-label={`更多操作：${course.title}`}
+                          onClick={() => {
+                            setOpenMenuId(isMenuOpen ? null : course.id);
+                            setConfirmDeleteId(null);
+                          }}
+                        >
+                          ···
+                        </button>
+                        {isMenuOpen && (
+                          <div className="hig-menu-popover is-right" role="menu">
+                            <button type="button" role="menuitem" onClick={() => exportCoursePackage(course)}>
+                              <strong>导出课程包 (.json)</strong>
+                              <span>保存为单文件便于分享或备份</span>
+                            </button>
+                            <div className="hig-menu-divider" role="separator" />
+                            {isConfirming ? (
+                              <button
+                                type="button"
+                                role="menuitem"
+                                className="is-danger"
+                                onClick={() => handleDeleteCourse(course)}
+                              >
+                                <strong>确认永久删除</strong>
+                                <span>此操作不可撤销</span>
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                role="menuitem"
+                                className="is-danger"
+                                onClick={() => setConfirmDeleteId(course.id)}
+                              >
+                                <strong>删除课程…</strong>
+                                <span>从当前浏览器目录移除</span>
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </section>
 
-        <section aria-label={pickText(locale, '官方综合示范样板', 'Official Showcase')} className="showcase-section">
+        <section aria-label={pickText(locale, '官方综合示范样板', 'Official Showcase')} className="hig-section-group showcase-section">
+          <div className="hig-section-header">
+            <h2 className="panel-title">{pickText(locale, '官方综合示范样板', 'Official Unified Showcase')}</h2>
+          </div>
           <article className="showcase-card showcase-card-featured">
             <div className="showcase-preview" aria-hidden="true">
               <svg viewBox="0 0 300 176" className="showcase-svg">

@@ -15,6 +15,7 @@ import { getEarthUnifiedShowcase, EARTH_UNIFIED_SHOWCASE_ID } from '../src/earth
 import { earthWorkbenchShowcase } from '../src/earth-workbench-showcase.ts';
 import { earthShowcaseConfig } from '../src/earth-custom-showcase.ts';
 import { importCourse } from '../src/custom-course.ts';
+import { insertSnippetIntoCourseJson } from '../src/course-authoring/snippets.ts';
 
 test('Unified Course v3 templates validate cleanly', () => {
   for (const tpl of ['blank', 'concept-quiz', 'map-lab']) {
@@ -112,4 +113,71 @@ test('evaluateSimpleWhere matches numeric, string, LIKE, AND/OR predicates safel
   assert.equal(evaluateSimpleWhere({ type: 'road', score: 95 }, "type = 'park' OR score > 90"), true);
   assert.equal(evaluateSimpleWhere({ name: '西太平洋俯冲带' }, "name LIKE '%俯冲%'"), true);
   assert.equal(evaluateSimpleWhere({ name: '大洋中脊' }, "name LIKE '%俯冲%'"), false);
+});
+
+test('Unified Course v3 validates compare-matrix, profile-chart, and formula.bands primitives', () => {
+  const validated = validateUnifiedCourse({
+    schemaVersion: 3,
+    kind: 'unified-course',
+    title: '新原语校验测试',
+    layers: [],
+    modules: [
+      {
+        kind: 'interactive',
+        id: 'm1',
+        chapter: {
+          id: 'm1',
+          title: '对照与曲线',
+          question: '如何对比投影与地形剖面？',
+          states: [
+            {
+              id: 's1',
+              title: '对照矩阵',
+              conclusion: '不同投影各有侧重。',
+              visual: {
+                kind: 'compare-matrix',
+                columns: [{ id: 'a', label: '面积' }, { id: 'b', label: '角度' }],
+                rows: [{ id: 'r1', label: 'Albers', values: { a: '保真', b: '略变形' }, highlight: true }],
+              },
+            },
+            {
+              id: 's2',
+              title: '高程剖面',
+              conclusion: '山谷到山脊高程递增。',
+              visual: {
+                kind: 'profile-chart',
+                xLabel: '距离',
+                yLabel: '高程',
+                yUnit: 'm',
+                series: [{ id: 'elev', label: '海拔', points: [{ x: '0km', y: 120 }, { x: '2km', y: 450 }] }],
+                bands: [{ label: '林线区', min: 300, max: 420 }],
+              },
+            },
+          ],
+        },
+      },
+    ],
+    quiz: [],
+    glossary: [],
+  });
+  assert.equal(validated.modules.length, 1);
+  assert.equal(validated.modules[0].kind, 'interactive');
+  assert.equal(validated.modules[0].chapter.states[0].visual.kind, 'compare-matrix');
+  assert.equal(validated.modules[0].chapter.states[1].visual.kind, 'profile-chart');
+});
+
+test('insertSnippetIntoCourseJson appends valid primitives, map/lab modules, and quiz safely', () => {
+  let json = JSON.stringify(createUnifiedTemplate('map-lab'), null, 2);
+  for (const kind of ['geo-sketch', 'formula', 'compare-matrix', 'profile-chart', 'timeline', 'bars', 'map-scene', 'gis-lab', 'quiz']) {
+    const res = insertSnippetIntoCourseJson(json, kind);
+    assert.equal(res.ok, true, `${kind}: ${res.ok ? '' : res.error}`);
+    json = res.json;
+  }
+  const validated = validateUnifiedCourse(JSON.parse(json));
+  assert.equal(validated.modules.length, 10); // 2 initial + 8 inserted modules
+  assert.equal(validated.quiz.length, 1);
+
+  // Broken JSON fails gracefully without throwing
+  const broken = insertSnippetIntoCourseJson('{ bad json', 'formula');
+  assert.equal(broken.ok, false);
 });
