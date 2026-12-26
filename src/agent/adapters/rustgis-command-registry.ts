@@ -12,7 +12,10 @@ export type CommandNamespace =
   | 'layout'
   | 'share'
   | 'edit'
-  | 'table';
+  | 'table'
+  | 'gp'
+  | 'raster'
+  | 'analysis';
 
 type ParamType = 'string' | 'number' | 'boolean' | 'array' | 'object';
 
@@ -49,6 +52,9 @@ const STUDIO_TOOL_NAMES = new Set([
   'run_rustgis_batch',
   'undo_redo',
   'load_sample_or_geojson',
+  'discover_gp_tools',
+  'run_geoprocessing',
+  'style_dem_relief',
 ]);
 
 /** Curated editorial cartographic palette for diagram bars/slices when caller omits explicit colors. */
@@ -254,6 +260,37 @@ export const RUSTGIS_COMMANDS: readonly RustGisCommandSpec[] = [
     params: { fileName: { type: 'string' }, text: { type: 'string' } },
     example: '{"fileName":"layer.geojson","text":"..."}',
   },
+  {
+    command: 'layer.addDataBytes',
+    namespace: 'layer',
+    catalogLine: 'layer.addDataBytes — 导入二进制 GeoTIFF 等栅格 {"fileName","data":"<base64>"}',
+    required: ['fileName', 'data'],
+    params: { fileName: { type: 'string' }, data: { type: 'string' } },
+    example: '{"fileName":"dem.tif","data":"<base64>"}',
+  },
+  {
+    command: 'layer.ramp',
+    namespace: 'layer',
+    catalogLine: 'layer.ramp / layer.invertRamp — 切换/反转栅格或分级色带 {"layer","ramp":"Terrain"|"Viridis"}',
+    required: ['ramp'],
+    params: { layer: { type: 'string' }, ramp: { type: 'string' } },
+    example: '{"layer":"dem","ramp":"Terrain"}',
+  },
+  {
+    command: 'layer.invertRamp',
+    namespace: 'layer',
+    catalogLine: '',
+    params: { layer: { type: 'string' } },
+    example: '{"layer":"dem"}',
+  },
+  {
+    command: 'layer.blend',
+    namespace: 'layer',
+    catalogLine: 'layer.blend — 设置图层混合模式（如晕渲叠底）{"layer","mode":"normal"|"multiply"|"screen"|"overlay"}',
+    required: ['mode'],
+    params: { layer: { type: 'string' }, mode: { type: 'string' } },
+    example: '{"layer":"dem_relief","mode":"multiply"}',
+  },
 
   // map.*
   {
@@ -314,6 +351,21 @@ export const RUSTGIS_COMMANDS: readonly RustGisCommandSpec[] = [
     namespace: 'map',
     catalogLine: '',
     example: '{}',
+  },
+  {
+    command: 'map.terrain',
+    namespace: 'map',
+    catalogLine: 'map.terrain — 绑定/开关 DEM 地形高程源 {"layer"?,"on"?:true|false,"exaggeration"?:1.5}',
+    params: { layer: { type: 'string' }, on: { type: 'boolean' }, exaggeration: { type: 'number', min: 0.1, max: 20 } },
+    example: '{"layer":"dem","on":true}',
+  },
+  {
+    command: 'map.viewMode',
+    namespace: 'map',
+    catalogLine: 'map.viewMode — 切换 2D/3D 视图模式 {"mode":"2d"|"3d"}',
+    required: ['mode'],
+    params: { mode: { type: 'string' } },
+    example: '{"mode":"3d"}',
   },
 
   // labels.*
@@ -434,6 +486,22 @@ export const RUSTGIS_COMMANDS: readonly RustGisCommandSpec[] = [
     params: { path: { type: 'string' }, dpi: { type: 'number', min: 36, max: 600 } },
     example: '{"path":"map.png","dpi":150}',
   },
+  {
+    command: 'share.exportRaster',
+    namespace: 'share',
+    catalogLine: 'share.exportRaster — 导出栅格图层 {"layer"?,"path":"dem.tif"}',
+    required: ['path'],
+    params: { layer: { type: 'string' }, path: { type: 'string' } },
+    example: '{"layer":"dem","path":"dem.tif"}',
+  },
+  {
+    command: 'share.exportLayer',
+    namespace: 'share',
+    catalogLine: 'share.exportLayer — 导出矢量图层 {"layer"?,"path":"out.geojson"}',
+    required: ['path'],
+    params: { layer: { type: 'string' }, path: { type: 'string' } },
+    example: '{"layer":"contours","path":"contours.geojson"}',
+  },
 
   // edit.*
   {
@@ -458,6 +526,228 @@ export const RUSTGIS_COMMANDS: readonly RustGisCommandSpec[] = [
     params: { layer: { type: 'string' }, field: { type: 'string' } },
     example: '{"layer":"Countries","field":"gdp_md"}',
   },
+
+  // gp.* (native 52+ geoprocessing tools; prefer discover_gp_tools + run_geoprocessing)
+  {
+    command: 'gp.tools',
+    namespace: 'gp',
+    catalogLine: 'gp.tools / gp.env / gp.geolibre — 查询地理处理工具清单、计算上限与 GeoLibre 状态（优先用 discover_gp_tools）',
+    example: '{}',
+  },
+  {
+    command: 'gp.run',
+    namespace: 'gp',
+    catalogLine: 'gp.run — 执行地理处理工具（优先用 run_geoprocessing）{"tool":"contour","params":{"input":"dem","interval":200}}',
+    required: ['tool'],
+    params: { tool: { type: 'string' }, params: { type: 'object' } },
+    example: '{"tool":"contour","params":{"input":"dem","interval":200,"outputType":"Lines"}}',
+  },
+  {
+    command: 'gp.env',
+    namespace: 'gp',
+    catalogLine: '',
+    example: '{}',
+  },
+  {
+    command: 'gp.geolibre',
+    namespace: 'gp',
+    catalogLine: '',
+    example: '{}',
+  },
+
+  // raster.* (requires WASM embed allowlist for raster.*; gated dynamically by bridge.capabilities.raster)
+  {
+    command: 'raster.info',
+    namespace: 'raster',
+    catalogLine: 'raster.info — 读取栅格元数据/波段统计/CRS/像元大小 {"layer"}（优先用 inspect_layer_data）',
+    params: { layer: { type: 'string' } },
+    example: '{"layer":"dem"}',
+  },
+  {
+    command: 'raster.symbology',
+    namespace: 'raster',
+    catalogLine: 'raster.symbology — 切换栅格渲染模式 {"layer","type":"stretch"|"rgb"|"unique"|"classify"|"shadedRelief"|"hillshade"|"colormap"}',
+    required: ['type'],
+    aliases: { mode: 'type' },
+    params: {
+      layer: { type: 'string' },
+      type: {
+        type: 'string',
+        enum: ['stretch', 'rgb', 'unique', 'classify', 'shadedRelief', 'hillshade', 'colormap'],
+      },
+    },
+    example: '{"layer":"dem","type":"shadedRelief"}',
+  },
+  {
+    command: 'raster.stretch',
+    namespace: 'raster',
+    catalogLine: 'raster.stretch — 设置栅格拉伸 {"layer","type":"none"|"minMax"|"percentClip"|"stdDev"|"standardDeviation"|"histogramEqualize","low"?,"high"?}',
+    required: ['type'],
+    aliases: { method: 'type' },
+    params: {
+      layer: { type: 'string' },
+      type: {
+        type: 'string',
+        enum: ['none', 'minMax', 'percentClip', 'stdDev', 'standardDeviation', 'histogramEqualize'],
+      },
+      low: { type: 'number', min: 0, max: 50 },
+      high: { type: 'number', min: 0, max: 50 },
+    },
+    example: '{"layer":"dem","type":"percentClip","low":2,"high":2}',
+  },
+  {
+    command: 'raster.reliefPreset',
+    namespace: 'raster',
+    catalogLine: 'raster.reliefPreset — 应用内置地形晕渲预设 {"layer","preset":"classic"|"alpine"|"plain"|"softPrint"|"rollingHills"|"coastalEscarpment"}',
+    required: ['preset'],
+    aliases: { name: 'preset' },
+    params: {
+      layer: { type: 'string' },
+      preset: {
+        type: 'string',
+        enum: ['classic', 'alpine', 'plain', 'softPrint', 'rollingHills', 'coastalEscarpment'],
+      },
+    },
+    example: '{"layer":"dem","preset":"alpine"}',
+  },
+  {
+    command: 'raster.dra',
+    namespace: 'raster',
+    catalogLine: 'raster.dra — 开关动态范围调整(DRA) {"layer","on":true|false}',
+    aliases: { enabled: 'on', visible: 'on' },
+    params: { layer: { type: 'string' }, on: { type: 'boolean' } },
+    example: '{"layer":"dem","on":true}',
+  },
+  {
+    command: 'raster.resampling',
+    namespace: 'raster',
+    catalogLine: 'raster.resampling — 切换栅格重采样 {"layer","type":"nearest"|"bilinear"}',
+    required: ['type'],
+    aliases: { method: 'type' },
+    params: {
+      layer: { type: 'string' },
+      type: { type: 'string', enum: ['nearest', 'bilinear'] },
+    },
+    example: '{"layer":"dem","type":"bilinear"}',
+  },
+  {
+    command: 'raster.index',
+    namespace: 'raster',
+    catalogLine: 'raster.index — 光谱指数计算 {"layer","index":"ndvi"|"ndwi"|"savi"|"nbr"|"ndbi"|"evi"|"ci"|"gemi","red"?,"green"?,"blue"?,"nir"?,"swir"?,"name"?}（波段号为 1-based）',
+    required: ['index'],
+    params: {
+      layer: { type: 'string' },
+      index: { type: 'string', enum: ['ndvi', 'ndwi', 'savi', 'nbr', 'ndbi', 'evi', 'ci', 'gemi'] },
+      red: { type: 'number', min: 1 },
+      green: { type: 'number', min: 1 },
+      blue: { type: 'number', min: 1 },
+      nir: { type: 'number', min: 1 },
+      swir: { type: 'number', min: 1 },
+      name: { type: 'string' },
+    },
+    example: '{"layer":"imagery","index":"ndvi","red":1,"nir":4}',
+  },
+  {
+    command: 'raster.process',
+    namespace: 'raster',
+    catalogLine: 'raster.process — 栅格裁剪或重采样 {"layer","operation":"clip"|"resample","extent"?,"polygon"?,"factor"?,"name"?}',
+    required: ['operation'],
+    params: {
+      layer: { type: 'string' },
+      operation: { type: 'string', enum: ['clip', 'resample'] },
+      polygon: { type: 'string' },
+      factor: { type: 'number', min: 2, max: 64 },
+      name: { type: 'string' },
+    },
+    example: '{"layer":"dem","operation":"clip","polygon":"study_area"}',
+  },
+  {
+    command: 'raster.project',
+    namespace: 'raster',
+    catalogLine: 'raster.project — 栅格重投影 {"layer","crs"?,"cellSize"?,"resampling"?:"nearest"|"bilinear"|"cubic"|"average"|"mode","name"?}',
+    params: {
+      layer: { type: 'string' },
+      resampling: { type: 'string', enum: ['nearest', 'bilinear', 'cubic', 'average', 'mode'] },
+      name: { type: 'string' },
+    },
+    example: '{"layer":"dem","crs":"EPSG:3857"}',
+  },
+  {
+    command: 'raster.rasterize',
+    namespace: 'raster',
+    catalogLine: 'raster.rasterize — 面矢量转栅格 {"layer","field"?,"cellSize"?,"grid"?,"value"?,"nodata"?,"name"?}',
+    params: {
+      layer: { type: 'string' },
+      field: { type: 'string' },
+      grid: { type: 'string' },
+      name: { type: 'string' },
+    },
+    example: '{"layer":"zones","field":"pop_est","cellSize":0.01}',
+  },
+  {
+    command: 'raster.change',
+    namespace: 'raster',
+    catalogLine: 'raster.change — 两期栅格变化检测 {"before","after","band"?,"method"?:"difference"|"ratio"|"percent","name"?}',
+    required: ['before', 'after'],
+    params: {
+      before: { type: 'string' },
+      after: { type: 'string' },
+      band: { type: 'number', min: 1 },
+      method: { type: 'string', enum: ['difference', 'ratio', 'percent'] },
+      name: { type: 'string' },
+    },
+    example: '{"before":"img_2020","after":"img_2025","method":"difference"}',
+  },
+  {
+    command: 'raster.classify',
+    namespace: 'raster',
+    catalogLine: 'raster.classify — 栅格非监督分类(K-Means) {"layer","classes"?:2..50,"bands"?,"name"?}',
+    params: {
+      layer: { type: 'string' },
+      classes: { type: 'number', min: 2, max: 50 },
+      bands: { type: 'array' },
+      name: { type: 'string' },
+    },
+    example: '{"layer":"imagery","classes":5}',
+  },
+
+  // analysis.* (requires WASM embed allowlist for analysis.*; gated dynamically by bridge.capabilities.analysis)
+  {
+    command: 'analysis.viewshed',
+    namespace: 'analysis',
+    catalogLine: 'analysis.viewshed — 视域分析 {"layer","lon","lat","height"?,"radius"?} 返回可见像元数与新图层 ID',
+    required: ['layer', 'lon', 'lat'],
+    params: {
+      layer: { type: 'string' },
+      lon: { type: 'number', min: -180, max: 180 },
+      lat: { type: 'number', min: -90, max: 90 },
+      height: { type: 'number', min: 0 },
+      radius: { type: 'number', min: 1 },
+    },
+    example: '{"layer":"dem","lon":116.16,"lat":39.84,"height":10,"radius":5000}',
+  },
+  {
+    command: 'analysis.lineOfSight',
+    namespace: 'analysis',
+    catalogLine: 'analysis.lineOfSight — 两点通视剖面 {"layer","from":[lon,lat],"to":[lon,lat]} 返回压缩后的通视摘要与采样剖面',
+    required: ['layer', 'from', 'to'],
+    params: {
+      layer: { type: 'string' },
+      from: { type: 'array' },
+      to: { type: 'array' },
+    },
+    example: '{"layer":"dem","from":[116.05,39.75],"to":[116.25,39.95]}',
+  },
+  {
+    command: 'analysis.suitability',
+    namespace: 'analysis',
+    catalogLine: 'analysis.suitability — 多准则适宜性叠加/栅格重分类 {"criteria":[{"layer","weight"?,"ranges":[[lo,hi,score],...]}]}（1..20 条准则）',
+    required: ['criteria'],
+    params: {
+      criteria: { type: 'array' },
+    },
+    example: '{"criteria":[{"layer":"dem","weight":1,"ranges":[[0,1000,1],[1000,2500,5]]}]}',
+  },
 ];
 
 const COMMAND_MAP = new Map<string, RustGisCommandSpec>(
@@ -465,9 +755,12 @@ const COMMAND_MAP = new Map<string, RustGisCommandSpec>(
 );
 
 const CATALOG_BY_NS: Record<string, string[]> = {};
+const SPECS_BY_NS: Record<string, RustGisCommandSpec[]> = {};
 for (const spec of RUSTGIS_COMMANDS) {
   if (!CATALOG_BY_NS[spec.namespace]) CATALOG_BY_NS[spec.namespace] = [];
+  if (!SPECS_BY_NS[spec.namespace]) SPECS_BY_NS[spec.namespace] = [];
   if (spec.catalogLine) CATALOG_BY_NS[spec.namespace].push(spec.catalogLine);
+  SPECS_BY_NS[spec.namespace].push(spec);
 }
 
 export function listNamespaces(): string[] {
@@ -481,6 +774,122 @@ export function renderCommandCatalog(namespace?: string): Record<string, string[
   }
   const hit = Object.hasOwn(CATALOG_BY_NS, ns) ? CATALOG_BY_NS[ns] : undefined;
   return hit ? { [ns]: [...hit] } : {};
+}
+
+/**
+ * Render an ultra-compact, name-only command catalog grouped by namespace for the system prompt.
+ * Follows the all-or-count budget rule: a namespace is either listed in full or collapsed to its
+ * command count (never truncated mid-group) so the model never assumes a partial list is complete.
+ */
+export function renderCompactCommandCatalog(maxChars = 1200): string {
+  const lines: string[] = [];
+  let used = 0;
+  for (const [ns, specs] of Object.entries(SPECS_BY_NS)) {
+    const names = specs.map((s) =>
+      s.command.startsWith(`${ns}.`) ? s.command.slice(ns.length + 1) : s.command,
+    );
+    const fullLine = `- ${ns}.*: ${names.join(', ')}`;
+    const summaryLine = `- ${ns}.* (${names.length}条，按 namespace="${ns}" 查询)`;
+    const sep = lines.length > 0 ? 1 : 0;
+    const chosen = used + sep + fullLine.length <= maxChars ? fullLine : summaryLine;
+    lines.push(chosen);
+    used += sep + chosen.length;
+  }
+  return lines.join('\n');
+}
+
+function formatSpecCatalogLine(spec: RustGisCommandSpec): string {
+  return spec.catalogLine || `${spec.command} — 示例: ${spec.example}`;
+}
+
+const COMMAND_ZH_SYNONYMS: readonly [RegExp, readonly string[]][] = [
+  [/视域|可视域|瞭望/, ['viewshed']],
+  [/通视|视线|剖面/, ['lineofsight']],
+  [/适宜性|重分类|选址|加权叠加/, ['suitability']],
+  [/晕渲|山体阴影|地形阴影/, ['reliefpreset', 'shadedrelief', 'hillshade']],
+  [/拉伸|对比度|百分位/, ['stretch', 'dra']],
+  [/重采样|双线性|最邻近/, ['resampling', 'process']],
+  [/光谱|植被|指数|ndvi|ndwi|evi|savi|nbr|ndbi/i, ['index']],
+  [/裁剪|裁切/, ['process', 'clip']],
+  [/重投影|转投影|投影变换/, ['project', 'projection']],
+  [/栅格化|矢量转栅格/, ['rasterize']],
+  [/变化检测|差值|前后对比/, ['change']],
+  [/非监督分类|聚类|kmeans/i, ['classify']],
+  [/混合模式|正片叠底/, ['blend']],
+  [/色带|配色|渐变/, ['ramp']],
+];
+
+function expandCommandToken(tok: string): string[] {
+  const out = [tok];
+  for (const [re, alts] of COMMAND_ZH_SYNONYMS) {
+    if (re.test(tok)) out.push(...alts);
+  }
+  return out;
+}
+
+/**
+ * Search the local RustGIS command catalog by exact command name, namespace, or multi-token keywords
+ * (with local zero-prefix-cost Chinese synonym expansion).
+ * Exact command names (including COMMAND_ALIASES) resolve deterministically before fuzzy filtering.
+ */
+export function searchCommandCatalog(options: {
+  command?: string;
+  namespace?: string;
+  search?: string;
+}): Record<string, string[]> {
+  const exactInput = (options.command ?? options.search)?.trim();
+  if (exactInput) {
+    const normalized = Object.hasOwn(COMMAND_ALIASES, exactInput)
+      ? COMMAND_ALIASES[exactInput]
+      : exactInput;
+    const exactSpec = COMMAND_MAP.get(normalized);
+    if (exactSpec) {
+      return { [exactSpec.namespace]: [formatSpecCatalogLine(exactSpec)] };
+    }
+    if (options.command) {
+      return {};
+    }
+  }
+
+  const ns = options.namespace?.trim().toLowerCase().replace(/\.$/, '');
+  const scopeEntries =
+    !ns || ns === 'all' || ns === '*'
+      ? Object.entries(SPECS_BY_NS)
+      : Object.hasOwn(SPECS_BY_NS, ns)
+        ? [[ns, SPECS_BY_NS[ns]] as const]
+        : [];
+
+  const rawSearch = options.search?.trim().toLowerCase();
+  if (!rawSearch) {
+    return Object.fromEntries(
+      scopeEntries
+        .map(([k, specs]) => [k, specs.map((s) => s.catalogLine).filter(Boolean)])
+        .filter(([, lines]) => (lines as string[]).length > 0),
+    );
+  }
+
+  const tokens = rawSearch.split(/[\s,，、/]+/).filter(Boolean);
+  const result: Record<string, string[]> = {};
+  for (const [k, specs] of scopeEntries) {
+    const matched = specs
+      .filter((spec) => {
+        const haystack = [
+          spec.command,
+          spec.catalogLine,
+          ...Object.keys(spec.aliases ?? {}),
+        ]
+          .join(' ')
+          .toLowerCase();
+        return tokens.every((tok) =>
+          expandCommandToken(tok).some((candidate) => haystack.includes(candidate)),
+        );
+      })
+      .map((spec) => formatSpecCatalogLine(spec));
+    if (matched.length > 0) {
+      result[k] = matched;
+    }
+  }
+  return result;
 }
 
 export function knownCommandHint(command: string, errorMsg: string): string {

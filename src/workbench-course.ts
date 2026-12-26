@@ -34,6 +34,34 @@ export type DiagramPreset =
   | 'depth-profile'
   | 'earth-layers';
 
+export type FormulaParam = {
+  id: string;
+  name: string;
+  label: string;
+  min: number;
+  max: number;
+  step: number;
+  defaultValue: number;
+  unit?: string;
+};
+
+export type HotspotPin = {
+  id: string;
+  xPct: number;
+  yPct: number;
+  label: string;
+  detail: string;
+  metric?: string;
+};
+
+export type TimelineStep = {
+  id: string;
+  tag: string;
+  title: string;
+  detail: string;
+  metric?: string;
+};
+
 export type WorkbenchVisual =
   | {
       kind: 'diagram';
@@ -51,6 +79,33 @@ export type WorkbenchVisual =
       src: string;
       alt: string;
       caption?: string;
+    }
+  | {
+      kind: 'swipe';
+      beforeSrc: string;
+      afterSrc: string;
+      beforeLabel: string;
+      afterLabel: string;
+      defaultSplit?: number;
+    }
+  | {
+      kind: 'formula';
+      expression: string;
+      resultLabel: string;
+      resultUnit?: string;
+      minResult?: number;
+      maxResult?: number;
+      params: FormulaParam[];
+    }
+  | {
+      kind: 'hotspot';
+      src?: string;
+      alt?: string;
+      pins: HotspotPin[];
+    }
+  | {
+      kind: 'timeline';
+      steps: TimelineStep[];
     };
 
 export type WorkbenchState = {
@@ -73,7 +128,7 @@ export type WorkbenchChapter = {
   question: string;
   missionPrompt?: string;
   missionDoneLabel?: string;
-  control: WorkbenchControl;
+  control?: WorkbenchControl;
   states: WorkbenchState[];
 };
 
@@ -86,6 +141,11 @@ export type WorkbenchQuizItem = {
   chapterId?: string;
 };
 
+export type WorkbenchSections = {
+  showQuiz?: boolean;
+  showGlossary?: boolean;
+};
+
 export type WorkbenchCourse = {
   schemaVersion: 2;
   kind: 'workbench';
@@ -93,6 +153,7 @@ export type WorkbenchCourse = {
   title: string;
   subtitle: string;
   attribution: string;
+  sections?: WorkbenchSections;
   chapters: WorkbenchChapter[];
   quiz: WorkbenchQuizItem[];
   glossary: { term: string; detail: string }[];
@@ -144,54 +205,56 @@ export function validateWorkbenchCourse(raw: unknown, keepId?: string): Workbenc
     const exhibitMeta = typeof ch.exhibitMeta === 'string' ? ch.exhibitMeta.trim().slice(0, 60) : '交互模拟';
     const question = asText(ch.question, `第 ${idx + 1} 节核心问题`, 180);
 
-    const ctrlObj = asRecord(ch.control, `第 ${idx + 1} 节控件`);
-    let control: WorkbenchControl;
-    if (ctrlObj.kind === 'buttons' || ctrlObj.kind === 'select') {
-      if (!Array.isArray(ctrlObj.options) || ctrlObj.options.length === 0) {
-        throw new Error(`第 ${idx + 1} 节控件至少需要 1 个选项。`);
-      }
-      const options = ctrlObj.options.slice(0, 10).map((opt, oi) => {
-        const o = asRecord(opt, `选项 ${oi + 1}`);
-        return {
-          id: asText(o.id, `选项 ${oi + 1} ID`, 60),
-          label: asText(o.label, `选项 ${oi + 1} 名称`, 40),
-          ...(typeof o.meta === 'string' && o.meta.trim() ? { meta: o.meta.trim().slice(0, 40) } : {}),
+    let control: WorkbenchControl | undefined;
+    if (ch.control && typeof ch.control === 'object') {
+      const ctrlObj = asRecord(ch.control, `第 ${idx + 1} 节控件`);
+      if (ctrlObj.kind === 'buttons' || ctrlObj.kind === 'select') {
+        if (!Array.isArray(ctrlObj.options) || ctrlObj.options.length === 0) {
+          throw new Error(`第 ${idx + 1} 节控件至少需要 1 个选项。`);
+        }
+        const options = ctrlObj.options.slice(0, 10).map((opt, oi) => {
+          const o = asRecord(opt, `选项 ${oi + 1}`);
+          return {
+            id: asText(o.id, `选项 ${oi + 1} ID`, 60),
+            label: asText(o.label, `选项 ${oi + 1} 名称`, 40),
+            ...(typeof o.meta === 'string' && o.meta.trim() ? { meta: o.meta.trim().slice(0, 40) } : {}),
+          };
+        });
+        control = ctrlObj.kind === 'buttons'
+          ? { kind: 'buttons', label: asText(ctrlObj.label ?? '切换状态', '控件标签', 40), options: options.map(({ id: oid, label }) => ({ id: oid, label })) }
+          : { kind: 'select', label: asText(ctrlObj.label ?? '选择对象', '控件标签', 40), options };
+      } else if (ctrlObj.kind === 'slider') {
+        const min = Number(ctrlObj.min);
+        const max = Number(ctrlObj.max);
+        const step = Number(ctrlObj.step) || 1;
+        const defaultValue = Number(ctrlObj.defaultValue ?? min);
+        if (!Number.isFinite(min) || !Number.isFinite(max) || max <= min) {
+          throw new Error(`第 ${idx + 1} 节滑条范围无效。`);
+        }
+        if (!Array.isArray(ctrlObj.stops) || ctrlObj.stops.length === 0) {
+          throw new Error(`第 ${idx + 1} 节滑条至少需要 1 个分段映射。`);
+        }
+        const stops = ctrlObj.stops.slice(0, 8).map((s, si) => {
+          const st = asRecord(s, `滑条分段 ${si + 1}`);
+          return {
+            max: Number(st.max),
+            stateId: asText(st.stateId, `滑条分段 ${si + 1} stateId`, 60),
+            ...(typeof st.badge === 'string' && st.badge.trim() ? { badge: st.badge.trim().slice(0, 30) } : {}),
+          };
+        });
+        control = {
+          kind: 'slider',
+          label: asText(ctrlObj.label ?? '参数调节', '滑条标签', 40),
+          min,
+          max,
+          step: step > 0 ? step : 1,
+          unit: typeof ctrlObj.unit === 'string' ? ctrlObj.unit.trim().slice(0, 16) : '',
+          defaultValue: Math.min(max, Math.max(min, Number.isFinite(defaultValue) ? defaultValue : min)),
+          stops,
         };
-      });
-      control = ctrlObj.kind === 'buttons'
-        ? { kind: 'buttons', label: asText(ctrlObj.label ?? '切换状态', '控件标签', 40), options: options.map(({ id: oid, label }) => ({ id: oid, label })) }
-        : { kind: 'select', label: asText(ctrlObj.label ?? '选择对象', '控件标签', 40), options };
-    } else if (ctrlObj.kind === 'slider') {
-      const min = Number(ctrlObj.min);
-      const max = Number(ctrlObj.max);
-      const step = Number(ctrlObj.step) || 1;
-      const defaultValue = Number(ctrlObj.defaultValue ?? min);
-      if (!Number.isFinite(min) || !Number.isFinite(max) || max <= min) {
-        throw new Error(`第 ${idx + 1} 节滑条范围无效。`);
+      } else {
+        throw new Error(`第 ${idx + 1} 节控件类型不支持（需为 buttons / select / slider）。`);
       }
-      if (!Array.isArray(ctrlObj.stops) || ctrlObj.stops.length === 0) {
-        throw new Error(`第 ${idx + 1} 节滑条至少需要 1 个分段映射。`);
-      }
-      const stops = ctrlObj.stops.slice(0, 8).map((s, si) => {
-        const st = asRecord(s, `滑条分段 ${si + 1}`);
-        return {
-          max: Number(st.max),
-          stateId: asText(st.stateId, `滑条分段 ${si + 1} stateId`, 60),
-          ...(typeof st.badge === 'string' && st.badge.trim() ? { badge: st.badge.trim().slice(0, 30) } : {}),
-        };
-      });
-      control = {
-        kind: 'slider',
-        label: asText(ctrlObj.label ?? '参数调节', '滑条标签', 40),
-        min,
-        max,
-        step: step > 0 ? step : 1,
-        unit: typeof ctrlObj.unit === 'string' ? ctrlObj.unit.trim().slice(0, 16) : '',
-        defaultValue: Math.min(max, Math.max(min, Number.isFinite(defaultValue) ? defaultValue : min)),
-        stops,
-      };
-    } else {
-      throw new Error(`第 ${idx + 1} 节控件类型不支持（需为 buttons / select / slider）。`);
     }
 
     if (!Array.isArray(ch.states) || ch.states.length === 0) {
@@ -222,10 +285,87 @@ export function validateWorkbenchCourse(raw: unknown, keepId?: string): Workbenc
       } else if (visualRaw.kind === 'image') {
         visual = {
           kind: 'image',
-          src: asText(visualRaw.src, '图片地址', 500),
+          src: asText(visualRaw.src, '图片地址', 600_000),
           alt: asText(visualRaw.alt ?? '展品图片', '图片说明', 120),
           ...(typeof visualRaw.caption === 'string' ? { caption: visualRaw.caption.slice(0, 160) } : {}),
         };
+      } else if (visualRaw.kind === 'swipe') {
+        const splitRaw = Number(visualRaw.defaultSplit ?? 50);
+        visual = {
+          kind: 'swipe',
+          beforeSrc: typeof visualRaw.beforeSrc === 'string' ? visualRaw.beforeSrc.trim().slice(0, 600_000) : '',
+          afterSrc: typeof visualRaw.afterSrc === 'string' ? visualRaw.afterSrc.trim().slice(0, 600_000) : '',
+          beforeLabel: asText(visualRaw.beforeLabel ?? '变化前', '左侧标签', 32),
+          afterLabel: asText(visualRaw.afterLabel ?? '变化后', '右侧标签', 32),
+          defaultSplit: Number.isFinite(splitRaw) ? Math.max(10, Math.min(90, splitRaw)) : 50,
+        };
+      } else if (visualRaw.kind === 'formula') {
+        const params = Array.isArray(visualRaw.params)
+          ? visualRaw.params.slice(0, 3).map((p, pi) => {
+              const pr = asRecord(p, `公式参数 ${pi + 1}`);
+              const min = Number(pr.min ?? 0);
+              const max = Number(pr.max ?? 100);
+              const step = Number(pr.step ?? 1);
+              const def = Number(pr.defaultValue ?? min);
+              return {
+                id: asText(pr.id ?? `p${pi + 1}`, `参数 ${pi + 1} ID`, 32),
+                name: asText(pr.name ?? `x${pi + 1}`, `参数 ${pi + 1} 变量名`, 24),
+                label: asText(pr.label ?? `参数 ${pi + 1}`, `参数 ${pi + 1} 名称`, 32),
+                min: Number.isFinite(min) ? min : 0,
+                max: Number.isFinite(max) && max > min ? max : min + 10,
+                step: Number.isFinite(step) && step > 0 ? step : 1,
+                defaultValue: Number.isFinite(def) ? def : min,
+                ...(typeof pr.unit === 'string' && pr.unit.trim() ? { unit: pr.unit.trim().slice(0, 16) } : {}),
+              };
+            })
+          : [];
+        if (!params.length) throw new Error('公式实验室至少需要 1 个参数。');
+        visual = {
+          kind: 'formula',
+          expression: asText(visualRaw.expression, '数学表达式', 160),
+          resultLabel: asText(visualRaw.resultLabel ?? '计算结果', '结果名称', 40),
+          ...(typeof visualRaw.resultUnit === 'string' && visualRaw.resultUnit.trim() ? { resultUnit: visualRaw.resultUnit.trim().slice(0, 16) } : {}),
+          ...(typeof visualRaw.minResult === 'number' && Number.isFinite(visualRaw.minResult) ? { minResult: visualRaw.minResult } : {}),
+          ...(typeof visualRaw.maxResult === 'number' && Number.isFinite(visualRaw.maxResult) ? { maxResult: visualRaw.maxResult } : {}),
+          params,
+        };
+      } else if (visualRaw.kind === 'hotspot') {
+        const pins = Array.isArray(visualRaw.pins)
+          ? visualRaw.pins.slice(0, 12).map((pin, pi) => {
+              const pr = asRecord(pin, `热点 ${pi + 1}`);
+              const xPct = Number(pr.xPct ?? 50);
+              const yPct = Number(pr.yPct ?? 50);
+              return {
+                id: asText(pr.id ?? `pin-${pi + 1}`, `热点 ${pi + 1} ID`, 40),
+                xPct: Number.isFinite(xPct) ? Math.max(4, Math.min(96, xPct)) : 50,
+                yPct: Number.isFinite(yPct) ? Math.max(6, Math.min(94, yPct)) : 50,
+                label: asText(pr.label, `热点 ${pi + 1} 标题`, 40),
+                detail: asText(pr.detail, `热点 ${pi + 1} 说明`, 240),
+                ...(typeof pr.metric === 'string' && pr.metric.trim() ? { metric: pr.metric.trim().slice(0, 40) } : {}),
+              };
+            })
+          : [];
+        visual = {
+          kind: 'hotspot',
+          ...(typeof visualRaw.src === 'string' && visualRaw.src.trim() ? { src: visualRaw.src.trim().slice(0, 600_000) } : {}),
+          ...(typeof visualRaw.alt === 'string' && visualRaw.alt.trim() ? { alt: visualRaw.alt.trim().slice(0, 120) } : {}),
+          pins,
+        };
+      } else if (visualRaw.kind === 'timeline') {
+        const steps = Array.isArray(visualRaw.steps)
+          ? visualRaw.steps.slice(0, 8).map((stp, si2) => {
+              const sr = asRecord(stp, `演化节点 ${si2 + 1}`);
+              return {
+                id: asText(sr.id ?? `step-${si2 + 1}`, `节点 ${si2 + 1} ID`, 40),
+                tag: asText(sr.tag ?? `阶段 ${si2 + 1}`, `节点 ${si2 + 1} 标签`, 24),
+                title: asText(sr.title, `节点 ${si2 + 1} 标题`, 60),
+                detail: asText(sr.detail, `节点 ${si2 + 1} 说明`, 260),
+                ...(typeof sr.metric === 'string' && sr.metric.trim() ? { metric: sr.metric.trim().slice(0, 40) } : {}),
+              };
+            })
+          : [];
+        if (!steps.length) throw new Error('演化时间轴至少需要 1 个阶段节点。');
+        visual = { kind: 'timeline', steps };
       } else {
         throw new Error(`状态 ${si + 1} 舞台类型不支持。`);
       }
@@ -268,7 +408,7 @@ export function validateWorkbenchCourse(raw: unknown, keepId?: string): Workbenc
       question,
       ...(typeof ch.missionPrompt === 'string' && ch.missionPrompt.trim() ? { missionPrompt: ch.missionPrompt.trim().slice(0, 120) } : {}),
       ...(typeof ch.missionDoneLabel === 'string' && ch.missionDoneLabel.trim() ? { missionDoneLabel: ch.missionDoneLabel.trim().slice(0, 120) } : {}),
-      control,
+      ...(control ? { control } : {}),
       states,
     };
   });
@@ -309,6 +449,16 @@ export function validateWorkbenchCourse(raw: unknown, keepId?: string): Workbenc
   const resolvedId = keepId
     ?? (typeof obj.id === 'string' && obj.id.trim() ? obj.id.trim().slice(0, 80) : crypto.randomUUID());
 
+  const sectionsRaw = obj.sections && typeof obj.sections === 'object'
+    ? (obj.sections as Record<string, unknown>)
+    : undefined;
+  const sections: WorkbenchSections | undefined = sectionsRaw
+    ? {
+        showQuiz: sectionsRaw.showQuiz !== false,
+        showGlossary: sectionsRaw.showGlossary !== false,
+      }
+    : undefined;
+
   return {
     schemaVersion: 2,
     kind: 'workbench',
@@ -316,6 +466,7 @@ export function validateWorkbenchCourse(raw: unknown, keepId?: string): Workbenc
     title,
     subtitle,
     attribution,
+    ...(sections ? { sections } : {}),
     chapters,
     quiz,
     glossary,
@@ -426,6 +577,211 @@ export function emptyWorkbenchCourse(): WorkbenchCourse {
     ],
     glossary: [
       { term: '标准工作台课程', detail: '直接复用 CourseChapterDeck、ExhibitFrame、ChapterReadout 与安全 API 组装的交互课程。' },
+    ],
+  };
+}
+
+type FormulaToken =
+  | { t: 'num'; v: number }
+  | { t: 'id'; v: string }
+  | { t: 'op'; v: string }
+  | { t: 'p'; v: '(' | ')' | ',' };
+
+const SAFE_MATH_FNS: Record<string, (...args: number[]) => number> = {
+  sqrt: (x) => Math.sqrt(x),
+  abs: (x) => Math.abs(x),
+  sin: (x) => Math.sin(x),
+  cos: (x) => Math.cos(x),
+  tan: (x) => Math.tan(x),
+  log: (x) => Math.log10(x),
+  ln: (x) => Math.log(x),
+  exp: (x) => Math.exp(x),
+  round: (x) => Math.round(x),
+  floor: (x) => Math.floor(x),
+  ceil: (x) => Math.ceil(x),
+  min: (...xs) => Math.min(...xs),
+  max: (...xs) => Math.max(...xs),
+  pow: (a, b) => Math.pow(a, b),
+};
+
+/**
+ * Pure zero-eval mathematical expression evaluator for custom Formula Lab blocks.
+ * Supports +, -, *, /, ^, (), numeric literals, variable names, pi, and whitelisted functions.
+ */
+export function evaluateSafeFormula(
+  expression: string,
+  vars: Record<string, number>,
+): number | null {
+  const tokens: FormulaToken[] = [];
+  let i = 0;
+  while (i < expression.length) {
+    const ch = expression[i];
+    if (/\s/.test(ch)) { i++; continue; }
+    if (ch === '(' || ch === ')' || ch === ',') {
+      tokens.push({ t: 'p', v: ch });
+      i++;
+      continue;
+    }
+    if ('+-*/^'.includes(ch)) {
+      tokens.push({ t: 'op', v: ch });
+      i++;
+      continue;
+    }
+    if (/[0-9.]/.test(ch)) {
+      const m = expression.slice(i).match(/^(?:\d+(?:\.\d*)?|\.\d+)/);
+      if (!m) return null;
+      const num = Number(m[0]);
+      if (!Number.isFinite(num)) return null;
+      tokens.push({ t: 'num', v: num });
+      i += m[0].length;
+      continue;
+    }
+    if (/[a-zA-Z_]/.test(ch)) {
+      const m = expression.slice(i).match(/^[a-zA-Z_][a-zA-Z0-9_]*/);
+      if (!m) return null;
+      tokens.push({ t: 'id', v: m[0] });
+      i += m[0].length;
+      continue;
+    }
+    return null;
+  }
+  if (!tokens.length) return null;
+
+  let pos = 0;
+  const peek = () => tokens[pos];
+  const take = () => tokens[pos++];
+
+  const parseAdd = (): number => {
+    let val = parseMul();
+    while (peek()?.t === 'op' && ((peek() as { v: string }).v === '+' || (peek() as { v: string }).v === '-')) {
+      const op = (take() as { v: string }).v;
+      const rhs = parseMul();
+      val = op === '+' ? val + rhs : val - rhs;
+    }
+    return val;
+  };
+
+  const parseMul = (): number => {
+    let val = parsePow();
+    while (peek()?.t === 'op' && ((peek() as { v: string }).v === '*' || (peek() as { v: string }).v === '/')) {
+      const op = (take() as { v: string }).v;
+      const rhs = parsePow();
+      val = op === '*' ? val * rhs : val / rhs;
+    }
+    return val;
+  };
+
+  const parsePow = (): number => {
+    const base = parseUnary();
+    if (peek()?.t === 'op' && (peek() as { v: string }).v === '^') {
+      take();
+      return Math.pow(base, parsePow());
+    }
+    return base;
+  };
+
+  const parseUnary = (): number => {
+    if (peek()?.t === 'op' && (peek() as { v: string }).v === '-') {
+      take();
+      return -parseUnary();
+    }
+    if (peek()?.t === 'op' && (peek() as { v: string }).v === '+') {
+      take();
+      return parseUnary();
+    }
+    return parsePrimary();
+  };
+
+  const parsePrimary = (): number => {
+    const tok = take();
+    if (!tok) return NaN;
+    if (tok.t === 'num') return tok.v;
+    if (tok.t === 'p' && tok.v === '(') {
+      const inner = parseAdd();
+      const close = take();
+      if (!close || close.t !== 'p' || close.v !== ')') return NaN;
+      return inner;
+    }
+    if (tok.t === 'id') {
+      const lower = tok.v.toLowerCase();
+      if (peek()?.t === 'p' && (peek() as { v: string }).v === '(') {
+        take();
+        const fn = SAFE_MATH_FNS[lower];
+        if (!fn) return NaN;
+        const args: number[] = [];
+        if (!(peek()?.t === 'p' && (peek() as { v: string }).v === ')')) {
+          args.push(parseAdd());
+          while (peek()?.t === 'p' && (peek() as { v: string }).v === ',') {
+            take();
+            args.push(parseAdd());
+          }
+        }
+        const close = take();
+        if (!close || close.t !== 'p' || close.v !== ')') return NaN;
+        return fn(...args);
+      }
+      if (lower === 'pi') return Math.PI;
+      if (Object.hasOwn(vars, tok.v)) return vars[tok.v];
+      if (Object.hasOwn(vars, lower)) return vars[lower];
+      return NaN;
+    }
+    return NaN;
+  };
+
+  const result = parseAdd();
+  if (pos !== tokens.length || !Number.isFinite(result)) return null;
+  return result;
+}
+
+/** Convert an exported Studio `.recipe.json` into an interactive Timeline WorkbenchChapter. */
+export function workbenchChapterFromStudioRecipe(raw: unknown, index = 0): WorkbenchChapter {
+  const obj = asRecord(raw, 'Studio 配方');
+  const title = asText(obj.title ?? '空间分析流程', '配方标题', 40);
+  const prompt = typeof obj.prompt === 'string' && obj.prompt.trim()
+    ? obj.prompt.trim().slice(0, 180)
+    : `如何按步骤完成「${title}」？`;
+  if (!Array.isArray(obj.steps) || obj.steps.length === 0) {
+    throw new Error('Studio 配方缺少有效步骤列表。');
+  }
+  const steps: TimelineStep[] = obj.steps.slice(0, 8).map((s, si) => {
+    const sr = asRecord(s, `步骤 ${si + 1}`);
+    const sqlWhere = typeof sr.sqlWhere === 'string' && sr.sqlWhere.trim() ? `SQL: ${sr.sqlWhere.trim()}` : '';
+    const summary = typeof sr.summary === 'string' ? sr.summary.trim() : '';
+    const teaching = typeof sr.teachingNote === 'string' ? sr.teachingNote.trim() : '';
+    const detail = [teaching, summary, sqlWhere].filter(Boolean).join(' · ') || '执行空间分析与制图操作。';
+    const cmds = Array.isArray(sr.commands)
+      ? sr.commands.filter((c): c is string => typeof c === 'string' && c.trim().length > 0).map((c) => c.trim()).join(' → ')
+      : '';
+    return {
+      id: `rcp-step-${si + 1}`,
+      tag: `步骤 ${String(si + 1).padStart(2, '0')}`,
+      title: asText(sr.title ?? `步骤 ${si + 1}`, `步骤 ${si + 1} 标题`, 60),
+      detail: detail.slice(0, 260),
+      ...(cmds ? { metric: cmds.slice(0, 40) } : {}),
+    };
+  });
+  const code = String(index + 1).padStart(2, '0');
+  return {
+    id: `ch-recipe-${Date.now().toString(36)}-${index + 1}`,
+    code,
+    title,
+    exhibitTitle: `${title} · 空间步骤复盘`,
+    exhibitMeta: `Studio 配方导入 · ${steps.length} 步`,
+    question: prompt,
+    states: [
+      {
+        id: 'recipe-flow',
+        title: `${title}（${steps.length} 步流程）`,
+        tag: 'Studio 配方',
+        conclusion: '点击左侧步骤节点逐一复盘每步空间操作、SQL 条件与制图原理。',
+        metrics: [
+          { label: '步骤数', value: `${steps.length} 步` },
+          ...(Array.isArray(obj.layerNames) && obj.layerNames.length
+            ? [{ label: '涉及图层', value: obj.layerNames.map(String).slice(0, 2).join('、') }]
+            : []),
+        ],
+        visual: { kind: 'timeline', steps },
+      },
     ],
   };
 }

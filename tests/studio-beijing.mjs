@@ -13,7 +13,7 @@ try{
   await page.screenshot({path:'artifacts/beijing.png'});
   await page.goto(server.resolvedUrls.local[0]+'#/studio');
   await page.getByRole('button',{name:'打开 RustGIS 画布',exact:true}).click();
-  await page.getByText(/路线 B 同源引擎已就绪/).first().waitFor({timeout:60000});
+  await page.locator('.studio-canvas-float-bar button:not([disabled])',{hasText:'导出工程'}).waitFor({timeout:60000});
   const project=await page.evaluate(async({others,bj})=>{
     const {RustGisBridge}=await import('/src/agent/adapters/rustgis-bridge.ts');
     const {RustGisStudioAdapter}=await import('/src/agent/adapters/rustgis-studio-adapter.ts');

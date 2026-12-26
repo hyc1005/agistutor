@@ -89,7 +89,7 @@ src/                  React 应用（三幕 WebGL 水滴地球首页、课程路
 src/agent/            AI 地理助教核心（分阶段时间线、划词解释、AgisGeoBot、RustGIS 指令协议与多模型适配）
 src/studio/           Cartographic Studio 工作台页面（自然语言制图、会话历史与可拖拽分屏面板）
 src/course-sdk/       安全自定义课程 SDK（供标准工作台自定义课程复用统一控件与主题）
-docs/handbook/        14 门课程结构化手册（面向阅读、未来 RAG 检索与小模型微调）
+docs/handbook/        课程结构化手册（当前已完成 01-earth、02-survey 中文初稿，其余待编写；面向阅读、未来 RAG 检索与小模型微调）
 public/rustgis/       固定版本 RustGIS WASM 发行包、校验清单与许可证
 public/data/          校园矢量、Landsat 影像、巡检合成数据与 96 张 v4 EPSG 典藏底图（WebP）
 tests/                node:test 单元测试与 Playwright 浏览器回归脚本
@@ -130,6 +130,8 @@ npm run test:browser   # 运行完整 Playwright 浏览器回归（需先启动 
 - **合成教学数据**：`public/data/author-exercises/riverside-inspection/` 为教学合成数据，不对应真实地点。
 - **RustGIS 引擎**：预编译 WASM 包（Apache-2.0，见 [public/rustgis/LICENSE.txt](public/rustgis/LICENSE.txt) 与 [provenance.json](public/rustgis/provenance.json)）。
 - **本地存储边界**：课程、工程快照与学习进度均保存在当前浏览器 `localStorage` 中；清除站点数据前建议通过课程目录导出 `.json` 课程包备份。
+- **API Key 安全提醒**：AI 助教密钥默认仅保存在当前标签页 `sessionStorage`，仅在手动勾选「在本机浏览器记住 Key」后才会写入 `localStorage`。请勿在公共或机房电脑上勾选。
+- **静态托管与跨域（CORS）**：GitHub Pages 静态部署下，浏览器直连外部模型接口受跨域（CORS）限制；请选用支持 CORS 的模型服务、自行配置代理或连接本地模型（如 Ollama）。
 - **仓库许可**：本仓库自有代码尚未附带开源许可证文件，复用或分发前请通过 GitHub Issues 联系维护者。
 
 </details>

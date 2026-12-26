@@ -15,7 +15,7 @@
 | 序号 | 课程 ID | 课程名称 | 阶段 | 站内主路由 | 手册文件 | 当前状态 |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | 01 | `earth` | 地球科学概论 | 基础 | `#/curriculum/earth` | [01-earth.md](./01-earth.md) | 中文初稿完成（待审阅） |
-| 02 | `survey` | 测量学 | 基础 | `#/curriculum/survey` | `02-survey.md` | 待编写 |
+| 02 | `survey` | 测量学 | 基础 | `#/curriculum/survey` | [02-survey.md](./02-survey.md) | 中文初稿完成（待审阅） |
 | 03 | `programming` | GIS 程序设计基础 | 基础 | `#/curriculum/programming` | `03-programming.md` | 待编写 |
 | 04 | `gnss` | 卫星导航定位原理与应用 | 核心 | `#/curriculum/gnss` | `04-gnss.md` | 待编写 |
 | 05 | `structures` | 数据结构基础 | 核心 | `#/curriculum/structures` | `05-structures.md` | 待编写 |

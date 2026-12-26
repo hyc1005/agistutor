@@ -58,6 +58,9 @@ export function CourseChapterDeck({
   const [railFade, setRailFade] = useState({ left: false, right: false });
   const resolvedPracticeLabel = practiceLabel ?? pickText(locale, '进入 RustGIS 实操 →', 'Open RustGIS Lab →');
 
+  const onChapterChangeRef = useRef(onChapterChange);
+  onChapterChangeRef.current = onChapterChange;
+
   useEffect(() => {
     if (typeof activeIndex === 'number' && activeIndex !== activeIdx) {
       const clamped = Math.max(0, Math.min(chapters.length - 1, activeIndex));
@@ -70,8 +73,7 @@ export function CourseChapterDeck({
     if (courseId) {
       recordCourseStep(courseId, activeIdx, chapters.length);
     }
-    onChapterChange?.(activeIdx);
-  }, [courseId, activeIdx, chapters.length, onChapterChange]);
+  }, [courseId, activeIdx, chapters.length]);
 
   useEffect(() => {
     if (!visitedSteps?.length) return;
@@ -116,6 +118,7 @@ export function CourseChapterDeck({
       setSlideDir(clamped > activeIdx ? 1 : -1);
     }
     setActiveIdx(clamped);
+    onChapterChangeRef.current?.(clamped);
     setVisited((prev) => {
       if (prev.has(clamped)) return prev;
       const next = new Set(prev);

@@ -104,7 +104,22 @@ function notify() {
   listeners.forEach((fn) => fn());
 }
 
+function stripLegacyReplyLabParam() {
+  if (typeof window === 'undefined' || !window.location?.search) return;
+  const params = new URLSearchParams(window.location.search);
+  if (!params.has('replyLab')) return;
+  params.delete('replyLab');
+  const nextSearch = params.toString();
+  const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash}`;
+  try {
+    window.history.replaceState(window.history.state, '', nextUrl);
+  } catch {
+    /* Ignore history restrictions. */
+  }
+}
+
 export function initReplyPreferences() {
+  stripLegacyReplyLabParam();
   formalPrefs = readStored();
   recomputeSnapshot();
   applyReplyCssToDocument(effectiveSnapshot);

@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, type RefObject } from 'react';
+import { computeInputGazeTarget } from './geobot-gaze';
 import { useReplyPreferences } from './reply-prefs';
 
 export type GeoBotState = 'idle' | 'thinking' | 'notify';
@@ -7,6 +8,7 @@ export interface AgisGeoBotProps {
   size?: number;
   state?: GeoBotState;
   trackPointer?: boolean;
+  focusTargetRef?: RefObject<HTMLTextAreaElement | HTMLInputElement | null>;
   showGrid?: boolean;
   showMoon?: boolean;
   idleMoonDelayMs?: number;
@@ -25,6 +27,7 @@ export function AgisGeoBot({
   size = 88,
   state = 'idle',
   trackPointer = true,
+  focusTargetRef,
   showGrid = true,
   showMoon = true,
   idleMoonDelayMs = 3500,
@@ -68,6 +71,11 @@ export function AgisGeoBot({
     let lastActive = Date.now();
     let ptrX = 0;
     let ptrY = 0;
+    let inputFocused = false;
+    let inputComposing = false;
+    let inputHasText = false;
+    let inputX = 0;
+    let inputY = 0;
     let sx = 0;
     let sy = 0;
     let winking = false;
@@ -90,9 +98,11 @@ export function AgisGeoBot({
       const my = 100 + myOffset;
       const moonInFront = Math.sin(a) > 0;
 
+      const typingMode = !staticPose && currentState === 'idle' && inputFocused && (inputHasText || inputComposing);
       const moonMode =
         !staticPose &&
         currentState === 'idle' &&
+        !typingMode &&
         showMoon &&
         Date.now() - lastActive > idleMoonDelayMs;
 
@@ -102,7 +112,10 @@ export function AgisGeoBot({
       } else {
         let tx = trackPointer ? ptrX : 0;
         let ty = trackPointer ? ptrY : 0;
-        if (moonMode) {
+        if (typingMode) {
+          tx = inputX;
+          ty = inputY;
+        } else if (moonMode) {
           tx = Math.max(-1, Math.min(1, mxOffset / 72));
           ty = Math.max(-1, Math.min(1, myOffset / 34));
         }
@@ -260,12 +273,58 @@ export function AgisGeoBot({
     );
     observer.observe(host);
 
+    const syncInputGaze = (target: HTMLTextAreaElement | HTMLInputElement, composingText?: string) => {
+      onActive();
+      const text = target.value;
+      const previewText = composingText ? `${text}${composingText}` : text;
+      inputHasText = previewText.length > 0;
+      if (!inputFocused || (!inputHasText && !inputComposing) || isReduced() || !visible || document.hidden) return;
+      const hostRect = host.getBoundingClientRect();
+      const inputRect = target.getBoundingClientRect();
+      const sel = composingText ? previewText.length : target.selectionStart;
+      const gaze = computeInputGazeTarget(hostRect, inputRect, previewText, sel);
+      inputX = gaze.x;
+      inputY = gaze.y;
+    };
+
     const controller = new AbortController();
     const opts = { signal: controller.signal, passive: true } as const;
     window.addEventListener('pointermove', onPointerMove, opts);
     window.addEventListener('keydown', onActive, opts);
     document.addEventListener('visibilitychange', syncPlayback, opts);
     reducedQuery.addEventListener('change', syncPlayback, { signal: controller.signal });
+
+    const targetEl = focusTargetRef?.current;
+    if (targetEl) {
+      inputFocused = document.activeElement === targetEl;
+      if (inputFocused) syncInputGaze(targetEl);
+      targetEl.addEventListener('focus', () => {
+        inputFocused = true;
+        syncInputGaze(targetEl);
+      }, opts);
+      targetEl.addEventListener('blur', () => {
+        inputFocused = false;
+        inputComposing = false;
+        inputHasText = false;
+      }, opts);
+      targetEl.addEventListener('input', () => syncInputGaze(targetEl), opts);
+      targetEl.addEventListener('keyup', () => syncInputGaze(targetEl), opts);
+      targetEl.addEventListener('click', () => syncInputGaze(targetEl), opts);
+      targetEl.addEventListener('compositionstart', () => {
+        inputFocused = true;
+        inputComposing = true;
+        syncInputGaze(targetEl);
+      }, opts);
+      targetEl.addEventListener('compositionupdate', (e) => {
+        inputFocused = true;
+        inputComposing = true;
+        syncInputGaze(targetEl, (e as CompositionEvent).data ?? '');
+      }, opts);
+      targetEl.addEventListener('compositionend', () => {
+        inputComposing = false;
+        syncInputGaze(targetEl);
+      }, opts);
+    }
 
     syncPlayback();
 
@@ -275,7 +334,7 @@ export function AgisGeoBot({
       controller.abort();
       observer.disconnect();
     };
-  }, [trackPointer, state, showMoon, idleMoonDelayMs, replyPrefs.motion]);
+  }, [trackPointer, focusTargetRef, state, showMoon, idleMoonDelayMs, replyPrefs.motion]);
 
   const isThinking = state === 'thinking';
   const isNotify = state === 'notify';

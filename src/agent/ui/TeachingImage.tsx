@@ -1,42 +1,110 @@
 import { useState, useSyncExternalStore } from 'react';
+import { toast } from 'sonner';
 import type { AgentMediaContext } from '../../agent-context';
 import { getProviderState, subscribeProviderState } from '../providers/registry';
 import { recipient, thumbnail } from '../teaching-vision';
 import type { AgentAttachment } from '../types';
+import { Keyline } from './Keyline';
 
 export type ImageConsent = { image: AgentAttachment; recipientKey: string };
+export type PendingVisionDraft = ImageConsent & {
+  mediaKey: string;
+  mediaTitle: string;
+  recipientLabel: string;
+};
 
-export function TeachingImage({media, question, onConfirm}: {
-  question: string;
+export function TeachingImageButton({
+  media,
+  disabled,
+  active,
+  onReady,
+}: {
   media: AgentMediaContext;
-  onConfirm: (consent: ImageConsent) => void;
+  disabled?: boolean;
+  active?: boolean;
+  onReady: (draft: PendingVisionDraft) => void;
 }) {
   useSyncExternalStore(subscribeProviderState, getProviderState);
+  const [loading, setLoading] = useState(false);
   const target = recipient();
-  if (!target) return <div>仅依据图注和教材。当前模型的读图能力未确认，无法核实图中细节。</div>;
-  return <ImagePrompt question={question} key={target.key} target={target} media={media} onConfirm={onConfirm} />;
+
+  if (!target) {
+    return (
+      <button
+        type="button"
+        className="agent-ghost-btn compact-vision-btn"
+        disabled
+        title="当前模型未确认读图能力，默认仅用图注与教材"
+      >
+        <Keyline name="eye" size={13} /> 识图
+      </button>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      className={`agent-ghost-btn compact-vision-btn${active ? ' is-active' : ''}`}
+      disabled={disabled || loading}
+      title="将当前图片发送给模型进行视觉识别"
+      onClick={async () => {
+        setLoading(true);
+        try {
+          const preview = await thumbnail(media.src);
+          onReady({
+            image: preview,
+            recipientKey: target.key,
+            recipientLabel: target.label,
+            mediaKey: media.id + media.src,
+            mediaTitle: media.title,
+          });
+        } catch {
+          toast.error('无法准备缩略图，未发送图片');
+        } finally {
+          setLoading(false);
+        }
+      }}
+    >
+      <Keyline name="eye" size={13} />
+      {loading ? '准备中…' : '识图'}
+    </button>
+  );
 }
 
-function ImagePrompt({media, target, question, onConfirm}: {
+export function TeachingImageConfirmCard({
+  draft,
+  question,
+  onConfirm,
+  onCancel,
+}: {
+  draft: PendingVisionDraft;
   question: string;
-  media: AgentMediaContext;
-  target: { key: string; label: string };
   onConfirm: (consent: ImageConsent) => void;
+  onCancel: () => void;
 }) {
-  const [preview, setPreview] = useState<AgentAttachment>();
-  const [status, setStatus] = useState('');
-  if (!preview) return <div>默认仅用图注和教材。
-    <button type="button" disabled={status === '准备中'} onClick={async () => {
-      setStatus('准备中');
-      try { setPreview(await thumbnail(media.src)); setStatus(''); }
-      catch { setStatus('无法准备缩略图，未发送图片。'); }
-    }}>使用这张图识别</button>{status}
-  </div>;
-  return <div>
-    <img src={preview.dataUrl} alt={media.title} style={{maxWidth:'100%',maxHeight:90,display:'block'}} />
-    <div>提问：{question}</div>
-    仅本次将此缩略图、问题与教学资料发送至 {target.label}。可能产生费用。
-    <button type="button" onClick={() => onConfirm({image:preview,recipientKey:target.key})}>确认发送一次</button>
-    <button type="button" onClick={() => setPreview(undefined)}>取消读图</button>
-  </div>;
+  return (
+    <div className="teaching-vision-confirm">
+      <div className="teaching-vision-confirm-body">
+        <img src={draft.image.dataUrl} alt={draft.mediaTitle} className="teaching-vision-thumb" />
+        <div className="teaching-vision-confirm-meta">
+          <div className="teaching-vision-confirm-q" title={question}>提问：{question}</div>
+          <div className="teaching-vision-confirm-hint">
+            仅本次发送缩略图至 <code>{draft.recipientLabel}</code>，可能产生费用。
+          </div>
+        </div>
+      </div>
+      <div className="teaching-vision-confirm-actions">
+        <button
+          type="button"
+          className="agent-primary-btn"
+          onClick={() => onConfirm({ image: draft.image, recipientKey: draft.recipientKey })}
+        >
+          确认发送一次
+        </button>
+        <button type="button" className="agent-ghost-btn" onClick={onCancel}>
+          取消
+        </button>
+      </div>
+    </div>
+  );
 }

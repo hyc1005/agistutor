@@ -20,31 +20,36 @@ try {
     } catch { /* ignore */ }
   });
 
-  // 1. Legacy ?replyLab=1 link must NOT auto-open dialog, and must strip only replyLab while preserving other params & hash.
+  // 1. Legacy ?replyLab=1 link must NOT auto-open dialog, must NOT render outer header button, and must strip only replyLab.
   await page.goto(base+'?replyLab=1&keep=yes#/studio',{waitUntil:'domcontentloaded'});
-  await page.getByRole('button',{name:'回复动效调试'}).waitFor({timeout:12000});
+  await page.getByRole('button',{name:'设置'}).waitFor({timeout:12000});
   const lab=page.getByRole('dialog',{name:'回复动效调试'});
   assert.equal(await lab.count(), 0, 'legacy ?replyLab=1 must not auto-open ReplyLab');
+  assert.equal(await page.getByRole('button',{name:'回复动效调试'}).count(), 0, 'ReplyLab trigger must not sit in outer Studio header');
   const cleanedUrl = await page.evaluate(() => location.search + location.hash);
   assert.equal(cleanedUrl, '?keep=yes#/studio');
 
-  // 2. Navigate to course with ?replyLab=1 and click globe: teaching drawer opens once, 0 ReplyLab dialogs.
+  // 2. Navigate to course with ?replyLab=1 and click globe: teaching drawer opens once, 0 outer ReplyLab triggers & 0 dialogs.
   await page.goto(base+'?replyLab=1#/curriculum/earth',{waitUntil:'domcontentloaded'});
   await page.locator('.chapter-readout p').first().waitFor({timeout:20000});
   await page.locator('.teaching-launch').click({timeout:10000});
   await page.getByRole('dialog',{name:'AI 地理助教'}).waitFor({timeout:5000});
   assert.equal(await lab.count(), 0, 'opening teaching drawer with ?replyLab=1 must not auto-open ReplyLab');
+  assert.equal(await page.getByRole('button',{name:'回复动效调试'}).count(), 0, 'ReplyLab trigger must not sit in outer teaching drawer header');
 
   // Reload & navigate back/forward: still 0 ReplyLab dialogs.
   await page.reload({waitUntil:'domcontentloaded'});
   await page.locator('.chapter-readout p').first().waitFor({timeout:20000});
   assert.equal(await lab.count(), 0);
   await page.goto(base+'#/studio',{waitUntil:'domcontentloaded'});
-  await page.getByRole('button',{name:'回复动效调试'}).waitFor({timeout:12000});
+  await page.getByRole('button',{name:'设置'}).waitFor({timeout:12000});
   assert.equal(await lab.count(), 0);
 
-  // 3. Manual click opens ReplyLab with exact 7 user-specified defaults.
+  // 3. Open Settings > Preferences > Developer Debug to launch ReplyLab with exact 7 user-specified defaults.
+  await page.getByRole('button',{name:'设置'}).click();
+  await page.getByRole('button',{name:'偏好',exact:true}).click();
   const trigger = page.getByRole('button',{name:'回复动效调试'});
+  await trigger.waitFor({timeout:5000});
   await trigger.click();
   await lab.waitFor({timeout:5000});
   const button=name=>lab.getByRole('button',{name,exact:true});
@@ -114,10 +119,8 @@ try {
   const focusedLabel = await page.evaluate(() => document.activeElement?.getAttribute('aria-label'));
   assert.equal(focusedLabel, '回复动效调试');
 
-  // 4. Verify formal Settings > Preferences > Reading & Motion persists cleanly.
+  // 4. Verify formal Settings > Preferences > Appearance & Reading persists cleanly (already open on 偏好 tab).
   await page.setViewportSize({width:1440,height:900});
-  await page.getByRole('button',{name:'设置'}).click();
-  await page.getByRole('button',{name:'偏好'}).click();
   const settingsSize = page.getByRole('slider',{name:'正文字号'});
   assert.equal(await settingsSize.inputValue(),'15');
   await settingsSize.fill('16.5');
@@ -126,7 +129,7 @@ try {
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('agistutor:reply:preferences:v1') ?? 'null'));
   assert.equal(stored?.version, 1);
   assert.equal(stored?.size, 16.5);
-  await page.getByRole('button',{name:'恢复默认', exact: true}).click();
+  await page.getByRole('button',{name:'恢复阅读默认', exact: true}).click();
   assert.equal(await settingsSize.inputValue(),'15');
 
   assert.deepEqual(errors,[]);

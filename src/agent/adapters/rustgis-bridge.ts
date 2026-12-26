@@ -6,10 +6,61 @@ export interface RustGisResultMessage {
   error?: string;
 }
 
+export interface RawRasterStyle {
+  renderer?: Record<string, unknown>;
+  stretch?: Record<string, unknown> | string;
+  dra?: boolean;
+  resampling?: string;
+  brightness?: number;
+  contrast?: number;
+  gamma?: number;
+  rotation?: number;
+}
+
+export interface RawRasterLayerData {
+  path?: string | null;
+  scaled?: boolean;
+  file_name?: string;
+  /** Raw embedded raster bytes (base64). NEVER serialize into LLM context or diagnostics. */
+  embedded?: unknown;
+  style?: RawRasterStyle;
+}
+
+export interface RawGpToolParam {
+  name: string;
+  label: string;
+  kind: string;
+  required: boolean;
+}
+
+export interface RawGpToolSpec {
+  id: string;
+  name: string;
+  toolbox: string;
+  summary: string;
+  params: RawGpToolParam[];
+}
+
+export interface EngineCapabilities {
+  gp: boolean;
+  raster: boolean;
+  analysis: boolean;
+  geolibre: boolean;
+}
+
+export interface RasterLayerMeta {
+  width?: number;
+  height?: number;
+  bands?: number;
+  rgb?: unknown;
+}
+
 export interface RawProjectSnapshot {
   format?: number;
   name?: string;
   active_map?: number;
+  gp_env?: Record<string, unknown>;
+  gp_history?: unknown[];
   maps?: Array<{
     name?: string;
     projection?: unknown;
@@ -21,9 +72,11 @@ export interface RawProjectSnapshot {
       name?: string;
       visible?: boolean;
       transparency?: number;
+      blend?: string;
       selection?: number[];
       renderer?: unknown;
       labels?: unknown;
+      raster?: RawRasterLayerData | null;
       dataset?: {
         geometry_type?: string;
         fields?: Array<{ name?: string; ty?: string }>;
@@ -64,6 +117,7 @@ interface PendingCall {
 export class RustGisBridge {
   private iframe: HTMLIFrameElement | null = null;
   private pending = new Map<string, PendingCall>();
+  private readonly instanceId = Math.random().toString(36).slice(2, 6);
   private reqSeq = 0;
   private confirmed = false;
   private revision = 0;
@@ -85,6 +139,10 @@ export class RustGisBridge {
   attach(iframe: HTMLIFrameElement): () => void {
     this.epoch++;
     this.projectionIds=[];
+    this.gpTools = [];
+    this.gpLimits = null;
+    this.rasterMeta.clear();
+    this.capabilities = { gp: false, raster: false, analysis: false, geolibre: false };
     this.iframe = iframe;
     this.status = 'loading';
     this.capability = 'unknown';
@@ -100,6 +158,10 @@ export class RustGisBridge {
       this.confirmed=false;
       this.latestProject=null;
       this.latestProjectText='';
+      this.gpTools = [];
+      this.gpLimits = null;
+      this.rasterMeta.clear();
+      this.capabilities = { gp: false, raster: false, analysis: false, geolibre: false };
     };
   }
 
@@ -218,6 +280,7 @@ export class RustGisBridge {
     this.cancelWaiters();
     this.rejectAll(new Error('工程已切换'));
     this.epoch++;
+    this.rasterMeta.clear();
     // Import has no acknowledgement echo. Keep it available for display/export,
     // but only an engine-originated project notification can confirm a write.
     const project=JSON.parse(text) as RawProjectSnapshot;
@@ -228,17 +291,40 @@ export class RustGisBridge {
     this.projectListeners.forEach(fn=>fn(project,text));
   }
 
-  runCommand(command: string, params: Record<string, unknown> = {}, timeoutMs = 15000): Promise<unknown> {
+  runCommand(command: string, params: Record<string, unknown> = {}, timeoutMs?: number): Promise<unknown> {
     if (!this.iframe?.contentWindow) {
       return Promise.reject(new Error('RustGIS 工作台尚未加载完成'));
     }
-    const id = `studio_${++this.reqSeq}`;
+    const effectiveTimeout =
+      timeoutMs ??
+      (command === 'gp.run' || command === 'gp.batch' || command === 'layer.addDataBytes'
+        ? 60000
+        : 15000);
+    const id = `studio_${this.instanceId}_${++this.reqSeq}`;
     return new Promise((resolve, reject) => {
       const timer = window.setTimeout(() => {
         this.pending.delete(id);
-        reject(new Error(`命令 ${command} 执行超时（>${timeoutMs}ms）`));
-      }, timeoutMs);
-      this.pending.set(id, { resolve, reject, timer });
+        reject(new Error(`命令 ${command} 执行超时（>${effectiveTimeout}ms）`));
+      }, effectiveTimeout);
+      const recordAndResolve = (value: unknown) => {
+        if (
+          (command === 'layer.addDataBytes' || command === 'layer.addDataText') &&
+          value &&
+          typeof value === 'object'
+        ) {
+          const v = value as { layer?: unknown; width?: unknown; height?: unknown; bands?: unknown; rgb?: unknown };
+          if (typeof v.layer === 'number' && typeof v.width === 'number' && typeof v.height === 'number') {
+            this.rasterMeta.set(v.layer, {
+              width: v.width,
+              height: v.height,
+              bands: typeof v.bands === 'number' ? v.bands : undefined,
+              rgb: v.rgb,
+            });
+          }
+        }
+        resolve(value);
+      };
+      this.pending.set(id, { resolve: recordAndResolve, reject, timer });
       try {
         this.postRaw({ rustgis: 'run', id, command, params });
       } catch (err) {
@@ -297,6 +383,24 @@ export class RustGisBridge {
   }
 
   projectionIds:string[]=[];
+  gpTools: RawGpToolSpec[] = [];
+  gpLimits: Record<string, unknown> | null = null;
+  capabilities: EngineCapabilities = { gp: false, raster: false, analysis: false, geolibre: false };
+  rasterMeta = new Map<number, RasterLayerMeta>();
+
+  private async probeNamespaceAllowed(command: string): Promise<boolean> {
+    try {
+      await this.runCommand(command, {}, 3500);
+      return true;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (msg.includes("only the app's own commands (ui.*)") || /unknown-command|unknown command/i.test(msg)) {
+        return false;
+      }
+      // Missing parameter / no-active-layer errors prove the embed gateway allowed this namespace.
+      return true;
+    }
+  }
 
   async probeCapability(): Promise<EngineCapability> {
     try {
@@ -305,6 +409,39 @@ export class RustGisBridge {
       this.projectionIds=Array.isArray(rows)?rows.map(p=>p?.id).filter(id=>typeof id==='string'):[];
 
       this.setCapability('route-b-full');
+
+      // Non-blocking read-only extended probes for GP manifest, GeoLibre availability, and raster/analysis gates.
+      await Promise.allSettled([
+        this.runCommand('gp.tools', {}, 8000).then((tools) => {
+          if (Array.isArray(tools)) {
+            this.gpTools = tools.filter(
+              (t): t is RawGpToolSpec =>
+                Boolean(t && typeof t === 'object' && typeof (t as { id?: unknown }).id === 'string'),
+            );
+            this.capabilities.gp = true;
+          }
+        }),
+        this.runCommand('gp.geolibre', {}, 4000).then((geo) => {
+          if (geo && typeof geo === 'object') {
+            this.capabilities.geolibre = Boolean((geo as { available?: unknown }).available);
+          }
+        }),
+        this.runCommand('gp.env', {}, 4000).then((env) => {
+          if (env && typeof env === 'object') {
+            const limits = (env as { limits?: unknown }).limits;
+            if (limits && typeof limits === 'object') {
+              this.gpLimits = limits as Record<string, unknown>;
+            }
+          }
+        }),
+        this.probeNamespaceAllowed('raster.info').then((ok) => {
+          this.capabilities.raster = ok;
+        }),
+        this.probeNamespaceAllowed('analysis.viewshed').then((ok) => {
+          this.capabilities.analysis = ok;
+        }),
+      ]);
+      this.capabilityListeners.forEach((fn) => fn(this.capability));
       return 'route-b-full';
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);

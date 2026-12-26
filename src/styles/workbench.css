@@ -17,7 +17,7 @@
 
 /* Named horizontal step timeline below stage */
 .concept-stepper { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px 16px 14px; display: grid; gap: 10px; }
-.concept-stepper-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 12px; }
+.concept-stepper-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: var(--text-xs, 13px); }
 .concept-stepper-label { font-weight: 700; color: var(--ink); }
 .concept-stepper-count { font-family: var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; }
 .concept-timeline { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; list-style: none; margin: 0; padding: 0; position: relative; }
@@ -44,7 +44,7 @@
   display: grid;
   place-items: center;
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: var(--text-xs, 13px);
   font-weight: 700;
   background: var(--panel);
   border: 1px solid var(--line-strong);
@@ -54,7 +54,7 @@
 .concept-timeline li.is-visited .concept-step-num { background: var(--tint); border-color: #9dc2ac; color: var(--accent); }
 .concept-timeline li.is-current .concept-step-num { background: var(--mint); border: 1.5px solid var(--ink-border); color: var(--ink); box-shadow: 0 2px 0 var(--ink-border); }
 .concept-step-name {
-  font-size: 11.5px;
+  font-size: var(--text-xs, 13px);
   line-height: 1.3;
   font-weight: 500;
   display: -webkit-box;
@@ -629,3 +629,274 @@ html[data-theme="dark"] .visual-card-media--transparent .visual-card-img { filte
 .remote-svg-muted { fill: #525d6e; }
 .remote-svg-pill { fill: #ffffff; }
 
+
+/* Custom Composable Workbench Blocks (Swipe / Formula Lab / Hotspot / Timeline) */
+.wb-custom-stage {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px;
+  color: var(--ink, #111827);
+  font-size: 13px;
+}
+
+.wb-swipe-viewport {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 220px;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--line, #e2e8f0);
+  background: var(--surface, #f8fafc);
+}
+
+.wb-swipe-layer {
+  position: absolute;
+  inset: 0;
+}
+
+.wb-swipe-layer img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.wb-swipe-placeholder {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.wb-swipe-placeholder.is-before {
+  background: linear-gradient(135deg, var(--mint, #e6f4f1), var(--surface, #f8fafc));
+  color: var(--accent, #0f766e);
+}
+
+.wb-swipe-placeholder.is-after {
+  background: linear-gradient(135deg, color-mix(in srgb, #cf681c 18%, var(--surface, #f8fafc)), var(--panel, #ffffff));
+  color: #cf681c;
+}
+
+html[data-theme="dark"] .wb-swipe-placeholder.is-after {
+  background: linear-gradient(135deg, color-mix(in srgb, #f59e0b 20%, var(--surface, #0f151c)), var(--panel, #131a22));
+  color: #f59e0b;
+}
+
+.wb-swipe-badge {
+  position: absolute;
+  top: 10px;
+  padding: 4px 9px;
+  border-radius: 6px;
+  background: var(--panel-translucent, rgba(255, 255, 255, 0.92));
+  border: 1px solid var(--line, #e2e8f0);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink, #111827);
+}
+
+.wb-swipe-badge.is-left { left: 10px; }
+.wb-swipe-badge.is-right { right: 10px; }
+
+.wb-swipe-divider {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--accent, #0f766e);
+  box-shadow: 0 0 0 1px var(--panel, #ffffff);
+  pointer-events: none;
+}
+
+.wb-swipe-slider-wrap {
+  flex: none;
+}
+
+.wb-formula-hero {
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: var(--mint, #e6f4f1);
+  border: 1px solid color-mix(in srgb, var(--accent, #0f766e) 26%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.wb-formula-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.wb-formula-label {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink, #111827);
+}
+
+.wb-formula-expr {
+  font-family: var(--mono, "IBM Plex Mono", ui-monospace, monospace);
+  font-size: 13px;
+  padding: 2px 8px;
+  border-radius: 5px;
+  background: var(--panel, #ffffff);
+  border: 1px solid var(--line, #e2e8f0);
+  color: var(--accent, #0f766e);
+}
+
+.wb-formula-value {
+  font-family: var(--mono, "IBM Plex Mono", ui-monospace, monospace);
+  font-variant-numeric: tabular-nums;
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--ink, #111827);
+}
+
+.wb-formula-value small {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--muted, #525d6e);
+}
+
+.wb-formula-sliders {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.wb-hotspot-canvas {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 200px;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--line, #e2e8f0);
+  background: var(--surface, #f8fafc);
+}
+
+.wb-hotspot-canvas img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.wb-hotspot-grid {
+  width: 100%;
+  height: 100%;
+  background-image: radial-gradient(var(--line-strong, #cbd5e1) 1.2px, transparent 1.2px);
+  background-size: 20px 20px;
+}
+
+.wb-hotspot-pin {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  border: 2px solid var(--panel, #ffffff);
+  background: var(--ink, #111827);
+  color: var(--panel, #ffffff);
+  font-family: var(--mono, "IBM Plex Mono", ui-monospace, monospace);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.22);
+  transition: transform 140ms var(--ease-emil, cubic-bezier(0.23, 1, 0.32, 1)), background-color 140ms ease;
+}
+
+.wb-hotspot-pin.is-active {
+  background: var(--accent, #0f766e);
+  transform: translate(-50%, -50%) scale(1.16);
+}
+
+.wb-hotspot-card,
+.wb-timeline-detail {
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--line, #e2e8f0);
+  background: var(--panel, #ffffff);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.wb-hotspot-card-head,
+.wb-timeline-detail-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.wb-hotspot-card p,
+.wb-timeline-detail p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--muted, #525d6e);
+}
+
+.wb-hotspot-metric {
+  font-family: var(--mono, "IBM Plex Mono", ui-monospace, monospace);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent, #0f766e);
+}
+
+.wb-timeline-rail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.wb-timeline-node {
+  appearance: none;
+  flex: 1 1 92px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1.5px solid var(--line-strong, #cbd5e1);
+  background: var(--panel, #ffffff);
+  color: var(--ink, #111827);
+  font: inherit;
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.wb-timeline-node.is-active {
+  border-color: var(--accent, #0f766e);
+  background: var(--mint, #e6f4f1);
+}
+
+.wb-timeline-num {
+  font-family: var(--mono, "IBM Plex Mono", ui-monospace, monospace);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent, #0f766e);
+}
+
+.wb-timeline-tag {
+  font-weight: 600;
+}
+
+.wb-timeline-detail h4 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+}

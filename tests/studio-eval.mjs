@@ -136,7 +136,7 @@ async function run(page,id,{geo,target,prompts},dir,log){
   await button('关闭').click();
   await page.locator('input[type=file]').setInputFiles({name:'regions.geojson',mimeType:'application/geo+json',buffer:Buffer.from(JSON.stringify(geo))});
   await page.waitForFunction(count=>window.snap?.maps[0].layers.some(l=>l.dataset.features.length===count),geo.features.length,{timeout:60000});
-  await page.getByText(/路线 B 同源引擎已就绪/).first().waitFor({timeout:60000});
+  await page.locator('.studio-canvas-float-bar button:not([disabled])',{hasText:'导出工程'}).waitFor({timeout:60000});
   const before=await page.evaluate(()=>window.snap);
   const modeLabels={quick:'快速',standard:'标准',refine:'精修'};
   await button('模型管理').click();

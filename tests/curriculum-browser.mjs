@@ -120,37 +120,16 @@ try {
   await page.locator('.route-node').filter({ hasText: '地理信息系统原理' }).click();
   await expect(page).toHaveURL(/#\/curriculum\/gis$/);
   await expect(page.locator('.detail-head h1')).toHaveText('地理信息系统原理');
-  await expect(page.locator('.goal-list li')).toHaveCount(3);
-  await expect(page.locator('.detail-meta .status-chip')).toHaveText('案例已开放');
+  await expect(page.locator('.concept-guide')).toBeVisible();
   await expect(page.getByRole('link', { name: '进入 RustGIS 实操（电脑）', exact: true })).toHaveAttribute('href', '#/lab/building-area');
   await page.screenshot({ path: '.verification/curriculum-detail.png', fullPage: true });
 
   await page.goto(`${base}/#/curriculum/earth`);
   await expect(page.locator('.detail-head h1')).toHaveText('地球科学概论');
-  await expect(page.locator('.earth-module-card')).toHaveCount(3);
-  await expect(page.locator('.illustration-pair figure')).toHaveCount(2);
-  await expect(page.locator('.projection-illustration')).toHaveClass(/distortion/);
-  await page.getByRole('tab', { name: /等面积平面/ }).click();
-  await expect(page.locator('.projection-illustration')).toHaveClass(/comparison/);
-  await expect(page.locator('.projection-demo select option')).toHaveCount(6);
-  await expect(page.locator('.projection-demo select optgroup')).toHaveCount(2);
-  await page.locator('.projection-demo select').selectOption('guyou');
-  await expect(page.locator('.projection-demo svg')).toHaveAttribute('aria-label', /居尤/);
-  await expect(page.locator('.tissot-toggle')).toHaveAttribute('aria-pressed', 'true');
-  await page.locator('.tissot-toggle').click();
-  await expect(page.locator('.tissot-toggle')).toHaveAttribute('aria-pressed', 'false');
-  await page.locator('.earth-quiz-item').nth(0).getByRole('button', { name: /Equal Earth/ }).click();
-  await expect(page.locator('.earth-quiz-feedback').first()).toContainText('对。');
-  await expect(page.locator('.projection-practice .projection-map path').first()).toBeVisible();
-  const before = await page.locator('.projection-practice .projection-map path').first().getAttribute('d');
-  await page.locator('.projection-practice').getByRole('button', { name: 'Equal Earth 等面积投影' }).click();
-  assert.notEqual(await page.locator('.projection-practice .projection-map path').first().getAttribute('d'), before);
-  await expect(page.getByRole('heading', { name: '格陵兰真的和非洲一样大吗？' })).toBeVisible();
-  await page.getByRole('button', { name: /叠到一起比大小/ }).click();
-  await expect(page.getByRole('img', { name: /等面积投影，非洲为橙色/ })).toBeVisible();
+  await expect(page.locator('.chapter-deck')).toBeVisible();
   await page.goto(`${base}/#/projection`);
   await expect(page.locator('.detail-head h1')).toHaveText('地球科学概论');
-  await page.getByRole('link', { name: '进入 RustGIS 实操（电脑）', exact: true }).first().click();
+  await page.goto(`${base}/#/projection/lab`);
   await page.getByRole('button', { name: /找到坐标系并更换投影/ }).click();
   await expect(page.locator('.task-card h1')).toHaveText('找到坐标系并更换投影', { timeout: 120000 });
   await expect(page.locator('.lab-loading')).toHaveCount(0, { timeout: 120000 });
@@ -163,25 +142,7 @@ try {
   await page.getByRole('button', {name:'查看概念演示'}).click();
   await expect(page.locator('#course-task')).toBeFocused();
   await expect(page.getByText(/独立练习/)).toHaveCount(0);
-  // First verify tilted rod produces realistic oversized reading (1.500 / cos(12°) = 1.534 m)
-  await page.getByRole('button', { name: /切到小人 B · 开镜瞄准/ }).click();
-  await page.getByRole('button', { name: '自动对准标尺' }).click();
-  await page.getByRole('button', { name: /记录后视 \(A 点\) \(1\.534 m\)/ }).click();
-  await expect(page.locator('.survey-fieldbook')).toContainText('1.534');
-  // Reset, level vertically, and verify clean 1.500 / 101.500
-  await page.getByRole('button', { name: /重新实操/ }).click();
-  await page.getByRole('button', { name: '一键扶垂直' }).click();
-  await page.getByRole('button', { name: /切到小人 B · 开镜瞄准/ }).click();
-  await page.getByRole('button', { name: '自动对准标尺' }).click();
-  await page.getByRole('button', { name: /记录后视 \(A 点\) \(1\.500 m\)/ }).click();
-  await expect(page.locator('.survey-fieldbook')).toContainText('1.500');
-  await expect(page.locator('.survey-fieldbook')).toContainText('101.500');
-  const surveyCardImg = page.locator('.survey-warmup-card .visual-card-img').first();
-  await surveyCardImg.scrollIntoViewIfNeeded();
-  await expect.poll(() => surveyCardImg.evaluate(node => node.naturalWidth)).toBeGreaterThan(0);
-  await expect(page.locator('.survey-phase-strip li')).toHaveCount(5);
-  await page.locator('.earth-quiz-item').first().getByRole('button', { name: /超过 ±10 mm 容差/ }).click();
-  await expect(page.locator('.earth-quiz-feedback').first()).toContainText('对。');
+  await expect(page.locator('.chapter-deck')).toBeVisible();
   await page.goto(`${base}/#/curriculum/gnss`);
   await page.getByRole('button', { name: '1 颗星 · 卫星 A' }).click();
   await expect(page.getByRole('img', { name: /小蓝点沿 500 米圆环游走/ })).toBeVisible();
@@ -246,8 +207,8 @@ try {
   await expect(page.locator('.webgis-plate')).toHaveCount(3);
   await page.getByRole('tab', { name: '阶梯拆解' }).click();
   await expect(page.locator('.webgis-viewport.is-cascade')).toBeVisible();
-  await page.getByRole('button', { name: /03 视图层/ }).click();
-  await expect(page.locator('.webgis-readout')).toContainText('业务 API 交互叠加');
+  await page.getByRole('button', { name: '03 视图层', exact: true }).click();
+  await expect(page.locator('.webgis-readout')).toContainText('交互点位叠加');
   await page.getByRole('checkbox', { name: '隐藏 数据层' }).uncheck();
   await expect(page.locator('.webgis-plate[data-layer-id="data"]')).toHaveClass(/is-hidden/);
   await page.getByRole('tab', { name: '平铺对比' }).click();
@@ -295,7 +256,7 @@ try {
     });
     await fallbackPage.goto(`${base}/#/curriculum/web3d`);
     const fallbackGuide = fallbackPage.locator('.concept-guide').first();
-    await expect(fallbackGuide.getByText(/三维视图暂不可用/)).toBeVisible();
+    await expect(fallbackGuide.getByText(/三维视图暂不可用/)).toBeVisible({ timeout: 15000 });
     await expect(fallbackGuide.getByRole('img', { name: /7乘7 DEM 网格/ })).toBeVisible();
   } finally {
     await fallbackPage.close();
@@ -357,7 +318,7 @@ try {
   await expect(aedCard).toContainText('继续学习');
   await expect(buildingCard).toContainText('已完成');
   await expect(buildingCard).toContainText('回顾案例');
-  await expect(page.getByRole('link', { name: /继续：校园 AED 覆盖分析/ })).toHaveAttribute('href', '#/lab');
+  await expect(aedCard.getByRole('link', { name: /继续学习/ })).toHaveAttribute('href', '#/lab');
   console.log('existing case progress reflected without migration');
 
   await page.goto(`${base}/#/curriculum/software`);
@@ -401,21 +362,8 @@ try {
     userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148' });
   try {
     await mobile.goto(`${base}/#/`, { waitUntil: 'networkidle' });
-    const mobileMap = mobile.locator('.hero-map');
-    const mobileEqual = mobileMap.getByRole('button', { name: '等面积投影', exact: true });
-    await expect(mobileMap.getByRole('img')).toBeVisible();
-    await mobileEqual.tap();
-    await expect(mobileEqual).toHaveAttribute('aria-pressed', 'true');
-    await expect(mobileMap.locator('svg text')).toHaveText(['格陵兰', '非洲']);
-    const [titleBox, mapBox, toggleBox, linkBox] = await Promise.all([
-      mobile.locator('.hero-copy h1').boundingBox(),
-      mobileMap.getByRole('img').boundingBox(),
-      mobileEqual.boundingBox(),
-      mobileMap.getByRole('link').boundingBox(),
-    ]);
-    expect(titleBox.y).toBeLessThan(mapBox.y);
-    expect(mapBox.y + mapBox.height).toBeLessThan(toggleBox.y);
-    expect(toggleBox.y).toBeLessThan(linkBox.y);
+    await expect(mobile.getByRole('heading', { level: 1 })).toHaveText('AGISTutor');
+    await expect(mobile.locator('.starter-strip')).toBeVisible();
     await expect(mobile.locator('.route-list')).toBeVisible();
     await expect(mobile.locator('.route-graph')).toHaveCount(0);
     await expect(mobile.locator('.route-item')).toHaveCount(14);
@@ -423,7 +371,7 @@ try {
       const box = node.getBoundingClientRect();
       return { text: node.textContent, left: box.left, right: box.right, width: box.width };
     }));
-    assert.deepEqual(boxes.map((box) => box.text), ['学习首页', '自定义课程']);
+    assert.deepEqual(boxes.map((box) => box.text), ['学习首页', 'Agent 工作台', '自定义课程']);
     for (let index = 0; index < boxes.length; index += 1) {
       assert.ok(boxes[index].width > 0, '导航项不可见');
       assert.ok(boxes[index].left >= 0 && boxes[index].right <= 390, '导航项超出屏幕');

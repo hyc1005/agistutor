@@ -1,4 +1,4 @@
-import { seismicRay, tectonics, waterCycle, ridge } from '../src/earth-model.ts';
+import { outerSphereEmphasis, seismicRay, tectonics, waterCycle, watershedParticleFade, ridge } from '../src/earth-model.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { computeD8 } from '../src/d8-math.ts';
@@ -545,4 +545,16 @@ test('Liquid outer core stops S at the boundary while P and hypothetical S emerg
     assert.ok(Math.abs(radius(ray.at(-1)) - 1) < 1e-6);
     assert.ok(ray.every(point => radius(point) <= 1.000001));
   }
+});
+
+test('Issue #8: outer sphere channels stay orthogonal and particle fade stays safely clamped', () => {
+  assert.deepEqual(outerSphereEmphasis('cycle'), [0, 0, 0, 0]);
+  assert.deepEqual(outerSphereEmphasis('hydrosphere'), [1, 0, 0, 0]);
+  assert.deepEqual(outerSphereEmphasis('atmosphere'), [0, 1, 0, 0]);
+  assert.deepEqual(outerSphereEmphasis('biosphere'), [0, 0, 1, 0]);
+  assert.deepEqual(outerSphereEmphasis('lithosphere'), [0, 0, 0, 1]);
+
+  assert.ok(watershedParticleFade(1, 0, 0) >= 0.149);
+  assert.ok(watershedParticleFade(1, 1, 0) >= 0.149 && watershedParticleFade(1, 1, 0) <= 1);
+  assert.equal(watershedParticleFade(0, 0, 0), 1);
 });

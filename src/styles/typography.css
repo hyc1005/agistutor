@@ -1,0 +1,77 @@
+/* AGISTutor Web Typography System
+ * Synthesizes modular-scale-typography (1.2 Minor Third, 13px floor),
+ * web-typography (CJK/Latin pairing + Light/Dark optical smoothing),
+ * better-typography (text-wrap: balance/pretty + tabular numerals),
+ * and typography-audit (measure, kerning, zero font-synthesis).
+ */
+
+:root {
+  /* Modular Type Scale (base 15px, Minor Third ~1.2, strict >= 13px floor) */
+  --text-xs: 13px;
+  --text-sm: 14px;
+  --text-base: 15px;
+  --text-md: 18px;
+  --text-lg: 21.6px;
+  --text-xl: clamp(24px, 2.2vw, 31px);
+  --text-2xl: clamp(30px, 3vw, 44px);
+
+  /* Optical Line Heights & Measure */
+  --leading-tight: 1.24;
+  --leading-snug: 1.42;
+  --leading-relaxed: 1.72;
+  --measure-prose: 65ch;
+
+  /* Tracking Scale */
+  --tracking-display: -0.024em;
+  --tracking-heading: -0.015em;
+  --tracking-ui: 0em;
+  --tracking-mono: 0.02em;
+}
+
+html {
+  text-size-adjust: 100%;
+  font-kerning: normal;
+  font-feature-settings: "kern" 1, "liga" 1;
+}
+
+/* Light Studio: preserve crisp Windows subpixel rendering at 100% DPI */
+body {
+  font-size: var(--text-base);
+  line-height: var(--leading-relaxed);
+  -webkit-font-smoothing: auto;
+  -moz-osx-font-smoothing: auto;
+  text-rendering: optimizeLegibility;
+}
+
+/* Precision Obsidian Dark: prevent bright-on-dark halation */
+html[data-theme="dark"] body {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Balanced headings & pretty prose wrapping (better-typography) */
+h1, h2, h3 {
+  text-wrap: balance;
+  line-height: var(--leading-tight);
+  letter-spacing: var(--tracking-heading);
+}
+
+h1 {
+  letter-spacing: var(--tracking-display);
+}
+
+p, li, dd {
+  text-wrap: pretty;
+  overflow-wrap: break-word;
+}
+
+/* Tabular lining numerals for all data readouts, tables, and code */
+code, pre, kbd, samp, table, td, th, time,
+.tabular-nums {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* Hanging punctuation where supported */
+blockquote, q {
+  hanging-punctuation: first allow-end last;
+}

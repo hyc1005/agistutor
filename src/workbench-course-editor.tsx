@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { AGISTutorCourseSDK } from './course-sdk';
 import {
   emptyWorkbenchCourse,
+  MAX_WORKBENCH_PACKAGE,
   upsertWorkbenchCourse,
   validateWorkbenchCourse,
+  workbenchChapterFromStudioRecipe,
   type DiagramPreset,
   type WorkbenchChapter,
   type WorkbenchCourse,
@@ -24,9 +26,133 @@ const DIAGRAM_PRESETS: { value: DiagramPreset; label: string }[] = [
   { value: 'earth-layers', label: '地球内部圈层与 P/S 波透视' },
 ];
 
-function createTemplateChapter(kind: 'buttons' | 'select' | 'slider' | 'bars', index: number): WorkbenchChapter {
+type TemplateKind = 'buttons' | 'select' | 'slider' | 'bars' | 'swipe' | 'formula' | 'hotspot' | 'timeline';
+
+function createTemplateChapter(kind: TemplateKind, index: number): WorkbenchChapter {
   const code = String(index + 1).padStart(2, '0');
   const id = `ch-${Date.now().toString(36)}-${index + 1}`;
+
+  if (kind === 'swipe') {
+    return {
+      id,
+      code,
+      title: '双图卷帘',
+      exhibitTitle: '双图卷帘对照舞台',
+      exhibitMeta: '自由组件 · 卷帘滑条',
+      question: '左右拖动卷帘对比两个时期的空间变化，最显著的差异在哪里？',
+      states: [
+        {
+          id: 'swipe-main',
+          title: '双时相 / 双波段卷帘对比',
+          tag: '自由组件',
+          conclusion: '在下方编辑器填入或替换左右图片地址，即可构建任意遥感、规划或制图前后对比。',
+          metrics: [
+            { label: '左图', value: '变化前' },
+            { label: '右图', value: '变化后' },
+          ],
+          visual: {
+            kind: 'swipe',
+            beforeSrc: '',
+            afterSrc: '',
+            beforeLabel: '2015 年底图',
+            afterLabel: '2025 年底图',
+            defaultSplit: 50,
+          },
+        },
+      ],
+    };
+  }
+
+  if (kind === 'formula') {
+    return {
+      id,
+      code,
+      title: '公式实验室',
+      exhibitTitle: 'NDVI 植被指数参数实验室',
+      exhibitMeta: '自由组件 · 多滑条实时公式',
+      question: '调节近红外（nir）与红光（red）反射率时，NDVI 如何响应植被健康度？',
+      states: [
+        {
+          id: 'formula-main',
+          title: '自定义数学公式实时探索',
+          tag: '安全求值',
+          conclusion: '支持自由编辑四则运算与 sqrt/sin/cos/log/pow 表达式，1–3 个滑条实时计算结果。',
+          metrics: [
+            { label: '典型健康植被', value: '0.6 – 0.9' },
+            { label: '水体 / 裸土', value: '< 0.2' },
+          ],
+          visual: {
+            kind: 'formula',
+            expression: '(nir - red) / (nir + red)',
+            resultLabel: '归一化植被指数 NDVI',
+            minResult: -1,
+            maxResult: 1,
+            params: [
+              { id: 'p1', name: 'nir', label: '近红外反射率', min: 0.05, max: 0.95, step: 0.05, defaultValue: 0.65 },
+              { id: 'p2', name: 'red', label: '红光反射率', min: 0.05, max: 0.95, step: 0.05, defaultValue: 0.15 },
+            ],
+          },
+        },
+      ],
+    };
+  }
+
+  if (kind === 'hotspot') {
+    return {
+      id,
+      code,
+      title: '交互热点图',
+      exhibitTitle: '自定义底图与交互热点标注',
+      exhibitMeta: '自由组件 · 点选探查',
+      question: '点击画布上的编号热点，识别不同空间要素的特征与功能。',
+      states: [
+        {
+          id: 'hotspot-main',
+          title: '可点击热点要素导览',
+          tag: '自由标注',
+          conclusion: '可上传任意底图或保留坐标网格，自由设置各热点百分比坐标与解说卡片。',
+          metrics: [{ label: '热点数', value: '3 个' }],
+          visual: {
+            kind: 'hotspot',
+            alt: '自定义热点导览底图',
+            pins: [
+              { id: 'pin-1', xPct: 26, yPct: 38, label: '核心区 A', detail: '可替换为校园主楼、流域上游或城市中心区解说。', metric: '高密度' },
+              { id: 'pin-2', xPct: 58, yPct: 52, label: '过渡带 B', detail: '展示缓冲区、交通廊道或生态过渡带特征。', metric: '中密度' },
+              { id: 'pin-3', xPct: 78, yPct: 30, label: '观测点 C', detail: '适合标注传感器、控制点或典型地貌标本。', metric: '控制点' },
+            ],
+          },
+        },
+      ],
+    };
+  }
+
+  if (kind === 'timeline') {
+    return {
+      id,
+      code,
+      title: '演化时间轴',
+      exhibitTitle: '空间过程与演化步骤轨',
+      exhibitMeta: '自由组件 · 节点状态机',
+      question: '按顺序点击各个演化节点，梳理空间格局或分析流程如何逐步推进？',
+      states: [
+        {
+          id: 'timeline-main',
+          title: '多阶段演化过程交互轨道',
+          tag: '流程拆解',
+          conclusion: '适用于水文/地貌/城市演化或 GIS 分析步骤拆解，也支持从 Studio 配方一键导入。',
+          metrics: [{ label: '阶段数', value: '3 阶段' }],
+          visual: {
+            kind: 'timeline',
+            steps: [
+              { id: 's1', tag: '阶段 01', title: '数据采集与预处理', detail: '统一坐标系、检查拓扑与缺失属性，奠定空间分析底座。', metric: 'CRS 对齐' },
+              { id: 's2', tag: '阶段 02', title: '空间叠加与定量分级', detail: '通过定义查询筛选研究区，并按自然断点或分位数完成分级设色。', metric: '5 级分类' },
+              { id: 's3', tag: '阶段 03', title: '出版整饰与视觉自检', detail: '校核图例可读性、比例尺与留白，导出高清专题成图。', metric: 'A4 出版' },
+            ],
+          },
+        },
+      ],
+    };
+  }
 
   if (kind === 'select') {
     return {
@@ -194,6 +320,7 @@ export default function WorkbenchCourseEditor({
   const [stateIdx, setStateIdx] = useState(0);
   const [savedId, setSavedId] = useState('');
   const [showPreview, setShowPreview] = useState(true);
+  const recipeInputRef = useRef<HTMLInputElement>(null);
 
   const safeChapterIdx = Math.min(chapterIdx, Math.max(0, course.chapters.length - 1));
   const activeChapter = course.chapters[safeChapterIdx];
@@ -219,7 +346,11 @@ export default function WorkbenchCourseEditor({
     }));
   }
 
-  function insertChapter(kind: 'buttons' | 'select' | 'slider' | 'bars') {
+  function insertChapter(kind: TemplateKind) {
+    if (course.chapters.length >= 12) {
+      toast.error('最多支持 12 个交互章节，请先删除不需要的章节后再新增');
+      return;
+    }
     const nextIdx = course.chapters.length;
     const created = createTemplateChapter(kind, nextIdx);
     patchCourse((prev) => ({ ...prev, chapters: [...prev.chapters, created] }));
@@ -229,10 +360,42 @@ export default function WorkbenchCourseEditor({
     toast.success(`已插入「${created.title}」章节`);
   }
 
-  function switchControlKind(kind: 'buttons' | 'select' | 'slider') {
+  async function importStudioRecipeFile(file: File | undefined) {
+    if (!file) return;
+    try {
+      if (file.size > MAX_WORKBENCH_PACKAGE) {
+        throw new Error('配方文件超过 2 MB 体积上限');
+      }
+      if (course.chapters.length >= 12) {
+        throw new Error('最多支持 12 个交互章节，请先删减后再导入 Studio 配方');
+      }
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      const nextIdx = course.chapters.length;
+      const created = workbenchChapterFromStudioRecipe(parsed, nextIdx);
+      patchCourse((prev) => ({ ...prev, chapters: [...prev.chapters, created] }));
+      setChapterIdx(nextIdx);
+      setStateIdx(0);
+      setTab('chapters');
+      toast.success(`已将 Studio 配方「${created.title}」转为交互章节`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '无法解析 Studio 配方文件');
+    } finally {
+      if (recipeInputRef.current) recipeInputRef.current.value = '';
+    }
+  }
+
+  function switchControlKind(kind: 'none' | 'buttons' | 'select' | 'slider') {
     if (!activeChapter) return;
-    if (activeChapter.control.kind === kind) return;
+    const currentKind = activeChapter.control?.kind ?? 'none';
+    if (currentKind === kind) return;
     patchChapter(safeChapterIdx, (ch) => {
+      if (kind === 'none') {
+        const next = { ...ch };
+        delete next.control;
+        return next;
+      }
+      const prevLabel = ch.control?.label ?? '';
       if (kind === 'slider') {
         const stops = ch.states.map((st, i) => ({
           max: Math.round(((i + 1) / ch.states.length) * 650),
@@ -243,7 +406,7 @@ export default function WorkbenchCourseEditor({
           ...ch,
           control: {
             kind: 'slider',
-            label: ch.control.label || '参数调节',
+            label: prevLabel || '参数调节',
             min: 10,
             max: 650,
             step: 10,
@@ -261,8 +424,8 @@ export default function WorkbenchCourseEditor({
       return {
         ...ch,
         control: kind === 'select'
-          ? { kind: 'select', label: ch.control.label || '选择状态', options }
-          : { kind: 'buttons', label: ch.control.label || '切换状态', options: options.map(({ id, label }) => ({ id, label })) },
+          ? { kind: 'select', label: prevLabel || '选择状态', options }
+          : { kind: 'buttons', label: prevLabel || '切换状态', options: options.map(({ id, label }) => ({ id, label })) },
       };
     });
   }
@@ -379,12 +542,24 @@ export default function WorkbenchCourseEditor({
           <div className="wb-editor-grid">
             <div className="wb-editor-col">
               <div className="wb-section-head">
-                <h2>1. 选择或插入章节</h2>
+                <h2>1. 自由积木组件库与章节列表</h2>
                 <div className="wb-quick-inserts">
-                  <button type="button" className="button compact" onClick={() => insertChapter('buttons')}>+ 分段按钮节</button>
-                  <button type="button" className="button compact" onClick={() => insertChapter('select')}>+ 下拉框节</button>
-                  <button type="button" className="button compact" onClick={() => insertChapter('slider')}>+ 精密滑条节</button>
+                  <button type="button" className="button compact" onClick={() => insertChapter('swipe')}>+ 双图卷帘</button>
+                  <button type="button" className="button compact" onClick={() => insertChapter('formula')}>+ 公式实验室</button>
+                  <button type="button" className="button compact" onClick={() => insertChapter('hotspot')}>+ 交互热点图</button>
+                  <button type="button" className="button compact" onClick={() => insertChapter('timeline')}>+ 演化时间轴</button>
                   <button type="button" className="button compact" onClick={() => insertChapter('bars')}>+ 柱状图节</button>
+                  <button type="button" className="button compact" onClick={() => insertChapter('buttons')}>+ 分段按钮节</button>
+                  <input
+                    ref={recipeInputRef}
+                    type="file"
+                    accept=".json"
+                    hidden
+                    onChange={(e) => void importStudioRecipeFile(e.currentTarget.files?.[0])}
+                  />
+                  <button type="button" className="button compact" onClick={() => recipeInputRef.current?.click()}>
+                    导入 Studio 配方
+                  </button>
                 </div>
               </div>
 
@@ -445,43 +620,52 @@ export default function WorkbenchCourseEditor({
               </label>
 
               <div className="wb-control-picker">
-                <span className="wb-control-label">本节交互控件类型（默认内置项目同款样式）</span>
+                <span className="wb-control-label">右侧交互控件（可选；自由画布组件可设为「无」）</span>
                 <div className="chapter-readout-buttons">
                   <button
                     type="button"
-                    className={`button compact${activeChapter.control.kind === 'buttons' ? ' primary' : ''}`}
+                    className={`button compact${!activeChapter.control ? ' primary' : ''}`}
+                    onClick={() => switchControlKind('none')}
+                  >
+                    无（仅画布直接交互）
+                  </button>
+                  <button
+                    type="button"
+                    className={`button compact${activeChapter.control?.kind === 'buttons' ? ' primary' : ''}`}
                     onClick={() => switchControlKind('buttons')}
                   >
                     分段按钮组
                   </button>
                   <button
                     type="button"
-                    className={`button compact${activeChapter.control.kind === 'select' ? ' primary' : ''}`}
+                    className={`button compact${activeChapter.control?.kind === 'select' ? ' primary' : ''}`}
                     onClick={() => switchControlKind('select')}
                   >
-                    项目下拉框 (CustomSelect)
+                    项目下拉框
                   </button>
                   <button
                     type="button"
-                    className={`button compact${activeChapter.control.kind === 'slider' ? ' primary' : ''}`}
+                    className={`button compact${activeChapter.control?.kind === 'slider' ? ' primary' : ''}`}
                     onClick={() => switchControlKind('slider')}
                   >
-                    精密游标滑条 (TactileSlider)
+                    精密滑条
                   </button>
                 </div>
               </div>
 
-              <label className="field">
-                <span>控件引导标签</span>
-                <input
-                  value={activeChapter.control.label}
-                  maxLength={40}
-                  onChange={(e) => {
-                    const label = e.currentTarget.value;
-                    patchChapter(safeChapterIdx, (ch) => ({ ...ch, control: { ...ch.control, label } }));
-                  }}
-                />
-              </label>
+              {activeChapter.control && (
+                <label className="field">
+                  <span>控件引导标签</span>
+                  <input
+                    value={activeChapter.control.label}
+                    maxLength={40}
+                    onChange={(e) => {
+                      const label = e.currentTarget.value;
+                      patchChapter(safeChapterIdx, (ch) => (ch.control ? { ...ch, control: { ...ch.control, label } } : ch));
+                    }}
+                  />
+                </label>
+              )}
             </div>
 
             <div className="wb-editor-col">
@@ -502,6 +686,7 @@ export default function WorkbenchCourseEditor({
                     };
                     patchChapter(safeChapterIdx, (ch) => {
                       const states = [...ch.states, nextState];
+                      if (!ch.control) return { ...ch, states };
                       if (ch.control.kind === 'buttons') {
                         return { ...ch, states, control: { ...ch.control, options: [...ch.control.options, { id: nextId, label: '新状态' }] } };
                       }
@@ -523,6 +708,41 @@ export default function WorkbenchCourseEditor({
                     <button type="button" onClick={() => setStateIdx(idx)}>
                       {idx + 1}. {st.title.slice(0, 12)}
                     </button>
+                    {activeChapter.states.length > 1 && (
+                      <button
+                        type="button"
+                        aria-label={`删除状态 ${st.title}`}
+                        onClick={() => {
+                          patchChapter(safeChapterIdx, (ch) => {
+                            const states = ch.states.filter((_, at) => at !== idx);
+                            if (!ch.control) return { ...ch, states };
+                            if (ch.control.kind === 'buttons' || ch.control.kind === 'select') {
+                              const nextOpts = ch.control.options.filter((o) => o.id !== st.id);
+                              return {
+                                ...ch,
+                                states,
+                                control: {
+                                  ...ch.control,
+                                  options: nextOpts.length ? nextOpts : [{ id: states[0].id, label: states[0].title.slice(0, 14) }],
+                                },
+                              };
+                            }
+                            const nextStops = ch.control.stops.filter((s) => s.stateId !== st.id);
+                            return {
+                              ...ch,
+                              states,
+                              control: {
+                                ...ch.control,
+                                stops: nextStops.length ? nextStops : [{ max: ch.control.max, stateId: states[0].id }],
+                              },
+                            };
+                          });
+                          setStateIdx(Math.max(0, idx - 1));
+                        }}
+                      >
+                        ×
+                      </button>
+                    )}
                   </span>
                 ))}
               </div>
@@ -608,6 +828,536 @@ export default function WorkbenchCourseEditor({
                   </select>
                 </label>
               )}
+
+              {activeState.visual.kind === 'swipe' && (
+                <div className="form-grid">
+                  <label className="field">
+                    <span>左图标签</span>
+                    <input
+                      value={activeState.visual.beforeLabel}
+                      onChange={(e) => {
+                        const beforeLabel = e.currentTarget.value;
+                        patchState(safeChapterIdx, safeStateIdx, (st) =>
+                          st.visual.kind === 'swipe' ? { ...st, visual: { ...st.visual, beforeLabel } } : st,
+                        );
+                      }}
+                    />
+                  </label>
+                  <label className="field">
+                    <span>右图标签</span>
+                    <input
+                      value={activeState.visual.afterLabel}
+                      onChange={(e) => {
+                        const afterLabel = e.currentTarget.value;
+                        patchState(safeChapterIdx, safeStateIdx, (st) =>
+                          st.visual.kind === 'swipe' ? { ...st, visual: { ...st.visual, afterLabel } } : st,
+                        );
+                      }}
+                    />
+                  </label>
+                  <label className="field">
+                    <span>左图 URL（可选）</span>
+                    <input
+                      value={activeState.visual.beforeSrc}
+                      placeholder="https://... 或留空使用示意底图"
+                      onChange={(e) => {
+                        const beforeSrc = e.currentTarget.value;
+                        patchState(safeChapterIdx, safeStateIdx, (st) =>
+                          st.visual.kind === 'swipe' ? { ...st, visual: { ...st.visual, beforeSrc } } : st,
+                        );
+                      }}
+                    />
+                  </label>
+                  <label className="field">
+                    <span>右图 URL（可选）</span>
+                    <input
+                      value={activeState.visual.afterSrc}
+                      placeholder="https://... 或留空使用示意底图"
+                      onChange={(e) => {
+                        const afterSrc = e.currentTarget.value;
+                        patchState(safeChapterIdx, safeStateIdx, (st) =>
+                          st.visual.kind === 'swipe' ? { ...st, visual: { ...st.visual, afterSrc } } : st,
+                        );
+                      }}
+                    />
+                  </label>
+                </div>
+              )}
+
+              {activeState.visual.kind === 'formula' && (
+                <div className="wb-simple-list">
+                  <div className="form-grid">
+                    <label className="field">
+                      <span>安全数学表达式（支持变量名与四则/sqrt/sin/log）</span>
+                      <input
+                        value={activeState.visual.expression}
+                        onChange={(e) => {
+                          const expression = e.currentTarget.value;
+                          patchState(safeChapterIdx, safeStateIdx, (st) =>
+                            st.visual.kind === 'formula' ? { ...st, visual: { ...st.visual, expression } } : st,
+                          );
+                        }}
+                      />
+                    </label>
+                    <label className="field">
+                      <span>结果名称</span>
+                      <input
+                        value={activeState.visual.resultLabel}
+                        onChange={(e) => {
+                          const resultLabel = e.currentTarget.value;
+                          patchState(safeChapterIdx, safeStateIdx, (st) =>
+                            st.visual.kind === 'formula' ? { ...st, visual: { ...st.visual, resultLabel } } : st,
+                          );
+                        }}
+                      />
+                    </label>
+                    <label className="field">
+                      <span>结果单位（可选）</span>
+                      <input
+                        value={activeState.visual.resultUnit ?? ''}
+                        placeholder="如 m / %"
+                        onChange={(e) => {
+                          const resultUnit = e.currentTarget.value.trim() || undefined;
+                          patchState(safeChapterIdx, safeStateIdx, (st) =>
+                            st.visual.kind === 'formula' ? { ...st, visual: { ...st.visual, resultUnit } } : st,
+                          );
+                        }}
+                      />
+                    </label>
+                    <div className="pending-row">
+                      <label className="field">
+                        <span>量程下限</span>
+                        <input
+                          type="number"
+                          value={activeState.visual.minResult ?? 0}
+                          onChange={(e) => {
+                            const minResult = Number(e.currentTarget.value);
+                            if (!Number.isFinite(minResult)) return;
+                            patchState(safeChapterIdx, safeStateIdx, (st) =>
+                              st.visual.kind === 'formula' ? { ...st, visual: { ...st.visual, minResult } } : st,
+                            );
+                          }}
+                        />
+                      </label>
+                      <label className="field">
+                        <span>量程上限</span>
+                        <input
+                          type="number"
+                          value={activeState.visual.maxResult ?? 100}
+                          onChange={(e) => {
+                            const maxResult = Number(e.currentTarget.value);
+                            if (!Number.isFinite(maxResult)) return;
+                            patchState(safeChapterIdx, safeStateIdx, (st) =>
+                              st.visual.kind === 'formula' ? { ...st, visual: { ...st.visual, maxResult } } : st,
+                            );
+                          }}
+                        />
+                      </label>
+                    </div>
+                  </div>
+                  <div className="wb-section-head">
+                    <span className="wb-control-label">公式滑条参数（1–3 个）</span>
+                    {activeState.visual.params.length < 3 && (
+                      <button
+                        type="button"
+                        className="button compact"
+                        onClick={() => {
+                          patchState(safeChapterIdx, safeStateIdx, (st) => {
+                            if (st.visual.kind !== 'formula' || st.visual.params.length >= 3) return st;
+                            const n = st.visual.params.length + 1;
+                            return {
+                              ...st,
+                              visual: {
+                                ...st.visual,
+                                params: [
+                                  ...st.visual.params,
+                                  { id: `p${Date.now().toString(36)}`, name: `x${n}`, label: `参数 ${n}`, min: 0, max: 100, step: 1, defaultValue: 50 },
+                                ],
+                              },
+                            };
+                          });
+                        }}
+                      >
+                        + 添加参数
+                      </button>
+                    )}
+                  </div>
+                  {activeState.visual.params.map((p, pi, list) => (
+                    <div key={p.id} className="wb-card-item">
+                      <div className="form-grid">
+                        <label className="field">
+                          <span>变量名</span>
+                          <input
+                            value={p.name}
+                            onChange={(e) => {
+                              const name = e.currentTarget.value.replace(/[^a-zA-Z0-9_]/g, '');
+                              patchState(safeChapterIdx, safeStateIdx, (st) =>
+                                st.visual.kind === 'formula'
+                                  ? { ...st, visual: { ...st.visual, params: st.visual.params.map((it, at) => (at === pi ? { ...it, name: name || it.name } : it)) } }
+                                  : st,
+                              );
+                            }}
+                          />
+                        </label>
+                        <label className="field">
+                          <span>显示名称</span>
+                          <input
+                            value={p.label}
+                            onChange={(e) => {
+                              const label = e.currentTarget.value;
+                              patchState(safeChapterIdx, safeStateIdx, (st) =>
+                                st.visual.kind === 'formula'
+                                  ? { ...st, visual: { ...st.visual, params: st.visual.params.map((it, at) => (at === pi ? { ...it, label } : it)) } }
+                                  : st,
+                              );
+                            }}
+                          />
+                        </label>
+                      </div>
+                      <div className="pending-row">
+                        <label className="field">
+                          <span>最小值</span>
+                          <input
+                            type="number"
+                            step="any"
+                            value={p.min}
+                            onChange={(e) => {
+                              const min = Number(e.currentTarget.value);
+                              if (!Number.isFinite(min)) return;
+                              patchState(safeChapterIdx, safeStateIdx, (st) =>
+                                st.visual.kind === 'formula'
+                                  ? { ...st, visual: { ...st.visual, params: st.visual.params.map((it, at) => (at === pi ? { ...it, min } : it)) } }
+                                  : st,
+                              );
+                            }}
+                          />
+                        </label>
+                        <label className="field">
+                          <span>最大值</span>
+                          <input
+                            type="number"
+                            step="any"
+                            value={p.max}
+                            onChange={(e) => {
+                              const max = Number(e.currentTarget.value);
+                              if (!Number.isFinite(max)) return;
+                              patchState(safeChapterIdx, safeStateIdx, (st) =>
+                                st.visual.kind === 'formula'
+                                  ? { ...st, visual: { ...st.visual, params: st.visual.params.map((it, at) => (at === pi ? { ...it, max } : it)) } }
+                                  : st,
+                              );
+                            }}
+                          />
+                        </label>
+                        <label className="field">
+                          <span>步长</span>
+                          <input
+                            type="number"
+                            step="any"
+                            value={p.step}
+                            onChange={(e) => {
+                              const step = Number(e.currentTarget.value);
+                              if (!Number.isFinite(step) || step <= 0) return;
+                              patchState(safeChapterIdx, safeStateIdx, (st) =>
+                                st.visual.kind === 'formula'
+                                  ? { ...st, visual: { ...st.visual, params: st.visual.params.map((it, at) => (at === pi ? { ...it, step } : it)) } }
+                                  : st,
+                              );
+                            }}
+                          />
+                        </label>
+                        <label className="field">
+                          <span>默认值</span>
+                          <input
+                            type="number"
+                            step="any"
+                            value={p.defaultValue}
+                            onChange={(e) => {
+                              const defaultValue = Number(e.currentTarget.value);
+                              if (!Number.isFinite(defaultValue)) return;
+                              patchState(safeChapterIdx, safeStateIdx, (st) =>
+                                st.visual.kind === 'formula'
+                                  ? { ...st, visual: { ...st.visual, params: st.visual.params.map((it, at) => (at === pi ? { ...it, defaultValue } : it)) } }
+                                  : st,
+                              );
+                            }}
+                          />
+                        </label>
+                      </div>
+                      {list.length > 1 && (
+                        <button
+                          type="button"
+                          className="button compact"
+                          onClick={() => {
+                            patchState(safeChapterIdx, safeStateIdx, (st) =>
+                              st.visual.kind === 'formula'
+                                ? { ...st, visual: { ...st.visual, params: st.visual.params.filter((_, at) => at !== pi) } }
+                                : st,
+                            );
+                          }}
+                        >
+                          删除参数
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {activeState.visual.kind === 'hotspot' && (
+                <div className="wb-simple-list">
+                  <label className="field">
+                    <span>自定义底图 / SVG 地址（可选，留空显示坐标点阵）</span>
+                    <input
+                      value={activeState.visual.src ?? ''}
+                      placeholder="https://..."
+                      onChange={(e) => {
+                        const src = e.currentTarget.value.trim() || undefined;
+                        patchState(safeChapterIdx, safeStateIdx, (st) =>
+                          st.visual.kind === 'hotspot' ? { ...st, visual: { ...st.visual, src } } : st,
+                        );
+                      }}
+                    />
+                  </label>
+                  <div className="wb-section-head">
+                    <span className="wb-control-label">交互热点列表（最多 12 个）</span>
+                    {activeState.visual.pins.length < 12 && (
+                      <button
+                        type="button"
+                        className="button compact"
+                        onClick={() => {
+                          patchState(safeChapterIdx, safeStateIdx, (st) => {
+                            if (st.visual.kind !== 'hotspot' || st.visual.pins.length >= 12) return st;
+                            const n = st.visual.pins.length + 1;
+                            return {
+                              ...st,
+                              visual: {
+                                ...st.visual,
+                                pins: [
+                                  ...st.visual.pins,
+                                  { id: `pin-${Date.now().toString(36)}`, xPct: 50, yPct: 50, label: `热点 ${n}`, detail: '点击此热点时展示的要素解说。', metric: '' },
+                                ],
+                              },
+                            };
+                          });
+                        }}
+                      >
+                        + 添加热点
+                      </button>
+                    )}
+                  </div>
+                  {activeState.visual.pins.map((pin, pi, list) => (
+                    <div key={pin.id} className="wb-card-item">
+                      <div className="form-grid">
+                        <label className="field">
+                          <span>热点 #{pi + 1} 标题</span>
+                          <input
+                            value={pin.label}
+                            onChange={(e) => {
+                              const label = e.currentTarget.value;
+                              patchState(safeChapterIdx, safeStateIdx, (st) =>
+                                st.visual.kind === 'hotspot'
+                                  ? { ...st, visual: { ...st.visual, pins: st.visual.pins.map((it, at) => (at === pi ? { ...it, label } : it)) } }
+                                  : st,
+                              );
+                            }}
+                          />
+                        </label>
+                        <label className="field">
+                          <span>指标徽标（可选）</span>
+                          <input
+                            value={pin.metric ?? ''}
+                            onChange={(e) => {
+                              const metric = e.currentTarget.value || undefined;
+                              patchState(safeChapterIdx, safeStateIdx, (st) =>
+                                st.visual.kind === 'hotspot'
+                                  ? { ...st, visual: { ...st.visual, pins: st.visual.pins.map((it, at) => (at === pi ? { ...it, metric } : it)) } }
+                                  : st,
+                              );
+                            }}
+                          />
+                        </label>
+                      </div>
+                      <div className="pending-row">
+                        <label className="field">
+                          <span>X 位置 (%)</span>
+                          <input
+                            type="number"
+                            min={4}
+                            max={96}
+                            value={pin.xPct}
+                            onChange={(e) => {
+                              const xPct = Math.max(4, Math.min(96, Number(e.currentTarget.value) || 50));
+                              patchState(safeChapterIdx, safeStateIdx, (st) =>
+                                st.visual.kind === 'hotspot'
+                                  ? { ...st, visual: { ...st.visual, pins: st.visual.pins.map((it, at) => (at === pi ? { ...it, xPct } : it)) } }
+                                  : st,
+                              );
+                            }}
+                          />
+                        </label>
+                        <label className="field">
+                          <span>Y 位置 (%)</span>
+                          <input
+                            type="number"
+                            min={6}
+                            max={94}
+                            value={pin.yPct}
+                            onChange={(e) => {
+                              const yPct = Math.max(6, Math.min(94, Number(e.currentTarget.value) || 50));
+                              patchState(safeChapterIdx, safeStateIdx, (st) =>
+                                st.visual.kind === 'hotspot'
+                                  ? { ...st, visual: { ...st.visual, pins: st.visual.pins.map((it, at) => (at === pi ? { ...it, yPct } : it)) } }
+                                  : st,
+                              );
+                            }}
+                          />
+                        </label>
+                      </div>
+                      <label className="field">
+                        <span>热点解说</span>
+                        <input
+                          value={pin.detail}
+                          onChange={(e) => {
+                            const detail = e.currentTarget.value;
+                            patchState(safeChapterIdx, safeStateIdx, (st) =>
+                              st.visual.kind === 'hotspot'
+                                ? { ...st, visual: { ...st.visual, pins: st.visual.pins.map((it, at) => (at === pi ? { ...it, detail } : it)) } }
+                                : st,
+                            );
+                          }}
+                        />
+                      </label>
+                      {list.length > 1 && (
+                        <button
+                          type="button"
+                          className="button compact"
+                          onClick={() => {
+                            patchState(safeChapterIdx, safeStateIdx, (st) =>
+                              st.visual.kind === 'hotspot'
+                                ? { ...st, visual: { ...st.visual, pins: st.visual.pins.filter((_, at) => at !== pi) } }
+                                : st,
+                            );
+                          }}
+                        >
+                          删除热点
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {activeState.visual.kind === 'timeline' && (
+                <div className="wb-simple-list">
+                  <div className="wb-section-head">
+                    <span className="wb-control-label">演化阶段节点（1–8 个）</span>
+                    {activeState.visual.steps.length < 8 && (
+                      <button
+                        type="button"
+                        className="button compact"
+                        onClick={() => {
+                          patchState(safeChapterIdx, safeStateIdx, (st) => {
+                            if (st.visual.kind !== 'timeline' || st.visual.steps.length >= 8) return st;
+                            const n = st.visual.steps.length + 1;
+                            return {
+                              ...st,
+                              visual: {
+                                ...st.visual,
+                                steps: [
+                                  ...st.visual.steps,
+                                  { id: `step-${Date.now().toString(36)}`, tag: `阶段 ${String(n).padStart(2, '0')}`, title: `新演化阶段 ${n}`, detail: '描述该阶段的空间演变特征或操作步骤。' },
+                                ],
+                              },
+                            };
+                          });
+                        }}
+                      >
+                        + 添加阶段
+                      </button>
+                    )}
+                  </div>
+                  {activeState.visual.steps.map((step, si, list) => (
+                    <div key={step.id} className="wb-card-item">
+                      <div className="form-grid">
+                        <label className="field">
+                          <span>节点标签</span>
+                          <input
+                            value={step.tag}
+                            onChange={(e) => {
+                              const tag = e.currentTarget.value;
+                              patchState(safeChapterIdx, safeStateIdx, (st) =>
+                                st.visual.kind === 'timeline'
+                                  ? { ...st, visual: { ...st.visual, steps: st.visual.steps.map((it, at) => (at === si ? { ...it, tag } : it)) } }
+                                  : st,
+                              );
+                            }}
+                          />
+                        </label>
+                        <label className="field">
+                          <span>节点标题</span>
+                          <input
+                            value={step.title}
+                            onChange={(e) => {
+                              const title = e.currentTarget.value;
+                              patchState(safeChapterIdx, safeStateIdx, (st) =>
+                                st.visual.kind === 'timeline'
+                                  ? { ...st, visual: { ...st.visual, steps: st.visual.steps.map((it, at) => (at === si ? { ...it, title } : it)) } }
+                                  : st,
+                              );
+                            }}
+                          />
+                        </label>
+                      </div>
+                      <label className="field">
+                        <span>节点说明</span>
+                        <input
+                          value={step.detail}
+                          onChange={(e) => {
+                            const detail = e.currentTarget.value;
+                            patchState(safeChapterIdx, safeStateIdx, (st) =>
+                              st.visual.kind === 'timeline'
+                                ? { ...st, visual: { ...st.visual, steps: st.visual.steps.map((it, at) => (at === si ? { ...it, detail } : it)) } }
+                                : st,
+                            );
+                          }}
+                        />
+                      </label>
+                      <div className="pending-row">
+                        <label className="field">
+                          <span>指标/指令徽标（可选）</span>
+                          <input
+                            value={step.metric ?? ''}
+                            onChange={(e) => {
+                              const metric = e.currentTarget.value || undefined;
+                              patchState(safeChapterIdx, safeStateIdx, (st) =>
+                                st.visual.kind === 'timeline'
+                                  ? { ...st, visual: { ...st.visual, steps: st.visual.steps.map((it, at) => (at === si ? { ...it, metric } : it)) } }
+                                  : st,
+                              );
+                            }}
+                          />
+                        </label>
+                        {list.length > 1 && (
+                          <button
+                            type="button"
+                            className="button compact"
+                            onClick={() => {
+                              patchState(safeChapterIdx, safeStateIdx, (st) =>
+                                st.visual.kind === 'timeline'
+                                  ? { ...st, visual: { ...st.visual, steps: st.visual.steps.filter((_, at) => at !== si) } }
+                                  : st,
+                              );
+                            }}
+                          >
+                            删除阶段
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -662,6 +1412,13 @@ export default function WorkbenchCourseEditor({
                     }}
                   />
                 </label>
+                <button
+                  type="button"
+                  className="button compact"
+                  onClick={() => patchCourse((prev) => ({ ...prev, quiz: prev.quiz.filter((_, at) => at !== qi) }))}
+                >
+                  删除该题
+                </button>
               </div>
             ))}
           </div>
@@ -704,6 +1461,13 @@ export default function WorkbenchCourseEditor({
                     }}
                   />
                 </label>
+                <button
+                  type="button"
+                  className="button compact"
+                  onClick={() => patchCourse((prev) => ({ ...prev, glossary: prev.glossary.filter((_, at) => at !== gi) }))}
+                >
+                  删除术语
+                </button>
               </div>
             ))}
           </div>
@@ -723,6 +1487,31 @@ export default function WorkbenchCourseEditor({
               <span>数据来源与署名</span>
               <input value={course.attribution} maxLength={300} onChange={(e) => patchCourse((prev) => ({ ...prev, attribution: e.currentTarget.value }))} />
             </label>
+            <div className="wb-section-toggles">
+              <span className="wb-control-label">可选板块开关（不想要可直接隐藏）</span>
+              <div className="chapter-readout-buttons">
+                <button
+                  type="button"
+                  className={`button compact${course.sections?.showQuiz !== false ? ' primary' : ''}`}
+                  onClick={() => patchCourse((prev) => ({
+                    ...prev,
+                    sections: { ...prev.sections, showQuiz: prev.sections?.showQuiz === false },
+                  }))}
+                >
+                  {course.sections?.showQuiz !== false ? '已开启：随堂自测' : '已隐藏：随堂自测'}
+                </button>
+                <button
+                  type="button"
+                  className={`button compact${course.sections?.showGlossary !== false ? ' primary' : ''}`}
+                  onClick={() => patchCourse((prev) => ({
+                    ...prev,
+                    sections: { ...prev.sections, showGlossary: prev.sections?.showGlossary === false },
+                  }))}
+                >
+                  {course.sections?.showGlossary !== false ? '已开启：概念速查' : '已隐藏：概念速查'}
+                </button>
+              </div>
+            </div>
           </div>
         )}
 

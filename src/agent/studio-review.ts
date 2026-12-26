@@ -1,5 +1,132 @@
-import type {RustGisBridge} from './adapters/rustgis-bridge';
-import type {layoutReport} from './adapters/publication';
+import type {RawProjectSnapshot, RustGisBridge} from './adapters/rustgis-bridge';
+import {auditPublicationState, type layoutReport} from './adapters/publication.ts';
+
+export interface SelfCheckFix {
+  kind: 'clear_selection' | 'move_locator_below';
+  command: string;
+  params: Record<string, unknown>;
+  reason: string;
+}
+
+export interface PublicationSelfCheck {
+  warnings: string[];
+  fixes: SelfCheckFix[];
+  notes: string[];
+}
+
+export interface PreviewCoverageMetrics {
+  subjectRatio: number;
+  warning?: string;
+}
+
+/**
+ * Lightweight deterministic pixel-coverage check on the rendered 960px preview.
+ * Detects nearly-empty map subjects (<4%) or over-saturated marginless frames (>96%)
+ * without requiring an external vision LLM.
+ */
+export function analyzePreviewCoverage(
+  rgba: Uint8ClampedArray,
+  width: number,
+  height: number,
+): PreviewCoverageMetrics {
+  if (!rgba.length || width <= 4 || height <= 4) return { subjectRatio: 0 };
+  const sampleAt = (x: number, y: number) => {
+    const i = (y * width + x) * 4;
+    return [rgba[i] ?? 255, rgba[i + 1] ?? 255, rgba[i + 2] ?? 255];
+  };
+  const corners = [
+    sampleAt(2, 2),
+    sampleAt(width - 3, 2),
+    sampleAt(2, height - 3),
+    sampleAt(width - 3, height - 3),
+  ];
+  const bgR = Math.round(corners.reduce((s, c) => s + c[0], 0) / 4);
+  const bgG = Math.round(corners.reduce((s, c) => s + c[1], 0) / 4);
+  const bgB = Math.round(corners.reduce((s, c) => s + c[2], 0) / 4);
+
+  const x0 = Math.floor(width * 0.15);
+  const x1 = Math.ceil(width * 0.85);
+  const y0 = Math.floor(height * 0.15);
+  const y1 = Math.ceil(height * 0.85);
+  const step = Math.max(1, Math.floor(Math.min(width, height) / 120));
+  let total = 0;
+  let subject = 0;
+  for (let y = y0; y < y1; y += step) {
+    for (let x = x0; x < x1; x += step) {
+      const i = (y * width + x) * 4;
+      const dr = Math.abs((rgba[i] ?? bgR) - bgR);
+      const dg = Math.abs((rgba[i + 1] ?? bgG) - bgG);
+      const db = Math.abs((rgba[i + 2] ?? bgB) - bgB);
+      total++;
+      if (dr + dg + db > 28) subject++;
+    }
+  }
+  const subjectRatio = total > 0 ? Number((subject / total).toFixed(4)) : 0;
+  if (subjectRatio < 0.04) {
+    return { subjectRatio, warning: '主图有效要素占比偏低（<4%），建议核对缩放范围或图层可见性' };
+  }
+  if (subjectRatio > 0.96) {
+    return { subjectRatio, warning: '主图画幅几乎满屏无留白，建议适当缩小比例尺' };
+  }
+  return { subjectRatio };
+}
+
+/**
+ * Deterministic post-publication audit & bounded non-destructive auto-repair plan.
+ * Bridges `auditPublicationState` into `StudioReview` without mutating projection or palette.
+ */
+export function planPublicationSelfCheck(
+  layout: NonNullable<RawProjectSnapshot['layouts']>[number] | undefined,
+  layers: NonNullable<NonNullable<RawProjectSnapshot['maps']>[number]['layers']> = [],
+  opts: { english?: boolean } = {},
+): PublicationSelfCheck {
+  const stateAudit = auditPublicationState(
+    layout,
+    layers as Parameters<typeof auditPublicationState>[1],
+    opts,
+  );
+  const fixes: SelfCheckFix[] = [];
+  const notes: string[] = [];
+
+  if (stateAudit.activeSelectionLayers.length > 0) {
+    fixes.push({
+      kind: 'clear_selection',
+      command: 'select.clear',
+      params: {},
+      reason: `清除残留选择高亮（${stateAudit.activeSelectionLayers.join('、')}），避免污染出版成图`,
+    });
+  }
+  if (stateAudit.locatorOverThematic && stateAudit.locatorLayerName) {
+    const bottomIndex = Math.max(0, layers.length - 1);
+    fixes.push({
+      kind: 'move_locator_below',
+      command: 'layer.move',
+      params: { layer: stateAudit.locatorLayerName, index: bottomIndex },
+      reason: `将定位图层「${stateAudit.locatorLayerName}」移至专题层下方以防遮挡`,
+    });
+  }
+  if (stateAudit.rawFieldNamesInLegend.length > 0) {
+    notes.push(`图例包含原始字段名（${stateAudit.rawFieldNamesInLegend.join('、')}），建议替换为可读中文名称`);
+  }
+  if (stateAudit.duplicateLegendLabels.length > 0) {
+    notes.push(`图例存在重复项（${stateAudit.duplicateLegendLabels.join('、')}）`);
+  }
+  if (stateAudit.hasEnglishDefaultOtherLabel) {
+    notes.push('图例残留英文默认 <all other values>，建议设为中文「其他」');
+  }
+  if (stateAudit.insetWiderThanMain === false) {
+    notes.push('定位副图视野未宽于主图，建议调大副图比例尺分母');
+  }
+  if (stateAudit.locatorLabelLeakRisk) {
+    notes.push('定位副图可能继承主图要素标注，建议通过 labels.scaleRange 限制标注比例尺');
+  }
+
+  return {
+    warnings: stateAudit.warnings,
+    fixes,
+    notes,
+  };
+}
 
 export const modes={
   quick:{rounds:0,prompt:'快速模式，直接完成需求，仅本地检查，不发预览。'},
@@ -38,9 +165,45 @@ export function patchBox(report:Report,params:Record<string,unknown>){
   return {x,y,w,h};
 }
 
+export async function decodeAndAnalyzePreview(
+  dataUrl: string,
+): Promise<PreviewCoverageMetrics | null> {
+  if (
+    typeof document === 'undefined' ||
+    typeof Image === 'undefined' ||
+    typeof dataUrl !== 'string' ||
+    !dataUrl.startsWith('data:image/')
+  ) {
+    return null;
+  }
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const scale = Math.min(1, 480 / Math.max(1, img.naturalWidth || img.width));
+        const w = Math.max(1, Math.round((img.naturalWidth || img.width) * scale));
+        const h = Math.max(1, Math.round((img.naturalHeight || img.height) * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        if (!ctx) return resolve(null);
+        ctx.drawImage(img, 0, 0, w, h);
+        const { data } = ctx.getImageData(0, 0, w, h);
+        resolve(analyzePreviewCoverage(data, w, h));
+      } catch {
+        resolve(null);
+      }
+    };
+    img.onerror = () => resolve(null);
+    img.src = dataUrl;
+  });
+}
+
 export class StudioReview {
   mode:StudioMode='standard';
   reviewer?:Reviewer;
+  coverageAnalyzer:(image:string)=>Promise<PreviewCoverageMetrics|null>=decodeAndAnalyzePreview;
   signal?:AbortSignal;
   draft='';
   elapsedMs=0;
@@ -99,13 +262,18 @@ export class StudioReview {
       try{
         const image=await render();
         if(stale())return '预览失效，视觉未评';
+        const coverage=await this.coverageAnalyzer(image).catch(()=>null);
+        const coverageNote=coverage?.warning?`本地像素复核：${coverage.warning}`:'';
+        if(coverageNote)this.hasSuggestion=true;
         if(this.reviewer&&this.count<modes[this.mode].rounds){
           const note=await this.reviewer(image,signal);
           if(!stale()&&note.trim()){
             this.hasSuggestion=true;
-            result=local+'。视觉建议（不可信，仅作参考）：'+note.slice(0,650);
+            result=local+(coverageNote?'；'+coverageNote:'')+'。视觉建议（不可信，仅作参考）：'+note.slice(0,650);
+          }else if(!stale()&&coverageNote){
+            result=local+'；'+coverageNote+'，视觉未评';
           }
-        }else result=local+'，已检查本地预览，视觉未评';
+        }else result=local+(coverageNote?'；'+coverageNote:'，已检查本地预览')+'，视觉未评';
       }catch{result=local+'，预览或审校不可用，视觉未评'}
     }
     if(stale()){

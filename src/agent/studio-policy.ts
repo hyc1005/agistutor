@@ -39,6 +39,8 @@ const skills: [RegExp, string][] = [
     '专题：确认字段、类型与单位。缺少指定指标先询问，禁止自行换字段或编造统计。分级设色保留分级渲染。'],
   [/布局|出版|版面|图例|论文|A4|导出|layout/i,
     '出版：核对已有版面与元素，区分创建、激活和导出。避免重建已有成果，按需要协调图例与标注。'],
+  [/DEM|高程|地形|晕渲|等高线|山体阴影|坡度|栅格|缓冲|裁剪|叠加|插值|分区统计|raster|contour|hillshade|buffer|clip|zonal/i,
+    '栅格与处理：先核对图层 kind(raster/vector) 与可用工具（discover_gp_tools），DEM 晕渲优先用 style_dem_relief，空间处理用 run_geoprocessing；如返回 GIS 静默错误告警（如 GIS102/GIS404）必须在答复中明示。'],
 ];
 
 export function planTurn(input: string, paused?: PauseReport) {
@@ -51,7 +53,7 @@ export function planTurn(input: string, paused?: PauseReport) {
     readOnly: question || clarify,
     resume,
     limit: 64,
-    steps: question || clarify ? 4 : 24,
+    steps: question || clarify ? 4 : 32,
     prompt: [
       question ? '仅回答问题，不操作画布。' : clarify ? '仍在暂停，确认用户希望执行的操作，不改变工程。' :
         '结合当前请求、最近明确的操作对象和画布判断任务。可组合专业工具与原生命令。目标不明确时先问。只在请求范围内主动优化。',
@@ -71,8 +73,11 @@ export function actionLabel(name: string, args: Record<string, unknown> = {}) {
     inspect_project:'读取工程',list_engine_commands:'查询可用命令',open_workspace_panel:'打开画布',close_workspace_panel:'收起画布',
     list_workspace_panels:'查看可用画布',apply_publication_layout:'编排出版版面',
     load_sample_or_geojson:'加载图层',edit_layer_style:'调整图层样式',apply_thematic_map:'生成专题图',
+    discover_gp_tools:'检索空间处理工具',run_geoprocessing:'执行空间处理',style_dem_relief:'配置 DEM 地形晕渲',
     run_rustgis_batch:'批量更新地图',undo_redo:'更新编辑历史',
     'layer.color':'调整图层颜色','layer.outline':'调整轮廓','layer.symbology':'设置符号',
+    'layer.ramp':'设置栅格色带','layer.invertRamp':'反转色带','layer.blend':'设置图层混合模式','layer.addDataBytes':'导入栅格图层',
+    'gp.run':'执行地理处理','gp.tools':'查询处理工具','map.terrain':'配置三维地形',
     'map.prevExtent':'恢复上一视图','map.nextExtent':'恢复下一视图','map.zoomToExtent':'定位地图范围',
     'map.basemap':'更新底图','labels.enable':'设置标注','layer.transparency':'调整透明度',
     'select.byAttributes':'按属性选择','select.clear':'清除选择',
@@ -80,5 +85,5 @@ export function actionLabel(name: string, args: Record<string, unknown> = {}) {
     'layout.page':'设置页面','layout.addFrame':'添加地图框','layout.addElement':'添加版面元素'
   };
   const key=name==='run_rustgis_command'?String(args.command):name;
-  return labels[key] ?? (key.startsWith('layer.')?'更新图层':key.startsWith('layout.')?'更新版面':'更新地图');
+  return labels[key] ?? (key.startsWith('gp.')?'执行地理处理':key.startsWith('raster.')?'调整栅格样式':key.startsWith('layer.')?'更新图层':key.startsWith('layout.')?'更新版面':'更新地图');
 }

@@ -2,7 +2,13 @@ import { useEffect, useMemo, useState } from 'react';
 import { AGISTutorCourseSDK } from './course-sdk';
 import type { CourseChapter } from './ui/CourseChapterDeck';
 import type { QuizQuestion } from './ui/ExercismQuiz';
-import type { WorkbenchChapter, WorkbenchCourse, WorkbenchState, WorkbenchVisual } from './workbench-course';
+import {
+  evaluateSafeFormula,
+  type WorkbenchChapter,
+  type WorkbenchCourse,
+  type WorkbenchState,
+  type WorkbenchVisual,
+} from './workbench-course';
 
 const {
   CourseChapterDeck,
@@ -16,7 +22,7 @@ const {
 } = AGISTutorCourseSDK.components;
 
 function resolveSliderStateId(chapter: WorkbenchChapter, value: number): string {
-  if (chapter.control.kind !== 'slider') return chapter.states[0]?.id ?? '';
+  if (!chapter.control || chapter.control.kind !== 'slider') return chapter.states[0]?.id ?? '';
   for (const stop of chapter.control.stops) {
     if (value <= stop.max) return stop.stateId;
   }
@@ -209,12 +215,268 @@ function BarCompareStage({ visual }: { visual: Extract<WorkbenchVisual, { kind: 
   );
 }
 
-function StateVisual({ state, liveDepthKm }: { state: WorkbenchState; liveDepthKm?: number }) {
+function SwipeStage({
+  visual,
+  onInteract,
+}: {
+  visual: Extract<WorkbenchVisual, { kind: 'swipe' }>;
+  onInteract?: () => void;
+}) {
+  const [split, setSplit] = useState(visual.defaultSplit ?? 50);
+  useEffect(() => {
+    setSplit(visual.defaultSplit ?? 50);
+  }, [visual.defaultSplit]);
+  return (
+    <div className="wb-custom-stage wb-swipe-stage">
+      <div className="wb-swipe-viewport">
+        <div className="wb-swipe-layer is-after">
+          {visual.afterSrc ? (
+            <img src={visual.afterSrc} alt={visual.afterLabel} />
+          ) : (
+            <div className="wb-swipe-placeholder is-after">
+              <span>{visual.afterLabel}</span>
+            </div>
+          )}
+          <span className="wb-swipe-badge is-right">{visual.afterLabel}</span>
+        </div>
+        <div
+          className="wb-swipe-layer is-before"
+          style={{ clipPath: `inset(0 ${100 - split}% 0 0)` }}
+        >
+          {visual.beforeSrc ? (
+            <img src={visual.beforeSrc} alt={visual.beforeLabel} />
+          ) : (
+            <div className="wb-swipe-placeholder is-before">
+              <span>{visual.beforeLabel}</span>
+            </div>
+          )}
+          <span className="wb-swipe-badge is-left">{visual.beforeLabel}</span>
+        </div>
+        <div className="wb-swipe-divider" style={{ left: `${split}%` }} aria-hidden="true" />
+      </div>
+      <div className="wb-swipe-slider-wrap">
+        <TactileSlider
+          label="卷帘位置"
+          value={split}
+          min={5}
+          max={95}
+          step={1}
+          valueText={`${split}%`}
+          onChange={(next) => {
+            setSplit(next);
+            onInteract?.();
+          }}
+        />
+      </div>
+    </div>
+  );
+}
+
+function FormulaLabStage({
+  visual,
+  onInteract,
+}: {
+  visual: Extract<WorkbenchVisual, { kind: 'formula' }>;
+  onInteract?: () => void;
+}) {
+  const [values, setValues] = useState<Record<string, number>>(() =>
+    Object.fromEntries(visual.params.map((p) => [p.name, p.defaultValue])),
+  );
+
+  const paramDefaultsSig = visual.params.map((p) => `${p.id}:${p.name}:${p.defaultValue}:${p.min}:${p.max}`).join('|');
+  useEffect(() => {
+    setValues((prev) => {
+      const next: Record<string, number> = {};
+      for (const p of visual.params) {
+        const cur = prev[p.name];
+        next[p.name] = typeof cur === 'number' && cur >= p.min && cur <= p.max ? cur : p.defaultValue;
+      }
+      return next;
+    });
+  }, [paramDefaultsSig]);
+
+  const vars = useMemo(() => {
+    const out: Record<string, number> = {};
+    for (const p of visual.params) {
+      out[p.name] = values[p.name] ?? p.defaultValue;
+    }
+    return out;
+  }, [visual.params, values]);
+
+  const result = evaluateSafeFormula(visual.expression, vars);
+  const formatted = result === null
+    ? '表达式无效'
+    : Number.isInteger(result)
+      ? String(result)
+      : Number(result.toFixed(3)).toString();
+  const minR = visual.minResult ?? 0;
+  const maxR = visual.maxResult ?? 100;
+  const ratio = result !== null && maxR > minR
+    ? Math.max(0.03, Math.min(1, (result - minR) / (maxR - minR)))
+    : 0.5;
+
+  return (
+    <div className="wb-custom-stage wb-formula-stage">
+      <div className="wb-formula-hero">
+        <div className="wb-formula-head">
+          <span className="wb-formula-label">{visual.resultLabel}</span>
+          <code className="wb-formula-expr">{visual.expression}</code>
+        </div>
+        <div className="wb-formula-value">
+          {formatted}
+          {result !== null && visual.resultUnit ? <small> {visual.resultUnit}</small> : null}
+        </div>
+        <div className="wb-bar-track">
+          <div className="wb-bar-fill is-accent" style={{ width: `${Math.round(ratio * 100)}%` }} />
+        </div>
+      </div>
+      <div className="wb-formula-sliders">
+        {visual.params.map((p) => {
+          const val = vars[p.name];
+          return (
+            <TactileSlider
+              key={p.id}
+              label={`${p.label} (${p.name})`}
+              value={val}
+              min={p.min}
+              max={p.max}
+              step={p.step}
+              valueText={`${val}${p.unit ? ` ${p.unit}` : ''}`}
+              onChange={(next) => {
+                setValues((prev) => ({ ...prev, [p.name]: next }));
+                onInteract?.();
+              }}
+            />
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function HotspotStage({
+  visual,
+  onInteract,
+}: {
+  visual: Extract<WorkbenchVisual, { kind: 'hotspot' }>;
+  onInteract?: () => void;
+}) {
+  const [activeId, setActiveId] = useState<string>(visual.pins[0]?.id ?? '');
+  const activePin = visual.pins.find((p) => p.id === activeId) ?? visual.pins[0];
+
+  return (
+    <div className="wb-custom-stage wb-hotspot-stage">
+      <div className="wb-hotspot-canvas">
+        {visual.src ? (
+          <img src={visual.src} alt={visual.alt ?? '交互热点底图'} />
+        ) : (
+          <div className="wb-hotspot-grid" aria-hidden="true" />
+        )}
+        {visual.pins.map((pin, idx) => {
+          const isActive = pin.id === activePin?.id;
+          return (
+            <button
+              key={pin.id}
+              type="button"
+              className={`wb-hotspot-pin${isActive ? ' is-active' : ''}`}
+              style={{ left: `${pin.xPct}%`, top: `${pin.yPct}%` }}
+              aria-pressed={isActive}
+              title={pin.label}
+              onClick={() => {
+                setActiveId(pin.id);
+                onInteract?.();
+              }}
+            >
+              {idx + 1}
+            </button>
+          );
+        })}
+      </div>
+      {activePin && (
+        <div className="wb-hotspot-card">
+          <div className="wb-hotspot-card-head">
+            <strong>{activePin.label}</strong>
+            {activePin.metric && <span className="wb-hotspot-metric">{activePin.metric}</span>}
+          </div>
+          <p>{activePin.detail}</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function TimelineStage({
+  visual,
+  onInteract,
+}: {
+  visual: Extract<WorkbenchVisual, { kind: 'timeline' }>;
+  onInteract?: () => void;
+}) {
+  const [activeId, setActiveId] = useState<string>(visual.steps[0]?.id ?? '');
+  const activeStep = visual.steps.find((s) => s.id === activeId) ?? visual.steps[0];
+
+  return (
+    <div className="wb-custom-stage wb-timeline-stage">
+      <div className="wb-timeline-rail" role="tablist" aria-label="演化步骤轨道">
+        {visual.steps.map((step, idx) => {
+          const isActive = step.id === activeStep?.id;
+          return (
+            <button
+              key={step.id}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              className={`wb-timeline-node${isActive ? ' is-active' : ''}`}
+              onClick={() => {
+                setActiveId(step.id);
+                onInteract?.();
+              }}
+            >
+              <span className="wb-timeline-num">{String(idx + 1).padStart(2, '0')}</span>
+              <span className="wb-timeline-tag">{step.tag}</span>
+            </button>
+          );
+        })}
+      </div>
+      {activeStep && (
+        <div className="wb-timeline-detail">
+          <div className="wb-timeline-detail-head">
+            <h4>{activeStep.title}</h4>
+            {activeStep.metric && <span className="wb-hotspot-metric">{activeStep.metric}</span>}
+          </div>
+          <p>{activeStep.detail}</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function StateVisual({
+  state,
+  liveDepthKm,
+  onInteract,
+}: {
+  state: WorkbenchState;
+  liveDepthKm?: number;
+  onInteract?: () => void;
+}) {
   if (state.visual.kind === 'diagram') {
     return <DiagramStage visual={state.visual} liveDepthKm={liveDepthKm} />;
   }
   if (state.visual.kind === 'bars') {
     return <BarCompareStage visual={state.visual} />;
+  }
+  if (state.visual.kind === 'swipe') {
+    return <SwipeStage visual={state.visual} onInteract={onInteract} />;
+  }
+  if (state.visual.kind === 'formula') {
+    return <FormulaLabStage visual={state.visual} onInteract={onInteract} />;
+  }
+  if (state.visual.kind === 'hotspot') {
+    return <HotspotStage visual={state.visual} onInteract={onInteract} />;
+  }
+  if (state.visual.kind === 'timeline') {
+    return <TimelineStage visual={state.visual} onInteract={onInteract} />;
   }
   return (
     <figure className="wb-image-stage">
@@ -254,13 +516,16 @@ export function WorkbenchCourseRenderer({
 
   const deckChapters: CourseChapter[] = useMemo(() => {
     const items: CourseChapter[] = course.chapters.map((chapter) => {
-      const currentSliderVal = chapter.control.kind === 'slider'
-        ? (sliderValues[chapter.id] ?? chapter.control.defaultValue)
+      const ctrl = chapter.control;
+      const currentSliderVal = ctrl?.kind === 'slider'
+        ? (sliderValues[chapter.id] ?? ctrl.defaultValue)
         : undefined;
 
-      const currentStateId = chapter.control.kind === 'slider'
-        ? resolveSliderStateId(chapter, currentSliderVal ?? chapter.control.defaultValue)
-        : (selectedStates[chapter.id] ?? chapter.control.options[0]?.id ?? chapter.states[0]?.id ?? '');
+      const currentStateId = !ctrl
+        ? (chapter.states[0]?.id ?? '')
+        : ctrl.kind === 'slider'
+          ? resolveSliderStateId(chapter, currentSliderVal ?? ctrl.defaultValue)
+          : (selectedStates[chapter.id] ?? ctrl.options[0]?.id ?? chapter.states[0]?.id ?? '');
 
       const activeState = chapter.states.find((s) => s.id === currentStateId) ?? chapter.states[0];
 
@@ -271,14 +536,15 @@ export function WorkbenchCourseRenderer({
       };
 
       const renderControl = () => {
-        if (chapter.control.kind === 'buttons') {
+        if (!ctrl) return null;
+        if (ctrl.kind === 'buttons') {
           return (
             <div className="wb-control-block">
-              <span className="wb-control-label">{chapter.control.label}</span>
+              <span className="wb-control-label">{ctrl.label}</span>
               <SegmentedButtons
                 value={currentStateId}
-                ariaLabel={chapter.control.label}
-                options={chapter.control.options.map((o) => ({ value: o.id, label: o.label }))}
+                ariaLabel={ctrl.label}
+                options={ctrl.options.map((o) => ({ value: o.id, label: o.label }))}
                 onChange={(next) => {
                   setSelectedStates((prev) => ({ ...prev, [chapter.id]: next }));
                   markExplored();
@@ -288,14 +554,14 @@ export function WorkbenchCourseRenderer({
           );
         }
 
-        if (chapter.control.kind === 'select') {
+        if (ctrl.kind === 'select') {
           return (
             <div className="wb-control-block">
-              <span className="wb-control-label">{chapter.control.label}</span>
+              <span className="wb-control-label">{ctrl.label}</span>
               <CustomSelect
                 value={currentStateId}
-                ariaLabel={chapter.control.label}
-                options={chapter.control.options.map((o) => ({ value: o.id, label: o.label, meta: o.meta }))}
+                ariaLabel={ctrl.label}
+                options={ctrl.options.map((o) => ({ value: o.id, label: o.label, meta: o.meta }))}
                 onChange={(next) => {
                   setSelectedStates((prev) => ({ ...prev, [chapter.id]: next }));
                   markExplored();
@@ -305,18 +571,18 @@ export function WorkbenchCourseRenderer({
           );
         }
 
-        const sliderVal = currentSliderVal ?? chapter.control.defaultValue;
-        const activeStop = chapter.control.stops.find((s) => sliderVal <= s.max)
-          ?? chapter.control.stops[chapter.control.stops.length - 1];
+        const sliderVal = currentSliderVal ?? ctrl.defaultValue;
+        const activeStop = ctrl.stops.find((s) => sliderVal <= s.max)
+          ?? ctrl.stops[ctrl.stops.length - 1];
         return (
           <div className="wb-control-block">
             <TactileSlider
-              label={chapter.control.label}
+              label={ctrl.label}
               value={sliderVal}
-              min={chapter.control.min}
-              max={chapter.control.max}
-              step={chapter.control.step}
-              valueText={`${sliderVal} ${chapter.control.unit}${activeStop?.badge ? ` · ${activeStop.badge}` : ''}`}
+              min={ctrl.min}
+              max={ctrl.max}
+              step={ctrl.step}
+              valueText={`${sliderVal} ${ctrl.unit}${activeStop?.badge ? ` · ${activeStop.badge}` : ''}`}
               onChange={(next) => {
                 setSliderValues((prev) => ({ ...prev, [chapter.id]: next }));
                 markExplored();
@@ -351,7 +617,14 @@ export function WorkbenchCourseRenderer({
             ) : undefined}
             footer={activeState?.footerNote ? <span className="wb-footer-note">{activeState.footerNote}</span> : undefined}
           >
-            {activeState ? <StateVisual state={activeState} liveDepthKm={currentSliderVal} /> : null}
+            {activeState ? (
+              <StateVisual
+                key={`${chapter.id}:${activeState.id}`}
+                state={activeState}
+                liveDepthKm={currentSliderVal}
+                onInteract={markExplored}
+              />
+            ) : null}
           </ExhibitFrame>
         ),
         readout: () => (
@@ -369,7 +642,7 @@ export function WorkbenchCourseRenderer({
       };
     });
 
-    if (course.quiz.length > 0) {
+    if (course.sections?.showQuiz !== false && course.quiz.length > 0) {
       const quizQuestions: QuizQuestion[] = course.quiz.map((q) => {
         const linkedIdx = q.chapterId ? chapterIndexMap.get(q.chapterId) : undefined;
         const linkedChapter = linkedIdx !== undefined ? course.chapters[linkedIdx] : undefined;
@@ -406,6 +679,10 @@ export function WorkbenchCourseRenderer({
   }, [course, selectedStates, sliderValues, explored, quizAnswers, chapterIndexMap]);
 
   useEffect(() => {
+    setDeckIndex((prev) => Math.max(0, Math.min(deckChapters.length - 1, prev)));
+  }, [deckChapters.length]);
+
+  useEffect(() => {
     if (preview) return;
     const ch = course.chapters[deckIndex];
     if (!ch) return;
@@ -429,7 +706,7 @@ export function WorkbenchCourseRenderer({
         }}
       />
 
-      {course.glossary.length > 0 && (
+      {course.sections?.showGlossary !== false && course.glossary.length > 0 && (
         <section className="wb-glossary" aria-label="概念速查">
           <h2 className="panel-title">概念速查</h2>
           <div className="wb-glossary-list">

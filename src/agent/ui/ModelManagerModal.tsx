@@ -644,7 +644,7 @@ export function ModelManagerModal({
                       checked={Boolean(selected.rememberApiKey)}
                       onChange={(e) => patchSelected({ rememberApiKey: e.target.checked })}
                     />
-                    {en ? 'Remember key in this browser' : '在本机浏览器记住 Key'}
+                    {en ? 'Remember key in this browser (avoid on shared PCs)' : '在本机浏览器记住 Key（请勿在公共电脑勾选）'}
                   </label>
                 )}
                 <label>
@@ -744,6 +744,21 @@ export function ModelManagerModal({
                         if (next !== (selected.modelsUrl ?? '')) patchSelected({modelsUrl: next || undefined});
                       }}
                       placeholder={en ? 'e.g. https://opencode.ai/inference/go/v1/models' : '如 https://opencode.ai/inference/go/v1/models'}
+                    />
+                  </div>
+
+                  <div className="agent-editor-row">
+                    <label htmlFor="pm-corsproxy">{en ? 'CORS Proxy URL (optional, for OpenCode Go on GitHub Pages)' : 'CORS 代理地址（可选，GitHub Pages 访问 OpenCode Go 时填写）'}</label>
+                    <input
+                      id="pm-corsproxy"
+                      type="url"
+                      key={selected.id + ':' + (selected.corsProxyUrl ?? '')}
+                      defaultValue={selected.corsProxyUrl ?? ''}
+                      onBlur={e => {
+                        const next = e.currentTarget.value.trim();
+                        if (next !== (selected.corsProxyUrl ?? '')) patchSelected({corsProxyUrl: next || undefined});
+                      }}
+                      placeholder={en ? 'https://agistutor-llm-proxy.your-subdomain.workers.dev' : '如 https://agistutor-llm-proxy.xxx.workers.dev'}
                     />
                   </div>
 
