@@ -1,3 +1,4 @@
+import { teachingProps } from '../teaching-intent.ts';
 import { getActiveSelection } from '../providers/registry.ts';
 import { getEffectiveReplyPreferences } from '../ui/reply-prefs.ts';
 import type { ToolDefinition, ToolResult } from '../types.ts';
@@ -13,7 +14,7 @@ export const RENDER_GIS_WIDGET_TOOL_NAME = 'render_gis_widget';
 export const RENDER_GIS_WIDGET_TOOL_DEF: ToolDefinition = {
   name: RENDER_GIS_WIDGET_TOOL_NAME,
   description:
-    '嵌入交互 GIS 图示并返回本地真值（每轮限 1 次）。仅在涉及投影变形、格陵兰/非洲面积对比、IDW 插值或球状半变异函数时调用，随后严格按返回真值讲解；常规问答、画布编辑或仅解释已有图示参数时勿调用。',
+    '投影、面积对比、IDW 或半变异教学，每轮限一图，按本地真值解释。',
   parameters: {
     type: 'object',
     properties: {
@@ -21,11 +22,11 @@ export const RENDER_GIS_WIDGET_TOOL_DEF: ToolDefinition = {
         type: 'string',
         enum: [...GIS_WIDGET_IDS],
         description:
-          'projection_earth(projection:mercator|equal_earth|orthographic,lat:10-75,lon:-180-180); projection_area_study(mode:side_by_side|overlay,showMercatorScale); idw_surface(power:1-4,probeX:0-100,probeY:0-100,showWeights); variogram_curve(range:10-100,nugget:0-0.4,sill,distance:0-120,showParams)',
+          '投影(mercator|equal_earth|orthographic,lat:10-75,lon:-180-180); 面积(side_by_side|overlay,showMercatorScale); idw_surface(power:1-4,probeX:0-100,probeY:0-100,showWeights); variogram_curve(range:10-100,nugget:0-0.4,sill,distance:0-120,showParams). IDW、经验半变异用 props.study={scene:smooth|hotspot|trend|noisy|random|symmetric,seed,count:16-100,scale,noise,auto}',
       },
       props: {
         type: 'object',
-        description: '初始参数（可选，缺省补全并裁剪至合法区间）。',
+        description: 'goal:explore|calculate',
       },
       caption: {
         type: 'string',
@@ -101,7 +102,7 @@ export function executeRenderGisWidget(
 
   const rawRecord = rawProps as Record<string, unknown> | undefined;
   const spec = GIS_WIDGET_REGISTRY[widgetId];
-  const normalizedProps = spec.validateAndNormalize(rawRecord);
+  const normalizedProps = spec.validateAndNormalize(teachingProps(widgetId,rawRecord));
   const adjustments = diffExplicitAdjustments(widgetId, rawRecord, normalizedProps as never);
   const summary = spec.computeGroundTruthSummary(normalizedProps as never);
   const caption =

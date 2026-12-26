@@ -103,6 +103,10 @@ try {
     }));
   });
 
+  // The course route publishes chapter context after its lazy modules load.
+  // Opening before that remounts TeachingSession and discards the first interaction.
+  await page.waitForLoadState('networkidle');
+  await page.evaluate(()=>document.fonts.ready);
   await page.locator('.teaching-launch').click();
   await expect(page.locator('.compact-agent-drawer')).toBeVisible();
 
@@ -155,15 +159,20 @@ try {
   // Inline card must sync with the updated 45° value from zoom modal
   await expect(earthCard).toContainText('2.00 倍');
 
-  // Follow-up button sends updated ground truth (2.00x) with hidden <widget_anchor> and clean user bubble
+  // Accepting a hint and manually submitting sends updated ground truth (2.00x) with hidden <widget_anchor> and clean user bubble
   mockQueue.push({ choices: [{ message: { content: '北纬 45° 变形比降为 2.00x。' } }] });
   const reqCountBeforeFollowUp = llmRequests.length;
-  await earthCard.getByRole('button', { name: '带当前参数追问' }).click();
+  const hint=page.locator('.gis-suggest');
+  await expect(hint).toBeVisible();
+  await hint.click();
+  assert.equal(llmRequests.length,reqCountBeforeFollowUp);
+  await expect(page.locator('.compact-agent-composer textarea')).toHaveValue(/投影变形/);
+  await page.locator('.compact-agent-composer button[type="submit"]').click();
   await expect.poll(() => llmRequests.length).toBeGreaterThan(reqCountBeforeFollowUp);
   const followUpPayload = JSON.stringify(llmRequests.at(-1));
   assert.match(followUpPayload, /<widget_anchor>/);
   assert.match(followUpPayload, /2\.00x/);
-  assert.match(followUpPayload, /不要重复调用 render_gis_widget/);
+  assert.match(followUpPayload, /为什么这里的投影变形会变化/); assert.match(followUpPayload, /不要重复调用 render_gis_widget/);
   const latestUserBubbleText = await page.locator('.compact-agent-messages .studio-msg-user').last().innerText();
   assert.equal(latestUserBubbleText.includes('<widget_anchor>'), false, 'User bubble must never expose raw <widget_anchor> XML');
 

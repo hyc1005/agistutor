@@ -83,6 +83,7 @@ export interface SpectralBandLabProps {
   redChannel: SpectralBandId;
   greenChannel: SpectralBandId;
   blueChannel: SpectralBandId;
+  view?: 'curve' | 'compare' | 'index';
   indexKind: SpectralIndexKind;
   customRed: number;
   customNir: number;

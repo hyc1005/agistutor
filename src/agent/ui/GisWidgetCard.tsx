@@ -1,3 +1,5 @@
+import { FieldStudy } from './visual-lab/FieldStudy';
+import { GIS_WIDGET_REGISTRY } from '../gis-widgets/registry';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { buildWidgetAnchor, formatWidgetFollowUpPrompt } from '../gis-widgets/registry';
@@ -22,6 +24,7 @@ interface GisWidgetCardProps {
   collapsedByDefault?: boolean;
   running?: boolean;
   onAskFollowUp?: (prompt: string, anchor: WidgetAnchor) => void;
+  onSuggest?: (question:string,anchor:WidgetAnchor)=>void;
   onPinAnchor?: (anchor: WidgetAnchor) => void;
 }
 
@@ -31,6 +34,7 @@ function renderWidgetBody(
   zoomed: boolean,
   onChange: (next: GisWidgetInstance['props']) => void,
 ) {
+  if ('study' in liveProps && liveProps.study) return <FieldStudy value={liveProps} change={onChange}/>;
   switch (widget.widgetId) {
     case 'projection_earth':
       return (
@@ -73,7 +77,7 @@ export function GisWidgetCard({
   collapsedByDefault = false,
   running = false,
   onAskFollowUp,
-  onPinAnchor,
+  onPinAnchor, onSuggest,
 }: GisWidgetCardProps) {
   const { gisBlocks } = useReplyPreferences();
   const [liveProps, setLiveProps] = useState<GisWidgetInstance['props']>(() => ({
@@ -119,8 +123,20 @@ export function GisWidgetCard({
     );
   }
 
+  const study = 'study' in liveProps && liveProps.study;
+  function change(next:GisWidgetInstance['props']){
+    setLiveProps(next);
+    if (!onSuggest || running) return;
+    const questions={
+      idw_surface:'哪些样点对当前估值影响最大？',
+      variogram_curve:'这些参数如何改变半变异曲线？',
+      projection_earth:'为什么这里的投影变形会变化？',
+      projection_area_study:'为什么两地的面积看起来差这么多？',
+    };
+    onSuggest(questions[widget.widgetId],buildWidgetAnchor(widget.callId,widget.widgetId,next as never));
+  }
   function handleReset() {
-    setLiveProps({ ...widget.props });
+    change(widget.props);
     setResetKey((k) => k + 1);
   }
 
@@ -140,14 +156,14 @@ export function GisWidgetCard({
   return (
     <>
       <section
-        className="gis-widget-card"
+        className={study?"gis-widget-card gis-primitive-card":"gis-widget-card"}
         data-widget-id={widget.widgetId}
         aria-label={widget.title}
       >
         <header className="gis-widget-head">
           <div className="gis-widget-title-wrap">
-            <h4 className="gis-widget-title">{widget.title}</h4>
-            <span className="gis-widget-badge" title={`证据分层：${widget.evidenceTier}`}>
+            <h4 className="gis-widget-title">{study ? (widget.widgetId==='idw_surface'?'IDW · 距离与权重':'从样点到半变异曲线') : widget.title}</h4>
+            <span hidden={!!study} className="gis-widget-badge" title={`证据分层：${widget.evidenceTier}`}>
               本地权威计算
             </span>
           </div>
@@ -195,12 +211,12 @@ export function GisWidgetCard({
           </div>
         ) : (
           <div className="gis-widget-island vl" key={`${widget.callId}_${resetKey}`}>
-            {renderWidgetBody(widget, liveProps, false, setLiveProps)}
+            {renderWidgetBody(widget, liveProps, false, change)}
           </div>
         )}
 
         <footer className="gis-widget-foot">
-          <p className="gis-widget-caption">{widget.caption || widget.summary}</p>
+          <p className="gis-widget-caption">{'study' in liveProps ? GIS_WIDGET_REGISTRY[widget.widgetId].computeGroundTruthSummary(liveProps as never) : widget.caption || widget.summary}</p>
           {(onPinAnchor || onAskFollowUp) && (
             <div className="gis-widget-foot-actions">
               {onPinAnchor && (
@@ -262,12 +278,12 @@ export function GisWidgetCard({
               </header>
               <div className="gis-widget-modal-body">
                 <div className="gis-widget-island vl" key={`zoom_${widget.callId}_${resetKey}`}>
-                  {renderWidgetBody(widget, liveProps, true, setLiveProps)}
+                  {renderWidgetBody(widget, liveProps, true, change)}
                 </div>
               </div>
               {(onPinAnchor || onAskFollowUp) && (
                 <footer className="gis-widget-foot">
-                  <p className="gis-widget-caption">{widget.caption || widget.summary}</p>
+                  <p className="gis-widget-caption">{'study' in liveProps ? GIS_WIDGET_REGISTRY[widget.widgetId].computeGroundTruthSummary(liveProps as never) : widget.caption || widget.summary}</p>
                   <div className="gis-widget-foot-actions">
                     {onPinAnchor && (
                       <button

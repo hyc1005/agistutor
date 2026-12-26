@@ -341,6 +341,35 @@ function stripSecrets(text) {
   });
   return out.trim().slice(0, 240);
 }
+function inspectFigure(root,raw) {
+  if (!root || !root.clientWidth) return;
+  var bounds=root.getBoundingClientRect(), boxes=[], review=false, severe=raw>648;
+  function luminance(css) {
+    var c=css.match(/[0-9.]+/g);
+    if (!c || c.length!==3 || css.indexOf('rgb')!==0) return null;
+    return c.reduce(function(sum,v,i){
+      var x=Number(v)/255;
+      return sum+[.2126,.7152,.0722][i]*(x<=.04045?x/12.92:Math.pow((x+.055)/1.055,2.4));
+    },0);
+  }
+  var bg=luminance(getComputedStyle(document.body).backgroundColor);
+  Array.from(root.querySelectorAll('svg text')).slice(0,160).forEach(function(t) {
+    var r=t.getBoundingClientRect(), m=t.getScreenCTM(), css=getComputedStyle(t);
+    if (!r.width || !m || css.visibility==='hidden') return;
+    var ink=luminance(css.fill);
+    if (ink!=null && bg!=null && (Math.max(ink,bg)+.05)/(Math.min(ink,bg)+.05)<3) review=true;
+    var size=parseFloat(css.fontSize)*Math.hypot(m.c,m.d);
+    if(size<12.98 || r.left<bounds.left-2 || r.right>bounds.right+2 || r.top<bounds.top-2 || r.bottom>bounds.bottom+2) severe=true;
+    if(boxes.some(function(b){return Math.min(r.right,b.right)-Math.max(r.left,b.left)>3 &&
+      Math.min(r.bottom,b.bottom)-Math.max(r.top,b.top)>3;})) review=true;
+    boxes.push(r);
+  });
+  var status=severe?'fallback':review?'review':'ok';
+  if(root.dataset.audit!==status){
+    root.dataset.audit=status;
+    window.parent.postMessage({type:'agis-audit',token:TOKEN,status:status},'*');
+  }
+}
 function reportSize() {
   var root = document.getElementById('agis-root');
   // The SVG viewBox scales text as well as geometry. Correct the bundled label classes.
@@ -354,6 +383,7 @@ function reportSize() {
     }
   });
   var raw = root ? Math.ceil(root.getBoundingClientRect().height + 8) : document.documentElement.scrollHeight;
+  inspectFigure(root,raw);
   var clamped = Math.max(120, Math.min(640, raw || 120));
   if (Math.abs(clamped - lastHeight) < 2) return;
   lastHeight = clamped;
@@ -382,6 +412,7 @@ window.addEventListener('message', function(e) {
   var d = e.data;
   if (!d || typeof d !== 'object' || d.token !== TOKEN) return;
   if (d.type === 'agis-theme') {
+    requestAnimationFrame(reportSize);
     if (d.isDark) document.documentElement.setAttribute('data-theme', 'dark');
     else document.documentElement.removeAttribute('data-theme');
     if (d.vars && typeof d.vars === 'object') {

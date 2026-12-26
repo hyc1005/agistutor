@@ -1,3 +1,4 @@
+import { teachingProps } from '../teaching-intent.ts';
 import type { ToolDefinition, ToolResult } from '../types.ts';
 import type { LocalKbSnapshot } from '../gis-blocks/local-kb.ts';
 import { getGisPrimitiveGuide } from './guides.ts';
@@ -33,7 +34,7 @@ export const GET_GIS_PRIMITIVE_GUIDE_TOOL_DEF: ToolDefinition = {
 export const RENDER_GIS_PRIMITIVE_TOOL_DEF: ToolDefinition = {
   name: RENDER_GIS_PRIMITIVE_TOOL_NAME,
   description:
-    '渲染 L1.5 声明式 GIS 交互原语（与 L1/L2 共用每轮 1 次上限）。投影变形/IDW/半变异优先用 render_gis_widget；高频栅格/拓扑SQL/光谱/测绘GNSS/分级/索引图算法/地形剖面用本工具（可先查 get_gis_primitive_guide），返回真值后按真值讲解。',
+    'GIS 数值与空间实验，每轮一图，按返回真值解释。可先查 get_gis_primitive_guide。',
   parameters: {
     type: 'object',
     properties: {
@@ -43,7 +44,7 @@ export const RENDER_GIS_PRIMITIVE_TOOL_DEF: ToolDefinition = {
         description: '原语 ID（8 选 1）。',
       },
       title: { type: 'string', description: '可选短标题（≤30字）。' },
-      props: { type: 'object', description: '原语参数对象（省略自动用经典教学预设）。' },
+      props: { type: 'object', description: 'goal:compare|calculate|explore|trace。光谱 view:curve|compare|index。' },
       caption: { type: 'string', description: '可选图注（≤60字）。' },
       groundedTerms: {
         type: 'array',
@@ -111,7 +112,7 @@ export function executeRenderGisPrimitive(
 
   const rawRecord = rawProps as Record<string, unknown> | undefined;
   const spec = GIS_PRIMITIVE_REGISTRY[primitiveId];
-  const normalizedProps = spec.validateAndNormalize(rawRecord);
+  const normalizedProps = spec.validateAndNormalize(teachingProps(primitiveId,rawRecord));
   const adjustments = diffExplicitPrimitiveAdjustments(
     primitiveId,
     rawRecord,

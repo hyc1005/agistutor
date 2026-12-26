@@ -70,19 +70,24 @@ export function SpectralBandPrimitive({ value, onChange }: Props) {
   const preset = COMPOSITE_PRESETS.find((p) =>
     p.r === value.redChannel && p.g === value.greenChannel && p.b === value.blueChannel,
   );
+  const view=value.view??'compare';
   const bands = [value.redChannel, value.greenChannel, value.blueChannel].join('/');
 
   return (
     <div ref={ref} className="gis-prim-body" data-primitive="spectral_band_lab">
-      <details className="gis-spectral-targets">
+      <div className="gis-prim-toolbar">
+        <PlotChoice<'compare'|'curve'|'index'> label="光谱视图" value={view}
+          options={[{id:'compare',label:'地物对比'},{id:'curve',label:'光谱形态'},{id:'index',label:'NDVI 计算'}]}
+          onChange={view=>onChange({...value,view})}/>
+      <details className="gis-spectral-targets" hidden={view==='index'}>
         <summary aria-label="更换对比地物">
-          {value.targets.map((id) => (
+          {view==='curve' && value.targets.map((id) => (
             <span key={id}>
               <i style={{ background: SPECTRAL_TARGETS[id].strokeVar }} />
               {SPECTRAL_TARGETS[id].label}
             </span>
           ))}
-          <span className="gis-spectral-edit">更换</span>
+          <span className="gis-spectral-edit">更换地物</span>
         </summary>
         <div className="gis-prim-pills">
           {ALL_TARGETS.map((id) => {
@@ -100,7 +105,8 @@ export function SpectralBandPrimitive({ value, onChange }: Props) {
         <p className="gis-prim-note">选择 1–4 类地物进行对比。</p>
       </details>
 
-      <div className="gis-prim-stage">
+      </div>
+      {view!=='index' && <div className="gis-prim-stage">
         <PlotSvg className="gis-prim-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="典型地物光谱反射率曲线">
           {/* Atmospheric absorption windows */}
           {value.showAtmosphere &&
@@ -184,7 +190,8 @@ export function SpectralBandPrimitive({ value, onChange }: Props) {
             );
           })}
         </PlotSvg>
-      </div>
+      </div>}
+      {view==='compare' && <>
 
       <div className="gis-prim-toolbar">
         <PlotChoice label="波段合成方式" value={preset?.id ?? 'custom'}
@@ -214,7 +221,7 @@ export function SpectralBandPrimitive({ value, onChange }: Props) {
               const idxVal = computeSpectralIndex(value.indexKind, prof.bands);
               return (
                 <tr key={tid}>
-                  <td>{prof.label}</td>
+                  <td><span aria-hidden="true" style={{color:prof.strokeVar}}>━ </span>{prof.label}</td>
                   <td>
                     <span className="gis-spectral-swatch" title={hex} role="img"
                       aria-label={`合成色 ${hex}`} style={{ background: hex }} />
@@ -232,8 +239,9 @@ export function SpectralBandPrimitive({ value, onChange }: Props) {
         </table>
       </div>
 
-      {/* Interactive custom NDVI calculator */}
-      <details className="gis-prim-more">
+      </>}
+      {view!=='curve' && (
+      <details key={view} open={view==='index'} className="gis-prim-more">
         <summary>自定义像元 · NDVI {customNdvi.toFixed(3)}</summary>
         <div className="gis-prim-split">
           <TactileSlider
@@ -256,9 +264,9 @@ export function SpectralBandPrimitive({ value, onChange }: Props) {
           />
         </div>
         <p className="gis-prim-note">
-          实时像元 NDVI = <strong>{customNdvi.toFixed(3)}</strong>（{interpretNdvi(customNdvi)}）
+          ({value.customNir.toFixed(2)} − {value.customRed.toFixed(2)}) / ({value.customNir.toFixed(2)} + {value.customRed.toFixed(2)}) = <strong>{customNdvi.toFixed(3)}</strong>（{interpretNdvi(customNdvi)}）
         </p>
-      </details>
+      </details>)}
     </div>
   );
 }

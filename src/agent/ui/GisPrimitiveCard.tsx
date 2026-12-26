@@ -30,6 +30,7 @@ interface GisPrimitiveCardProps {
   primitive: GisPrimitiveInstance;
   collapsedByDefault?: boolean;
   running?: boolean;
+  onSuggest?: (question:string,summary:string)=>void;
   onAskTutor?: (prompt: string) => void;
 }
 
@@ -108,7 +109,7 @@ export function GisPrimitiveCard({
   primitive,
   collapsedByDefault = false,
   running = false,
-  onAskTutor,
+  onAskTutor, onSuggest,
 }: GisPrimitiveCardProps) {
   const { gisBlocks } = useReplyPreferences();
   const [liveProps, setLiveProps] = useState<GisPrimitiveInstance['props']>(() =>
@@ -168,8 +169,22 @@ export function GisPrimitiveCard({
   const badgeClass =
     liveTier === 'local-authoritative' ? 'gis-widget-badge' : 'gis-widget-badge is-structured';
 
+  function change(next:GisPrimitiveInstance['props']){
+    setLiveProps(next);
+    if (!onSuggest || running) return;
+    const questions:Record<string,string>={
+      spectral_band_lab:'这些地物的反射率为什么不同？',
+      survey_gnss_geometry:'这些条件如何影响测量精度？',
+      profile_cross_section:'怎样读懂现在的剖面？',
+      raster_grid_inspector:'这个像元的结果是怎么算的？',
+      spatial_structure_stepper:'这一步为什么这样选择？',
+      spatial_geometry_lab:'为什么会得到这个空间关系？',
+      choropleth_classifier:'这些断点如何影响地图分布？'
+    };
+    onSuggest(questions[primitive.primitiveId]??'如何解释当前结果？',spec.computeGroundTruthSummary(next as never));
+  }
   function handleReset() {
-    setLiveProps(structuredClone(primitive.props));
+    change(structuredClone(primitive.props));
   }
 
   function handleFillFollowUp() {
@@ -221,7 +236,7 @@ export function GisPrimitiveCard({
           renderPrimitiveBody(
             primitive,
             liveProps,
-            setLiveProps,
+            change,
             running ? undefined : onAskTutor,
           )
         )}
@@ -236,7 +251,7 @@ export function GisPrimitiveCard({
         />
 
         <CardNotes evidence={badgeLabel} summary={liveSummary} caption={primitive.caption}>
-          {onAskTutor && (
+          {!onSuggest && onAskTutor && (
             <button type="button" className="gis-card-follow" aria-label="按当前状态追问"
               disabled={running} onClick={handleFillFollowUp} title="将当前参数填入输入框，确认后发送">
               追问 ↗
@@ -280,7 +295,7 @@ export function GisPrimitiveCard({
                 {renderPrimitiveBody(
                   primitive,
                   liveProps,
-                  setLiveProps,
+                  change,
                   running
                     ? undefined
                     : (prompt) => {

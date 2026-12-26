@@ -50,7 +50,9 @@ export function SurveyGnssPrimitive({ value, onChange }: Props) {
   );
 
   // Keep the reference scale across presets. When necessary scale both axes together.
-  const ellipseScale = Math.min(6, 90 / dop.semiMajorM);
+  const baseline = computeGnssDop(CONSTELLATION_PRESETS[0].angles, value.rangeSigmaM);
+  const clustered = computeGnssDop(CONSTELLATION_PRESETS[2].angles, value.rangeSigmaM);
+  const ellipseScale = Math.min(6, 90 / Math.max(clustered.semiMajorM,dop.semiMajorM));
 
   // Satellite 1 angle slider adjusts constellation spread live
   const sat0Angle = value.satAngles[0] ?? 25;
@@ -103,7 +105,11 @@ export function SurveyGnssPrimitive({ value, onChange }: Props) {
                 );
               })}
 
-              {/* Error ellipse at receiver */}
+              <ellipse cx={160} cy={150}
+                rx={baseline.semiMajorM*ellipseScale} ry={baseline.semiMinorM*ellipseScale}
+                transform={`rotate(${-baseline.ellipseAngleDeg} 160 150)`}
+                fill="none" stroke="var(--gp-ink)" strokeDasharray="3 2"/>
+
               <ellipse
                 cx={160}
                 cy={150}
@@ -136,6 +142,11 @@ export function SurveyGnssPrimitive({ value, onChange }: Props) {
               ))}
             </div>
 
+            <div className="gis-prim-note">
+              二维平面误差 <strong>{dop.positionSigmaM.toFixed(2)} m</strong> · 均匀四星的 {(dop.positionSigmaM/baseline.positionSigmaM).toFixed(1)} 倍
+              <br/>同一测距误差下，卫星越集中，部分方向的约束越弱。虚线椭圆为均匀四星参考。
+            </div>
+            <details className="gis-prim-more"><summary>调整测距误差与方位 · 查看 DOP</summary>
             <TactileSlider
               label="调整 S1 方位角"
               value={sat0Angle}
@@ -184,6 +195,7 @@ export function SurveyGnssPrimitive({ value, onChange }: Props) {
                 <span className="gis-prim-prose-value">{dop.geometryGrade}</span>
               </div>
             </div>
+            </details>
           </div>
         </div>
       )}

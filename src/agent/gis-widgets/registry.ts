@@ -1,3 +1,4 @@
+import { normalizeStudy, samplesFor, scenes, analysisFor } from './experiment.ts';
 import { geoDistance } from 'd3-geo';
 import {
   DEFAULT_GEOSTAT_SAMPLES,
@@ -158,6 +159,7 @@ const idwSurfaceSpec: GisWidgetSpec<'idw_surface'> = {
   validateAndNormalize(raw): IdwSurfaceProps {
     const obj = raw ?? {};
     return {
+      ...(obj.study ? {study:normalizeStudy(obj.study)} : {}),
       power: roundTo(clamp(toFiniteNumber(obj.power, 2), 1, 4), 1),
       probeX: Math.round(clamp(toFiniteNumber(obj.probeX, 43), 0, 100)),
       probeY: Math.round(clamp(toFiniteNumber(obj.probeY, 44), 0, 100)),
@@ -165,20 +167,21 @@ const idwSurfaceSpec: GisWidgetSpec<'idw_surface'> = {
     };
   },
   computeGroundTruthSummary(props): string {
+    const points=props.study?samplesFor(props.study):DEFAULT_GEOSTAT_SAMPLES;
     const { value, weights } = estimateIDW(
       props.probeX,
       props.probeY,
-      DEFAULT_GEOSTAT_SAMPLES,
+      points,
       props.power,
     );
-    const ranked = DEFAULT_GEOSTAT_SAMPLES
+    const ranked = points
       .map((s, idx) => ({ ...s, w: weights[idx] ?? 0 }))
       .sort((a, b) => b.w - a.w);
     const top2 = ranked
       .slice(0, 2)
       .map((s) => `${s.id} ${s.label}（观测值 ${s.z}，权重 ${(s.w * 100).toFixed(1)}%）`)
       .join('、');
-    return `IDW 空间插值（7 个教学样点，幂次 p = ${props.power.toFixed(1)}）：探针 (${props.probeX}, ${props.probeY}) 估值 = ${value.toFixed(2)}；主导样点为 ${top2}。幂次越大，近邻样点权重越集中，局部高低值“牛眼”越突出。`;
+    return `IDW 空间插值（${points.length} 个教学样点${props.study?" · 模拟含水量 %":""}，幂次 p = ${props.power.toFixed(1)}）：探针 (${props.probeX}, ${props.probeY}) 估值 = ${value.toFixed(2)}；主导样点为 ${top2}。幂次越大，近邻样点权重越集中，局部高低值“牛眼”越突出。`;
   },
 };
 
@@ -210,6 +213,7 @@ const variogramCurveSpec: GisWidgetSpec<'variogram_curve'> = {
     const sill = roundTo(clamp(rawSill, minSill, maxSill), 2);
     const distance = Math.round(clamp(toFiniteNumber(obj.distance, 25), 0, 120));
     return {
+      ...(obj.study ? {study:normalizeStudy(obj.study)} : {}),
       range,
       nugget,
       sill,
@@ -218,6 +222,13 @@ const variogramCurveSpec: GisWidgetSpec<'variogram_curve'> = {
     };
   },
   computeGroundTruthSummary(props): string {
+    if(props.study){
+      const s=props.study;
+      const {bins,bin:selected,auto}=analysisFor(s);
+      return [scenes[s.scene]+' · '+s.count+' 个模拟样点', '平均距离 '+selected.h.toFixed(1)+' m 的 '+selected.n+' 对，经验半变异值 '+selected.g.toFixed(2)+' %²',
+        '手调变程 '+s.manual?.range+' m，块金 '+s.manual?.nugget+'，偏基台 '+s.manual?.partialSill,
+        s.auto?(auto?'拟合候选变程 '+(auto.range===150||auto.range<=bins[0].h||auto.partialSill<1e-6?'不确定':auto.range+' m')+'，块金 '+auto.nugget.toFixed(2)+'，偏基台 '+auto.partialSill.toFixed(2):'不足以拟合'):''].filter(Boolean).join('。');
+    }
     const partialSill = roundTo(Math.max(0.1, props.sill - props.nugget), 2);
     const gamma = sphericalSemivariogram(props.distance, {
       range: props.range,

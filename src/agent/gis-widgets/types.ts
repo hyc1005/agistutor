@@ -23,6 +23,7 @@ export interface ProjectionAreaStudyProps {
 }
 
 export interface IdwSurfaceProps {
+  study?: import('./experiment').Study;
   power: number;
   probeX: number;
   probeY: number;
@@ -30,6 +31,7 @@ export interface IdwSurfaceProps {
 }
 
 export interface VariogramCurveProps {
+  study?: import('./experiment').Study;
   range: number;
   nugget: number;
   sill: number;

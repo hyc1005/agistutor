@@ -111,6 +111,10 @@ try {
   await page.goto(base + '#/curriculum/earth', { waitUntil: 'domcontentloaded' });
   await page.locator('.teaching-launch').waitFor({ timeout: 15000 });
   await configureMockProvider();
+  // The course route publishes chapter context after its lazy modules load.
+  // Opening before that remounts TeachingSession and discards the first interaction.
+  await page.waitForLoadState('networkidle');
+  await page.evaluate(()=>document.fonts.ready);
   await page.locator('.teaching-launch').click();
   await expect(page.locator('.compact-agent-drawer')).toBeVisible();
 
@@ -241,7 +245,21 @@ try {
   await notes.locator('summary').click();
   await expect(notes.locator('p')).toContainText('地形纵断面');
   await notes.locator('summary').click();
-  await profCard.getByRole('button', { name: '按当前状态追问' }).click();
+  const composer=page.locator('.compact-agent-composer textarea');
+  const suggestion=page.locator('.gis-suggest');
+  const tower=profCard.getByRole('slider').first();
+  await tower.press('ArrowRight');
+  await expect(suggestion).toBeVisible();
+  await composer.press('Escape');
+  await expect(suggestion).toHaveCount(0);
+  await composer.fill('保留这份草稿');
+  await tower.press('ArrowRight');
+  await expect(composer).toHaveValue('保留这份草稿');
+  await expect(suggestion).toHaveCount(0);
+  await composer.fill('');
+  await tower.press('ArrowLeft');
+  await expect(suggestion).toBeVisible();
+  await composer.press('Tab');
   const draftVal = await page.locator('.compact-agent-composer textarea').inputValue();
   assert.ok(draftVal.includes('地形纵断面'), `Expected live summary filled into composer, got: ${draftVal}`);
 

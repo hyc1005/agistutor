@@ -81,6 +81,13 @@ function TeachingSession({ sessionKey }: { sessionKey: string }) {
   }, []);
   const [open, setOpen] = useState(false);
   const [modelModalOpen, setModelModalOpen] = useState(false);
+  type Hint = {callId:string;question:string;summary?:string;anchor?:WidgetAnchor};
+  const latestHint=useRef<Hint|null>(null);
+  const [suggestion,setSuggestion]=useState<Hint|null>(null);
+  function suggest(next:Hint|null){
+    latestHint.current=next;
+    setSuggestion(prev=>prev && next && prev.callId===next.callId && prev.question===next.question?prev:next);
+  }
   const [input, setInput] = useState(() => teachingDrafts.get(sessionKey) ?? '');
   const [running, setRunning] = useState(false);
   const [turnStartedAt, setTurnStartedAt] = useState<number | undefined>(undefined);
@@ -145,6 +152,7 @@ function TeachingSession({ sessionKey }: { sessionKey: string }) {
     quoteOverride?: string,
     anchorOverride?: WidgetAnchor | null,
   ) {
+    suggest(null);
     const effectiveAnchor = anchorOverride !== undefined ? anchorOverride : widgetAnchor;
     const trimmed = text.trim() || (effectiveAnchor ? DEFAULT_ANCHOR_FOLLOW_UP_TEXT : '');
     if (!trimmed || page.route !== (location.hash || '#/')) return;
@@ -211,7 +219,7 @@ function TeachingSession({ sessionKey }: { sessionKey: string }) {
         }));
       } else {
         const modelPrompt = effectiveAnchor
-          ? formatAnchoredUserInput(trimmed, effectiveAnchor)
+          ? formatAnchoredUserInput(trimmed, effectiveAnchor) + '\n仅解释时不要重复调用 render_gis_widget。'
           : trimmed;
         await agent.runTurn(modelPrompt, controller.signal);
         if (consent) setSources(prev => ({...prev, [id]: evidence.map(line => line.replace(/^申请读图 · /, '已发送图片 · '))}));
@@ -332,6 +340,18 @@ function TeachingSession({ sessionKey }: { sessionKey: string }) {
 
   const lastItemIsError = Boolean(items.at(-1)?.isError);
   const botState = running ? 'thinking' : (selection || pending || lastItemIsError) ? 'notify' : 'idle';
+  const hint=!input&&!running&&!widgetAnchor&&!visionDraft&&!quote&&!pending?suggestion:null;
+  function offer(next:Hint){
+    if(!input&&!running&&!widgetAnchor&&!pending&&!visionDraft&&!quote) suggest(next);
+  }
+  function accept(){
+    const current=latestHint.current;
+    if(!hint||!current) return;
+    setInput(current.summary?current.question+'（当前实验：'+current.summary+'）':current.question);
+    if(current.anchor) setWidgetAnchor(current.anchor);
+    suggest(null);
+    composerRef.current?.focus();
+  }
   const hasComposerTray = Boolean(visionDraft || quote || widgetAnchor || selection || pending);
 
   return (
@@ -479,11 +499,9 @@ function TeachingSession({ sessionKey }: { sessionKey: string }) {
                         widget={item.widget}
                         collapsedByDefault={!activeWidgetIds.has(item.id)}
                         running={running}
-                        onAskFollowUp={(prompt, anchor) =>
-                          void submitQuestion(prompt, getAgentContext(), undefined, undefined, anchor)
-                        }
+                        onSuggest={(question,anchor)=>offer({question,anchor,callId:anchor.callId})}
                         onPinAnchor={(anchor) => {
-                          setWidgetAnchor(anchor);
+                          suggest(null);setWidgetAnchor(anchor);
                           composerRef.current?.focus();
                         }}
                       />
@@ -491,10 +509,12 @@ function TeachingSession({ sessionKey }: { sessionKey: string }) {
                     {item.kind === 'primitive' && item.primitive && (
                       <GisPrimitiveCard
                         primitive={item.primitive}
+                        onSuggest={(question,summary)=>offer({callId:item.id,question,summary})}
                         collapsedByDefault={!activeWidgetIds.has(item.id)}
                         running={running}
                         onAskTutor={(prompt) => {
-                          setInput(prompt);
+                          if(input || running) return;
+                          suggest(null);setInput(prompt);
                           composerRef.current?.focus();
                         }}
                       />
@@ -505,7 +525,8 @@ function TeachingSession({ sessionKey }: { sessionKey: string }) {
                         collapsedByDefault={!activeWidgetIds.has(item.id)}
                         running={running}
                         onAskTutor={(prompt) => {
-                          setInput(prompt);
+                          if(input || running) return;
+                          suggest(null);setInput(prompt);
                           composerRef.current?.focus();
                         }}
                       />
@@ -618,14 +639,19 @@ function TeachingSession({ sessionKey }: { sessionKey: string }) {
               )}
             </div>
           )}
+          <div className="gis-composer-field">
           <textarea
             ref={composerRef}
             aria-label="向助教提问"
             className="agent-scroll"
             rows={1}
             value={input}
-            onChange={(e) => setInput(e.target.value)}
+            onChange={(e) => {suggest(null);setInput(e.target.value)}}
             onKeyDown={(e) => {
+              if(hint && !e.nativeEvent.isComposing && e.keyCode!==229){
+                if(e.key==='Escape'){e.preventDefault();e.stopPropagation();suggest(null);return}
+                if(e.key==='Tab'&&!e.shiftKey&&!e.ctrlKey&&!e.altKey&&!e.metaKey){e.preventDefault();accept();return}
+              }
               if (!e.nativeEvent.isComposing && e.keyCode !== 229 && e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault();
                 if (running) return;
@@ -634,8 +660,11 @@ function TeachingSession({ sessionKey }: { sessionKey: string }) {
                 void submitQuestion(text);
               }
             }}
-            placeholder={running ? '可先编辑下一条草稿，停止或完成后发送…' : '输入你的问题…'}
+            placeholder={hint?'':running ? '可先编辑下一条草稿，停止或完成后发送…' : '输入你的问题…'}
           />
+          {hint && <button type="button" className="gis-suggest" onClick={accept} aria-label={'采用建议：'+hint.question}>
+            {hint.question} <kbd>Tab</kbd></button>}
+          </div>
           <div className="compact-agent-composer-bar">
             <div className="compact-agent-composer-left">
               {items.length > 0 ? (
@@ -643,7 +672,7 @@ function TeachingSession({ sessionKey }: { sessionKey: string }) {
                   type="button"
                   className="agent-ghost-btn" disabled={running}
                   onClick={() => {
-                    agent.reset();
+                    suggest(null);agent.reset();
                     setSources({});
                     setLastImageQuestion(undefined);
                     setVisionDraft(null);

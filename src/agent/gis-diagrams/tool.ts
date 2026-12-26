@@ -1,3 +1,4 @@
+import { scienceDiagram, subjects } from './science.ts';
 import type { ToolDefinition, ToolResult } from '../types.ts';
 import { getGisDiagramGuidelines } from './guidelines.ts';
 import { sanitizeDiagramHtml } from './sanitize.ts';
@@ -31,7 +32,7 @@ export const GET_GIS_DIAGRAM_GUIDE_TOOL_DEF: ToolDefinition = {
 export const RENDER_GIS_DIAGRAM_TOOL_DEF: ToolDefinition = {
   name: RENDER_GIS_DIAGRAM_TOOL_NAME,
   description:
-    '在离线沙箱中绘制 GIS 概念、空间拓扑、数据结构或算法步骤动态示意（每轮与 render_gis_widget 共用 1 次上限）。投影变形、面积对比、IDW、半变异函数必须优先用 render_gis_widget。',
+    '教学示意优先选 subject，其他传 html。计算请用专用工具。',
   parameters: {
     type: 'object',
     properties: {
@@ -42,12 +43,14 @@ export const RENDER_GIS_DIAGRAM_TOOL_DEF: ToolDefinition = {
         enum: [...GIS_DIAGRAM_MODULES],
         description: '可选分类：topology|algorithm|workflow|concept',
       },
+      subject: {type:'string',enum:[...subjects]},
+      intensity:{type:'number'},
       html: {
         type: 'string',
         description: '纯 HTML/SVG 片段（≤20KB，无 DOCTYPE/外链，支持宿主 CSS 变量、.c-teal 等矿物色阶与 window.askTutor）。',
       },
     },
-    required: ['title', 'summary', 'html'],
+    required: ['title', 'summary'],
   },
   risk: 'safe',
 };
@@ -60,7 +63,7 @@ export function executeGetGisDiagramGuide(
   const guidelines = getGisDiagramGuidelines(validModules);
   return {
     ok: true,
-    content: guidelines,
+    content: guidelines+'\n可选 subject：fold 褶皱倒置（intensity 25–44），peat 成煤，rain 雨影，aquifer 地下水，earth 地球圈层，cycle 水循环。其余用 html。',
   };
 }
 
@@ -78,7 +81,7 @@ export function executeRenderGisDiagram(
     };
   }
 
-  const rawHtml = typeof args.html === 'string' ? args.html : '';
+  const rawHtml = scienceDiagram(args.subject,args.intensity) || (typeof args.html === 'string' ? args.html : '');
   const sanitized = sanitizeDiagramHtml(rawHtml);
   if (!sanitized.ok) {
     return {

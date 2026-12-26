@@ -74,3 +74,25 @@
   npm.cmd run test:primitives
   npm.cmd run test:widgets
   ```
+
+## 五、第三期接手说明
+
+当前教学实验沿用 `render_gis_widget`、`render_gis_primitive`、`render_gis_diagram`。一轮最多一图。先看 [36 条验收问题](GENUI_TEACHING_AUDIT.md)，再复核下面的链路。
+
+### 从样点到估计
+
+- 给 `idw_surface` 或 `variogram_curve` 的 props 传入 `{"study":{"scene":"smooth","seed":37,"count":36,"scale":18,"noise":1}}`。相同的场景、种子、版本和 edits 可复现同一组模拟观测。未提供 study 或适用 goal 的旧调用仍使用旧展示。
+- 场景有 smooth、hotspot、trend、noisy、random 和 symmetric。最后一种固定四点，其他默认 36 点，上限 100。坐标为 100 m 正方形，地图明确标注纵向压缩，距离在未压缩坐标中计算。模拟含水量单位为 %，半变异值单位为 %²。
+- `experiment.ts` 提供生成、分组与球状模型拟合。每对不同位置仅计算一次，按 8m 左闭右开分组。选中经验点时最多画 5 条代表性连线，平均值使用全组。自动拟合在 1–150 m 整数网格上搜索变程，对块金和偏基台做非负加权最小二乘。残差按点对数加权，只衡量经验点与曲线的偏离。
+- 用修改观测值、撤销、恢复、切换场景检查拟合更新，特别注意恒定值、四点不足、随机场与远距离稀疏组。滑动手调参数不应该重复构造点对。模拟样点不能当成实测数据。没有跨会话外部数据导入。
+
+### 教学视图与提示
+
+- `src/agent/teaching-intent.ts` 根据 props.goal 补充视图缺省值，显式参数优先。光谱可用 curve、compare、index，分别查看曲线、表格对比、NDVI 算式。GNSS 对照基于二维模型和相同测距误差。切换星座后核对参考椭圆与数值。
+- 课程抽屉操作后出现短建议。Tab 或点按接受，Esc 忽略，用户确认发送。L1 携带参数引用，L1.5 附带实时摘要。旧 Studio 操作保留，L2 节点仍可预填。确认中文输入法、已有草稿、会话切换和放大后的行为。
+
+### 科学图解
+
+- `src/agent/gis-diagrams/science.ts` 用地表、岩层、水体、树木、流向与标注组合六个原创样例。指定 subject 和非空 title、summary，或继续提供自由 html。fold 的 intensity 控制褶皱幅度。所有输出经过原有内容预检及隔离沙箱。
+- `#agis-root[data-audit]` 为 ok、review 或 fallback。字体和视口严重异常显示摘要。重叠和低对比供复核，背景色估算不能代表复杂纹理下的局部对比。自动检查限前 160 个 SVG 文本。务必复核地学关系和引线指向。
+- 设计参考 [Observable Plot](https://observablehq.com/plot/features/marks)、[visx](https://github.com/airbnb/visx) 和 [Penrose](https://github.com/penrose/penrose)，仅借鉴组合方式。无新增绘图库或外部素材请求。

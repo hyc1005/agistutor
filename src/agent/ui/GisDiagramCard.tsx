@@ -37,6 +37,7 @@ function SandboxedDiagramFrame({
   heightOverride?: number;
   onAskTutor?: (prompt: string, label?: string) => void;
 }) {
+  const [fallback,setFallback]=useState(false);
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const bridgeToken = useMemo(() => makeBridgeToken(diagram.callId), [diagram.callId]);
   const [measuredHeight, setMeasuredHeight] = useState<number>(heightOverride ?? DEFAULT_HEIGHT);
@@ -61,6 +62,7 @@ function SandboxedDiagramFrame({
       if (event.source !== iframeRef.current?.contentWindow) return;
       const data = event.data;
       if (!data || typeof data !== 'object' || data.token !== bridgeToken) return;
+      if(data.type==='agis-audit') setFallback(data.status==='fallback');
       if (data.type === 'agis-resize' && typeof data.height === 'number' && Number.isFinite(data.height)) {
         const clamped = Math.max(120, Math.min(640, Math.round(data.height)));
         setMeasuredHeight(clamped);
@@ -99,6 +101,7 @@ function SandboxedDiagramFrame({
           正在渲染教学示意…
         </div>
       )}
+      {fallback && <p className="gis-widget-summary-text">{diagram.summary}（图中文字或尺寸超出当前阅读范围）</p>}
       <iframe
         ref={iframeRef}
         className={`gis-diagram-iframe${ready ? ' is-ready' : ''}`}
@@ -106,7 +109,7 @@ function SandboxedDiagramFrame({
         sandbox="allow-scripts"
         referrerPolicy="no-referrer"
         srcDoc={srcDoc}
-        style={{ height: `${effectiveHeight}px` }}
+        style={{ position:fallback?'absolute':undefined,visibility:fallback?'hidden':undefined, height: `${effectiveHeight}px` }}
         onLoad={() => {
           const win = iframeRef.current?.contentWindow;
           if (win) {
