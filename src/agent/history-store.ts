@@ -14,6 +14,7 @@ export interface SavedStudioSession {
 }
 
 const HISTORY_STORAGE_KEY = 'agistutor:studio-history:v1';
+const SIDEBAR_HISTORY_STORAGE_KEY = 'agistutor:sidebar-history:v1';
 const MAX_SAVED_SESSIONS = 30;
 
 export function deriveSessionTitle(items: SharedChatItem[]): string {
@@ -102,6 +103,74 @@ export function deleteStudioSession(
 ): SavedStudioSession[] {
   const next = sessions.filter((s) => s.id !== sessionId);
   saveStudioHistory(next);
+  return next;
+}
+
+export function loadSidebarHistory(): SavedStudioSession[] {
+  if (typeof localStorage === 'undefined') return [];
+  try {
+    const raw = localStorage.getItem(SIDEBAR_HISTORY_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((s) => s && typeof s.id === 'string' && Array.isArray(s.items))
+      .map((s) => ({
+        id: s.id,
+        title: typeof s.title === 'string' && s.title ? s.title : deriveSessionTitle(s.items),
+        createdAt: typeof s.createdAt === 'number' ? s.createdAt : Date.now(),
+        updatedAt: typeof s.updatedAt === 'number' ? s.updatedAt : Date.now(),
+        items: s.items.map((item: SharedChatItem) => ({ ...item, streaming: false })),
+        totals: s.totals ?? aggregateSessionUsage(s.items),
+      }))
+      .sort((a, b) => b.updatedAt - a.updatedAt)
+      .slice(0, MAX_SAVED_SESSIONS);
+  } catch {
+    return [];
+  }
+}
+
+export function saveSidebarHistory(sessions: SavedStudioSession[]): void {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    const trimmed = sessions.slice(0, MAX_SAVED_SESSIONS).map((s) => ({
+      ...s,
+      items: s.items.map((item) => ({ ...item, streaming: false })),
+    }));
+    localStorage.setItem(SIDEBAR_HISTORY_STORAGE_KEY, JSON.stringify(trimmed));
+  } catch {
+    // Ignore quota errors on very large histories.
+  }
+}
+
+export function upsertSidebarSession(
+  sessions: SavedStudioSession[],
+  sessionId: string,
+  items: SharedChatItem[],
+): SavedStudioSession[] {
+  if (items.length === 0) return sessions;
+  const now = Date.now();
+  const existing = sessions.find((s) => s.id === sessionId);
+  const nextEntry: SavedStudioSession = {
+    id: sessionId,
+    title: deriveSessionTitle(items),
+    createdAt: existing?.createdAt ?? now,
+    updatedAt: now,
+    items: items.map((item) => ({ ...item, streaming: false })),
+    totals: aggregateSessionUsage(items),
+  };
+  const rest = sessions.filter((s) => s.id !== sessionId);
+  const next = [nextEntry, ...rest].slice(0, MAX_SAVED_SESSIONS);
+  saveSidebarHistory(next);
+  return next;
+}
+
+export function deleteSidebarSession(
+  sessions: SavedStudioSession[],
+  sessionId: string,
+): SavedStudioSession[] {
+  const next = sessions.filter((s) => s.id !== sessionId);
+  saveSidebarHistory(next);
   return next;
 }
 

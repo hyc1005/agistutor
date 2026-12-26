@@ -28,6 +28,7 @@ import {
   saveStudioRecipe,
   type StudioRecipe,
 } from '../agent/recipe-store';
+import { unifiedCourseFromStudioRecipe, upsertUnifiedCourse } from '../unified-course';
 import type { SpatialStepRecord } from '../agent/studio-progress';
 import {
   buildFileFingerprint,
@@ -892,6 +893,13 @@ export default function StudioPage() {
     window.setTimeout(() => URL.revokeObjectURL(link.href), 15000);
   }
 
+  function handleConvertRecipeToCourse(recipe: StudioRecipe) {
+    const created = unifiedCourseFromStudioRecipe(recipe);
+    upsertUnifiedCourse(created);
+    setRecipesOpen(false);
+    location.hash = `#/lesson/${created.id}`;
+  }
+
   function handleOpenOrRestoreRustGis() {
     mountedPanelRef.current = 'rustgis';
     setMountedPanel('rustgis');
@@ -1260,6 +1268,15 @@ export default function StudioPage() {
                           <button
                             type="button"
                             className="studio-history-del"
+                            aria-label={`将配方 ${r.title} 转为自定义课程`}
+                            title="转为自定义课程"
+                            onClick={() => handleConvertRecipeToCourse(r)}
+                          >
+                            <Keyline name="plus" size={14} />
+                          </button>
+                          <button
+                            type="button"
+                            className="studio-history-del"
                             aria-label={`导出配方 ${r.title}`}
                             title="导出 JSON"
                             onClick={() => handleExportRecipe(r)}
@@ -1448,9 +1465,11 @@ export default function StudioPage() {
                     {item.kind === 'assistant' && (() => {
                       const idx = items.findIndex((i) => i.id === item.id);
                       let turnUser: typeof item | undefined;
+                      let turnStartIdx = 0;
                       for (let k = idx - 1; k >= 0; k--) {
-                        if (items[k].kind === 'user') { turnUser = items[k]; break; }
+                        if (items[k].kind === 'user') { turnUser = items[k]; turnStartIdx = k; break; }
                       }
+                      const turnItems = items.slice(turnStartIdx, idx + 1);
                       const regenAllowed = canSafelyRegenerate(items, item.id);
                       return (
                         <div className="studio-msg-assistant">
@@ -1466,6 +1485,7 @@ export default function StudioPage() {
                             <ReplyActionBar
                               item={item}
                               turnUser={turnUser}
+                              turnItems={turnItems}
                               canRegenerate={regenAllowed}
                               running={running}
                               onRegenerate={

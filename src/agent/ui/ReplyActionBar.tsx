@@ -6,9 +6,45 @@ import { canSafelyRegenerate, markdownToPlainText } from './reply-actions';
 
 export { canSafelyRegenerate, markdownToPlainText };
 
+export function collectTurnErrorSteps(turnItems?: readonly SharedChatItem[]): string[] {
+  if (!turnItems?.length) return [];
+  const lines: string[] = [];
+  for (const it of turnItems) {
+    if (it.toolTrace && it.toolTrace.status === 'error') {
+      const tr = it.toolTrace;
+      const argsStr = tr.args && Object.keys(tr.args).length
+        ? `\n  参数: ${JSON.stringify(tr.args)}`
+        : '';
+      const errStr = tr.resultText || it.errorDetail || it.text || '未知错误';
+      lines.push(`- [步骤失败] ${tr.name}${argsStr}\n  报错: ${errStr}`);
+    } else if (it.kind === 'tool' && it.isError) {
+      const detail = it.errorDetail && it.errorDetail !== it.text ? `\n  详情: ${it.errorDetail}` : '';
+      lines.push(`- [工具错误] ${it.text}${detail}`);
+    }
+  }
+  return lines;
+}
+
+export function formatTurnErrorReport(
+  turnUser: SharedChatItem | undefined,
+  turnItems?: readonly SharedChatItem[],
+): string {
+  const errs = collectTurnErrorSteps(turnItems);
+  if (!errs.length) return '';
+  const route = typeof location !== 'undefined' ? location.hash || '#/' : '';
+  return [
+    `### Agent 本轮错误步骤记录`,
+    route ? `- 页面路由：\`${route}\`` : '',
+    turnUser?.text ? `- 用户指令：${turnUser.text.trim()}` : '',
+    `- 失败步骤（${errs.length} 处）：`,
+    ...errs,
+  ].filter(Boolean).join('\n');
+}
+
 export function ReplyActionBar({
   item,
   turnUser,
+  turnItems,
   canRegenerate,
   running,
   onRegenerate,
@@ -16,13 +52,15 @@ export function ReplyActionBar({
 }: {
   item: SharedChatItem;
   turnUser?: SharedChatItem;
+  turnItems?: SharedChatItem[];
   canRegenerate: boolean;
   running: boolean;
   onRegenerate?: () => void;
   onQuote?: (excerpt: string) => void;
 }) {
   const en = useLocale()[0] === 'en';
-  const [copiedMode, setCopiedMode] = useState<'none' | 'md' | 'plain'>('none');
+  const [copiedMode, setCopiedMode] = useState<'none' | 'md' | 'plain' | 'errors'>('none');
+  const errorSteps = collectTurnErrorSteps(turnItems);
   const [menuOpen, setMenuOpen] = useState(false);
   const [showMeta, setShowMeta] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -45,7 +83,7 @@ export function ReplyActionBar({
     };
   }, [menuOpen]);
 
-  async function copy(payload: string, mode: 'md' | 'plain') {
+  async function copy(payload: string, mode: 'md' | 'plain' | 'errors') {
     if (!payload) return;
     try {
       await navigator.clipboard?.writeText(payload);
@@ -137,6 +175,20 @@ export function ReplyActionBar({
               >
                 {en ? 'Copy plain text' : '复制纯文本'}
               </button>
+              {errorSteps.length > 0 && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    void copy(formatTurnErrorReport(turnUser, turnItems), 'errors');
+                  }}
+                >
+                  {en
+                    ? `Copy failed steps (${errorSteps.length})`
+                    : `复制本次错误步骤（${errorSteps.length} 处）`}
+                </button>
+              )}
               {onQuote && (
                 <button
                   type="button"

@@ -34,10 +34,10 @@ import {
   type CapabilityDomain, type CurriculumCase, type CurriculumCourse, type CourseStage,
 } from './curriculum';
 
-const COLUMN = 246;
-const NODE_WIDTH = 208;
-const NODE_HEIGHT = 68;
-const ROW = 82;
+const COLUMN = 258;
+const NODE_WIDTH = 222;
+const NODE_HEIGHT = 72;
+const ROW = 86;
 const GRAPH_TOP = 64;
 const GRAPH_WIDTH = COLUMN * STAGES.length + 20;
 const MAX_ROWS = Math.max(...STAGES.map((stage) => coursesInStage(stage).length));
@@ -267,7 +267,7 @@ function CurriculumGraph() {
           style={{ left: stageIndex(stage) * COLUMN + 12, width: COLUMN - 8, top: 8, height: GRAPH_HEIGHT - 16 }}>
           <span className="stage-band-name">{localizedStage(stage, locale)}</span>
           <span className="stage-band-count">
-            {locale === 'en' ? `${coursesInStage(stage).length}` : `${coursesInStage(stage).length} 门`}
+            {locale === 'en' ? `${coursesInStage(stage).length}` : `${coursesInStage(stage).length}门`}
           </span>
         </div>)}
         {COURSES.map((course) => {
