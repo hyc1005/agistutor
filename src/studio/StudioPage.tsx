@@ -33,6 +33,7 @@ import {
   buildFileFingerprint,
   findDuplicateAttachment,
   findDuplicateRustGisLayer,
+  isBinaryRasterFile,
   isSpatialFile,
   normalizeLayerKey,
   type SpatialUploadRecord,
@@ -89,6 +90,28 @@ function readFileAsText(file: File): Promise<string> {
     reader.onload = () => resolve(String(reader.result ?? ''));
     reader.onerror = () => reject(reader.error ?? new Error('文件读取失败'));
     reader.readAsText(file);
+  });
+}
+
+function readFileAsBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const buf = reader.result;
+      if (!(buf instanceof ArrayBuffer)) {
+        reject(new Error('二进制栅格读取失败'));
+        return;
+      }
+      const bytes = new Uint8Array(buf);
+      const chunks: string[] = [];
+      const step = 0x8000;
+      for (let i = 0; i < bytes.length; i += step) {
+        chunks.push(String.fromCharCode(...bytes.subarray(i, Math.min(i + step, bytes.length))));
+      }
+      resolve(btoa(chunks.join('')));
+    };
+    reader.onerror = () => reject(reader.error ?? new Error('二进制栅格读取失败'));
+    reader.readAsArrayBuffer(file);
   });
 }
 
@@ -654,8 +677,49 @@ export default function StudioPage() {
 
     const imported = new Set<string>();
     for (const file of Array.from(files)) {
-      if (file.size > 15 * 1024 * 1024) {
-        flashNotice(`「${file.name}」超过 15 MB 上限，请先精简数据。`);
+      const binaryRaster = isBinaryRasterFile(file.name);
+      const maxBytes = binaryRaster ? 64 * 1024 * 1024 : 15 * 1024 * 1024;
+      if (file.size > maxBytes) {
+        flashNotice(`「${file.name}」超过 ${binaryRaster ? '64' : '15'} MB 上限，请先裁剪或重采样后再导入。`);
+        continue;
+      }
+
+      // Check GeoTIFF / binary raster BEFORE `image/*` because browsers report `.tif/.tiff` as `image/tiff`.
+      if (binaryRaster) {
+        try {
+          const base64 = await readFileAsBase64(file);
+          const fingerprint = buildFileFingerprint(file.name, file.size, base64);
+          const { project } = bridge.getProjectSnapshot();
+          const dupLayer = imported.has(fingerprint)
+            ? file.name
+            : findDuplicateRustGisLayer(
+                file.name,
+                fingerprint,
+                project?.maps?.[project.active_map ?? 0]?.layers?.map((l) => l.name ?? '') ?? rustgisLayers,
+                spatialUploadsRef.current,
+              );
+          if (dupLayer) {
+            flashNotice(`「${dupLayer}」已在 RustGIS 画布中，未重复导入。`);
+            continue;
+          }
+          setMountedPanel('rustgis');
+          setPanelVisible(true);
+          flashNotice(`正在将栅格/DEM 数据「${file.name}」导入 RustGIS 画布…`);
+          await waitForBridgeReady();
+          await bridge.runCommand('layer.addDataBytes', {
+            fileName: file.name,
+            data: base64,
+          });
+          imported.add(fingerprint);
+          spatialUploadsRef.current.push({
+            fileName: file.name,
+            layerKey: normalizeLayerKey(file.name),
+            fingerprint,
+          });
+          flashNotice(`已导入栅格图层：${file.name}（原始像元留在本地引擎，不上传至模型）`);
+        } catch (err) {
+          flashNotice(`导入栅格「${file.name}」失败：${err instanceof Error ? err.message : String(err)}`);
+        }
         continue;
       }
 
@@ -1540,7 +1604,7 @@ export default function StudioPage() {
                     type="file"
                     multiple
                     hidden
-                    accept=".geojson,.json,.kml,.gpx,.csv,.wkt,.md,.txt,.png,.jpg,.jpeg,.webp"
+                    accept=".geojson,.json,.kml,.gpx,.csv,.wkt,.tif,.tiff,.asc,.dem,.md,.txt,.png,.jpg,.jpeg,.webp"
                     onChange={(e) => void handleFileSelection(e.target.files)}
                   />
                   <button
@@ -1549,7 +1613,7 @@ export default function StudioPage() {
                     disabled={running}
                     aria-label={en?'Upload data':'上传数据'}
                     onClick={() => fileInputRef.current?.click()}
-                    title="上传数据：工程（.rgis.json）和空间文件（GeoJSON/KML/CSV）自动导入 RustGIS 画布；文档与图片作为参考附件"
+                    title="上传数据：工程（.rgis.json）、矢量（GeoJSON/KML/CSV）与栅格/DEM（GeoTIFF/ASC）自动导入 RustGIS 画布；文档与图片作为参考附件"
                   >
                     <Keyline name="paperclip"/> <span className="studio-btn-label">{en?'Upload data':'上传数据'}</span>
                   </button>

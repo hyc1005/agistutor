@@ -149,7 +149,7 @@ export function sheetGrid(
   set('Scale Box',cy-8,16,{x:left,w:barWidth,fill:'#ffffff00'});
   set('Scale Bar',cy-7,9,{x:left,w:barWidth,color:inkPrimary});
   set('Scale',cy+2,5,{x:left,w:barWidth,size:8,color:inkMuted});
-  set('North Arrow',cy-9,18,{x:inside?left+barWidth+4:left+w-arrow,w:arrow,color:inkPrimary});
+  set('North Arrow',cy-9,18,{x:inside?left+barWidth+4:left+w-arrow,w:arrow,fill:inkPrimary,outline:inkPrimary});
   const legend=byName.get('Legend');
   const legendWrap=Math.min(Math.max(20,w-11),58);
   const locatorTop=rule+(shortPanel?3:6);
@@ -409,7 +409,7 @@ export function minimalGrid(
   }
   if (scaleBar) patches.set(scaleBar.id, { x: sBoxX + 4, y: sBoxY + 3, w: barW, h: 8, color: inkPrimary });
   if (scaleText) patches.set(scaleText.id, { x: sBoxX + 4, y: sBoxY + 11.5, w: barW, h: 4.5, size: 7.5, color: inkMuted });
-  if (northArrow) patches.set(northArrow.id, { x: sBoxX + 4 + barW + 4, y: sBoxY + 1.5, w: arrowW, h: 16, color: inkPrimary });
+  if (northArrow) patches.set(northArrow.id, { x: sBoxX + 4 + barW + 4, y: sBoxY + 1.5, w: arrowW, h: 16, fill: inkPrimary, outline: inkPrimary });
 
   // Optional Locator inset (top-right inside Map Frame, well clear of bottom Legend & Scale)
   const locator = byName.get('Locator');

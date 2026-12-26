@@ -12,7 +12,10 @@ export type CommandNamespace =
   | 'layout'
   | 'share'
   | 'edit'
-  | 'table';
+  | 'table'
+  | 'gp'
+  | 'raster'
+  | 'analysis';
 
 type ParamType = 'string' | 'number' | 'boolean' | 'array' | 'object';
 
@@ -49,6 +52,9 @@ const STUDIO_TOOL_NAMES = new Set([
   'run_rustgis_batch',
   'undo_redo',
   'load_sample_or_geojson',
+  'discover_gp_tools',
+  'run_geoprocessing',
+  'style_dem_relief',
 ]);
 
 /** Curated editorial cartographic palette for diagram bars/slices when caller omits explicit colors. */
@@ -254,6 +260,37 @@ export const RUSTGIS_COMMANDS: readonly RustGisCommandSpec[] = [
     params: { fileName: { type: 'string' }, text: { type: 'string' } },
     example: '{"fileName":"layer.geojson","text":"..."}',
   },
+  {
+    command: 'layer.addDataBytes',
+    namespace: 'layer',
+    catalogLine: 'layer.addDataBytes — 导入二进制 GeoTIFF 等栅格 {"fileName","data":"<base64>"}',
+    required: ['fileName', 'data'],
+    params: { fileName: { type: 'string' }, data: { type: 'string' } },
+    example: '{"fileName":"dem.tif","data":"<base64>"}',
+  },
+  {
+    command: 'layer.ramp',
+    namespace: 'layer',
+    catalogLine: 'layer.ramp / layer.invertRamp — 切换/反转栅格或分级色带 {"layer","ramp":"Terrain"|"Viridis"}',
+    required: ['ramp'],
+    params: { layer: { type: 'string' }, ramp: { type: 'string' } },
+    example: '{"layer":"dem","ramp":"Terrain"}',
+  },
+  {
+    command: 'layer.invertRamp',
+    namespace: 'layer',
+    catalogLine: '',
+    params: { layer: { type: 'string' } },
+    example: '{"layer":"dem"}',
+  },
+  {
+    command: 'layer.blend',
+    namespace: 'layer',
+    catalogLine: 'layer.blend — 设置图层混合模式（如晕渲叠底）{"layer","mode":"normal"|"multiply"|"screen"|"overlay"}',
+    required: ['mode'],
+    params: { layer: { type: 'string' }, mode: { type: 'string' } },
+    example: '{"layer":"dem_relief","mode":"multiply"}',
+  },
 
   // map.*
   {
@@ -314,6 +351,21 @@ export const RUSTGIS_COMMANDS: readonly RustGisCommandSpec[] = [
     namespace: 'map',
     catalogLine: '',
     example: '{}',
+  },
+  {
+    command: 'map.terrain',
+    namespace: 'map',
+    catalogLine: 'map.terrain — 绑定/开关 DEM 地形高程源 {"layer"?,"on"?:true|false,"exaggeration"?:1.5}',
+    params: { layer: { type: 'string' }, on: { type: 'boolean' }, exaggeration: { type: 'number', min: 0.1, max: 20 } },
+    example: '{"layer":"dem","on":true}',
+  },
+  {
+    command: 'map.viewMode',
+    namespace: 'map',
+    catalogLine: 'map.viewMode — 切换 2D/3D 视图模式 {"mode":"2d"|"3d"}',
+    required: ['mode'],
+    params: { mode: { type: 'string' } },
+    example: '{"mode":"3d"}',
   },
 
   // labels.*
@@ -434,6 +486,22 @@ export const RUSTGIS_COMMANDS: readonly RustGisCommandSpec[] = [
     params: { path: { type: 'string' }, dpi: { type: 'number', min: 36, max: 600 } },
     example: '{"path":"map.png","dpi":150}',
   },
+  {
+    command: 'share.exportRaster',
+    namespace: 'share',
+    catalogLine: 'share.exportRaster — 导出栅格图层 {"layer"?,"path":"dem.tif"}',
+    required: ['path'],
+    params: { layer: { type: 'string' }, path: { type: 'string' } },
+    example: '{"layer":"dem","path":"dem.tif"}',
+  },
+  {
+    command: 'share.exportLayer',
+    namespace: 'share',
+    catalogLine: 'share.exportLayer — 导出矢量图层 {"layer"?,"path":"out.geojson"}',
+    required: ['path'],
+    params: { layer: { type: 'string' }, path: { type: 'string' } },
+    example: '{"layer":"contours","path":"contours.geojson"}',
+  },
 
   // edit.*
   {
@@ -457,6 +525,101 @@ export const RUSTGIS_COMMANDS: readonly RustGisCommandSpec[] = [
     required: ['field'],
     params: { layer: { type: 'string' }, field: { type: 'string' } },
     example: '{"layer":"Countries","field":"gdp_md"}',
+  },
+
+  // gp.* (native 52+ geoprocessing tools; prefer discover_gp_tools + run_geoprocessing)
+  {
+    command: 'gp.tools',
+    namespace: 'gp',
+    catalogLine: 'gp.tools / gp.env / gp.geolibre — 查询地理处理工具清单、计算上限与 GeoLibre 状态（优先用 discover_gp_tools）',
+    example: '{}',
+  },
+  {
+    command: 'gp.run',
+    namespace: 'gp',
+    catalogLine: 'gp.run — 执行地理处理工具（优先用 run_geoprocessing）{"tool":"contour","params":{"input":"dem","interval":200}}',
+    required: ['tool'],
+    params: { tool: { type: 'string' }, params: { type: 'object' } },
+    example: '{"tool":"contour","params":{"input":"dem","interval":200,"outputType":"Lines"}}',
+  },
+  {
+    command: 'gp.env',
+    namespace: 'gp',
+    catalogLine: '',
+    example: '{}',
+  },
+  {
+    command: 'gp.geolibre',
+    namespace: 'gp',
+    catalogLine: '',
+    example: '{}',
+  },
+
+  // raster.* (requires WASM embed allowlist for raster.*; gated dynamically by bridge.capabilities.raster)
+  {
+    command: 'raster.info',
+    namespace: 'raster',
+    catalogLine: 'raster.info / raster.symbology / raster.stretch / raster.reliefPreset / raster.index — 栅格元数据、拉伸、渲染与指数（需引擎开放 raster.*）',
+    params: { layer: { type: 'string' } },
+    example: '{"layer":"dem"}',
+  },
+  {
+    command: 'raster.symbology',
+    namespace: 'raster',
+    catalogLine: '',
+    params: { layer: { type: 'string' } },
+    example: '{"layer":"dem","mode":"stretch"}',
+  },
+  {
+    command: 'raster.stretch',
+    namespace: 'raster',
+    catalogLine: '',
+    params: { layer: { type: 'string' } },
+    example: '{"layer":"dem","method":"percentClip"}',
+  },
+  {
+    command: 'raster.reliefPreset',
+    namespace: 'raster',
+    catalogLine: '',
+    params: { layer: { type: 'string' } },
+    example: '{"layer":"dem","preset":"terrain"}',
+  },
+  {
+    command: 'raster.index',
+    namespace: 'raster',
+    catalogLine: '',
+    params: { layer: { type: 'string' } },
+    example: '{"layer":"imagery","index":"NDVI"}',
+  },
+
+  // analysis.* (requires WASM embed allowlist for analysis.*; gated dynamically by bridge.capabilities.analysis)
+  {
+    command: 'analysis.viewshed',
+    namespace: 'analysis',
+    catalogLine: 'analysis.viewshed / analysis.lineOfSight / analysis.interpolateLine / analysis.suitability — 视域、通视、剖面与适宜性分析（需引擎开放 analysis.*）',
+    params: { layer: { type: 'string' } },
+    example: '{"layer":"dem"}',
+  },
+  {
+    command: 'analysis.lineOfSight',
+    namespace: 'analysis',
+    catalogLine: '',
+    params: { layer: { type: 'string' } },
+    example: '{"layer":"dem"}',
+  },
+  {
+    command: 'analysis.interpolateLine',
+    namespace: 'analysis',
+    catalogLine: '',
+    params: { layer: { type: 'string' } },
+    example: '{"layer":"dem"}',
+  },
+  {
+    command: 'analysis.suitability',
+    namespace: 'analysis',
+    catalogLine: '',
+    params: { layer: { type: 'string' } },
+    example: '{}',
   },
 ];
 

@@ -33,6 +33,7 @@ export function viewportHealth(map:MapState|undefined,frame?:Frame) {
   if(!map) return 'unknown';
   const layers=map.layers?.filter(l=>l.visible!==false && (l.transparency??0)<100)??[];
   if(!layers.length) return 'no_visible_layers';
+  if(layers.some(l=>Boolean(l.raster))) return 'unknown';
   if(layers.some(l=>!l.dataset?.features)) return 'unknown';
   if(layers.every(l=>!l.dataset?.features?.length)) return 'no_visible_features';
   const camera=map.camera as {center?:Point;res:number;bearing:number;pitch:number};

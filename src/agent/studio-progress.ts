@@ -1,12 +1,12 @@
 import type {AgentMessage,HostContext,ToolCall,ToolResult} from './types';
 import {sqlWhereEquals} from './adapters/rustgis-layer-data.ts';
 
-const reads=new Set(['inspect_project','inspect_layer_data','inspect_layout','list_engine_commands','list_workspace_panels']);
+const reads=new Set(['inspect_project','inspect_layer_data','inspect_layout','list_engine_commands','list_workspace_panels','discover_gp_tools']);
 const exportsMap=new Set(['layout.export','share.exportMap']);
-const nativeReadCommands=new Set(['map.projections','ui.theme','ui.language']);
+const nativeReadCommands=new Set(['map.projections','ui.theme','ui.language','gp.tools','gp.env','gp.geolibre','raster.info']);
 
 type ExportFormat='png'|'svg'|'pdf';
-type LayerFillState={single?:string;classes?:string;other?:string;rendererMeta?:string};
+type LayerFillState={single?:string;classes?:string;other?:string;rendererMeta?:string;rasterStyle?:string};
 
 function parse(value:string){
   try{return JSON.parse(value)}catch{return null}
@@ -14,7 +14,7 @@ function parse(value:string){
 
 function extractLayers(ctx:HostContext){
   const state=(ctx.state.panelContext??ctx.state) as {
-    layers?:{name?:string;style?:{fill?:unknown};renderer?:{type?:string;field?:string;ramp?:unknown;colors?:unknown;other?:unknown}}[];
+    layers?:{name?:string;kind?:string;blend?:string;style?:{fill?:unknown};raster?:{renderer?:unknown;ramp?:unknown;invert?:unknown;stretch?:unknown};renderer?:{type?:string;field?:string;ramp?:unknown;colors?:unknown;other?:unknown}}[];
   };
   return Array.isArray(state?.layers)?state.layers:undefined;
 }
@@ -27,11 +27,13 @@ function layerFills(ctx:HostContext):Map<string,LayerFillState>|undefined{
   for(const l of layers){
     const key=typeof l.name==='string'&&l.name?l.name:'__unnamed__';
     const meta=l.renderer?JSON.stringify([l.renderer.type??null,l.renderer.field??null,l.renderer.ramp??null]):undefined;
+    const rasterStyle=l.raster?JSON.stringify([l.raster.renderer??null,l.raster.ramp??null,l.raster.invert??null,l.raster.stretch??null,l.blend??null]):undefined;
     map.set(key,{
       single:l.style?.fill===undefined?undefined:JSON.stringify(l.style.fill),
       classes:l.renderer?.colors===undefined?undefined:JSON.stringify(l.renderer.colors),
       other:l.renderer?.other===undefined?undefined:JSON.stringify(l.renderer.other),
       rendererMeta:meta,
+      rasterStyle,
     });
   }
   return map;
@@ -169,7 +171,7 @@ export class StudioProgress {
       :name==='run_rustgis_command'?[{command:args.command as string|undefined,params:args.params as Record<string,unknown>|undefined}]:[];
 
     let hadMutation=false;
-    if(['highlight_features','edit_layer_style','apply_thematic_map','publish_map','apply_publication_layout','load_sample_or_geojson','undo_redo'].includes(name)){
+    if(['highlight_features','edit_layer_style','apply_thematic_map','style_dem_relief','run_geoprocessing','publish_map','apply_publication_layout','load_sample_or_geojson','undo_redo'].includes(name)){
       hadMutation=true;
       const target=typeof args.layer==='string'?args.layer:'*';
       if(name==='highlight_features'&&args.color!==undefined&&commands.includes('layer.classStyle')){
@@ -177,6 +179,8 @@ export class StudioProgress {
       }else if(name==='edit_layer_style'&&args.color!==undefined&&commands.includes('layer.color')){
         this.colorWrites.add(target);
       }else if(name==='apply_thematic_map'&&commands.includes('layer.symbology')){
+        this.colorWrites.add(target);
+      }else if(name==='style_dem_relief'){
         this.colorWrites.add(target);
       }
     }
@@ -192,7 +196,7 @@ export class StudioProgress {
       }else if(!nativeReadCommands.has(cmd)){
         hadMutation=true;
         const target=typeof params.layer==='string'?params.layer:'*';
-        if(cmd==='layer.color'||cmd==='layer.symbology'){
+        if(cmd==='layer.color'||cmd==='layer.symbology'||cmd==='layer.ramp'||cmd==='layer.invertRamp'||cmd==='raster.symbology'||cmd==='raster.reliefPreset'){
           this.colorWrites.add(target);
         }else if(cmd==='layer.classStyle'&&!params.other&&params.color!==undefined){
           this.colorWrites.add(target);
@@ -221,7 +225,7 @@ export class StudioProgress {
       const before=this.initialFills!.get(name);
       const after=current.get(name);
       if(!before||!after)return false;
-      return before.single!==after.single||before.classes!==after.classes||before.rendererMeta!==after.rendererMeta;
+      return before.single!==after.single||before.classes!==after.classes||before.rendererMeta!==after.rendererMeta||before.rasterStyle!==after.rasterStyle;
     });
   }
 
@@ -294,7 +298,7 @@ export function modelHistory(
   return view;
 }
 
-export type SpatialStepKind = 'data' | 'filter' | 'symbology' | 'view' | 'layout' | 'inspect';
+export type SpatialStepKind = 'data' | 'filter' | 'symbology' | 'process' | 'view' | 'layout' | 'inspect';
 
 export interface SpatialStepCommand {
   command: string;
@@ -473,6 +477,43 @@ function describeSpatialStep(trace: TraceLike): Omit<SpatialStepRecord, 'id' | '
       summary: `A4 横版 · ${style === 'minimal' ? '极简悬浮图例' : '右栏规范整饰'}`,
       commands,
       teachingNote: '完整出版地图需协调主图、图例、比例尺与指北针的纸面留白，避免要素互遮。',
+    };
+  }
+  if (name === 'discover_gp_tools') {
+    const q = typeof args.toolId === 'string' ? args.toolId : typeof args.query === 'string' ? args.query : '全部工具';
+    return {
+      kind: 'inspect',
+      title: `查询空间处理工具（${q}）`,
+      summary: '自省 RustGIS 原生 GP 参数定义与可匹配图层',
+      commands,
+    };
+  }
+  if (name === 'run_geoprocessing') {
+    const tool = typeof args.tool === 'string' ? args.tool : '空间处理';
+    return {
+      kind: 'process',
+      title: `执行空间处理「${tool}」`,
+      summary: compactParamSummary((args.params as Record<string, unknown>) ?? {}) || '运行本地 WASM 地理处理算法',
+      commands,
+      teachingNote:
+        tool === 'contour'
+          ? '等高线通过 Marching Squares 从栅格高程像元中心提取等值线或分层高程带，等高距决定地形表达精细度。'
+          : tool === 'textureShading'
+            ? '纹理晕渲（Leland Brown 分数阶拉普拉斯）不依赖单一光源方向，可同步突出各尺度山脊与山谷纹理。'
+            : tool === 'zonalStats'
+              ? '分区统计汇总每个面状要素覆盖的栅格像元统计量，需核查像元数是否充足（避免小区域代表性失真）。'
+              : undefined,
+    };
+  }
+  if (name === 'style_dem_relief') {
+    const layer = typeof args.layer === 'string' ? args.layer : 'DEM';
+    const ramp = typeof args.ramp === 'string' ? args.ramp : 'Terrain';
+    return {
+      kind: 'symbology',
+      title: `配置「${layer}」地形晕渲与色带`,
+      summary: `色带 ${ramp}${args.shading === 'none' ? '' : ' · 纹理晕渲正片叠底'}${args.contours ? ' · 叠加等高线' : ''}`,
+      commands,
+      teachingNote: '地形晕渲图将高程分层色带与正片叠底（Multiply）阴影叠加，兼顾绝对高程读数与三维地貌立体感。',
     };
   }
   if (name === 'inspect_layer_data') {

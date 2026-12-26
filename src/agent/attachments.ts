@@ -23,17 +23,29 @@ export function buildFileFingerprint(name: string, size: number, contentSample: 
 export function normalizeLayerKey(name: string): string {
   return name
     .trim()
-    .replace(/\.(geo)?json$|\.(kml|gpx|csv|wkt|topojson)$/i, '')
+    .replace(/\.(geo)?json$|\.(kml|gpx|csv|wkt|topojson|tiff?|asc|dem)$/i, '')
     .toLowerCase();
+}
+
+export function isBinaryRasterFile(fileName: string): boolean {
+  return /\.(tiff?)$/i.test(fileName.trim());
+}
+
+export function isTextRasterFile(fileName: string): boolean {
+  return /\.(asc|dem)$/i.test(fileName.trim());
+}
+
+export function isRasterFile(fileName: string): boolean {
+  return isBinaryRasterFile(fileName) || isTextRasterFile(fileName);
 }
 
 /**
  * Determine whether an uploaded file belongs on the RustGIS map canvas
- * (spatial vector/coordinate data) vs. the Agent conversation context (docs/images).
+ * (spatial vector/raster data) vs. the Agent conversation context (docs/images).
  */
 export function isSpatialFile(fileName: string, textContent?: string): boolean {
   const lower = fileName.trim().toLowerCase();
-  if (/\.(geojson|kml|gpx|wkt|topojson)$/.test(lower)) {
+  if (/\.(geojson|kml|gpx|wkt|topojson|tiff?|asc|dem)$/.test(lower)) {
     return true;
   }
   if (lower.endsWith('.json') && textContent) {

@@ -9,8 +9,19 @@ import {
   renderCompactCommandCatalog,
   searchCommandCatalog,
 } from './rustgis-command-registry.ts';
+import {
+  checkThematicSilentMistakes,
+  isRasterLayer,
+  validateGpRun,
+} from './rustgis-gp-registry.ts';
+import {
+  executeDiscoverGpTools,
+  executeRunGeoprocessing,
+  executeStyleDemRelief,
+  rasterStyleSummary,
+} from './rustgis-raster-gp.ts';
 import type { HostAdapter, HostContext, ToolDefinition } from '../types';
-import type { RawProjectSnapshot, RustGisBridge } from './rustgis-bridge';
+import type { RasterLayerMeta, RawProjectSnapshot, RustGisBridge } from './rustgis-bridge';
 import {
   CARTOGRAPHIC_THEMES,
   PUBLICATION_LAYOUT_TEMPLATES,
@@ -31,7 +42,10 @@ const STUDIO_SYSTEM_PROMPT = `你是 AGISTutor 制图工作台（#/studio）的 
 可用原生命令目录（不含参数，查参数示例调 list_engine_commands 传 command 或 namespace）：
 ${renderCompactCommandCatalog()}`;
 
-function summarizeProject(project: RawProjectSnapshot | null) {
+function summarizeProject(
+  project: RawProjectSnapshot | null,
+  rasterMeta?: Map<number, RasterLayerMeta>,
+) {
   if (!project) {
     return {
       loaded: false,
@@ -42,23 +56,39 @@ function summarizeProject(project: RawProjectSnapshot | null) {
   }
   const activeIdx = project.active_map ?? 0;
   const map = project.maps?.[activeIdx];
-  const layers = (map?.layers ?? []).map((l, idx) => ({
-    index: idx,
-    id: l.id,
-    name: l.name,
-    visible: l.visible !== false,
-    transparency: l.transparency ?? 0,
-    geometryType: l.dataset?.geometry_type ?? 'unknown',
-    featureCount: l.dataset?.features?.length ?? 0,
-    selectedCount: l.selection?.length ?? 0,
-    fields: (l.dataset?.fields ?? []).map((f) => `${f.name ?? '?'}:${f.ty ?? '?'}`),
-    renderer: rendererSummary(l),
-    labelField: (l.labels as {field?:string})?.field,
-    labelFilter: (l.labels as {where?:string})?.where,
-    style: (l.renderer as {Single?:unknown})?.Single,
-    definitionQuery: (l as { definition_query?: unknown }).definition_query ?? null,
-    hasLabels: Boolean((l.labels as { enabled?: boolean } | undefined)?.enabled),
-  }));
+  const layers = (map?.layers ?? []).map((l, idx) => {
+    if (isRasterLayer(l)) {
+      const meta = typeof l.id === 'number' ? rasterMeta?.get(l.id) : undefined;
+      return {
+        index: idx,
+        id: l.id,
+        name: l.name,
+        kind: 'raster' as const,
+        visible: l.visible !== false,
+        transparency: l.transparency ?? 0,
+        blend: l.blend ?? 'Normal',
+        raster: rasterStyleSummary(l, meta),
+      };
+    }
+    return {
+      index: idx,
+      id: l.id,
+      name: l.name,
+      kind: 'vector' as const,
+      visible: l.visible !== false,
+      transparency: l.transparency ?? 0,
+      geometryType: l.dataset?.geometry_type ?? 'unknown',
+      featureCount: l.dataset?.features?.length ?? 0,
+      selectedCount: l.selection?.length ?? 0,
+      fields: (l.dataset?.fields ?? []).map((f) => `${f.name ?? '?'}:${f.ty ?? '?'}`),
+      renderer: rendererSummary(l),
+      labelField: (l.labels as {field?:string})?.field,
+      labelFilter: (l.labels as {where?:string})?.where,
+      style: (l.renderer as {Single?:unknown})?.Single,
+      definitionQuery: (l as { definition_query?: unknown }).definition_query ?? null,
+      hasLabels: Boolean((l.labels as { enabled?: boolean } | undefined)?.enabled),
+    };
+  });
   const layouts = (project.layouts ?? []).map((ly, idx) => ({
     index: idx,
     id: ly.id,
@@ -172,12 +202,13 @@ export class RustGisStudioAdapter implements HostAdapter {
 
   async getContext(): Promise<HostContext> {
     const { project, revision, epoch, confirmed } = this.bridge.getProjectSnapshot();
-    const summaryObj = summarizeProject(project);
+    const summaryObj = summarizeProject(project, this.bridge.rasterMeta);
     const state = {
       revision, epoch, confirmed,
       viewport: viewportHealth(project?.maps?.[project.active_map??0],this.bridge.frameSize?.()),
       bridgeStatus: this.bridge.status,
       engineCapability: this.bridge.capability,
+      ...(this.bridge.capabilities ? { capabilities: this.bridge.capabilities } : {}),
       ...summaryObj,
     };
     const summary = JSON.stringify(state);
@@ -297,6 +328,58 @@ export class RustGisStudioAdapter implements HostAdapter {
         risk: 'safe',
       },
       {
+        name: 'discover_gp_tools',
+        description: '检索地理处理工具（等高线/晕渲/分区统计/缓冲/裁剪/插值等）；传 toolId 查精确参数与匹配图层。',
+        parameters: {
+          type: 'object',
+          properties: {
+            toolId: { type: 'string' },
+            query: { type: 'string' },
+            toolbox: { type: 'string' },
+          },
+        },
+        risk: 'safe',
+      },
+      {
+        name: 'run_geoprocessing',
+        description: '执行地理处理工具（先用 discover_gp_tools 查 toolId 与参数），本地预检类型与静默错误。',
+        parameters: {
+          type: 'object',
+          properties: {
+            tool: { type: 'string' },
+            params: { type: 'object' },
+          },
+          required: ['tool', 'params'],
+        },
+        risk: 'undoable',
+      },
+      {
+        name: 'style_dem_relief',
+        description: 'DEM/栅格地形制图：设高程色带、纹理/原生晕渲叠底与可选等高线或 3D 地形。',
+        parameters: {
+          type: 'object',
+          properties: {
+            layer: { type: 'string' },
+            ramp: { type: 'string' },
+            invert: { type: 'boolean' },
+            shading: { type: 'string', enum: ['texture', 'native', 'none'] },
+            shadingAlpha: { type: 'number' },
+            shadingTransparency: { type: 'number' },
+            contours: {
+              type: 'object',
+              properties: {
+                interval: { type: 'number' },
+                outputType: { type: 'string', enum: ['Lines', 'Polygons'] },
+              },
+              required: ['interval'],
+            },
+            terrain3d: { type: 'boolean' },
+          },
+          required: ['layer'],
+        },
+        risk: 'undoable',
+      },
+      {
         name: 'load_sample_or_geojson',
         description: '加载内置示例（kind="sample", name="countries"）或 GeoJSON 文本。',
         parameters: {
@@ -345,8 +428,38 @@ export class RustGisStudioAdapter implements HostAdapter {
     const { command, params } = preflightNativeCommand(rawCommand, (args.params as Record<string, unknown> | undefined) ?? {});
     const project = this.bridge.getProjectSnapshot().project;
     const map = project?.maps?.[project.active_map??0];
+
+    // Dynamic capability gate for raster.* / analysis.* (graceful before Phase 2 WASM rebuild)
+    if (command.startsWith('raster.') && this.bridge.capabilities && !this.bridge.capabilities.raster) {
+      throw Error(`当前 WASM 未开放 ${command}；栅格设色请改用 layer.ramp / layer.blend 或 style_dem_relief，地形/分区统计请用 run_geoprocessing。`);
+    }
+    if (command.startsWith('analysis.') && this.bridge.capabilities && !this.bridge.capabilities.analysis) {
+      throw Error(`当前 WASM 未开放 ${command}；请先用 discover_gp_tools 查询可用原生空间分析工具。`);
+    }
+    // Layer-type guard: prevent vector-only commands from hitting raster layers
+    const VECTOR_ONLY_CMDS = new Set([
+      'layer.color', 'layer.outline', 'layer.symbology', 'layer.diagram', 'layer.classStyle', 'layer.definitionQuery', 'select.byAttributes',
+    ]);
+    if (VECTOR_ONLY_CMDS.has(command)) {
+      const tgt = targetLayer(project, params.layer);
+      if (tgt && isRasterLayer(tgt)) {
+        throw Error(`「${tgt.name}」是栅格图层，不支持矢量命令 ${command}；请改用 layer.ramp / layer.blend / style_dem_relief 或 run_geoprocessing。`);
+      }
+    }
+    if (command === 'gp.run' && typeof params.tool === 'string' && this.bridge.gpTools?.length) {
+      const checked = validateGpRun(
+        params.tool,
+        (params.params as Record<string, unknown> | undefined) ?? {},
+        this.bridge.gpTools,
+        project,
+        { geolibreAvailable: this.bridge.capabilities?.geolibre },
+      );
+      params.tool = checked.tool;
+      params.params = checked.params;
+    }
+
     const projection = command==='map.projection';
-    const fit = projection && args.preserveView!==true && params.preserveView!==true && map?.layers?.some(l=>l.visible!==false && l.dataset?.features?.length);
+    const fit = projection && args.preserveView!==true && params.preserveView!==true && map?.layers?.some(l=>l.visible!==false && (l.dataset?.features?.length || isRasterLayer(l)));
     if (projection) {
       delete params.preserveView;
       const key=(v:string)=>v.toLowerCase().replace(/[ _-]/g,'');
@@ -503,9 +616,19 @@ export class RustGisStudioAdapter implements HostAdapter {
         }),
       };
     }
+    if (name === 'discover_gp_tools') {
+      return executeDiscoverGpTools(this.bridge, args);
+    }
+    if (name === 'run_geoprocessing') {
+      return executeRunGeoprocessing(this.bridge, this.budget, args);
+    }
+    if (name === 'style_dem_relief') {
+      return executeStyleDemRelief(this.bridge, this.budget, args);
+    }
     if(name==='inspect_layer_data'||name==='highlight_features'){
       const layer=targetLayer(this.bridge.getProjectSnapshot().project,args.layer);
       if(!layer || !args.layer) throw Error('请指定唯一图层');
+      if (isRasterLayer(layer)) throw Error(`「${layer.name}」是栅格图层，不含矢量属性表；请用 inspect_project 或 style_dem_relief / run_geoprocessing。`);
       const result=name==='inspect_layer_data'?inspectLayer(layer,args):await highlight(layer,args,this.budget);
       return {ok:true,content:JSON.stringify(result)};
     }
@@ -514,6 +637,9 @@ export class RustGisStudioAdapter implements HostAdapter {
       if(!target||!args.layer){
         this.budget.blocked='找不到唯一目标图层，请指定图层';
         throw Error(this.budget.blocked);
+      }
+      if (isRasterLayer(target)) {
+        throw Error(`「${target.name}」是栅格图层，不能使用 ${name}；请改用 style_dem_relief 或 layer.ramp / layer.blend。`);
       }
       const layer=args.layer;
       if(name==='apply_thematic_map'){
@@ -537,6 +663,8 @@ export class RustGisStudioAdapter implements HostAdapter {
             width: isDarkBasemap ? 0.4 : 0.35,
           }).catch(() => {});
         }
+        const findings = checkThematicSilentMistakes(target, String(args.field));
+        return {ok:true,content:JSON.stringify({ok:true,layer,...(findings.length?{findings}:{})})};
       }else{
         const {color,outline,width}=args;
         if((!color&&!outline)||[color,outline].some(v=>v!==undefined&&!/^#[a-f0-9]{6}$/i.test(String(v)))||
@@ -604,7 +732,7 @@ export class RustGisStudioAdapter implements HostAdapter {
 
       const before=this.bridge.getProjectSnapshot().project;
       if(before?.layouts?.some(l=>l.name===layoutName))throw Error('同名版面已存在，请检查现有版面，勿重复创建');
-      const count=before?.maps?.[before.active_map??0]?.layers?.filter(l=>l.name && (l.renderer as {Single?:unknown})?.Single).length??0;
+      const count=before?.maps?.[before.active_map??0]?.layers?.filter(l=>l.name && !isRasterLayer(l) && (l.renderer as {Single?:unknown})?.Single).length??0;
       this.budget.reserve((args.preserveView===true?8:9)+(themeId?2+2*count:background?1:0));
       // 1. Optional coordinated cartographic theme + full zoom
       if (background) {
@@ -617,7 +745,7 @@ export class RustGisStudioAdapter implements HostAdapter {
         const snap = this.bridge.getProjectSnapshot().project;
         const layers = snap?.maps?.[snap.active_map ?? 0]?.layers ?? [];
         for (const l of layers) {
-          if (typeof l.name === 'string' && l.name && (l.renderer as {Single?:unknown})?.Single) {
+          if (typeof l.name === 'string' && l.name && !isRasterLayer(l) && (l.renderer as {Single?:unknown})?.Single) {
             await this.budget.runCommand('layer.color', { layer: l.name, color: theme.defaultFill });
             await this.budget.runCommand('layer.outline', {
                 layer: l.name,

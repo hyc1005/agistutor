@@ -215,7 +215,7 @@ export class AgentCore {
       if(remaining<=0)return pause('模型请求额度已用完，已保留现有成果',['核对成果和未完成要求'],'budget');
       const closing=!!budget&&remaining===1&&(maxSteps>3||allowance!==undefined);
       const tools = this.adapter.listTools().filter(tool => !plan?.readOnly ||
-        (/图层|画布|字段|工程|地图|版面|投影|图例|命令|参数|layer|canvas|layout|projection|legend|command/i.test(trimmed) && ['inspect_project','inspect_layout','list_engine_commands','inspect_layer_data'].includes(tool.name)));
+        (/图层|画布|字段|工程|地图|版面|投影|图例|命令|参数|工具|栅格|地形|处理|layer|canvas|layout|projection|legend|command|tool|raster|gp/i.test(trimmed) && ['inspect_project','inspect_layout','list_engine_commands','inspect_layer_data','discover_gp_tools'].includes(tool.name)));
       const toolChoice:'auto'|'none'=closing?'none':'auto';
       const toolMap = new Map<string, ToolDefinition>(closing?[]:tools.map((t) => [t.name, t]));
 
