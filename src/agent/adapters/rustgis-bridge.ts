@@ -117,6 +117,7 @@ interface PendingCall {
 export class RustGisBridge {
   private iframe: HTMLIFrameElement | null = null;
   private pending = new Map<string, PendingCall>();
+  private readonly instanceId = Math.random().toString(36).slice(2, 6);
   private reqSeq = 0;
   private confirmed = false;
   private revision = 0;
@@ -299,7 +300,7 @@ export class RustGisBridge {
       (command === 'gp.run' || command === 'gp.batch' || command === 'layer.addDataBytes'
         ? 60000
         : 15000);
-    const id = `studio_${++this.reqSeq}`;
+    const id = `studio_${this.instanceId}_${++this.reqSeq}`;
     return new Promise((resolve, reject) => {
       const timer = window.setTimeout(() => {
         this.pending.delete(id);

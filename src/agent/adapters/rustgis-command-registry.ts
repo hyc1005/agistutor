@@ -55,7 +55,6 @@ const STUDIO_TOOL_NAMES = new Set([
   'discover_gp_tools',
   'run_geoprocessing',
   'style_dem_relief',
-  'inspect_raster_layer',
 ]);
 
 /** Curated editorial cartographic palette for diagram bars/slices when caller omits explicit colors. */
@@ -560,7 +559,7 @@ export const RUSTGIS_COMMANDS: readonly RustGisCommandSpec[] = [
   {
     command: 'raster.info',
     namespace: 'raster',
-    catalogLine: 'raster.info — 读取栅格元数据/波段统计/CRS/像元大小 {"layer"}（优先用 inspect_raster_layer）',
+    catalogLine: 'raster.info — 读取栅格元数据/波段统计/CRS/像元大小 {"layer"}（优先用 inspect_layer_data）',
     params: { layer: { type: 'string' } },
     example: '{"layer":"dem"}',
   },
@@ -634,9 +633,82 @@ export const RUSTGIS_COMMANDS: readonly RustGisCommandSpec[] = [
   {
     command: 'raster.index',
     namespace: 'raster',
-    catalogLine: 'raster.index — 光谱指数计算（需开启 Imagery 扩展，当前同源沙盒默认未启用 extension.enable）',
-    params: { layer: { type: 'string' }, index: { type: 'string' } },
-    example: '{"layer":"imagery","index":"NDVI"}',
+    catalogLine: 'raster.index — 光谱指数计算 {"layer","index":"ndvi"|"ndwi"|"savi"|"nbr"|"ndbi"|"evi"|"ci"|"gemi","red"?,"green"?,"blue"?,"nir"?,"swir"?,"name"?}（波段号为 1-based）',
+    required: ['index'],
+    params: {
+      layer: { type: 'string' },
+      index: { type: 'string', enum: ['ndvi', 'ndwi', 'savi', 'nbr', 'ndbi', 'evi', 'ci', 'gemi'] },
+      red: { type: 'number', min: 1 },
+      green: { type: 'number', min: 1 },
+      blue: { type: 'number', min: 1 },
+      nir: { type: 'number', min: 1 },
+      swir: { type: 'number', min: 1 },
+      name: { type: 'string' },
+    },
+    example: '{"layer":"imagery","index":"ndvi","red":1,"nir":4}',
+  },
+  {
+    command: 'raster.process',
+    namespace: 'raster',
+    catalogLine: 'raster.process — 栅格裁剪或重采样 {"layer","operation":"clip"|"resample","extent"?,"polygon"?,"factor"?,"name"?}',
+    required: ['operation'],
+    params: {
+      layer: { type: 'string' },
+      operation: { type: 'string', enum: ['clip', 'resample'] },
+      polygon: { type: 'string' },
+      factor: { type: 'number', min: 2, max: 64 },
+      name: { type: 'string' },
+    },
+    example: '{"layer":"dem","operation":"clip","polygon":"study_area"}',
+  },
+  {
+    command: 'raster.project',
+    namespace: 'raster',
+    catalogLine: 'raster.project — 栅格重投影 {"layer","crs"?,"cellSize"?,"resampling"?:"nearest"|"bilinear"|"cubic"|"average"|"mode","name"?}',
+    params: {
+      layer: { type: 'string' },
+      resampling: { type: 'string', enum: ['nearest', 'bilinear', 'cubic', 'average', 'mode'] },
+      name: { type: 'string' },
+    },
+    example: '{"layer":"dem","crs":"EPSG:3857"}',
+  },
+  {
+    command: 'raster.rasterize',
+    namespace: 'raster',
+    catalogLine: 'raster.rasterize — 面矢量转栅格 {"layer","field"?,"cellSize"?,"grid"?,"value"?,"nodata"?,"name"?}',
+    params: {
+      layer: { type: 'string' },
+      field: { type: 'string' },
+      grid: { type: 'string' },
+      name: { type: 'string' },
+    },
+    example: '{"layer":"zones","field":"pop_est","cellSize":0.01}',
+  },
+  {
+    command: 'raster.change',
+    namespace: 'raster',
+    catalogLine: 'raster.change — 两期栅格变化检测 {"before","after","band"?,"method"?:"difference"|"ratio"|"percent","name"?}',
+    required: ['before', 'after'],
+    params: {
+      before: { type: 'string' },
+      after: { type: 'string' },
+      band: { type: 'number', min: 1 },
+      method: { type: 'string', enum: ['difference', 'ratio', 'percent'] },
+      name: { type: 'string' },
+    },
+    example: '{"before":"img_2020","after":"img_2025","method":"difference"}',
+  },
+  {
+    command: 'raster.classify',
+    namespace: 'raster',
+    catalogLine: 'raster.classify — 栅格非监督分类(K-Means) {"layer","classes"?:2..50,"bands"?,"name"?}',
+    params: {
+      layer: { type: 'string' },
+      classes: { type: 'number', min: 2, max: 50 },
+      bands: { type: 'array' },
+      name: { type: 'string' },
+    },
+    example: '{"layer":"imagery","classes":5}',
   },
 
   // analysis.* (requires WASM embed allowlist for analysis.*; gated dynamically by bridge.capabilities.analysis)
@@ -657,7 +729,7 @@ export const RUSTGIS_COMMANDS: readonly RustGisCommandSpec[] = [
   {
     command: 'analysis.lineOfSight',
     namespace: 'analysis',
-    catalogLine: 'analysis.lineOfSight — 两点通视剖面 {"layer","from":[lon,lat],"to":[lon,lat]} 返回 visible 与高程 profile',
+    catalogLine: 'analysis.lineOfSight — 两点通视剖面 {"layer","from":[lon,lat],"to":[lon,lat]} 返回压缩后的通视摘要与采样剖面',
     required: ['layer', 'from', 'to'],
     params: {
       layer: { type: 'string' },
@@ -669,12 +741,12 @@ export const RUSTGIS_COMMANDS: readonly RustGisCommandSpec[] = [
   {
     command: 'analysis.suitability',
     namespace: 'analysis',
-    catalogLine: 'analysis.suitability — 多准则适宜性叠加 {"criteria":[...]}（1..20 条准则）',
+    catalogLine: 'analysis.suitability — 多准则适宜性叠加/栅格重分类 {"criteria":[{"layer","weight"?,"ranges":[[lo,hi,score],...]}]}（1..20 条准则）',
     required: ['criteria'],
     params: {
       criteria: { type: 'array' },
     },
-    example: '{"criteria":[{"layer":"dem","weight":1}]}',
+    example: '{"criteria":[{"layer":"dem","weight":1,"ranges":[[0,1000,1],[1000,2500,5]]}]}',
   },
 ];
 
@@ -730,8 +802,34 @@ function formatSpecCatalogLine(spec: RustGisCommandSpec): string {
   return spec.catalogLine || `${spec.command} — 示例: ${spec.example}`;
 }
 
+const COMMAND_ZH_SYNONYMS: readonly [RegExp, readonly string[]][] = [
+  [/视域|可视域|瞭望/, ['viewshed']],
+  [/通视|视线|剖面/, ['lineofsight']],
+  [/适宜性|重分类|选址|加权叠加/, ['suitability']],
+  [/晕渲|山体阴影|地形阴影/, ['reliefpreset', 'shadedrelief', 'hillshade']],
+  [/拉伸|对比度|百分位/, ['stretch', 'dra']],
+  [/重采样|双线性|最邻近/, ['resampling', 'process']],
+  [/光谱|植被|指数|ndvi|ndwi|evi|savi|nbr|ndbi/i, ['index']],
+  [/裁剪|裁切/, ['process', 'clip']],
+  [/重投影|转投影|投影变换/, ['project', 'projection']],
+  [/栅格化|矢量转栅格/, ['rasterize']],
+  [/变化检测|差值|前后对比/, ['change']],
+  [/非监督分类|聚类|kmeans/i, ['classify']],
+  [/混合模式|正片叠底/, ['blend']],
+  [/色带|配色|渐变/, ['ramp']],
+];
+
+function expandCommandToken(tok: string): string[] {
+  const out = [tok];
+  for (const [re, alts] of COMMAND_ZH_SYNONYMS) {
+    if (re.test(tok)) out.push(...alts);
+  }
+  return out;
+}
+
 /**
- * Search the local RustGIS command catalog by exact command name, namespace, or multi-token keywords.
+ * Search the local RustGIS command catalog by exact command name, namespace, or multi-token keywords
+ * (with local zero-prefix-cost Chinese synonym expansion).
  * Exact command names (including COMMAND_ALIASES) resolve deterministically before fuzzy filtering.
  */
 export function searchCommandCatalog(options: {
@@ -782,7 +880,9 @@ export function searchCommandCatalog(options: {
         ]
           .join(' ')
           .toLowerCase();
-        return tokens.every((tok) => haystack.includes(tok));
+        return tokens.every((tok) =>
+          expandCommandToken(tok).some((candidate) => haystack.includes(candidate)),
+        );
       })
       .map((spec) => formatSpecCatalogLine(spec));
     if (matched.length > 0) {

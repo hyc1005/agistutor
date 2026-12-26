@@ -1,7 +1,7 @@
 import type {AgentMessage,HostContext,ToolCall,ToolResult} from './types';
 import {sqlWhereEquals} from './adapters/rustgis-layer-data.ts';
 
-const reads=new Set(['inspect_project','inspect_layer_data','inspect_raster_layer','inspect_layout','list_engine_commands','list_workspace_panels','discover_gp_tools']);
+const reads=new Set(['inspect_project','inspect_layer_data','inspect_layout','list_engine_commands','list_workspace_panels','discover_gp_tools']);
 const exportsMap=new Set(['layout.export','share.exportMap']);
 const nativeReadCommands=new Set(['map.projections','ui.theme','ui.language','gp.tools','gp.env','gp.geolibre','raster.info']);
 
@@ -505,15 +505,6 @@ function describeSpatialStep(trace: TraceLike): Omit<SpatialStepRecord, 'id' | '
               : undefined,
     };
   }
-  if (name === 'inspect_raster_layer') {
-    const layer = typeof args.layer === 'string' ? args.layer : '栅格图层';
-    return {
-      kind: 'inspect',
-      title: `核查栅格图层「${layer}」`,
-      summary: '读取栅格元数据、空间参考与逐波段统计',
-      commands,
-    };
-  }
   if (name === 'style_dem_relief') {
     const layer = typeof args.layer === 'string' ? args.layer : 'DEM';
     const ramp = typeof args.ramp === 'string' ? args.ramp : 'Terrain';
@@ -533,7 +524,15 @@ function describeSpatialStep(trace: TraceLike): Omit<SpatialStepRecord, 'id' | '
   }
   if (name === 'inspect_layer_data') {
     const layer = typeof args.layer === 'string' ? args.layer : '图层';
-    const field = typeof args.field === 'string' ? args.field : '字段';
+    const field = typeof args.field === 'string' && args.field ? args.field : '';
+    if (!field) {
+      return {
+        kind: 'inspect',
+        title: `核查栅格图层「${layer}」`,
+        summary: '读取栅格元数据、空间参考与逐波段统计',
+        commands,
+      };
+    }
     const search = typeof args.search === 'string' && args.search ? ` · 检索「${args.search}」` : '';
     return {
       kind: 'inspect',

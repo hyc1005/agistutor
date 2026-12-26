@@ -1,26 +1,26 @@
 {
   "source": "https://github.com/hyc1005/RustGIS",
-  "release": "wasm-phase2-20261226-r2",
-  "distribution": "hyc1005/RustGIS@2a3f041 (Route B same-origin fork)",
-  "bundle": "951dc5cccfd01101",
-  "wasmBytes": 59518116,
-  "wasmGzipBytes": 23367621,
+  "release": "wasm-phase2-20261226-lts",
+  "distribution": "hyc1005/RustGIS@22b8c32 (Route B same-origin fork)",
+  "bundle": "598ef7349670928e",
+  "wasmBytes": 59519970,
+  "wasmGzipBytes": 23368172,
   "assets": [
     {
-      "path": "rustgis-web-951dc5cccfd01101.js",
-      "source": "https://github.com/hyc1005/RustGIS/releases/download/wasm-phase2-20261226-r2/rustgis-web-951dc5cccfd01101.js",
+      "path": "rustgis-web-598ef7349670928e.js",
+      "source": "https://github.com/hyc1005/RustGIS/releases/download/wasm-phase2-20261226-lts/rustgis-web-598ef7349670928e.js",
       "bytes": 193233,
       "sha256": "3533762b6b63c8af8dbdf648cc7c65a79e0349bcce41c88c61f365a2b052c006"
     },
     {
-      "path": "rustgis-web-951dc5cccfd01101_bg.wasm",
-      "source": "https://github.com/hyc1005/RustGIS/releases/download/wasm-phase2-20261226-r2/rustgis-web-951dc5cccfd01101_bg.wasm",
-      "bytes": 59518116,
-      "sha256": "91e2af383e244467506010a03274aa5e05c4960ce35fdf3808bc8f6766476a88"
+      "path": "rustgis-web-598ef7349670928e_bg.wasm",
+      "source": "https://github.com/hyc1005/RustGIS/releases/download/wasm-phase2-20261226-lts/rustgis-web-598ef7349670928e_bg.wasm",
+      "bytes": 59519970,
+      "sha256": "1e0f32e8305391060a541550888da5ccd4b4dbc917c218f4fd2f54397827fc09"
     },
     {
       "path": "snippets/rustgis-web-8aefce90e5259d4b/inline0.js",
-      "source": "https://github.com/hyc1005/RustGIS/releases/download/wasm-phase2-20261226-r2/inline0.js",
+      "source": "https://github.com/hyc1005/RustGIS/releases/download/wasm-phase2-20261226-lts/inline0.js",
       "bytes": 3053,
       "sha256": "5fe92a06bb5f8e774e132e8ddb489f58a201da76d9f28f715e7f3a4c235da2d0"
     },

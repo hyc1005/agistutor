@@ -18,8 +18,13 @@ import {
   searchGpTools,
   validateGpRun,
 } from '../src/agent/adapters/rustgis-gp-registry.ts';
-import { rasterStyleSummary } from '../src/agent/adapters/rustgis-raster-gp.ts';
-import { preflightNativeCommand } from '../src/agent/adapters/rustgis-command-registry.ts';
+import { compactLineOfSight, compactRasterInfo, rasterStyleSummary } from '../src/agent/adapters/rustgis-raster-gp.ts';
+import {
+  preflightNativeCommand,
+  renderCompactCommandCatalog,
+  searchCommandCatalog,
+} from '../src/agent/adapters/rustgis-command-registry.ts';
+import { RustGisBridge } from '../src/agent/adapters/rustgis-bridge.ts';
 
 const SAMPLE_GP_TOOLS = [
   {
@@ -367,16 +372,16 @@ test('adapter guards vector tools on rasters, gates raster.* by capability, and 
   const nativeRes = await adapter.callTool('run_rustgis_command', { command: 'raster.info', params: { layer: 'dem_wuyi' } });
   assert.equal(nativeRes.ok, true);
 
-  // 6. inspect_raster_layer native path + vector rejection + fallback snapshot path
-  const inspectNative = await adapter.callTool('inspect_raster_layer', { layer: 'dem_wuyi' });
+  // 6. Unified inspect_layer_data handles rasters via native raster.info + fallback snapshot, and requires field for vectors
+  const inspectNative = await adapter.callTool('inspect_layer_data', { layer: 'dem_wuyi' });
   assert.equal(inspectNative.ok, true);
   assert.equal(JSON.parse(inspectNative.content).source, 'native');
-  const inspectVec = await adapter.callTool('inspect_raster_layer', { layer: 'zones' });
-  assert.equal(inspectVec.ok, false);
-  assert.match(inspectVec.content, /矢量图层/);
+  const inspectVecMissingField = await adapter.callTool('inspect_layer_data', { layer: 'zones' });
+  assert.equal(inspectVecMissingField.ok, false);
+  assert.match(inspectVecMissingField.content, /field/);
 
   bridge.capabilities.raster = false;
-  const inspectFallback = await adapter.callTool('inspect_raster_layer', { layer: 'dem_wuyi' });
+  const inspectFallback = await adapter.callTool('inspect_layer_data', { layer: 'dem_wuyi' });
   assert.equal(inspectFallback.ok, true);
   assert.equal(JSON.parse(inspectFallback.content).source, 'snapshot');
 
@@ -436,4 +441,64 @@ test('Phase 2 preflight specs match live-probed raster.* and analysis.* contract
     preflightNativeCommand('analysis.lineOfSight', { layer: 'dem', from: [116.05, 39.75], to: [116.25, 39.95] }),
     { command: 'analysis.lineOfSight', params: { layer: 'dem', from: [116.05, 39.75], to: [116.25, 39.95] } },
   );
+  assert.deepEqual(
+    preflightNativeCommand('raster.index', { layer: 'ms', index: 'ndvi', red: 1, nir: 4 }),
+    { command: 'raster.index', params: { layer: 'ms', index: 'ndvi', red: 1, nir: 4 } },
+  );
+  assert.throws(() => preflightNativeCommand('raster.index', { layer: 'ms', index: 'bogus' }), /ndvi/);
+
+  // Chinese synonym search (0 static prefix cost)
+  assert.ok(searchCommandCatalog({ search: '视域' }).analysis?.some((l) => l.includes('analysis.viewshed')));
+  assert.ok(searchCommandCatalog({ search: '通视' }).analysis?.some((l) => l.includes('analysis.lineOfSight')));
+  assert.ok(searchCommandCatalog({ search: 'NDVI' }).raster?.some((l) => l.includes('raster.index')));
+  assert.ok(searchCommandCatalog({ search: '晕渲' }).raster?.some((l) => l.includes('raster.reliefPreset')));
+  assert.ok(searchGpTools(SAMPLE_GP_TOOLS, { query: '等高线' }).tools.some((t) => t.id === 'contour'));
+  assert.ok(searchGpTools(SAMPLE_GP_TOOLS, { query: '分区统计' }).tools.some((t) => t.id === 'zonalStats'));
+  assert.ok(searchGpTools(SAMPLE_GP_TOOLS, { query: '缓冲区' }).tools.some((t) => t.id === 'buffer'));
+
+  // Compact catalog must not collapse raster or analysis namespaces
+  const compact = renderCompactCommandCatalog();
+  assert.match(compact, /- raster\.\*: .*index.*process/);
+  assert.match(compact, /- analysis\.\*: .*viewshed.*lineOfSight.*suitability/);
+});
+
+test('runtime payload compressors shrink lineOfSight & raster.info and RustGisBridge isolates instance IDs', () => {
+  // 100-point lineOfSight compressed to summary + <=8 sampled points
+  const rawLos = {
+    layer: 4,
+    visible: false,
+    profile: Array.from({ length: 100 }, (_, i) => ({
+      distance: i * 280.5,
+      elevation: 300 + Math.sin(i / 10) * 500,
+      visible: i < 25,
+    })),
+  };
+  const compactLos = compactLineOfSight(rawLos);
+  assert.equal(compactLos.pointCount, 100);
+  assert.equal(compactLos.visiblePoints, 25);
+  assert.equal(compactLos.sampledProfile.length, 8);
+  assert.equal(compactLos.firstBlockedDistance, Math.round(25 * 280.5));
+  assert.ok(JSON.stringify(compactLos).length < JSON.stringify(rawLos).length * 0.3);
+
+  // raster.info strips noisy drawnBounds/file/extentInCrs while keeping key metadata & band stats
+  const compactInfo = compactRasterInfo({
+    name: 'dem',
+    crs: 'EPSG:4326',
+    dataType: 'Float32',
+    width: 32,
+    height: 32,
+    cellSizeText: '0.01 × 0.01°',
+    extent: { west: 116, south: 39.68, east: 116.32, north: 40 },
+    drawnBounds: { huge: 'omitted' },
+    file: { format: 'GeoTIFF' },
+    bands: [{ name: 'Band 1', min: 106.21609497, max: 2006.38818359, mean: 550.2161, stdDev: 444.8456, validPixels: 1024 }],
+  });
+  assert.equal(compactInfo.crs, 'EPSG:4326');
+  assert.equal(compactInfo.bands[0].validPixels, 1024);
+  assert.equal('drawnBounds' in compactInfo, false);
+
+  // Two RustGisBridge instances generate distinct request ID prefixes
+  const b1 = new RustGisBridge();
+  const b2 = new RustGisBridge();
+  assert.notEqual(b1.instanceId, b2.instanceId);
 });

@@ -15,6 +15,8 @@ import {
   validateGpRun,
 } from './rustgis-gp-registry.ts';
 import {
+  compactLineOfSight,
+  compactRasterInfo,
   executeDiscoverGpTools,
   executeInspectRasterLayer,
   executeRunGeoprocessing,
@@ -244,8 +246,8 @@ export class RustGisStudioAdapter implements HostAdapter {
       },
       {
         name:'inspect_layer_data', risk:'safe',
-        description:'本地核对字段值，优先传目标全称 search，exactMatches>0 即可直接使用。',
-        parameters:{type:'object',properties:{...match,search:{type:'string'},limit:{type:'integer',minimum:1,maximum:10}},required:['layer','field']},
+        description:'核查图层：矢量传 field 抽样/统计（优先全称 search）；栅格可仅传 layer 读取 CRS 与波段统计。',
+        parameters:{type:'object',properties:{...match,search:{type:'string'},limit:{type:'integer',minimum:1,maximum:10}},required:['layer']},
       },
       {
         name:'highlight_features',risk:'undoable',
@@ -355,18 +357,6 @@ export class RustGisStudioAdapter implements HostAdapter {
           required: ['tool', 'params'],
         },
         risk: 'undoable',
-      },
-      {
-        name: 'inspect_raster_layer',
-        description: '读取栅格/DEM 元数据、CRS、像元大小与逐波段统计。',
-        parameters: {
-          type: 'object',
-          properties: {
-            layer: { type: 'string' },
-          },
-          required: ['layer'],
-        },
-        risk: 'safe',
       },
       {
         name: 'style_dem_relief',
@@ -560,7 +550,13 @@ export class RustGisStudioAdapter implements HostAdapter {
       if(!layout)throw Error('请指定已审校的版面');
       this.review.validatePatch(beforePatch!,layoutReport(layout),params);
     }
-    const value = await this.budget.runCommand(command, params);
+    const rawValue = await this.budget.runCommand(command, params);
+    const value =
+      command === 'analysis.lineOfSight'
+        ? compactLineOfSight(rawValue)
+        : command === 'raster.info'
+          ? compactRasterInfo(rawValue)
+          : rawValue;
     if(patch){
       await this.budget.confirm(p=>{
         const updated=p.layouts?.find(l=>l.name===layout?.name);
@@ -647,16 +643,21 @@ export class RustGisStudioAdapter implements HostAdapter {
     if (name === 'run_geoprocessing') {
       return executeRunGeoprocessing(this.bridge, this.budget, args);
     }
-    if (name === 'inspect_raster_layer') {
-      return executeInspectRasterLayer(this.bridge, args);
-    }
     if (name === 'style_dem_relief') {
       return executeStyleDemRelief(this.bridge, this.budget, args);
     }
     if(name==='inspect_layer_data'||name==='highlight_features'){
       const layer=targetLayer(this.bridge.getProjectSnapshot().project,args.layer);
       if(!layer || !args.layer) throw Error('请指定唯一图层');
-      if (isRasterLayer(layer)) throw Error(`「${layer.name}」是栅格图层，不含矢量属性表；请用 inspect_project 或 style_dem_relief / run_geoprocessing。`);
+      if (isRasterLayer(layer)) {
+        if (name === 'inspect_layer_data') {
+          return executeInspectRasterLayer(this.bridge, args);
+        }
+        throw Error(`「${layer.name}」是栅格图层，不含矢量属性表；请用 inspect_layer_data 或 style_dem_relief / run_geoprocessing。`);
+      }
+      if (name === 'inspect_layer_data' && (typeof args.field !== 'string' || !args.field.trim())) {
+        throw Error(`矢量图层「${layer.name}」调用 inspect_layer_data 时必须指定 field 参数。`);
+      }
       const result=name==='inspect_layer_data'?inspectLayer(layer,args):await highlight(layer,args,this.budget);
       return {ok:true,content:JSON.stringify(result)};
     }

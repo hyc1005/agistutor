@@ -41,23 +41,43 @@ try {
       return JSON.parse(r.content);
     };
 
-    // Build minimal valid 32x32 Float32 GeoTIFF DEM (116.0..116.32 E, 39.68..40.0 N)
-    function buildGeoTiffBase64(w = 32, h = 32) {
-      const pixels = new Float32Array(w * h);
-      for (let r = 0; r < h; r++) {
-        for (let c = 0; c < w; c++) {
-          const dx = (c - w / 2) / (w / 4);
-          const dy = (r - h / 2) / (h / 4);
-          pixels[r * w + c] = 200 + 1800 * Math.exp(-(dx * dx + dy * dy)) + 100 * Math.sin(c * 0.5) * Math.cos(r * 0.5);
+    // Build minimal valid 32x32 GeoTIFF (1-band Float32 DEM or 4-band UInt8 R/G/B/NIR multispectral)
+    function buildGeoTiffBase64(w = 32, h = 32, bands = 1) {
+      const sampleType = bands === 1 ? 3 : 1;
+      const bitsPerSample = bands === 1 ? 32 : 8;
+      const bytesPerSample = bitsPerSample / 8;
+      const pixelBytes = w * h * bands * bytesPerSample;
+      const raw = new Uint8Array(pixelBytes);
+      if (bands === 1) {
+        const dvp = new DataView(raw.buffer);
+        for (let r = 0; r < h; r++) {
+          for (let c = 0; c < w; c++) {
+            const dx = (c - w / 2) / (w / 4);
+            const dy = (r - h / 2) / (h / 4);
+            const z = 200 + 1800 * Math.exp(-(dx * dx + dy * dy)) + 100 * Math.sin(c * 0.5) * Math.cos(r * 0.5);
+            dvp.setFloat32((r * w + c) * 4, z, true);
+          }
+        }
+      } else {
+        for (let r = 0; r < h; r++) {
+          for (let c = 0; c < w; c++) {
+            const idx = (r * w + c) * bands;
+            const veg = (r + c) > w;
+            raw[idx] = veg ? 40 : 180;
+            raw[idx + 1] = veg ? 120 : 160;
+            raw[idx + 2] = veg ? 50 : 140;
+            if (bands >= 4) raw[idx + 3] = veg ? 220 : 90;
+          }
         }
       }
       const numEntries = 13;
       const ifdOffset = 8;
-      const scaleOffset = 176;
-      const tieOffset = 200;
-      const geoKeyOffset = 248;
-      const pixelOffset = 280;
-      const pixelBytes = pixels.byteLength;
+      const bpsOffset = 176;
+      const scaleOffset = 200;
+      const tieOffset = 224;
+      const geoKeyOffset = 272;
+      const sampleFmtOffset = 312;
+      const pixelOffset = 336;
       const buf = new ArrayBuffer(pixelOffset + pixelBytes);
       const dv = new DataView(buf);
       dv.setUint8(0, 0x49); dv.setUint8(1, 0x49);
@@ -77,16 +97,20 @@ try {
         }
         pos += 12;
       };
+      for (let b = 0; b < bands; b++) {
+        dv.setUint16(bpsOffset + b * 2, bitsPerSample, true);
+        dv.setUint16(sampleFmtOffset + b * 2, sampleType, true);
+      }
       writeTag(256, 4, 1, w);
       writeTag(257, 4, 1, h);
-      writeTag(258, 3, 1, 32);
+      writeTag(258, 3, bands, bands === 1 ? bitsPerSample : bpsOffset);
       writeTag(259, 3, 1, 1);
-      writeTag(262, 3, 1, 1);
+      writeTag(262, 3, 1, bands >= 3 ? 2 : 1);
       writeTag(273, 4, 1, pixelOffset);
-      writeTag(277, 3, 1, 1);
+      writeTag(277, 3, 1, bands);
       writeTag(278, 4, 1, h);
       writeTag(279, 4, 1, pixelBytes);
-      writeTag(339, 3, 1, 3);
+      writeTag(339, 3, bands, bands === 1 ? sampleType : sampleFmtOffset);
       writeTag(33550, 12, 3, scaleOffset);
       writeTag(33922, 12, 6, tieOffset);
       writeTag(34735, 3, 16, geoKeyOffset);
@@ -103,17 +127,21 @@ try {
       [1, 1, 0, 3, 1024, 0, 1, 2, 1025, 0, 1, 1, 2048, 0, 1, 4326].forEach((k, i) =>
         dv.setUint16(geoKeyOffset + i * 2, k, true),
       );
-      new Uint8Array(buf, pixelOffset).set(new Uint8Array(pixels.buffer));
+      new Uint8Array(buf, pixelOffset).set(raw);
       const u8 = new Uint8Array(buf);
       let s = '';
       for (let i = 0; i < u8.length; i++) s += String.fromCharCode(u8[i]);
       return btoa(s);
     }
 
-    // 1. Load synthetic DEM GeoTIFF via native layer.addDataBytes + zones GeoJSON
+    // 1. Load synthetic DEM GeoTIFF + 4-band multispectral GeoTIFF + zones GeoJSON
     await callOk('run_rustgis_command', {
       command: 'layer.addDataBytes',
-      params: { fileName: 'matrix_dem.tif', data: buildGeoTiffBase64(32, 32) },
+      params: { fileName: 'matrix_dem.tif', data: buildGeoTiffBase64(32, 32, 1) },
+    });
+    await callOk('run_rustgis_command', {
+      command: 'layer.addDataBytes',
+      params: { fileName: 'matrix_ms.tif', data: buildGeoTiffBase64(32, 32, 4) },
     });
     const zonesGeoJson = JSON.stringify({
       type: 'FeatureCollection',
@@ -129,15 +157,20 @@ try {
     const demSummary = ctx.state.layers.find((l) => l.name === 'matrix_dem');
     const summaryHasEmbedded = ctx.summary.includes('SUkqAAg');
 
-    // 3. Phase 2 native raster.* inspection, stretch, dra, resampling, reliefPreset & analysis.*
-    const rasterInspect = await callOk('inspect_raster_layer', { layer: 'matrix_dem' });
+    // 3. Phase 2 LTS native raster.* inspection (via unified inspect_layer_data), stretch, dra, resampling, reliefPreset, NDVI & analysis.*
+    const rasterInspect = await callOk('inspect_layer_data', { layer: 'matrix_dem' });
     await callOk('run_rustgis_command', {
       command: 'raster.stretch',
       params: { layer: 'matrix_dem', type: 'percentClip', low: 2, high: 2 },
     });
-    const rasterInspectAfterStretch = await callOk('inspect_raster_layer', { layer: 'matrix_dem' });
+    const rasterInspectAfterStretch = await callOk('inspect_layer_data', { layer: 'matrix_dem' });
     await callOk('run_rustgis_command', { command: 'raster.resampling', params: { layer: 'matrix_dem', type: 'bilinear' } });
     await callOk('run_rustgis_command', { command: 'raster.dra', params: { layer: 'matrix_dem', on: true } });
+
+    const ndvi = await callOk('run_rustgis_command', {
+      command: 'raster.index',
+      params: { layer: 'matrix_ms', index: 'ndvi', red: 1, nir: 4, name: 'matrix_ndvi' },
+    });
 
     const nativeRelief = await callOk('style_dem_relief', {
       layer: 'matrix_dem',
@@ -154,15 +187,22 @@ try {
       command: 'analysis.lineOfSight',
       params: { layer: 'matrix_dem', from: [116.05, 39.75], to: [116.25, 39.95] },
     });
+    const suitability = await callOk('run_rustgis_command', {
+      command: 'analysis.suitability',
+      params: {
+        criteria: [{ layer: 'matrix_dem', weight: 1, ranges: [[0, 1000, 1], [1000, 2500, 5]] }],
+      },
+    });
 
-    // Verify disk-writing raster commands remain strictly denied by the WASM embed sandbox itself
-    let deniedSaveReliefOk = false;
-    let deniedSaveReliefErr = '';
-    try {
-      await bridge.runCommand('raster.saveReliefPreset', {}, 4000);
-      deniedSaveReliefOk = true;
-    } catch (err) {
-      deniedSaveReliefErr = err instanceof Error ? err.message : String(err);
+    // Verify unlisted/disk-writing/extension commands remain strictly denied by explicit allowlist
+    const deniedResults = {};
+    for (const cmd of ['extension.enable', 'raster.saveReliefPreset', 'project.open']) {
+      try {
+        await bridge.runCommand(cmd, {}, 4000);
+        deniedResults[cmd] = { ok: true, err: '' };
+      } catch (err) {
+        deniedResults[cmd] = { ok: false, err: err instanceof Error ? err.message : String(err) };
+      }
     }
 
     // 4. Two-stage GP discovery
@@ -207,21 +247,20 @@ try {
       summaryHasEmbedded,
       viewport: ctx.state.viewport,
       rasterInspect: {
+        kind: rasterInspect.kind,
         source: rasterInspect.source,
         crs: rasterInspect.info?.crs,
         dataType: rasterInspect.info?.dataType,
         validPixels: rasterInspect.info?.bands?.[0]?.validPixels,
+        hasDrawnBounds: 'drawnBounds' in (rasterInspect.info ?? {}),
         stretched: rasterInspectAfterStretch.info?.stretchSettings,
       },
+      ndvi: ndvi.data ?? ndvi.value,
       nativeRelief,
       viewshed: viewshed.data ?? viewshed.value,
-      lineOfSight: {
-        layer: (lineOfSight.data ?? lineOfSight.value)?.layer,
-        visible: (lineOfSight.data ?? lineOfSight.value)?.visible,
-        profileLen: (lineOfSight.data ?? lineOfSight.value)?.profile?.length ?? 0,
-      },
-      deniedSaveReliefOk,
-      deniedSaveReliefErr,
+      lineOfSight: lineOfSight.data ?? lineOfSight.value,
+      suitability: suitability.data ?? suitability.value,
+      deniedResults,
       terrainMatchedCount: terrainSearch.matchedCount,
       contourCandidates: contourDetail.tool.params[0].candidateLayers,
       relief,
@@ -244,21 +283,28 @@ try {
   assert.equal(report.demSummary?.raster?.bands, 1);
   assert.equal(report.summaryHasEmbedded, false, 'must never leak base64 embedded raster into LLM context');
   assert.notEqual(report.viewport, 'no_visible_features');
+  assert.equal(report.rasterInspect.kind, 'raster');
   assert.equal(report.rasterInspect.source, 'native');
   assert.equal(report.rasterInspect.crs, 'EPSG:4326');
   assert.equal(report.rasterInspect.dataType, 'Float32');
   assert.equal(report.rasterInspect.validPixels, 1024);
+  assert.equal(report.rasterInspect.hasDrawnBounds, false, 'raster.info should be compacted');
   assert.equal(report.rasterInspect.stretched?.type, 'percentClip');
   assert.equal(report.rasterInspect.stretched?.low, 2);
   assert.equal(report.rasterInspect.stretched?.high, 2);
+  assert.ok(report.ndvi && typeof report.ndvi.layer === 'number', 'embedded Imagery should unlock raster.index NDVI');
   assert.equal(report.nativeRelief.shadingMode, 'native');
   assert.equal(report.nativeRelief.reliefPreset, 'alpine');
   assert.equal(report.viewshed?.width, 32);
   assert.equal(report.viewshed?.height, 32);
   assert.ok(report.viewshed?.visibleCells > 0);
-  assert.ok(report.lineOfSight.profileLen > 10);
-  assert.equal(report.deniedSaveReliefOk, false, 'disk-writing raster command must stay blocked');
-  assert.match(report.deniedSaveReliefErr, /only the app's own commands/);
+  assert.equal(report.lineOfSight?.pointCount, 100);
+  assert.equal(report.lineOfSight?.sampledProfile?.length, 8, 'lineOfSight profile must be compressed to <=8 samples');
+  assert.ok(report.suitability && typeof report.suitability.layer === 'number', 'analysis.suitability should succeed');
+  for (const cmd of ['extension.enable', 'raster.saveReliefPreset', 'project.open']) {
+    assert.equal(report.deniedResults[cmd]?.ok, false, `${cmd} must stay blocked`);
+    assert.match(report.deniedResults[cmd]?.err, /only the app's own commands/);
+  }
   assert.ok(report.terrainMatchedCount >= 3);
   assert.ok(report.contourCandidates.includes('matrix_dem'));
   assert.equal(report.relief.ok, true);

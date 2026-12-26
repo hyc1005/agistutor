@@ -226,12 +226,108 @@ export const RASTER_STRETCH_TYPES = [
   'histogramEqualize',
 ] as const;
 
+/** Compress `raster.info` into a compact, LLM-friendly metadata & band-stats summary. */
+export function compactRasterInfo(raw: unknown): unknown {
+  if (!raw || typeof raw !== 'object') return raw;
+  const r = raw as Record<string, unknown>;
+  const bands = Array.isArray(r.bands)
+    ? r.bands.map((b) => {
+        if (!b || typeof b !== 'object') return b;
+        const o = b as Record<string, unknown>;
+        return {
+          ...(o.name !== undefined ? { name: o.name } : {}),
+          ...(typeof o.min === 'number' ? { min: Number(o.min.toFixed(4)) } : {}),
+          ...(typeof o.max === 'number' ? { max: Number(o.max.toFixed(4)) } : {}),
+          ...(typeof o.mean === 'number' ? { mean: Number(o.mean.toFixed(4)) } : {}),
+          ...(typeof o.stdDev === 'number' ? { stdDev: Number(o.stdDev.toFixed(4)) } : {}),
+          ...(typeof o.validPixels === 'number' ? { validPixels: o.validPixels } : {}),
+          ...(typeof o.distinctValues === 'number' ? { distinctValues: o.distinctValues } : {}),
+        };
+      })
+    : undefined;
+  return {
+    ...(r.name !== undefined ? { name: r.name } : {}),
+    ...(r.crs !== undefined ? { crs: r.crs } : {}),
+    ...(r.dataType !== undefined ? { dataType: r.dataType } : {}),
+    ...(r.width !== undefined ? { width: r.width } : {}),
+    ...(r.height !== undefined ? { height: r.height } : {}),
+    ...(r.cellSizeText !== undefined ? { cellSizeText: r.cellSizeText } : {}),
+    ...(r.extent !== undefined ? { extent: r.extent } : {}),
+    ...(r.noData !== undefined ? { noData: r.noData } : {}),
+    ...(r.renderer !== undefined ? { renderer: r.renderer } : {}),
+    ...(r.stretchSettings !== undefined ? { stretchSettings: r.stretchSettings } : {}),
+    ...(bands ? { bands } : {}),
+  };
+}
+
+/**
+ * Compress `analysis.lineOfSight` (which returns ~100 profile points) into a compact summary
+ * plus at most 8 evenly sampled key profile points to protect multi-turn context budgets.
+ */
+export function compactLineOfSight(raw: unknown): unknown {
+  if (!raw || typeof raw !== 'object') return raw;
+  const r = raw as { layer?: unknown; visible?: unknown; profile?: unknown };
+  if (!Array.isArray(r.profile)) return raw;
+  const pts = r.profile.filter(
+    (p): p is { distance: number; elevation: number; visible?: boolean } =>
+      Boolean(p && typeof p === 'object' && typeof (p as { distance?: unknown }).distance === 'number' && typeof (p as { elevation?: unknown }).elevation === 'number'),
+  );
+  if (!pts.length) {
+    return { layer: r.layer, visible: r.visible, pointCount: 0, sampledProfile: [] };
+  }
+  let minElev = Infinity;
+  let maxElev = -Infinity;
+  let firstBlockedDistance: number | null = null;
+  let visibleCount = 0;
+  for (const p of pts) {
+    if (p.elevation < minElev) minElev = p.elevation;
+    if (p.elevation > maxElev) maxElev = p.elevation;
+    if (p.visible === false) {
+      if (firstBlockedDistance === null) firstBlockedDistance = p.distance;
+    } else if (p.visible === true) {
+      visibleCount++;
+    }
+  }
+  const maxSamples = 8;
+  const sampledProfile =
+    pts.length <= maxSamples
+      ? pts.map((p) => ({
+          distance: Math.round(p.distance),
+          elevation: Number(p.elevation.toFixed(1)),
+          visible: p.visible,
+        }))
+      : Array.from({ length: maxSamples }, (_, i) => {
+          const idx = Math.round((i * (pts.length - 1)) / (maxSamples - 1));
+          const p = pts[idx];
+          return {
+            distance: Math.round(p.distance),
+            elevation: Number(p.elevation.toFixed(1)),
+            visible: p.visible,
+          };
+        });
+  return {
+    layer: r.layer,
+    visible: r.visible,
+    pointCount: pts.length,
+    visiblePoints: visibleCount,
+    totalDistance: Math.round(pts[pts.length - 1].distance),
+    firstBlockedDistance: firstBlockedDistance === null ? null : Math.round(firstBlockedDistance),
+    elevation: {
+      min: Number(minElev.toFixed(1)),
+      max: Number(maxElev.toFixed(1)),
+      start: Number(pts[0].elevation.toFixed(1)),
+      end: Number(pts[pts.length - 1].elevation.toFixed(1)),
+    },
+    sampledProfile,
+  };
+}
+
 export async function executeInspectRasterLayer(
   bridge: RustGisBridge,
   args: Record<string, unknown>,
 ) {
   const layerName = typeof args.layer === 'string' ? args.layer.trim() : '';
-  if (!layerName) throw new Error('inspect_raster_layer 缺少必填参数 layer（栅格图层名）');
+  if (!layerName) throw new Error('inspect_layer_data 缺少必填参数 layer（栅格图层名）');
 
   const project = bridge.getProjectSnapshot().project;
   const layers = activeLayersOf(project);
@@ -243,19 +339,20 @@ export async function executeInspectRasterLayer(
     );
   }
   if (!isRasterLayer(target)) {
-    throw new Error(`「${layerName}」是矢量图层，inspect_raster_layer 仅适用于栅格/DEM 图层（矢量请用 inspect_layer_data）。`);
+    throw new Error(`「${layerName}」是矢量图层，请指定 field 参数进行矢量属性核查。`);
   }
 
   const meta = typeof target.id === 'number' ? bridge.rasterMeta?.get(target.id) : undefined;
   const summary = rasterStyleSummary(target, meta);
 
   if (bridge.capabilities?.raster) {
-    const info = await bridge.runCommand('raster.info', { layer: layerName }, 8000);
+    const rawInfo = await bridge.runCommand('raster.info', { layer: layerName }, 8000);
     const payload = {
       ok: true,
+      kind: 'raster' as const,
       source: 'native' as const,
       layer: layerName,
-      info,
+      info: compactRasterInfo(rawInfo),
       style: summary,
     };
     return {
@@ -267,6 +364,7 @@ export async function executeInspectRasterLayer(
 
   const payload = {
     ok: true,
+    kind: 'raster' as const,
     source: 'snapshot' as const,
     layer: layerName,
     style: summary,

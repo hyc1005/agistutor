@@ -154,11 +154,43 @@ export function searchGpTools(
   const tokens = rawQuery ? rawQuery.split(/[\s,，、/]+/).filter(Boolean) : [];
   const limit = Math.max(1, Math.min(30, options.limit ?? 18));
 
+  const GP_ZH_SYNONYMS: readonly [RegExp, readonly string[]][] = [
+    [/等高线|等值线|高程带/, ['contour']],
+    [/晕渲|纹理晕渲|山体阴影/, ['textureshading', 'terrain']],
+    [/分区统计|区域统计|栅格统计/, ['zonalstats', 'tabulatearea']],
+    [/面积统计|面积交叉/, ['tabulatearea', 'tabulateintersection']],
+    [/高程检查|dem检查|地形体检/i, ['checkdem']],
+    [/流路|汇流|水文/, ['flowpathcharacteristics']],
+    [/缓冲|缓冲区/, ['buffer']],
+    [/裁剪|裁切/, ['clip']],
+    [/擦除/, ['erase']],
+    [/相交|交集|叠加/, ['intersect', 'overlay']],
+    [/合并|融合/, ['dissolve', 'merge', 'union']],
+    [/插值|克里金|反距离/, ['idwinterpolation', 'kriging', 'interpolation']],
+    [/核密度|热力|密度/, ['kerneldensity', 'density']],
+    [/空间连接|属性连接/, ['spatialjoin', 'joinfield']],
+    [/网络|服务区|可达性|路径/, ['servicearea', 'odcostmatrix', 'tracenetwork', 'network']],
+    [/简化|抽稀/, ['simplify']],
+    [/几何检查|修复几何/, ['checkgeometry', 'repairgeometry']],
+    [/近邻|最近距离/, ['near']],
+    [/点聚合|格网|六边形/, ['a5grid', 'a5aggregate', 'countpoints']],
+    [/地形|高程|dem/i, ['terrain', 'dem']],
+    [/栅格/, ['raster']],
+  ];
+
+  const expandGpToken = (tok: string): string[] => {
+    const out = [tok];
+    for (const [re, alts] of GP_ZH_SYNONYMS) {
+      if (re.test(tok)) out.push(...alts);
+    }
+    return out;
+  };
+
   const filtered = tools.filter((t) => {
     if (toolboxFilter && !t.toolbox.toLowerCase().includes(toolboxFilter)) return false;
     if (!tokens.length) return true;
     const hay = `${t.id} ${t.name} ${t.toolbox} ${t.summary} ${t.params.map((p) => `${p.name} ${p.kind}`).join(' ')}`.toLowerCase();
-    return tokens.every((tok) => hay.includes(tok));
+    return tokens.every((tok) => expandGpToken(tok).some((cand) => hay.includes(cand)));
   });
 
   const toolboxes = Array.from(new Set(tools.map((t) => t.toolbox)));
