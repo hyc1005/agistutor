@@ -13,10 +13,8 @@ export function CompareWidgetCard({
   compareModel,
   canDualTint,
   dualTinted,
-  busy,
   onFocusPair,
   onToggleDualTint,
-  onAskTutor,
 }: {
   profiles: FeatureProfile[];
   leftKey: string | null;
@@ -27,10 +25,8 @@ export function CompareWidgetCard({
   compareModel: FeatureCompareModel | null;
   canDualTint: boolean;
   dualTinted: boolean;
-  busy: boolean;
   onFocusPair: () => void;
   onToggleDualTint: () => void;
-  onAskTutor: () => void;
 }) {
   const options = useMemo(() => {
     const base = profiles.slice(0, 120);
@@ -139,7 +135,7 @@ export function CompareWidgetCard({
         </div>
       )}
 
-      <div className="sw-card-footer sw-footer-stack">
+      <div className="sw-card-footer">
         <div className="sw-footer-row">
           <button
             type="button"
@@ -161,14 +157,6 @@ export function CompareWidgetCard({
             </button>
           )}
         </div>
-        <button
-          type="button"
-          className="sw-ask-btn"
-          disabled={busy || !compareModel || sameFeature}
-          onClick={onAskTutor}
-        >
-          <Keyline name="send" size={14} /> 问助教：对比地理差异
-        </button>
       </div>
     </div>
   );

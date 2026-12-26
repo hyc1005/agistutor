@@ -1062,9 +1062,7 @@ export default function StudioPage() {
     project: rustgisProject,
     bridge,
     bridgeReady: bridgeStatus === 'ready',
-    onAskTutor: (prompt) => {
-      void handleSend(prompt);
-    },
+    agentRunning: running,
     onNotice: flashNotice,
   });
 
@@ -1747,7 +1745,6 @@ export default function StudioPage() {
             />
             <StudioMapWidgetDock
               controller={mapWidgets}
-              busy={running}
               onDraggingChange={setDraggingWidget}
             />
           </div>

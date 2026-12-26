@@ -8,7 +8,7 @@
 .case-strip { padding: 28px 0 30px; border-bottom: 1px solid var(--line); }
 .strip-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 13px; }
 .strip-heading h2 { font-size: 20px; }
-.strip-heading p { font-size: 12px; color: var(--muted); }
+.strip-heading p { font-size: 13px; color: var(--muted); }
 .case-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .case-card { border: 1px solid var(--line); background: #fff; padding: 16px 18px 15px; display: grid; gap: 7px; align-content: start; }
 .case-card.is-done { border-color: #c2d5c7; background: #fbfdf9; }
@@ -34,12 +34,12 @@
 .route-edge { fill: none; stroke: #c3cbbf; stroke-width: 1.2; }
 .route-edge-dot { fill: #9aa894; }
 .stage-band { position: absolute; border: 1px solid #e4e8dd; background: #f6f8f2; }
-.stage-band-name { position: absolute; top: 12px; left: 12px; font-size: 13px; font-weight: 700; color: #3c5747; }
-.stage-band-name em { display: block; font-style: normal; font-size: 9.5px; letter-spacing: .09em; color: #84927f; text-transform: uppercase; margin-top: 2px; }
-.stage-band-count { position: absolute; top: 12px; right: 12px; font-size: 11px; color: #84927f; }
+.stage-band-name { position: absolute; top: 12px; left: 12px; font-size: 13px; font-weight: 600; color: #3c5747; }
+.stage-band-name em { display: block; font-style: normal; font-size: 13px; letter-spacing: .06em; color: #84927f; text-transform: uppercase; margin-top: 2px; }
+.stage-band-count { position: absolute; top: 12px; right: 12px; font-size: 13px; color: #84927f; font-variant-numeric: tabular-nums; }
 .route-node { position: absolute; display: grid; align-content: center; gap: 3px; padding: 8px 10px; background: #fff; border: 1px solid #cfd8ca; border-radius: 4px; color: var(--ink); }
-.route-node strong { font-size: 13px; line-height: 1.28; font-weight: 700; letter-spacing: -.01em; }
-.route-node span { font-size: 10.5px; color: var(--muted); }
+.route-node strong { font-size: 13.5px; line-height: 1.28; font-weight: 600; letter-spacing: -.01em; }
+.route-node span { font-size: 13px; color: var(--muted); }
 .route-node.is-open { border-color: #7fa78c; box-shadow: 0 0 0 2px #e4efe5; }
 .route-node.is-open span { color: #245a46; font-weight: 700; }
 .route-node.is-intro { border-style: dashed; background: #fbfbfb; }
@@ -48,16 +48,16 @@
 .route-list { display: grid; gap: 24px; }
 .route-stage-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
 .route-stage-heading h3 { font-size: 16px; display: flex; gap: 8px; align-items: baseline; }
-.route-stage-heading h3 em { font-style: normal; font-size: 9.5px; letter-spacing: .09em; text-transform: uppercase; color: #84927f; }
-.route-stage-heading p { font-size: 12px; color: var(--muted); }
+.route-stage-heading h3 em { font-style: normal; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: #84927f; }
+.route-stage-heading p { font-size: 13px; color: var(--muted); }
 .route-stage-heading > span { font-size: 13px; color: var(--muted); }
 .route-stage ul { list-style: none; margin: 0; padding: 0; }
 .route-item { display: flex; justify-content: space-between; gap: 22px; padding: 14px 0; border-bottom: 1px solid var(--line); }
 .route-item-main { min-width: 0; }
 .route-item-main a { color: var(--ink); }
-.route-item-main strong { font-size: 15px; }
-.route-item-en { margin-left: 8px; font-size: 9.5px; color: #84927f; letter-spacing: .07em; text-transform: uppercase; }
-.route-item-main p { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
+.route-item-main strong { font-size: 15px; font-weight: 600; }
+.route-item-en { margin-left: 8px; font-size: 13px; color: #84927f; letter-spacing: .05em; text-transform: uppercase; }
+.route-item-main p { font-size: 13.5px; color: var(--muted); margin-top: 4px; }
 .route-item-prereq { font-size: 13px !important; color: #7a816f !important; }
 .route-item-side { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex: none; }
 .case-chip { font-size: 13px; padding: 4px 8px; border: 1px solid var(--line); background: #fff; color: var(--accent); }
@@ -65,9 +65,9 @@
 /* --- course detail ------------------------------------------------------- */
 .course-detail { padding: 30px 0 64px; }
 .detail-head { margin: 18px 0 28px; max-width: 840px; }
-.detail-meta { display: flex; gap: 10px; align-items: center; font-size: 12px; color: var(--muted); }
-.detail-head h1 { font-size: 37px; margin: 9px 0 2px; letter-spacing: -.025em; line-height: 1.2; }
-.detail-en { color: #84927f; font-size: 10px; letter-spacing: .1em; text-transform: uppercase; }
+.detail-meta { display: flex; gap: 10px; align-items: center; font-size: 13px; color: var(--muted); }
+.detail-head h1 { font-size: 37px; margin: 9px 0 2px; letter-spacing: -.025em; line-height: 1.18; }
+.detail-en { color: #84927f; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; }
 .detail-summary { margin-top: 13px; font-size: 15px; color: var(--muted); max-width: 720px; }
 .detail-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(290px, .8fr); gap: 46px; align-items: start; }
 .detail-main h2, .detail-panel h2 { font-size: 16px; margin: 0 0 10px; }
@@ -349,7 +349,7 @@
 .hero-actions > a:not(.button):hover { color: var(--accent); text-decoration-color: var(--accent); }
 .case-thumbnail { display: block; width: 100%; height: 126px; object-fit: contain; margin: 0; border-radius: 10px; background: var(--surface); }
 .route-edge-muted { opacity: .18; }
-.route-node[data-related=true] { border-color: var(--ink-border); background: var(--mint); box-shadow: 0 2px 0 var(--ink-border); }
+.route-node[data-related=true] { border-color: var(--accent); background: var(--mint); box-shadow: none; }
 .course-topics { margin: 32px 0 0; }
 .course-topics article { margin: 16px 0 20px; }
 .course-topics article h3 { margin-bottom: 4px; font-size: 15px; font-weight: 600; color: var(--ink); }
@@ -359,7 +359,7 @@
 .course-unit-details summary:hover { color: var(--accent); }
 .study-controls { display: flex; flex-wrap: wrap; gap: 8px 10px; margin: 12px 0; }
 fieldset.study-controls { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; background: var(--panel); }
-.study-controls [aria-pressed=true], .band-switch [aria-pressed=true] { background: var(--mint); border: 1.5px solid var(--ink-border); color: var(--ink); font-weight: 600; box-shadow: 0 2px 0 var(--ink-border); }
+.study-controls [aria-pressed=true], .band-switch [aria-pressed=true] { background: var(--mint); border: 1px solid var(--accent); color: var(--accent); font-weight: 600; box-shadow: none; }
 .study-table { width: 100%; border-collapse: collapse; margin: 12px 0; text-align: left; font-size: 14px; }
 .study-table caption { text-align: left; color: var(--muted); font-size: 13px; margin-bottom: 8px; }
 .study-table th, .study-table td { padding: 8px 10px; border-bottom: 1px solid var(--line); }

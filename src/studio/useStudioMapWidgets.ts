@@ -45,23 +45,19 @@ export interface StudioMapWidgetsController {
   focusFeature: (keyValue: string) => Promise<void>;
   focusComparePair: () => Promise<void>;
   toggleDualTint: () => Promise<void>;
-  assignCompareSlot: (slot: 'left' | 'right', keyValue: string) => void;
-  askTutorRanking: () => void;
-  askTutorCompare: () => void;
-  askTutorFeature: (profile: FeatureProfile) => void;
 }
 
 export function useStudioMapWidgets({
   project,
   bridge,
   bridgeReady,
-  onAskTutor,
+  agentRunning,
   onNotice,
 }: {
   project: RawProjectSnapshot | null;
   bridge: RustGisBridge;
   bridgeReady: boolean;
-  onAskTutor: (prompt: string) => void;
+  agentRunning: boolean;
   onNotice: (msg: string) => void;
 }): StudioMapWidgetsController {
   const [dockOpen, setDockOpen] = useState(false);
@@ -76,13 +72,12 @@ export function useStudioMapWidgets({
   const [dualTinted, setDualTinted] = useState(false);
 
   const lastRankingSigRef = useRef<string>('');
-  const userDismissedDockRef = useRef(false);
+  const prevAgentRunningRef = useRef(false);
   const lastSelectionSigRef = useRef<string>('');
   const selfSelectingRef = useRef(false);
   const dualTintRestoreRef = useRef<{ layerName: string; fillHex?: string } | null>(null);
 
   const handleSetDockOpen = useCallback((open: boolean) => {
-    userDismissedDockRef.current = !open;
     setDockOpen(open);
   }, []);
 
@@ -137,18 +132,31 @@ export function useStudioMapWidgets({
     }
   }, [preferredLayer, visibleLayers]);
 
-  // Auto-open Ranking card when a genuinely new thematic ranking becomes available
+  // Default stays collapsed as the top-right pill.
+  // Only when an Agent turn finishes (agentRunning: true -> false) and produced
+  // a genuinely new thematic ranking do we auto-open once to the Ranking tab.
   useEffect(() => {
+    const wasRunning = prevAgentRunningRef.current;
+    prevAgentRunningRef.current = agentRunning;
+
     if (!ranking) return;
     const sig = `${ranking.layer}|${ranking.metricField}`;
-    if (sig !== lastRankingSigRef.current) {
-      lastRankingSigRef.current = sig;
-      if (!userDismissedDockRef.current) {
-        setDockOpen(true);
+
+    if (wasRunning && !agentRunning) {
+      if (sig !== lastRankingSigRef.current) {
+        lastRankingSigRef.current = sig;
         setActiveTab('ranking');
+        setDockOpen(true);
       }
+      return;
     }
-  }, [ranking]);
+
+    // Outside Agent completion (manual layer load / manual styling), record the signature silently
+    // without auto-opening so the dock stays tucked in the top-right pill until clicked.
+    if (!agentRunning) {
+      lastRankingSigRef.current = sig;
+    }
+  }, [agentRunning, ranking]);
 
   // Keep compare slots populated with top 2 distinct features when layer changes
   useEffect(() => {
@@ -173,7 +181,8 @@ export function useStudioMapWidgets({
     });
   }, [profiles]);
 
-  // Sync Inspector card automatically when the user clicks a feature on the RustGIS canvas
+  // Silently sync Inspector index when the user clicks a feature on the RustGIS canvas,
+  // WITHOUT auto-opening the dock (only opens when the user explicitly clicks the top-right pill).
   useEffect(() => {
     if (!activeLayer || !profiles.length) return;
     const sel = Array.isArray(activeLayer.selection) ? activeLayer.selection : [];
@@ -189,8 +198,6 @@ export function useStudioMapWidgets({
       if (targetIdx >= 0) {
         setInspectorIndex(targetIdx);
         setFocusedKey(profiles[targetIdx].keyValue);
-        setActiveTab('inspector');
-        setDockOpen(true);
       }
     }
   }, [activeLayer, profiles]);
@@ -313,62 +320,10 @@ export function useStudioMapWidgets({
     }
   }, [activeLayer, bridge, bridgeReady, compareModel, dualTinted, onNotice]);
 
-  const assignCompareSlot = useCallback((slot: 'left' | 'right', keyValue: string) => {
-    if (slot === 'left') setCompareLeftKey(keyValue);
-    else setCompareRightKey(keyValue);
-    setActiveTab('compare');
-    setDockOpen(true);
-  }, []);
-
   const swapCompare = useCallback(() => {
     setCompareLeftKey(compareRightKey);
     setCompareRightKey(compareLeftKey);
   }, [compareLeftKey, compareRightKey]);
-
-  const askTutorRanking = useCallback(() => {
-    if (!ranking) return;
-    const top3 = ranking.top.slice(0, 3).map((e, i) => `${i + 1}.${e.label}(${e.formatted})`).join('、');
-    const bottom3 = ranking.bottom.slice(0, 3).map((e, i) => `${i + 1}.${e.label}(${e.formatted})`).join('、');
-    const prompt = [
-      `请仅做空间分布解读（不要修改地图样式）：`,
-      `当前图层「${ranking.layer}」按字段 ${ranking.metricLabel}（${ranking.metricField}）共统计 ${ranking.total} 个要素。`,
-      `最高前 3：${top3}；${bottom3 ? `最低前 3：${bottom3}。` : ''}`,
-      `请简明分析其空间分异特征与可能的地理成因。`,
-    ].join('\n');
-    onAskTutor(prompt);
-  }, [onAskTutor, ranking]);
-
-  const askTutorCompare = useCallback(() => {
-    if (!compareModel) return;
-    const summaryRows = compareModel.rows
-      .slice(0, 4)
-      .map((r) => `${r.label}：${compareModel.left.keyValue}=${r.leftFormatted}，${compareModel.right.keyValue}=${r.rightFormatted}（差值 ${r.diffFormatted}）`)
-      .join('；');
-    const prompt = [
-      `请仅做对比分析（不要修改地图样式）：`,
-      `图层「${compareModel.layerName}」中「${compareModel.left.keyValue}」与「${compareModel.right.keyValue}」的关键指标对比如下：`,
-      summaryRows || '暂无共有数值指标。',
-      `请结合地理背景简明解读两者差异。`,
-    ].join('\n');
-    onAskTutor(prompt);
-  }, [compareModel, onAskTutor]);
-
-  const askTutorFeature = useCallback(
-    (profile: FeatureProfile) => {
-      const metricsText = profile.metrics
-        .slice(0, 4)
-        .map((m) => `${m.label}=${m.formatted}（第 ${m.rank}/${m.total}）`)
-        .join('；');
-      const prompt = [
-        `请仅做要素解读（不要修改地图样式）：`,
-        `图层「${profile.layerName}」要素「${profile.keyValue}」${profile.subtitle ? `（${profile.subtitle}）` : ''}的关键指标：`,
-        metricsText || '无数值统计字段。',
-        `请说明该要素在整体分布中的位置与地理意义。`,
-      ].join('\n');
-      onAskTutor(prompt);
-    },
-    [onAskTutor],
-  );
 
   return {
     hasData: visibleLayers.length > 0 && profiles.length > 0,
@@ -406,9 +361,5 @@ export function useStudioMapWidgets({
     focusFeature,
     focusComparePair,
     toggleDualTint,
-    assignCompareSlot,
-    askTutorRanking,
-    askTutorCompare,
-    askTutorFeature,
   };
 }

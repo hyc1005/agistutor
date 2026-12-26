@@ -5,22 +5,16 @@ export function FeatureInspectorCard({
   profile,
   index,
   total,
-  busy,
   onPrev,
   onNext,
   onFocus,
-  onAssignCompare,
-  onAskTutor,
 }: {
   profile: FeatureProfile | null;
   index: number;
   total: number;
-  busy: boolean;
   onPrev: () => void;
   onNext: () => void;
   onFocus: (keyValue: string) => void;
-  onAssignCompare: (slot: 'left' | 'right', keyValue: string) => void;
-  onAskTutor: (profile: FeatureProfile) => void;
 }) {
   if (!profile) {
     return (
@@ -120,33 +114,6 @@ export function FeatureInspectorCard({
             ))}
           </dl>
         )}
-      </div>
-
-      <div className="sw-card-footer sw-footer-stack">
-        <div className="sw-footer-row">
-          <button
-            type="button"
-            className="sw-secondary-btn"
-            onClick={() => onAssignCompare('left', profile.keyValue)}
-          >
-            设为对比 A
-          </button>
-          <button
-            type="button"
-            className="sw-secondary-btn"
-            onClick={() => onAssignCompare('right', profile.keyValue)}
-          >
-            设为对比 B
-          </button>
-        </div>
-        <button
-          type="button"
-          className="sw-ask-btn"
-          disabled={busy}
-          onClick={() => onAskTutor(profile)}
-        >
-          <Keyline name="send" size={14} /> 问助教：解读该要素
-        </button>
       </div>
     </div>
   );

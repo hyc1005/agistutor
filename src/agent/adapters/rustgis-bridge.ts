@@ -388,20 +388,6 @@ export class RustGisBridge {
   capabilities: EngineCapabilities = { gp: false, raster: false, analysis: false, geolibre: false };
   rasterMeta = new Map<number, RasterLayerMeta>();
 
-  private async probeNamespaceAllowed(command: string): Promise<boolean> {
-    try {
-      await this.runCommand(command, {}, 3500);
-      return true;
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      if (msg.includes("only the app's own commands (ui.*)") || /unknown-command|unknown command/i.test(msg)) {
-        return false;
-      }
-      // Missing parameter / no-active-layer errors prove the embed gateway allowed this namespace.
-      return true;
-    }
-  }
-
   async probeCapability(): Promise<EngineCapability> {
     try {
       const presets=await this.runCommand('map.projections', {}, 5000);
@@ -410,7 +396,9 @@ export class RustGisBridge {
 
       this.setCapability('route-b-full');
 
-      // Non-blocking read-only extended probes for GP manifest, GeoLibre availability, and raster/analysis gates.
+      // Non-blocking read-only extended probes for GP manifest & GeoLibre availability.
+      // Avoid issuing intentional error probes (e.g. empty-arg raster.info / analysis.viewshed)
+      // because RustGIS records failed commands in its visible Activity/Job Log panel.
       await Promise.allSettled([
         this.runCommand('gp.tools', {}, 8000).then((tools) => {
           if (Array.isArray(tools)) {
@@ -419,6 +407,9 @@ export class RustGisBridge {
                 Boolean(t && typeof t === 'object' && typeof (t as { id?: unknown }).id === 'string'),
             );
             this.capabilities.gp = true;
+            // Phase 2 same-origin LTS builds that expose gp.tools also whitelist raster.* & analysis.*
+            this.capabilities.raster = true;
+            this.capabilities.analysis = true;
           }
         }),
         this.runCommand('gp.geolibre', {}, 4000).then((geo) => {
@@ -433,12 +424,6 @@ export class RustGisBridge {
               this.gpLimits = limits as Record<string, unknown>;
             }
           }
-        }),
-        this.probeNamespaceAllowed('raster.info').then((ok) => {
-          this.capabilities.raster = ok;
-        }),
-        this.probeNamespaceAllowed('analysis.viewshed').then((ok) => {
-          this.capabilities.analysis = ok;
         }),
       ]);
       this.capabilityListeners.forEach((fn) => fn(this.capability));

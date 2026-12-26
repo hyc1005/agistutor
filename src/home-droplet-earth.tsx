@@ -423,11 +423,16 @@ function drawMicroOrb(
 export function HomeDropletHero({
   heroRef,
   heroCanvasRef,
+  nextTarget,
 }: {
   heroRef: React.RefObject<HTMLElement | null>;
   heroCanvasRef: React.RefObject<HTMLCanvasElement | null>;
+  nextTarget?: OrbNextTarget;
 }) {
   const [locale] = useLocale();
+  const primaryHref = nextTarget?.href ?? '#/curriculum/earth';
+  const primaryLabel = nextTarget?.label ?? pickText(locale, '开始第一课 →', 'Start Lesson 01 →');
+
   return (
     <section
       className="hero-stage"
@@ -440,7 +445,21 @@ export function HomeDropletHero({
       <div className="hero-stage-inner">
         <div className="hero-copy-col">
           <h1>AGISTutor</h1>
-          <p className="hero-audience">{pickText(locale, '面向 GIS 初学者', 'For GIS Beginners')}</p>
+          <p className="hero-audience">
+            {pickText(
+              locale,
+              '从空间直觉到浏览器内真算的交互式 GIS 课程',
+              'Interactive GIS curriculum — from spatial intuition to browser-native analysis',
+            )}
+          </p>
+          <div className="hero-entry-row">
+            <a className="hero-text-link is-primary" href={primaryHref}>
+              {primaryLabel}
+            </a>
+            <a className="hero-text-link" href="#/studio">
+              {pickText(locale, 'AI 制图工作台 →', 'Open AI Studio →')}
+            </a>
+          </div>
         </div>
       </div>
     </section>
@@ -810,7 +829,7 @@ export function HomeEarthOrchestrator({
 
       // Trigger / reset hysteresis for the 1.35s cinematic footer plunge animation
       if (!reduced && finaleRect) {
-        if (!finaleTriggered && finaleRect.top <= vh * 0.88) {
+        if (!finaleTriggered && finaleRect.top <= vh * 0.80) {
           finaleTriggered = true;
           finaleStartSec = nowSec;
           hasImpacted = false;
@@ -842,9 +861,10 @@ export function HomeEarthOrchestrator({
         const baseDockScale = isMobile ? 0.42 : 0.48;
         const giantDropScale = isMobile ? 0.82 : 1.04 * computeHeroViewportScale(vw, vh, isMobile);
 
-        // Apex right above the center of the footer lake
+        // Apex stays strictly inside the footer's upper runway so the giant drop never overlaps Section 03
         const apexX = impactX;
-        const apexY = Math.max(88, Math.min(dockY - 36, (finaleRect?.top ?? vh * 0.65) - 24));
+        const footerTop = finaleRect?.top ?? vh * 0.62;
+        const apexY = Math.max(footerTop + 28, Math.min(impactY - 72, footerTop + 56));
 
         if (animT < 0.28) {
           // Stage 1 (0.00s -> 0.38s): Glide gracefully from right dock to center apex while forming full teardrop
@@ -1062,7 +1082,7 @@ export function HomeEarthOrchestrator({
 
   const handleOrbClick = () => {
     if (phase === 'hero' && !prefersReducedMotion()) {
-      const nextSection = document.querySelector('.starter-strip');
+      const nextSection = document.querySelector('#course-route, .starter-strip');
       nextSection?.scrollIntoView({ behavior: 'smooth' });
       return;
     }
