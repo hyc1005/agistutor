@@ -1,0 +1,43 @@
+.gis-widget-island.vl:has(.idw-lesson) {
+  background: var(--figure-paper);
+  padding: 0;
+}
+.field-study.idw-lesson {
+  --far: #43699e;
+  --probe: #bf5026;
+  --panel: #fff;
+  padding: 10px 15px 15px;
+  line-height: 1.6;
+  font-size: 14px;
+  gap: 12px;
+  margin: auto;
+  max-width: 480px;
+  font-variant-numeric: tabular-nums;
+}
+[data-theme="dark"] .field-study.idw-lesson {
+  --far: #95bdf9;
+  --probe: #ff9766;
+}
+.idw-lesson .idw-key { color: var(--figure-muted); font-size: 13px; }
+.idw-lesson p { margin: 0; }
+.idw-lesson output { font-size: 15px; }
+.idw-lesson output strong { color: var(--study); font-size: 19px; font-weight: 580; }
+.idw-lesson .idw-sum { text-align: center; font-size: 17px; margin-bottom: -10px; }
+.idw-lesson[data-focus="hand"] output { text-align: center; }
+.idw-lesson svg { max-width: 340px; max-height: none; }
+.idw-share .field-row { font-size: 13px; color: var(--study); }
+.idw-share span:last-child { color: var(--far); }
+.idw-share > div:last-child { height: 12px; background: var(--far); margin: 6px 0; }
+.idw-share > div:last-child div { height: 100%; background: var(--study); }
+.idw-lesson details { font-size: 13px; }
+.idw-lesson details[open] { display: grid; gap: 8px; }
+.idw-lesson details[open] summary { margin-bottom: 6px; }
+.vl .idw-lesson button.idw-action { color: var(--study); justify-self: start; padding: 5px 10px; }
+.vl .idw-lesson button:hover { background: color-mix(in srgb, var(--study) 9%, transparent); }
+.vl .idw-lesson button:disabled { opacity: .6; }
+.idw-lesson .tactile-slider { margin: 4px 0; width: 100%; max-width: none; }
+.idw-lesson table :is(td,th) { padding: 4px 0; }
+.idw-lesson table :first-child:is(td,th) { text-align: left; }
+.idw-scale { display:flex; align-items:center; gap:8px; margin:0 auto 5px; max-width:266px; }
+.idw-scale span { flex:1; height:9px; background:linear-gradient(to right,#f8efc4,#083a42); }
+.idw-lesson[data-focus="bullseye"] .idw-key { text-align:center; }

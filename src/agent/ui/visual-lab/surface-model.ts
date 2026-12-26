@@ -3,16 +3,16 @@ export {samples};
 export const values=samples.map(s=>s.z);
 export const lo=Math.min(...values),hi=Math.max(...values);
 export const levels=Array.from({length:8},(_,i)=>lo+2+i*3);
-export function field(power:number,n:number){
+export function field(power:number,n:number, points=samples){
   const data=new Float64Array((n+1)**2);
   for(let y=0;y<=n;y++) for(let x=0;x<=n;x++)
-    data[y*(n+1)+x]=estimateIDW(x*100/n,100-y*100/n,samples,power).value;
+    data[y*(n+1)+x]=estimateIDW(x*100/n,100-y*100/n,points,power).value;
   return {data,n};
 }
 
 // Split each cell on the same diagonal to resolve saddle crossings consistently.
-export function contours({data,n}:ReturnType<typeof field>){
-  const paths=levels.map(()=>'');
+export function contours({data,n}:ReturnType<typeof field>, thresholds=levels){
+  const paths=thresholds.map(()=>'');
   const labels:{x:number,y:number,z:number}[]=[];
   const used=new Set<number>();
   const point=(a:number,b:number,z:number)=>{
@@ -23,13 +23,13 @@ export function contours({data,n}:ReturnType<typeof field>){
   };
   function triangle(a:number,b:number,c:number){
     const min=Math.min(data[a],data[b],data[c]),max=Math.max(data[a],data[b],data[c]);
-    for(let k=0;k<levels.length;k++){
-      const z=levels[k];
+    for(let k=0;k<thresholds.length;k++){
+      const z=thresholds[k];
       if(z<=min||z>max)continue;
       const ab=(data[a]<z)!==(data[b]<z),bc=(data[b]<z)!==(data[c]<z);
       const start=ab?point(a,b,z):point(a,c,z);
       paths[k]+='M'+start+'L'+(bc?point(b,c,z):point(c,a,z));
-      if(k%2===0&&!used.has(z)){
+      if(thresholds===levels&&k%2===0&&!used.has(z)){
         const [x,y]=start.split(' ').map(Number);
         if(x<16||x>344||y<30||y>330)continue;
         if(samples.some(s=>Math.abs(s.x*3.6-x)<38&&Math.abs((100-s.y)*3.6-6-y)<20))continue;

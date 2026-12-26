@@ -44,7 +44,7 @@ export const RENDER_GIS_PRIMITIVE_TOOL_DEF: ToolDefinition = {
         description: '原语 ID（8 选 1）。',
       },
       title: { type: 'string', description: '可选短标题（≤30字）。' },
-      props: { type: 'object', description: 'goal:compare|calculate|explore|trace。光谱 view:curve|compare|index。' },
+      props: { type: 'object', description: 'goal:compare|calculate|explore|trace。光谱 view:curve|compare|index。GNSS focus:circles|bands|cluster|ellipse|dop。' },
       caption: { type: 'string', description: '可选图注（≤60字）。' },
       groundedTerms: {
         type: 'array',

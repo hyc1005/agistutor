@@ -1,3 +1,6 @@
+import { idwLesson } from './idw-lesson.ts';
+import { variogramLesson } from './variogram-lesson.ts';
+import { isIdwFocus, isVariogramFocus } from '../visual-plan.ts';
 import { normalizeStudy, samplesFor, scenes, analysisFor } from './experiment.ts';
 import { geoDistance } from 'd3-geo';
 import {
@@ -160,6 +163,10 @@ const idwSurfaceSpec: GisWidgetSpec<'idw_surface'> = {
     const obj = raw ?? {};
     return {
       ...(obj.study ? {study:normalizeStudy(obj.study)} : {}),
+      ...(obj.study && isIdwFocus(obj.focus) ? {
+        focus: obj.focus,
+        referencePower: roundTo(clamp(toFiniteNumber(obj.referencePower, 1), 1, 4), 1),
+      } : {}),
       power: roundTo(clamp(toFiniteNumber(obj.power, 2), 1, 4), 1),
       probeX: Math.round(clamp(toFiniteNumber(obj.probeX, 43), 0, 100)),
       probeY: Math.round(clamp(toFiniteNumber(obj.probeY, 44), 0, 100)),
@@ -168,6 +175,11 @@ const idwSurfaceSpec: GisWidgetSpec<'idw_surface'> = {
   },
   computeGroundTruthSummary(props): string {
     const points=props.study?samplesFor(props.study):DEFAULT_GEOSTAT_SAMPLES;
+    if (props.focus && props.study) {
+      const result = idwLesson(props,props.study,points);
+      return 'IDW · '+scenes[props.study.scene]+' · '+points.length+' 个模拟样点，p = '+props.power+
+        '，探针 ('+props.probeX+', '+props.probeY+') 估值 '+result.value.toFixed(2)+'%。'+result.reason;
+    }
     const { value, weights } = estimateIDW(
       props.probeX,
       props.probeY,
@@ -181,7 +193,15 @@ const idwSurfaceSpec: GisWidgetSpec<'idw_surface'> = {
       .slice(0, 2)
       .map((s) => `${s.id} ${s.label}（观测值 ${s.z}，权重 ${(s.w * 100).toFixed(1)}%）`)
       .join('、');
-    return `IDW 空间插值（${points.length} 个教学样点${props.study?" · 模拟含水量 %":""}，幂次 p = ${props.power.toFixed(1)}）：探针 (${props.probeX}, ${props.probeY}) 估值 = ${value.toFixed(2)}；主导样点为 ${top2}。幂次越大，近邻样点权重越集中，局部高低值“牛眼”越突出。`;
+    const leaders = ranked.filter(p => Math.abs(p.w - ranked[0].w) < 1e-12);
+    const explanation = ranked[0].w === 1
+      ? '命中 ' + ranked[0].id + '，直接取观测值。'
+      : leaders.length === points.length
+        ? '样点等距，各占 ' + (100 / points.length).toFixed(2) + '%，改变幂次不改变估值。'
+        : leaders.length > 1
+          ? leaders.map(p => p.id).join('、') + ' 并列最大权重，各占 ' + (100 * ranked[0].w).toFixed(2) + '%。'
+          : '主导样点为 ' + top2 + '。提高幂次会增加最近点的权重。';
+    return `IDW 空间插值（${points.length} 个教学样点${props.study?" · 模拟含水量 %":""}，幂次 p = ${props.power.toFixed(1)}）：探针 (${props.probeX}, ${props.probeY}) 估值 = ${value.toFixed(2)}；${explanation}`;
   },
 };
 
@@ -198,7 +218,13 @@ const variogramCurveSpec: GisWidgetSpec<'variogram_curve'> = {
   },
   validateAndNormalize(raw): VariogramCurveProps {
     const obj = raw ?? {};
-    const range = Math.round(clamp(toFiniteNumber(obj.range, 50), 10, 100));
+    // Study distances are metres. Legacy nugget and sill use a different scale.
+    const study = obj.study ? normalizeStudy(obj.study) : undefined;
+    const nested = (obj.study as {manual?: {range?:number}} | undefined)?.manual?.range;
+    const range = study
+      ? Math.round(clamp(Number.isFinite(nested) ? nested! : toFiniteNumber(obj.range, 50), 1, 150))
+      : Math.round(clamp(toFiniteNumber(obj.range, 50), 10, 100));
+    if (study?.manual) study.manual.range = range;
     const nugget = roundTo(clamp(toFiniteNumber(obj.nugget, 0.2), 0, 0.4), 2);
     const minSill = roundTo(nugget + 0.1, 2);
     const maxSill = roundTo(nugget + 1.2, 2);
@@ -211,9 +237,14 @@ const variogramCurveSpec: GisWidgetSpec<'variogram_curve'> = {
       rawSill = Math.max(minSill, Math.min(maxSill, 1.0));
     }
     const sill = roundTo(clamp(rawSill, minSill, maxSill), 2);
-    const distance = Math.round(clamp(toFiniteNumber(obj.distance, 25), 0, 120));
+    const distance = Math.round(clamp(toFiniteNumber(obj.distance, 25), 0, study && isVariogramFocus(obj.focus)?150:120));
+    const focus=study && isVariogramFocus(obj.focus)?obj.focus:undefined;
+    const width=obj.width===16?16:8;
+    const selected=study && focus ? analysisFor(study,width,Array.isArray(obj.pair)?obj.pair:undefined):undefined;
+    if(study && selected) study.group=selected.bin.k;
     return {
-      ...(obj.study ? {study:normalizeStudy(obj.study)} : {}),
+      ...(study ? {study} : {}),
+      ...(selected && focus ? {focus,width:width as 8|16,pair:[selected.pair.a.id,selected.pair.b.id] as [string,string]} : {}),
       range,
       nugget,
       sill,
@@ -224,6 +255,7 @@ const variogramCurveSpec: GisWidgetSpec<'variogram_curve'> = {
   computeGroundTruthSummary(props): string {
     if(props.study){
       const s=props.study;
+      if(props.focus) return variogramLesson(props,s).summary;
       const {bins,bin:selected,auto}=analysisFor(s);
       return [scenes[s.scene]+' · '+s.count+' 个模拟样点', '平均距离 '+selected.h.toFixed(1)+' m 的 '+selected.n+' 对，经验半变异值 '+selected.g.toFixed(2)+' %²',
         '手调变程 '+s.manual?.range+' m，块金 '+s.manual?.nugget+'，偏基台 '+s.manual?.partialSill,
@@ -277,7 +309,8 @@ export function diffExplicitAdjustments<K extends GisWidgetId>(
             ? Number(rawVal)
             : Number.NaN;
       if (!Number.isFinite(parsed) || parsed !== normVal) {
-        adjustments.push({ field, from: rawVal, to: normVal, hint });
+        adjustments.push({ field, from: rawVal, to: normVal, hint: field === 'range' && normRecord.study ? '1–150 m，study.manual.range 优先' :
+          field==='distance' && isVariogramFocus(normRecord.focus)?'0–150 m':hint });
       }
     } else if (typeof normVal === 'boolean') {
       if (typeof rawVal !== 'boolean') {
@@ -324,6 +357,7 @@ export function formatWidgetAnchorLabel<K extends GisWidgetId>(
     }
     case 'variogram_curve': {
       const p = props as VariogramCurveProps;
+      if (p.study) return '半变异 · 手调变程 ' + p.study.manual?.range + ' m';
       return `半变异 · a=${p.range}, h=${p.distance}`;
     }
   }

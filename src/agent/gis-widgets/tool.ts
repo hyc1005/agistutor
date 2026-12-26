@@ -22,11 +22,11 @@ export const RENDER_GIS_WIDGET_TOOL_DEF: ToolDefinition = {
         type: 'string',
         enum: [...GIS_WIDGET_IDS],
         description:
-          '投影(mercator|equal_earth|orthographic,lat:10-75,lon:-180-180); 面积(side_by_side|overlay,showMercatorScale); idw_surface(power:1-4,probeX:0-100,probeY:0-100,showWeights); variogram_curve(range:10-100,nugget:0-0.4,sill,distance:0-120,showParams). IDW、经验半变异用 props.study={scene:smooth|hotspot|trend|noisy|random|symmetric,seed,count:16-100,scale,noise,auto}',
+          '投影(mercator|equal_earth|orthographic,lat:10-75,lon:-180-180); 面积(side_by_side|overlay,showMercatorScale); IDW(power:1-4,probeX,probeY,showWeights); 半变异(range,nugget,sill,distance,showParams,width:8|16,pair:[S1,S4]). study={scene:smooth|hotspot|trend|noisy|random|symmetric,seed,count,scale,noise,auto}',
       },
       props: {
         type: 'object',
-        description: 'goal:explore|calculate',
+        description: 'goal:explore|calculate; focus: IDW distance|power|hand|bullseye|density 或半变异 pair|group|point|fit|range; inherit:true沿用',
       },
       caption: {
         type: 'string',

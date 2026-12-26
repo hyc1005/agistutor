@@ -1,3 +1,4 @@
+import { PlotSvg } from '../primitives/PlotSvg';
 import {useLayoutEffect,useMemo,useRef,useState,type PointerEvent} from 'react';
 import {estimateIDW} from '../../../geostat-math';
 import {samples,field,contours,lo,hi} from './surface-model';
@@ -150,7 +151,7 @@ export function EmbeddedSurface({
         <figure className="vl-plate vl-1">
           <div className="vl-field">
             <Raster grid={grid} i={1} />
-            <svg
+            <PlotSvg
               viewBox="0 0 360 360"
               aria-label="插值面，点击定位探针"
               role="img"
@@ -168,7 +169,7 @@ export function EmbeddedSurface({
                   <circle r="4.2" fill="#193345" stroke="white" strokeWidth="1.6" />
                   <text
                     y="-10"
-                    fontSize="12"
+                    fontSize="var(--plot-label, 14px)"
                     textAnchor="middle"
                     fill="#122f38"
                     stroke="#fffcf4"
@@ -185,7 +186,7 @@ export function EmbeddedSurface({
                 <circle r="8" stroke="#142c3b" strokeWidth="1.4" />
                 <path d="M-12 0H12M0 -12V12" stroke="#142c3b" />
               </g>
-            </svg>
+            </PlotSvg>
           </div>
           <div className="vl-key" style={{ background: 'linear-gradient(to right,' + palettes[1].join(',') + ')' }}>
             <i style={{ left: (100 * (value - lo)) / (hi - lo) + '%' }} />

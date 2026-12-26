@@ -1,3 +1,5 @@
+import { resolveGnssTurn, experimentSignature, resolveVariogramTurn, resolveIdwTurn, type TeachingTurn } from '../visual-plan.ts';
+import type { GisWidgetInstance } from '../gis-widgets/types.ts';
 import type { HostAdapter, ToolDefinition } from '../types';
 import { getAgentContext, subscribeAgentContext, type AgentPageContext } from '../../agent-context.ts';
 import {
@@ -48,11 +50,15 @@ export class CoursePageAdapter implements HostAdapter {
 
   private snapshot?: AgentPageContext;
 
-  begin(page: AgentPageContext) {
+  private teachingTurn?: TeachingTurn;
+
+  begin(page: AgentPageContext, turn?: TeachingTurn) {
+    this.teachingTurn = turn;
     this.snapshot = structuredClone(page);
   }
 
   end() {
+    this.teachingTurn = undefined;
     this.snapshot = undefined;
   }
 
@@ -141,13 +147,38 @@ export class CoursePageAdapter implements HostAdapter {
       return { ok: true, content: ctx.summary, data: ctx.state };
     }
     if (name === RENDER_GIS_WIDGET_TOOL_NAME) {
-      return executeRenderGisWidget(args);
+      const turn = this.teachingTurn;
+      if (!turn || (args.widgetId !== 'idw_surface' && args.widgetId !== 'variogram_curve')) return executeRenderGisWidget(args);
+      const resolved = args.widgetId==='variogram_curve'?resolveVariogramTurn(args,turn):resolveIdwTurn(args, turn);
+      if ((args.props as {inherit?:boolean} | undefined)?.inherit === true && !turn.previous?.study) {
+        return {ok:false, error:'missing_study', content:'未找到可沿用的样点实验，请说明情况并让学生引用原图。'};
+      }
+      const result = executeRenderGisWidget(resolved);
+      if (result.ok && turn.previous && !/重新画|重画|再画|重新展示/.test(turn.question)) {
+        const data = result.data as GisWidgetInstance<'idw_surface'|'variogram_curve'>;
+        const signature = experimentSignature(data.props);
+        if (signature && signature === experimentSignature(turn.previous)) {
+          return {ok:true, content:'沿用已有图示，请直接解释，勿重复出图。' + data.summary};
+        }
+      }
+      return result;
     }
     if (name === GET_GIS_PRIMITIVE_GUIDE_TOOL_NAME) {
       return executeGetGisPrimitiveGuide(args);
     }
     if (name === RENDER_GIS_PRIMITIVE_TOOL_NAME) {
-      return executeRenderGisPrimitive(args);
+      const turn=this.teachingTurn;
+      if(!turn || args.primitiveId!=='survey_gnss_geometry') return executeRenderGisPrimitive(args);
+      const props=args.props as {inherit?:boolean}|undefined;
+      if(props?.inherit===true && !turn.gnss)
+        return {ok:false,error:'missing_gnss',content:'没有可沿用的 GNSS 构型。'};
+      const result=executeRenderGisPrimitive(resolveGnssTurn(args,turn));
+      const card=result.data as {props?:{focus?:string};summary?:string}|undefined;
+      if(result.ok && card?.props?.focus && JSON.stringify(card.props)===JSON.stringify(turn.gnss) &&
+        !/重新画|重画|再画|重新展示/.test(turn.question)){
+        return {ok:true,content:'沿用已有图示，请直接解释。'+card.summary};
+      }
+      return result;
     }
     if (name === GET_GIS_DIAGRAM_GUIDE_TOOL_NAME) {
       return executeGetGisDiagramGuide(args);

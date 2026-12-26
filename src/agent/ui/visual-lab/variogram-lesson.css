@@ -1,0 +1,30 @@
+.gis-widget-island.vl:has(.vg) { padding:0; background:var(--figure-paper); }
+.field-study.vg {
+  --vg-hot:#ba501b;
+  --panel:#fff;
+  max-width:490px;
+  margin:auto;
+  padding:8px 15px 16px;
+  font-size:14px;
+  font-variant-numeric:tabular-nums;
+  line-height:1.6;
+  gap:11px;
+}
+[data-theme="dark"] .vg { --vg-hot:#ffa76b; }
+.vg p { margin:0; }
+.vg .vg-key, .vg .vg-steps { color:var(--figure-muted); font-size:13px; }
+.vg svg { max-height:none; max-width:390px; }
+.vg output { font-size:15px; }
+.vg strong { color:var(--study); font-weight:600; font-size:17px; }
+.vg summary,.vg details { font-size:13px; }
+.vg details[open] { display:grid; gap:10px; }
+.vg details[open] summary { margin-bottom:8px; }
+.vl .vg button { color:var(--study); padding:4px 8px; }
+.vl .vg button:hover,.vl .vg button[aria-pressed=true] { color:var(--study); background:color-mix(in srgb,var(--study) 12%,transparent); }
+.vl .vg button:disabled { opacity:.5; }
+.vg .tactile-slider { width:100%; max-width:none; }
+.vg-list { max-height:188px; overflow:auto; }
+.vg-list table { border-spacing:0; }
+.vg-list th { position:sticky; top:0; background:var(--panel); }
+.vg-list td,.vg-list th { padding:3px; text-align:right; }
+.vg-list tr > :first-child { text-align:left; }

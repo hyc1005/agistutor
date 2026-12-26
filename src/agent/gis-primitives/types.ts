@@ -105,6 +105,10 @@ export interface LevelingStationInput {
 }
 
 export interface SurveyGnssGeometryProps {
+  focus?: import('./gnss-lesson').GnssFocus;
+  third?: boolean;
+  tolerance?: number;
+  direction?: number;
   mode: SurveyGnssMode;
   startElev: number;
   targetEndElev: number;

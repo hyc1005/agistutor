@@ -177,6 +177,7 @@
 
 /* Light scientific plate island inside dark or light host themes */
 .gis-widget-island {
+  --ink: #17353e;
   background: #ffffff;
   color: #17353e;
   color-scheme: light;

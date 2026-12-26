@@ -1,9 +1,11 @@
+import { GnssLesson } from './GnssLesson';
+import { isGnssFocus } from '../../gis-primitives/gnss-lesson';
 import { PlotChoice } from './PlotChoice';
 import { PlotSvg } from './PlotSvg';
 import { useMemo } from 'react';
 import { TactileSlider } from '../../../ui/TactileSlider';
 import {
-  computeGnssDop,
+  computeGnssDop, UNIFORM_FOUR,
   computeLevelingTraverse,
   computePrecisionAccuracy,
 } from '../../gis-primitives/math/survey-gnss';
@@ -24,7 +26,7 @@ const MODE_TABS: Array<{ id: SurveyGnssMode; label: string }> = [
 ];
 
 const CONSTELLATION_PRESETS: Array<{ label: string; angles: number[] }> = [
-  { label: '均匀四星', angles: [25, 115, 215, 305] },
+  { label: '均匀四星', angles: [...UNIFORM_FOUR] },
   { label: '半空分布', angles: [15, 70, 125, 175] },
   { label: '窄角聚簇', angles: [30, 52, 74, 96] },
 ];
@@ -49,10 +51,16 @@ export function SurveyGnssPrimitive({ value, onChange }: Props) {
     [value.biasX, value.biasY, value.spreadSigma],
   );
 
+  if(value.mode==='gnss_trilateration_dop' && isGnssFocus(value.focus)){
+    return <GnssLesson value={value} focus={value.focus} onChange={onChange}/>;
+  }
+
   // Keep the reference scale across presets. When necessary scale both axes together.
   const baseline = computeGnssDop(CONSTELLATION_PRESETS[0].angles, value.rangeSigmaM);
   const clustered = computeGnssDop(CONSTELLATION_PRESETS[2].angles, value.rangeSigmaM);
   const ellipseScale = Math.min(6, 90 / Math.max(clustered.semiMajorM,dop.semiMajorM));
+
+  const scaleMetres = 5 * 2 ** Math.max(0, Math.ceil(Math.log2(16 / (5 * ellipseScale))));
 
   // Satellite 1 angle slider adjusts constellation spread live
   const sat0Angle = value.satAngles[0] ?? 25;
@@ -76,6 +84,8 @@ export function SurveyGnssPrimitive({ value, onChange }: Props) {
 
               {/* Pseudorange arcs + clock bias offset */}
               {dop.satAngles.map((deg, idx) => {
+                if (dop.satAngles.indexOf(deg) !== idx) return null;
+                const sameDirection = dop.satAngles.filter(angle=>angle===deg).length;
                 const rad = (deg * Math.PI) / 180;
                 const sx = 160 + Math.cos(rad) * 116;
                 const sy = 150 - Math.sin(rad) * 116;
@@ -99,12 +109,13 @@ export function SurveyGnssPrimitive({ value, onChange }: Props) {
                     />
                     <circle cx={sx} cy={sy} r={13} fill="var(--gp-cobalt)" />
                     <text x={sx} y={sy + 4.5} textAnchor="middle" fontWeight={580} style={{ fill: 'var(--gp-on-color)' }}>
-                      S{idx + 1}
+                      {sameDirection > 1 ? '×'+sameDirection : 'S'+(idx+1)}
                     </text>
                   </g>
                 );
               })}
 
+              {!dop.illConditioned && <>
               <ellipse cx={160} cy={150}
                 rx={baseline.semiMajorM*ellipseScale} ry={baseline.semiMinorM*ellipseScale}
                 transform={`rotate(${-baseline.ellipseAngleDeg} 160 150)`}
@@ -121,9 +132,10 @@ export function SurveyGnssPrimitive({ value, onChange }: Props) {
                 strokeWidth={2.2}
               />
               <circle cx={160} cy={150} r={2.8} fill="var(--gp-ink)" />
-              <line x1={12} x2={12 + 5 * ellipseScale} y1={287} y2={287}
+              <line x1={12} x2={12 + scaleMetres * ellipseScale} y1={287} y2={287}
                 stroke="var(--gp-ochre)" strokeWidth={2} />
-              <text x={19 + 5 * ellipseScale} y={291} className="gis-axis">误差椭圆 5 m</text>
+              <text x={19 + scaleMetres * ellipseScale} y={291} className="gis-axis">椭圆比例尺 {scaleMetres} m</text>
+              </>}
             </PlotSvg>
           </div>
 
@@ -143,16 +155,18 @@ export function SurveyGnssPrimitive({ value, onChange }: Props) {
             </div>
 
             <div className="gis-prim-note">
-              二维平面误差 <strong>{dop.positionSigmaM.toFixed(2)} m</strong> · 均匀四星的 {(dop.positionSigmaM/baseline.positionSigmaM).toFixed(1)} 倍
-              <br/>同一测距误差下，卫星越集中，部分方向的约束越弱。虚线椭圆为均匀四星参考。
+              {dop.illConditioned ? '交会几何退化或接近退化，无法可靠估计精度。请分散卫星方位。' : <>
+              预计平面均方根误差 <strong>{dop.positionSigmaM.toFixed(2)} m</strong> · 均匀四星的 {(dop.positionSigmaM/baseline.positionSigmaM).toFixed(1)} 倍
+              <br/>伪距误差独立且等精度。橙色椭圆的半轴表示两个主方向的标准差，虚线为均匀四星参考。</>}
             </div>
+            <div className="gis-prim-note">青色弧线示意含钟差的伪距，卫星与弧线不按椭圆比例绘制。</div>
             <details className="gis-prim-more"><summary>调整测距误差与方位 · 查看 DOP</summary>
             <TactileSlider
-              label="调整 S1 方位角"
+              label="S1 方向角（从右逆时针）"
               value={sat0Angle}
               min={0}
-              max={355}
-              step={5}
+              max={359}
+              step={1}
               valueText={`${sat0Angle}°`}
               onChange={(ang) => {
                 const next = [...value.satAngles];
@@ -179,7 +193,7 @@ export function SurveyGnssPrimitive({ value, onChange }: Props) {
               onChange={(clockBiasM) => onChange({ ...value, clockBiasM })}
             />
 
-            <div className="gis-prim-metrics">
+            {!dop.illConditioned && <div className="gis-prim-metrics">
               <div className="gis-prim-metric">
                 <span className="gis-prim-metric-label">GDOP / HDOP</span>
                 <span className="gis-prim-metric-value">
@@ -187,14 +201,15 @@ export function SurveyGnssPrimitive({ value, onChange }: Props) {
                 </span>
               </div>
               <div className="gis-prim-metric">
-                <span className="gis-prim-metric-label">平面误差 σ_p</span>
+                <span className="gis-prim-metric-label">平面均方根误差</span>
                 <span className="gis-prim-metric-value">{dop.positionSigmaM.toFixed(2)} m</span>
               </div>
               <div className="gis-prim-metric">
                 <span className="gis-prim-metric-label">几何评价</span>
                 <span className="gis-prim-prose-value">{dop.geometryGrade}</span>
               </div>
-            </div>
+            </div>}
+            <p className="gis-prim-note">这里的 GDOP 只含二维位置和钟差，未包含高程。共同钟差改变所有伪距，不改变卫星方向和 DOP。</p>
             </details>
           </div>
         </div>

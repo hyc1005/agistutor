@@ -25,6 +25,7 @@
     "test:earth": "node tests/earth-browser.mjs",
     "test:theme": "node tests/theme-smoke-browser.mjs",
     "test:kb": "node tests/gis-blocks-kb-browser.mjs",
+    "test:science": "node --test tests/genui-study.test.mjs tests/genui-science.test.mjs && node tests/genui-science-browser.mjs",
     "test:widgets": "node tests/gis-widgets-browser.mjs",
     "test:primitives": "node tests/gis-primitives-browser.mjs"
   },

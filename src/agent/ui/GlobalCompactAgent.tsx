@@ -1,3 +1,4 @@
+import type { SurveyGnssGeometryProps } from '../gis-primitives/types';
 import { TeachingGlobe } from './TeachingGlobe';
 import { setWebglSuspended } from '../../ui/webgl-budget';
 import {
@@ -30,7 +31,7 @@ import {
   DEFAULT_ANCHOR_FOLLOW_UP_TEXT,
   formatAnchoredUserInput,
 } from '../gis-widgets/registry';
-import type { WidgetAnchor } from '../gis-widgets/types';
+import type { WidgetAnchor, IdwSurfaceProps, VariogramCurveProps } from '../gis-widgets/types';
 import { AgisGeoBot } from './AgisGeoBot';
 import { canSafelyRegenerate, ReplyActionBar } from './ReplyActionBar';
 import { SelectionExplainPopover } from './SelectionExplainPopover';
@@ -72,6 +73,8 @@ function TeachingSession({ sessionKey }: { sessionKey: string }) {
     setVisionDraft((prev) => (prev && prev.mediaKey === activeMediaKey ? prev : null));
   }, [activeMediaKey]);
   const [quote, setQuote] = useState('');
+  const gnssByCard=useRef(new Map<string,SurveyGnssGeometryProps>());
+  const editsByCard = useRef(new Map<string, IdwSurfaceProps | VariogramCurveProps>());
   const [widgetAnchor, setWidgetAnchor] = useState<WidgetAnchor | null>(null);
   const [selection, setSelection] = useState('');
   useEffect(() => {
@@ -166,7 +169,17 @@ function TeachingSession({ sessionKey }: { sessionKey: string }) {
     }
     const effectiveQuote = quoteOverride !== undefined ? quoteOverride : quote;
     const reading = page.lab ? { visible:[], neighbors:[], quote:effectiveQuote || undefined } : page.reading ?? readLesson(trimmed, effectiveQuote || undefined);
-    adapter.begin({ ...page, reading });
+    const latest = items.findLast(item => item.kind === 'widget' || item.kind === 'primitive' || item.kind === 'diagram');
+    const source = effectiveAnchor ?? latest?.widget;
+    const edited = !effectiveAnchor && latest ? editsByCard.current.get(latest.id) : undefined;
+    const survey=!effectiveAnchor && latest?.primitive?.primitiveId==='survey_gnss_geometry'
+      ? gnssByCard.current.get(latest.id) ?? latest.primitive.props as SurveyGnssGeometryProps : undefined;
+    adapter.begin({ ...page, reading }, {
+      gnss:survey?.mode==='gnss_trilateration_dop'?survey:undefined,
+      question: trimmed,
+      previous: source?.widgetId === 'idw_surface' || source?.widgetId === 'variogram_curve' ? (edited ?? source.props as IdwSurfaceProps | VariogramCurveProps) : undefined,
+      pinned: !!effectiveAnchor,
+    });
     if (page.activeMedia) setLastImageQuestion({ id:page.activeMedia.id, text:trimmed });
     followLatest(true);
     const startedAt = Date.now();
@@ -499,6 +512,7 @@ function TeachingSession({ sessionKey }: { sessionKey: string }) {
                         widget={item.widget}
                         collapsedByDefault={!activeWidgetIds.has(item.id)}
                         running={running}
+                        onLiveChange={props=>editsByCard.current.set(item.id,props)}
                         onSuggest={(question,anchor)=>offer({question,anchor,callId:anchor.callId})}
                         onPinAnchor={(anchor) => {
                           suggest(null);setWidgetAnchor(anchor);
@@ -509,6 +523,7 @@ function TeachingSession({ sessionKey }: { sessionKey: string }) {
                     {item.kind === 'primitive' && item.primitive && (
                       <GisPrimitiveCard
                         primitive={item.primitive}
+                        onSurveyChange={props=>gnssByCard.current.set(item.id,props)}
                         onSuggest={(question,summary)=>offer({callId:item.id,question,summary})}
                         collapsedByDefault={!activeWidgetIds.has(item.id)}
                         running={running}
@@ -672,7 +687,7 @@ function TeachingSession({ sessionKey }: { sessionKey: string }) {
                   type="button"
                   className="agent-ghost-btn" disabled={running}
                   onClick={() => {
-                    suggest(null);agent.reset();
+                    suggest(null);agent.reset();editsByCard.current.clear();gnssByCard.current.clear();
                     setSources({});
                     setLastImageQuestion(undefined);
                     setVisionDraft(null);

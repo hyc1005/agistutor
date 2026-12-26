@@ -1,3 +1,4 @@
+import { gnssPlans,isGnssFocus } from '../gis-primitives/gnss-lesson';
 import { CardAction, CardNotes } from './GisCardTools';
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -30,6 +31,7 @@ interface GisPrimitiveCardProps {
   primitive: GisPrimitiveInstance;
   collapsedByDefault?: boolean;
   running?: boolean;
+  onSurveyChange?:(props:SurveyGnssGeometryProps)=>void;
   onSuggest?: (question:string,summary:string)=>void;
   onAskTutor?: (prompt: string) => void;
 }
@@ -109,12 +111,13 @@ export function GisPrimitiveCard({
   primitive,
   collapsedByDefault = false,
   running = false,
-  onAskTutor, onSuggest,
+  onAskTutor, onSuggest,onSurveyChange,
 }: GisPrimitiveCardProps) {
   const { gisBlocks } = useReplyPreferences();
   const [liveProps, setLiveProps] = useState<GisPrimitiveInstance['props']>(() =>
     structuredClone(primitive.props),
   );
+  const [resetKey, setResetKey] = useState(0);
   const [reactivated, setReactivated] = useState(false);
   const [zoomOpen, setZoomOpen] = useState(false);
 
@@ -169,12 +172,14 @@ export function GisPrimitiveCard({
   const badgeClass =
     liveTier === 'local-authoritative' ? 'gis-widget-badge' : 'gis-widget-badge is-structured';
 
+  const plan='satAngles' in liveProps && isGnssFocus(liveProps.focus)?gnssPlans[liveProps.focus]:undefined;
   function change(next:GisPrimitiveInstance['props']){
     setLiveProps(next);
+    if("satAngles" in next) onSurveyChange?.(next);
     if (!onSuggest || running) return;
     const questions:Record<string,string>={
       spectral_band_lab:'这些地物的反射率为什么不同？',
-      survey_gnss_geometry:'这些条件如何影响测量精度？',
+      survey_gnss_geometry:'satAngles' in next && isGnssFocus(next.focus)?gnssPlans[next.focus].question:'这些条件如何影响测量精度？',
       profile_cross_section:'怎样读懂现在的剖面？',
       raster_grid_inspector:'这个像元的结果是怎么算的？',
       spatial_structure_stepper:'这一步为什么这样选择？',
@@ -184,6 +189,7 @@ export function GisPrimitiveCard({
     onSuggest(questions[primitive.primitiveId]??'如何解释当前结果？',spec.computeGroundTruthSummary(next as never));
   }
   function handleReset() {
+    setResetKey(k => k + 1);
     change(structuredClone(primitive.props));
   }
 
@@ -194,7 +200,7 @@ export function GisPrimitiveCard({
 
   return (
     <>
-      <section
+      <section key={resetKey}
         className="gis-widget-card gis-primitive-card"
         data-primitive-id={primitive.primitiveId}
         data-evidence-tier={liveTier}
@@ -202,7 +208,7 @@ export function GisPrimitiveCard({
       >
         <header className="gis-widget-head">
           <div className="gis-widget-title-wrap">
-            <h4 className="gis-widget-title">{primitive.title}</h4>
+            <h4 className="gis-widget-title">{plan?.title??primitive.title}</h4>
           </div>
           {!isCollapsed && (
             <div className="gis-widget-actions">
@@ -272,10 +278,10 @@ export function GisPrimitiveCard({
               if (e.target === e.currentTarget) setZoomOpen(false);
             }}
           >
-            <div className="gis-widget-modal">
+            <div key={resetKey} className="gis-widget-modal">
               <header className="gis-widget-head">
                 <div className="gis-widget-title-wrap">
-                  <h4 className="gis-widget-title">{primitive.title}</h4>
+                  <h4 className="gis-widget-title">{plan?.title??primitive.title}</h4>
                   <span className={badgeClass}>{badgeLabel}</span>
                 </div>
                 <div className="gis-widget-actions">

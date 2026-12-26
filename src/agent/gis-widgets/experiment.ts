@@ -1,29 +1,43 @@
 import type { SamplePoint } from '../../geostat-math.ts';
 
-export const scenes = { smooth:'平滑起伏', hotspot:'局部热点', trend:'长程变化', noisy:'测量噪声', random:'随机观测', symmetric:'等距四点' };
+export const scenes = { smooth:'平滑起伏', hotspot:'局部热点', trend:'长程变化', noisy:'测量噪声', random:'随机观测', symmetric:'等距四点', pair:'两点测距', peak:'孤立高值', cluster:'单侧聚集' };
 export type Scene = keyof typeof scenes;
 export type Study = {
-  group?:number; manual?: Model; auto?: boolean; version: 1; scene: Scene; seed: number; count: number; scale: number; noise: number;
+  reduced?:boolean; group?:number; manual?: Model; auto?: boolean; version: 1; scene: Scene; seed: number; count: number; scale: number; noise: number;
   edits: Record<string, number>;
 };
 const bound = (x: unknown, fallback: number, min: number, max: number) =>
   typeof x === 'number' && Number.isFinite(x) ? Math.max(min, Math.min(max,x)) : fallback;
 
+// Each row is [east, north, moisture]. Paired comparisons retain the same leading IDs.
+const layouts: Partial<Record<Scene, number[][]>> = {
+  pair: [[20,50,10],[50,50,40]],
+  peak: [[20,50,10],[80,50,10],[50,20,10],[50,80,10],[50,50,60]],
+  cluster: [[20,50,10],[80,50,40],[74,32,40],[74,68,40]],
+};
+
 export function normalizeStudy(raw: unknown): Study {
   const o = (raw && typeof raw === 'object' ? raw : {}) as Partial<Study>;
   const scene = typeof o.scene==="string" && Object.hasOwn(scenes,o.scene) ? o.scene : 'smooth';
-  const count = scene === 'symmetric' ? 4 : Math.round(bound(o.count,36,16,100));
+  const capacity = layouts[scene]?.length ?? (scene === 'symmetric' ? 4 : Math.round(bound(o.count,36,16,100)));
+  const reduced = o.reduced === true && (scene === 'peak' || scene === 'cluster');
+  const count = reduced ? (scene === 'peak' ? 4 : 2) : capacity;
   const edits: Record<string,number> = {};
-  for(let i=1;i<=count;i++) {
+  for(let i=1;i<=capacity;i++) {
     const z = o.edits?.['S'+i];
     if(typeof z==='number' && Number.isFinite(z)) edits['S'+i]=bound(z,0,0,100);
   }
-  return {group:Math.round(bound(o.group,-1,-1,17)),auto:o.auto===true,manual:{range:bound(o.manual?.range,50,1,150),nugget:bound(o.manual?.nugget,12,0,5000),partialSill:bound(o.manual?.partialSill,75,0,5000)},version:1,scene,count, seed:Math.round(bound(o.seed,37,1,2147483646)),
+  return {...(reduced ? {reduced} : {}),group:Math.round(bound(o.group,-1,-1,17)),auto:o.auto===true,manual:{range:bound(o.manual?.range,50,1,150),nugget:bound(o.manual?.nugget,12,0,5000),partialSill:bound(o.manual?.partialSill,75,0,5000)},version:1,scene,count, seed:Math.round(bound(o.seed,37,1,2147483646)),
     scale:bound(o.scale,scene==='trend'?60:18,10,80),noise:bound(o.noise,scene==='noisy'?16:1,0,25),edits};
 }
 
 // Distances in metres. Values are simulated moisture percentages.
 export function samplesFor(s:Study):SamplePoint[] {
+  const layout = layouts[s.scene];
+  if (layout) return layout.slice(0, s.count).map(([x,y,z], i) => {
+    const id = 'S' + (i+1);
+    return { id, label:'模拟', x, y, z:s.edits[id] ?? z };
+  });
   let state = s.seed;
   const rand = () => (state=state*16807%2147483647)/2147483647;
   const side = Math.ceil(Math.sqrt(s.count));
@@ -93,18 +107,43 @@ export function fit(bins:Bins) {
 
 // Shared by the live card and its normalized follow-up anchor. Four entries keep
 // active cards hot without retaining every historical slider position.
-type Analysis = { points:SamplePoint[]; bins:Bins; model?:Model|null };
+export type BinWidth = 8 | 16;
+type Grouping = {bins:Bins; model?:Model|null};
+type Analysis = {geometry:string; points:SamplePoint[]; pairs:ReturnType<typeof samplePairs>; groups:Map<BinWidth,Grouping>};
 const recent = new Map<string, Analysis>();
-export function analysisFor(s:Study){
-  const key=JSON.stringify([s.version,s.scene,s.count,s.seed,s.scale,s.noise,s.edits]);
+export function analysisFor(s:Study, width:BinWidth=8, ids?:readonly string[]) {
+  const geometry=JSON.stringify([s.version,s.scene,s.count,s.seed,s.scale,s.noise]);
+  const key=geometry+JSON.stringify(s.edits);
   let a=recent.get(key);
   if(!a){
     const points=samplesFor(s);
-    a={points,bins:groupPairs(samplePairs(points))};
+    // Changing an observation preserves all distances and unaffected contributions.
+    const prior=[...recent.values()].reverse().find(entry=>entry.geometry===geometry);
+    const byId=new Map(points.map(p=>[p.id,p]));
+    const pairs=prior?prior.pairs.map(pair=>{
+      const a=byId.get(pair.a.id)!, b=byId.get(pair.b.id)!;
+      return a.z===pair.a.z && b.z===pair.b.z ? pair : {a,b,h:pair.h,g:(a.z-b.z)**2/2};
+    }):samplePairs(points);
+    a={geometry,points,pairs,groups:new Map()};
     if(recent.size>=4) recent.delete(recent.keys().next().value!);
     recent.set(key,a);
   }
-  if(s.auto && a.model===undefined) a.model=fit(a.bins);
-  const bin=a.bins.find(b=>b.k===s.group)??a.bins.reduce((p,q)=>p.n>=q.n?p:q);
-  return {points:a.points,bins:a.bins,bin,auto:s.auto?a.model:null};
+  let grouping=a.groups.get(width);
+  if(!grouping){
+    grouping={bins:groupPairs(a.pairs,width)};
+    a.groups.set(width,grouping);
+  }
+  const {bins}=grouping;
+  if(s.auto && grouping.model===undefined) grouping.model=fit(bins);
+  // samplesFor emits distinct locations S1…Sn in index order. Each row of the
+  // upper triangle stores (i,i+1)…(i,n-1), so selecting a pair is constant time.
+  let chosen:typeof a.pairs[number]|undefined;
+  if(ids?.length===2 && ids.every(id=>typeof id==='string' && /^S[1-9]\d{0,2}$/.test(id))){
+    const [i,j]=ids.map(id=>Number(id.slice(1))-1).sort((u,v)=>u-v);
+    const n=a.points.length;
+    if(i<j && j<n) chosen=a.pairs[i*(2*n-i-1)/2+j-i-1];
+  }
+  const k=chosen ? Math.floor(chosen.h/width) : s.group;
+  const bin=bins.find(b=>b.k===k)??bins.reduce((p,q)=>p.n>=q.n?p:q);
+  return {points:a.points,pairs:a.pairs,bins,bin,pair:chosen??bin.items[0],auto:s.auto?grouping.model:null};
 }

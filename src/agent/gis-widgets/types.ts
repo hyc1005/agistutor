@@ -23,6 +23,8 @@ export interface ProjectionAreaStudyProps {
 }
 
 export interface IdwSurfaceProps {
+  focus?: import('../visual-plan').IdwFocus;
+  referencePower?: number;
   study?: import('./experiment').Study;
   power: number;
   probeX: number;
@@ -31,6 +33,9 @@ export interface IdwSurfaceProps {
 }
 
 export interface VariogramCurveProps {
+  focus?: import('../visual-plan').VariogramFocus;
+  width?: import('./experiment').BinWidth;
+  pair?: [string,string];
   study?: import('./experiment').Study;
   range: number;
   nugget: number;

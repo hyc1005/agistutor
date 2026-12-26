@@ -1,6 +1,10 @@
+import { CardAction } from './GisCardTools';
+import { VariogramLesson } from './visual-lab/VariogramLesson';
+import { idwPlans, isIdwFocus, variogramPlans, isVariogramFocus } from '../visual-plan';
+import { IdwLesson } from './visual-lab/IdwLesson';
 import { FieldStudy } from './visual-lab/FieldStudy';
 import { GIS_WIDGET_REGISTRY } from '../gis-widgets/registry';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { buildWidgetAnchor, formatWidgetFollowUpPrompt } from '../gis-widgets/registry';
 import type {
@@ -24,6 +28,7 @@ interface GisWidgetCardProps {
   collapsedByDefault?: boolean;
   running?: boolean;
   onAskFollowUp?: (prompt: string, anchor: WidgetAnchor) => void;
+  onLiveChange?: (props: IdwSurfaceProps | VariogramCurveProps) => void;
   onSuggest?: (question:string,anchor:WidgetAnchor)=>void;
   onPinAnchor?: (anchor: WidgetAnchor) => void;
 }
@@ -34,6 +39,12 @@ function renderWidgetBody(
   zoomed: boolean,
   onChange: (next: GisWidgetInstance['props']) => void,
 ) {
+  if ('power' in liveProps && liveProps.study && isIdwFocus(liveProps.focus)) {
+    return <IdwLesson value={liveProps} study={liveProps.study} plan={idwPlans[liveProps.focus]} change={onChange}/>;
+  }
+  if ('range' in liveProps && liveProps.study && isVariogramFocus(liveProps.focus)) {
+    return <VariogramLesson value={liveProps} study={liveProps.study} focus={liveProps.focus} change={onChange}/>;
+  }
   if ('study' in liveProps && liveProps.study) return <FieldStudy value={liveProps} change={onChange}/>;
   switch (widget.widgetId) {
     case 'projection_earth':
@@ -77,7 +88,7 @@ export function GisWidgetCard({
   collapsedByDefault = false,
   running = false,
   onAskFollowUp,
-  onPinAnchor, onSuggest,
+  onPinAnchor, onSuggest, onLiveChange,
 }: GisWidgetCardProps) {
   const { gisBlocks } = useReplyPreferences();
   const [liveProps, setLiveProps] = useState<GisWidgetInstance['props']>(() => ({
@@ -109,6 +120,10 @@ export function GisWidgetCard({
     return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [zoomOpen]);
 
+  const summary = useMemo(() => 'study' in liveProps
+    ? GIS_WIDGET_REGISTRY[widget.widgetId].computeGroundTruthSummary(liveProps as never)
+    : widget.summary, [liveProps, widget]);
+
   // Graceful text-summary degradation when user disables gisBlocks in settings.
   if (!gisBlocks) {
     return (
@@ -117,15 +132,18 @@ export function GisWidgetCard({
           <span>{widget.title}</span>
           <span className="gis-widget-muted-hint">已关闭交互图示 · 文本摘要</span>
         </div>
-        <p className="gis-widget-summary-text">{widget.summary}</p>
+        <p className="gis-widget-summary-text">{summary}</p>
         {widget.caption && <p className="gis-widget-muted-hint">{widget.caption}</p>}
       </div>
     );
   }
 
   const study = 'study' in liveProps && liveProps.study;
+  const plan = 'power' in liveProps && study && isIdwFocus(liveProps.focus) ? idwPlans[liveProps.focus] :
+    'range' in liveProps && study && isVariogramFocus(liveProps.focus) ? variogramPlans[liveProps.focus] : undefined;
   function change(next:GisWidgetInstance['props']){
     setLiveProps(next);
+    if ('power' in next || 'range' in next) onLiveChange?.(next);
     if (!onSuggest || running) return;
     const questions={
       idw_surface:'哪些样点对当前估值影响最大？',
@@ -133,7 +151,7 @@ export function GisWidgetCard({
       projection_earth:'为什么这里的投影变形会变化？',
       projection_area_study:'为什么两地的面积看起来差这么多？',
     };
-    onSuggest(questions[widget.widgetId],buildWidgetAnchor(widget.callId,widget.widgetId,next as never));
+    onSuggest(('range' in next && isVariogramFocus(next.focus) ? variogramPlans[next.focus] : plan)?.question ?? questions[widget.widgetId],buildWidgetAnchor(widget.callId,widget.widgetId,next as never));
   }
   function handleReset() {
     change(widget.props);
@@ -162,13 +180,17 @@ export function GisWidgetCard({
       >
         <header className="gis-widget-head">
           <div className="gis-widget-title-wrap">
-            <h4 className="gis-widget-title">{study ? (widget.widgetId==='idw_surface'?'IDW · 距离与权重':'从样点到半变异曲线') : widget.title}</h4>
-            <span hidden={!!study} className="gis-widget-badge" title={`证据分层：${widget.evidenceTier}`}>
+            <h4 className="gis-widget-title">{plan ? plan.title : study ? (widget.widgetId==='idw_surface'?'IDW · 距离与权重':'从样点到半变异曲线') : widget.title}</h4>
+            {!study && <span className="gis-widget-badge" title={`证据分层：${widget.evidenceTier}`}>
               本地权威计算
-            </span>
+            </span>}
           </div>
           {!isCollapsed && (
             <div className="gis-widget-actions">
+              {plan ? <>
+                <CardAction label="复位" icon="reset" onClick={handleReset}/>
+                <CardAction label="放大原图" icon="zoom" onClick={()=>setZoomOpen(true)}/>
+              </> : <>
               <button
                 type="button"
                 className="gis-widget-btn"
@@ -184,14 +206,14 @@ export function GisWidgetCard({
                 title="在独立大图窗口中查看"
               >
                 放大原图
-              </button>
+              </button></>}
             </div>
           )}
         </header>
 
         {isCollapsed ? (
           <div className="gis-widget-collapsed">
-            <p className="gis-widget-summary-text">{widget.summary}</p>
+            <p className="gis-widget-summary-text">{summary}</p>
             <div className="gis-widget-collapsed-bar">
               <span className="gis-widget-muted-hint">
                 历史交互图示已休眠以节省渲染资源
@@ -216,7 +238,7 @@ export function GisWidgetCard({
         )}
 
         <footer className="gis-widget-foot">
-          <p className="gis-widget-caption">{'study' in liveProps ? GIS_WIDGET_REGISTRY[widget.widgetId].computeGroundTruthSummary(liveProps as never) : widget.caption || widget.summary}</p>
+          <p className="gis-widget-caption">{plan ? '模拟含水量 · 本地计算' : 'study' in liveProps ? summary : widget.caption || summary}</p>
           {(onPinAnchor || onAskFollowUp) && (
             <div className="gis-widget-foot-actions">
               {onPinAnchor && (
@@ -260,7 +282,7 @@ export function GisWidgetCard({
             <div className="gis-widget-modal">
               <header className="gis-widget-head">
                 <div className="gis-widget-title-wrap">
-                  <h4 className="gis-widget-title">{widget.title}</h4>
+                  <h4 className="gis-widget-title">{plan?.title ?? widget.title}</h4>
                   <span className="gis-widget-badge">本地权威计算</span>
                 </div>
                 <div className="gis-widget-actions">
@@ -283,7 +305,7 @@ export function GisWidgetCard({
               </div>
               {(onPinAnchor || onAskFollowUp) && (
                 <footer className="gis-widget-foot">
-                  <p className="gis-widget-caption">{'study' in liveProps ? GIS_WIDGET_REGISTRY[widget.widgetId].computeGroundTruthSummary(liveProps as never) : widget.caption || widget.summary}</p>
+                  <p className="gis-widget-caption">{'study' in liveProps ? summary : widget.caption || summary}</p>
                   <div className="gis-widget-foot-actions">
                     {onPinAnchor && (
                       <button

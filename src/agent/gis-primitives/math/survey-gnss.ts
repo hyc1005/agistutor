@@ -87,6 +87,8 @@ export function computeLevelingTraverse(
 }
 
 /* ── 2. GNSS 2D Trilateration + Clock Bias + GDOP/HDOP ───────────────────── */
+export const UNIFORM_FOUR = [25, 115, 205, 295] as const;
+
 export interface GnssDopResult {
   satAngles: number[];
   hdop: number;
@@ -124,14 +126,14 @@ function invert3x3(m: number[][]): number[][] | null {
 
 /**
  * Linearized 2D + receiver clock design matrix H:
- *   row_i = [cos(theta_i), sin(theta_i), 1]
+ *   row_i = [-cos(theta_i), -sin(theta_i), 1]
  *   Q = (H^T H)^-1 -> HDOP = sqrt(Q00 + Q11), TDOP = sqrt(Q22), GDOP = sqrt(Q00 + Q11 + Q22).
  */
 export function computeGnssDop(
   satAngles: readonly number[],
   rangeSigmaM: number,
 ): GnssDopResult {
-  const angles = satAngles.length >= 3 ? [...satAngles] : [25, 115, 215, 305];
+  const angles = satAngles.length >= 3 ? [...satAngles] : [...UNIFORM_FOUR];
   const sigma = Math.max(0.5, Math.min(10, rangeSigmaM));
 
   // Build N = H^T H (3×3 symmetric)
@@ -142,7 +144,7 @@ export function computeGnssDop(
   ];
   for (const deg of angles) {
     const rad = (deg * Math.PI) / 180;
-    const u = [Math.cos(rad), Math.sin(rad), 1];
+    const u = [-Math.cos(rad), -Math.sin(rad), 1];
     for (let r = 0; r < 3; r++) {
       for (let c = 0; c < 3; c++) {
         N[r][c] += u[r] * u[c];
@@ -166,10 +168,10 @@ export function computeGnssDop(
     };
   }
 
-  const qxx = Math.min(225, Q[0][0]);
-  const qyy = Math.min(225, Q[1][1]);
-  const qxy = Math.max(-225, Math.min(225, Q[0][1]));
-  const qtt = Math.min(225, Q[2][2]);
+  const qxx = Q[0][0];
+  const qyy = Q[1][1];
+  const qxy = Q[0][1];
+  const qtt = Q[2][2];
 
   const hdop = Math.sqrt(qxx + qyy);
   const tdop = Math.sqrt(qtt);
@@ -196,7 +198,7 @@ export function computeGnssDop(
     semiMinorM: Math.sqrt(lam2) * sigma,
     ellipseAngleDeg,
     geometryGrade,
-    illConditioned: gdop > 12,
+    illConditioned: false,
   };
 }
 

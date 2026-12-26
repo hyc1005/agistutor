@@ -248,6 +248,14 @@ try {
   const varioOverflow = await varioCard.evaluate((el) => el.scrollWidth - el.clientWidth);
   assert.ok(varioOverflow <= 2, `variogram_curve with params overflowed 366px sidebar: ${varioOverflow}`);
 
+  const tickSize = await idwCard.locator('.vl-ticks span').first().evaluate(t=>parseFloat(getComputedStyle(t).fontSize));
+  assert.ok(tickSize >= 13, 'IDW legend must remain readable');
+  for (const legacy of [idwCard, varioCard]) {
+    const sizes = await legacy.locator('.vl svg text').evaluateAll(labels => labels.map(t =>
+      parseFloat(getComputedStyle(t).fontSize) * Math.hypot(t.getScreenCTM().c, t.getScreenCTM().d)));
+    assert.ok(sizes.length > 0 && Math.min(...sizes) >= 13, 'Legacy plot text must be readable: ' + sizes);
+  }
+
   // Long-session collapse protection: at most 2 active islands before manual reactivate
   const activeIslandsCount = await page.locator('.compact-agent-messages .gis-widget-island').count();
   assert.ok(activeIslandsCount <= 2, `Expected <= 2 active widget islands, got ${activeIslandsCount}`);
@@ -266,7 +274,47 @@ try {
   assert.ok(darkSidebarOverflow <= 2, `Dark theme 366px card overflowed horizontally: ${darkSidebarOverflow}`);
   await page.evaluate(() => document.documentElement.removeAttribute('data-theme'));
 
+  // Adaptive IDW: the provider reuses call_0 and sends no observations on follow-up.
+  async function idwTurn(question, props, reply) {
+    queueWidgetTurn('call_0', 'idw_surface', props, reply);
+    await page.locator('.compact-agent-composer textarea').fill(question);
+    await page.locator('.compact-agent-composer button[type="submit"]').click();
+    await expect(page.getByText(reply, {exact:true}).last()).toBeVisible({timeout:15000});
+    await expect(page.locator('.compact-agent-composer button[type="submit"]')).toBeVisible();
+  }
+  await idwTurn('等距四点怎样手算？',{},'手算示例已就绪。');
+  const hand = page.locator('.idw-lesson[data-focus="hand"]');
+  await expect(hand.locator('output')).toContainText('25.00%');
+  const radius = await hand.locator('svg line').evaluateAll(lines => lines.map(l=>l.getTotalLength()));
+  assert.equal(radius.length,4);
+  assert.equal(new Set(radius).size,1);
+  await hand.getByRole('slider',{name:'S1 含水量'}).press('ArrowRight');
+  await expect(hand.locator('output')).toContainText('25.25%');
+  await idwTurn('刚才的幂指数增大到 4 呢？',{power:4},'沿用样点对比。');
+  const power = page.locator('.idw-lesson[data-focus="power"]');
+  await expect(power.locator('output')).toContainText('25.25%');
+  await expect(power).toContainText('参考 p = 2');
+  const countBeforeRepeat = await page.locator('[data-widget-id="idw_surface"]').count();
+  await idwTurn('继续解释', {inherit:true}, '复用上图。');
+  await expect(page.locator('[data-widget-id="idw_surface"]')).toHaveCount(countBeforeRepeat);
+  await power.getByRole('button',{name:'把探针移开 10 m'}).click();
+  await expect(power.locator('output')).not.toContainText('25.25%');
+  await expect(hand.locator('output')).toContainText('25.25%');
+  await power.locator('..').locator('..').getByRole('button',{name:'复位'}).click();
+  await expect(power.locator('output')).toContainText('25.25%');
+
   // ---------------------------------------------------------------------------
+  await idwTurn('为什么有牛眼效应？',{},'中心样点对照。');
+  const bull = page.locator('.idw-lesson[data-focus="bullseye"]');
+  await expect(bull.locator('output')).toContainText('29.91%');
+  await expect(bull).toContainText('39.8%');
+  await expect(bull.locator('svg g path')).toHaveCount(2);
+  await bull.getByRole('button',{name:'移除中心样点'}).click();
+  await expect(bull.locator('output')).toContainText('10.00%');
+  await expect(bull.locator('svg g path')).toHaveCount(0);
+  await bull.getByRole('button',{name:'恢复中心样点'}).click();
+  await expect(bull.locator('svg g path')).toHaveCount(2);
+
   // 2. Studio page (#/studio, 760px column): projection_area_study, gisBlocks=false degradation, reload persistence
   // ---------------------------------------------------------------------------
   await page.goto(base + '#/studio', { waitUntil: 'domcontentloaded' });

@@ -37,7 +37,7 @@
 .vl .vl-field svg{position:absolute;inset:0;max-height:none;height:100%;cursor:crosshair;touch-action:none}
 .vl-key{margin:12px 22px 0;height:9px;position:relative}
 .vl-key i{position:absolute;top:-4px;width:3px;height:17px;background:#17353e;outline:1px solid white}
-.vl-ticks{display:flex;justify-content:space-between;margin:3px 16px;font:12px/1.6 system-ui}
+.vl-ticks{display:flex;justify-content:space-between;margin:3px 16px;font:13px/1.6 system-ui}
 @media(max-width:620px){
 .vl nav,.vl article{padding:8px}
 .vl article{width:auto}

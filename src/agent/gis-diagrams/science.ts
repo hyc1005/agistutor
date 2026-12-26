@@ -46,8 +46,8 @@ export function scienceDiagram(subject:unknown, intensity:unknown=35){
         ['地壳','地幔','外核','内核'].map((t,i)=>line('M'+[187,181,155,112][i]+' '+[57,99,128,139][i]+'L240 '+(43+i*48))+label(273,48+i*48,t)).join('');break;
     case 'cycle':
       art=water('M12 179Q85 171 158 179V212H12Z')+'<path d="M154 181L247 110L320 188V214H154Z" fill="url(#agis-grad-ochre)"/>'+
-        flow('M68 166Q30 86 110 51')+flow('M133 48Q230 36 248 95')+flow('M228 145L165 171')+
-        label(43,74,'蒸发')+label(155,27,'凝结')+label(272,63,'降水')+label(179,136,'径流');break;
+        flow('M68 175Q30 86 110 51')+flow('M133 48Q230 36 247 110')+flow('M240 111L149 178')+
+        label(43,74,'蒸发')+label(155,27,'凝结')+label(272,63,'降水')+label(158,128,'地表径流')+label(162,240,'海陆循环的一条路径');break;
   }
   return '<svg viewBox="0 0 320 250" width="100%" xmlns="http://www.w3.org/2000/svg">'+art+'</svg>';
 }

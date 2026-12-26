@@ -1,3 +1,4 @@
+import { gnssSummary, isGnssFocus } from './gnss-lesson.ts';
 import {
   CHOROPLETH_DATASETS,
   classifyValues,
@@ -31,7 +32,7 @@ import {
   generateTraversalSteps,
 } from './math/structures.ts';
 import {
-  computeGnssDop,
+  computeGnssDop, UNIFORM_FOUR,
   computeLevelingTraverse,
   computePrecisionAccuracy,
   DEFAULT_LEVELING_STATIONS,
@@ -356,11 +357,11 @@ function normalizeStations(raw: unknown): LevelingStationInput[] {
 }
 
 function normalizeSatAngles(raw: unknown): number[] {
-  if (!Array.isArray(raw) || raw.length < 3) return [25, 115, 215, 305];
+  if (!Array.isArray(raw) || raw.length < 3) return [...UNIFORM_FOUR];
   const out = raw
     .slice(0, 6)
     .map((v) => ((Math.round(toFinite(v, 0)) % 360) + 360) % 360);
-  return out.length >= 3 ? out : [25, 115, 215, 305];
+  return out.length >= 3 ? out : [...UNIFORM_FOUR];
 }
 
 const surveyGnssSpec: GisPrimitiveSpec<'survey_gnss_geometry'> = {
@@ -382,6 +383,10 @@ const surveyGnssSpec: GisPrimitiveSpec<'survey_gnss_geometry'> = {
     const o = raw ?? {};
     return {
       mode: pickEnum(o.mode, SURVEY_MODES, 'gnss_trilateration_dop'),
+      ...(isGnssFocus(o.focus) && (!o.mode || o.mode==='gnss_trilateration_dop') ? {
+        focus:o.focus,third:o.third===true,tolerance:Math.round(clamp(toFinite(o.tolerance,6),1,10)),
+        direction:clamp(toFinite(o.direction,63),0,360)%360
+      }:{}),
       startElev: roundTo(clamp(toFinite(o.startElev, 45.2), -500, 5000), 3),
       targetEndElev: roundTo(clamp(toFinite(o.targetEndElev, 45.8), -500, 5000), 3),
       closedLoop: Boolean(o.closedLoop),
@@ -401,8 +406,10 @@ const surveyGnssSpec: GisPrimitiveSpec<'survey_gnss_geometry'> = {
       return `${lv.closedLoop ? '闭合' : '附合'}水准路线（${lv.rows.length} 测段，总长 ${lv.totalDistKm.toFixed(2)} km）：实测总高差 ${lv.sumDeltaH.toFixed(3)} m，理论高差 ${lv.theoreticalDeltaH.toFixed(3)} m，高差闭合差 f_h = ${lv.closureMm >= 0 ? '+' : ''}${lv.closureMm.toFixed(1)} mm（容许 ±${lv.allowableMm.toFixed(1)} mm，${verdict}）。`;
     }
     if (p.mode === 'gnss_trilateration_dop') {
+      if(p.focus) return gnssSummary(p);
       const dop = computeGnssDop(p.satAngles, p.rangeSigmaM);
-      return `GNSS 卫星几何与定位精度（${dop.satAngles.length} 颗星，方位角 ${dop.satAngles.join('°/')}°，测距误差 σ=${p.rangeSigmaM.toFixed(1)} m，钟差偏置 ${p.clockBiasM >= 0 ? '+' : ''}${p.clockBiasM.toFixed(1)} m）：GDOP = ${dop.gdop.toFixed(2)}，HDOP = ${dop.hdop.toFixed(2)}，平面误差 σ_p = ${dop.positionSigmaM.toFixed(2)} m（几何构型：${dop.geometryGrade}）。`;
+      if (dop.illConditioned) return 'GNSS 二维交会方向不足或接近退化，无法可靠估计定位精度。请分散卫星方位。';
+      return `GNSS 二维位置与钟差简化模型 · 卫星几何与定位精度（${dop.satAngles.length} 颗星，从右逆时针方向角 ${dop.satAngles.join('°/')}°，测距误差 σ=${p.rangeSigmaM.toFixed(1)} m，钟差偏置 ${p.clockBiasM >= 0 ? '+' : ''}${p.clockBiasM.toFixed(1)} m）：GDOP = ${dop.gdop.toFixed(2)}，HDOP = ${dop.hdop.toFixed(2)}，独立等精度假设下的平面均方根误差 = ${dop.positionSigmaM.toFixed(2)} m（几何构型：${dop.geometryGrade}）。`;
     }
     const pa = computePrecisionAccuracy(p.biasX, p.biasY, p.spreadSigma);
     return `精密度与准确度统计（12 次重复观测）：系统偏移均值 = ${pa.meanBias.toFixed(1)}，随机标准差 σ = ${pa.stdDev.toFixed(1)}，均方根误差 RMSE = ${pa.rmse.toFixed(1)}（${pa.verdict}）。`;

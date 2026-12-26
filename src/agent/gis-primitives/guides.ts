@@ -39,10 +39,11 @@ export const GIS_PRIMITIVE_GUIDES: Record<GisPrimitiveId, string> = {
 - props 字段：
   - mode: "leveling_traverse" | "gnss_trilateration_dop" | "precision_accuracy_target"
   - 水准模式：startElev(-500..5000)、targetEndElev、closedLoop(boolean)、stations(2–5项 {from,to,backsight,foresight,distKm})
-  - GNSS 模式：satAngles(3–6 个方位角 0..359°)、rangeSigmaM(0.5–10)、clockBiasM(-20..20)
+  - GNSS focus: circles 测距交会、bands 有界误差(独立示例 tolerance 1..10)、cluster 聚簇、ellipse 主轴、dop 精度因子。inherit:true 沿用上图。
+  - GNSS 模式：satAngles(3–6 个从右逆时针方向角 0..359°)、rangeSigmaM(0.5–10)、clockBiasM(-20..20)
   - 精度靶心：biasX/biasY(-30..30)、spreadSigma(2..22)
 - 最小示例：
-{"primitiveId":"survey_gnss_geometry","props":{"mode":"gnss_trilateration_dop","satAngles":[25,115,215,305],"rangeSigmaM":2,"clockBiasM":6}}`,
+{"primitiveId":"survey_gnss_geometry","props":{"mode":"gnss_trilateration_dop","satAngles":[25,115,205,295],"rangeSigmaM":2,"clockBiasM":6}}`,
 
   choropleth_classifier: `# choropleth_classifier（专题分级设色与直方图断点）
 - 证据层：local-authoritative（前端精确算等间距、分位数、Fisher-Jenks 自然断点与 GVF 拟合优度）

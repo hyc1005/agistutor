@@ -37,9 +37,9 @@ export function FieldStudy({value, change}: {value:Experiment; change:(p:Experim
   const curve=(m:typeof model)=>Array.from({length:151},(_,h)=>
     (h?'L':'M')+X(h)+' '+Y(h?gamma(h,m):m.nugget)).join(' ');
   const rms=(m:typeof model)=>Math.sqrt(loss(bins,m)/(points.length*(points.length-1)/2)).toFixed(2);
-  const update=(study:Study)=>change({...value,study});
-  const px=(x:number)=>16+2.88*x,py=(y:number)=>143-1.3*y;
-  function shade(z:number){return 'hsl('+(38+Math.min(z,65)*2.55)+' 45% '+(78-Math.min(z,65)*.68)+'%)'}
+  const update=(study:Study)=>change('range' in value ? {...value,study,range:study.manual!.range} : {...value,study});
+  const px=(x:number)=>60+2*x,py=(y:number)=>207-2*y;
+  function shade(z:number){return 'hsl('+(38+z*1.7)+' 45% '+(78-z*.46)+'%)'}
   function edit(z:number){
     save([...history.slice(-19),s]);
     update({...s,auto:false,edits:{...s.edits,[point.id]:z}});
@@ -51,17 +51,17 @@ export function FieldStudy({value, change}: {value:Experiment; change:(p:Experim
       }}>{Object.entries(scenes).map(([k,label])=><option key={k} value={k}>{label}</option>)}</select>
       <span>{points.length} 点 · 模拟含水量 %</span>
     </div>
-    <PlotSvg viewBox="0 0 320 162" aria-label="模拟样点分布，水平与竖直方向均为一百米，纵向压缩显示">
-      <rect x="16" y="13" width="288" height="130" fill="currentColor" opacity=".045"/>
-      {surface && <image href={surface} x="16" y="13" width="288" height="130" preserveAspectRatio="none"/>}
+    <PlotSvg viewBox="0 0 320 230" aria-label="模拟样点分布，水平与竖直方向均为一百米，等比例显示">
+      <rect x="60" y="7" width="200" height="200" fill="currentColor" opacity=".045"/>
+      {surface && <image href={surface} x="60" y="7" width="200" height="200" preserveAspectRatio="none"/>}
       {!idw && bin.items.slice(0,5).map(({a,b})=><line key={a.id+b.id} x1={px(a.x)} y1={py(a.y)} x2={px(b.x)} y2={py(b.y)} stroke="currentColor" strokeDasharray="4 2"/>)}
       {points.map((p,i)=><circle key={p.id} cx={px(p.x)} cy={py(p.y)} r={p===point?6:4}
         fill={shade(p.z)} stroke={p===point?'currentColor':'#284e50'} strokeWidth={p===point?2:1}
         onClick={()=>pick(i)}><title>{p.id} · {p.z}%</title></circle>)}
       {idw && <circle cx={px(idw.probeX)} cy={py(idw.probeY)} r="6" fill="#b33836" stroke="white" strokeWidth="2"/>}
-      <text x="16" y="159">低</text>
-      {[10,20,30,40,50,60].map((z,i)=><rect key={z} x={35+10*i} y={149} width="10" height="9" fill={shade(z)}/>)}
-      <text x="99" y="159">高</text><text x="304" y="159" textAnchor="end">100 × 100 m · 纵向压缩</text>
+      <text x="16" y="226">低</text>
+      {[0,20,40,60,80,100].map((z,i)=><rect key={z} x={35+10*i} y={216} width="10" height="9" fill={shade(z)}/>)}
+      <text x="99" y="226">高</text><text x="304" y="226" textAnchor="end">100 × 100 m · 等比例</text>
     </PlotSvg>
     <details open={selected!==0}><summary>修改样点 · {point.id}　{point.z}%</summary>
       <div className="field-row"><select aria-label="选择样点" value={point.id} onChange={e=>pick(e.target.selectedIndex)}>
@@ -83,12 +83,13 @@ export function FieldStudy({value, change}: {value:Experiment; change:(p:Experim
       </details>
     </> : <>
       <PlotSvg viewBox="0 0 320 168" aria-label="经验半变异点与球状曲线">
-        <text x="40" y="15">半变异值 (%²)</text>
+        <text x="40" y="15">半变异值（百分点²）</text>
         {[0,max/2,max].map(v=><g key={v}><text x="36" y={Y(v)+4} textAnchor="end">{v}</text>
           <path d={'M40 '+Y(v)+'h267'} stroke="currentColor" opacity=".14"/></g>)}
         {[0,40,80,120].map(h=><text key={h} x={X(h)} y={160}>{h}</text>)}
         <text x="309" y="160" textAnchor="end">m</text>
         <path d={curve(model)} stroke="var(--study)" strokeWidth="2" fill="none"/>
+        {model.nugget>0 && <circle cx="40" cy={Y(model.nugget)} r="3" stroke="var(--study)" fill="var(--panel)"/>}
         <circle cx="40" cy="142" r="2" fill="var(--study)"/>
         {auto && <path d={curve(auto)} fill="none" stroke="currentColor" strokeDasharray="5 3" strokeWidth="2"/>}
         {bins.map(b=><circle key={b.k} cx={X(b.h)} cy={Y(b.g)} r={b===bin?6:3.6}
@@ -105,6 +106,7 @@ export function FieldStudy({value, change}: {value:Experiment; change:(p:Experim
       </details>
       <div className="field-row"><span style={{color:'var(--study)'}}>实线 · 手调</span>
         <button aria-pressed={!!s.auto} onClick={()=>update({...s,auto:!s.auto})}>{s.auto?'关闭对照':'自动拟合'}</button></div>
+      {model.partialSill===0 && <p>偏基台为零，正距离上的曲线是常数，无法据此确定变程。</p>}
       {s.auto && (auto?<div aria-live="polite">虚线 · {auto.range<=bins[0].h||auto.range===150||auto.partialSill<1e-6?'变程难以确定':('变程 '+auto.range+' m')}，块金 {auto.nugget.toFixed(1)}，基台 {(auto.nugget+auto.partialSill).toFixed(1)}。
         <br/>加权均方根残差　手调 {rms(model)} / 自动 {rms(auto)}。残差不代表预测精度。</div>:<p>观测值恒定或有效距离组不足，无法可靠拟合。</p>)}
       {(['range','nugget','partialSill'] as const).map(k=><TactileSlider key={k}

@@ -1,3 +1,4 @@
+import { PlotSvg } from '../primitives/PlotSvg';
 import {useState} from 'react';
 import {sphericalSemivariogram} from '../../../geostat-math';
 import CurveStudy from './CurveStudy';
@@ -181,7 +182,7 @@ export function EmbeddedCurve({
               />
             </div>
           )}
-          <svg
+          <PlotSvg
             className="vl-curve"
             viewBox="0 0 430 266"
             role="img"
@@ -196,7 +197,7 @@ export function EmbeddedCurve({
               emit(range, nugget, partialSill, next, showParams);
             }}
           >
-            <g fontSize="12" fill={ink}>
+            <g fontSize="var(--plot-label, 14px)" fill={ink}>
               <path d={curve + ' V218 H44Z'} fill="#19a79519" />
               {[0, 0.4, 0.8, 1.2, 1.6].map((v) => (
                 <g key={v}>
@@ -208,19 +209,19 @@ export function EmbeddedCurve({
                 <text key={v} x={X(v)} y="235" textAnchor="middle">{v}</text>
               ))}
               <path d="M44 24V218H398" stroke={ink} fill="none" />
-              <text x="17" y="17" fontSize="14">γ(h)</text>
+              <text x="17" y="18" fontSize="var(--plot-label, 14px)">γ(h)</text>
               <text x="220" y="257" textAnchor="middle">距离 h</text>
               <path d={'M44 ' + y + ' H392 M' + x + ' ' + y + ' V218'} stroke={accent} fill="none" strokeDasharray="5 4" />
               <path d={curve} stroke={ink} strokeWidth={3.2} fill="none" />
               <text x="393" y={y - 10} textAnchor="end">基台 {sill.toFixed(2)}</text>
               <circle cx={x} cy={y} r="4" fill={accent} />
-              <text x={x + 5} y={y > 187 ? y - 12 : y + 22} fill={accent}>a = {range}</text>
+              <text x={x + 5} y={y > 187 ? y - 12 : y + 24} fill={accent}>a = {range}</text>
               <circle cx="44" cy="218" r="3.4" fill={ink} />
               {nugget > 0 && <circle cx="44" cy={Y(nugget)} r="3.8" stroke={ink} strokeWidth="1.5" fill="white" />}
               <line x1={X(probe)} x2={X(probe)} y1="28" y2="218" stroke="#0d756d" strokeOpacity=".55" />
               <circle cx={X(probe)} cy={Y(gamma(probe))} r="5" stroke="white" strokeWidth="2" fill={accent} />
             </g>
-          </svg>
+          </PlotSvg>
           <CurveStudy
             i={1}
             params={params}

@@ -96,3 +96,41 @@
 - `src/agent/gis-diagrams/science.ts` 用地表、岩层、水体、树木、流向与标注组合六个原创样例。指定 subject 和非空 title、summary，或继续提供自由 html。fold 的 intensity 控制褶皱幅度。所有输出经过原有内容预检及隔离沙箱。
 - `#agis-root[data-audit]` 为 ok、review 或 fallback。字体和视口严重异常显示摘要。重叠和低对比供复核，背景色估算不能代表复杂纹理下的局部对比。自动检查限前 160 个 SVG 文本。务必复核地学关系和引线指向。
 - 设计参考 [Observable Plot](https://observablehq.com/plot/features/marks)、[visx](https://github.com/airbnb/visx) 和 [Penrose](https://github.com/penrose/penrose)，仅借鉴组合方式。无新增绘图库或外部素材请求。
+
+## 四期 P0–P1 接手说明
+
+入口为 `src/agent/visual-plan.ts`、`gis-widgets/idw-lesson.ts` 和 `ui/visual-lab/IdwLesson.tsx`。工具仍为 render_gis_widget。传 widgetId=idw_surface 和 props.focus，取 distance、power、hand、bullseye、density。焦点枚举同时决定关系、默认采样方案、首控和追问建议。旧历史没有 focus 时仍交给旧渲染器。已有 goal=calculate 与 explore 的新调用分别默认手算与牛眼，显式 study 和探针优先。普通定义仍应直接用 Markdown。
+
+- 课程页在已选 IDW 工具后按问题补充焦点。上一幅图为 IDW 且有延续语义，或 props.inherit=true 时，按当前会话中唯一消息条目读取最新操作。明确引用优先。更换采样方案后不沿用旧样点编辑。清空或换章节后不能从其他会话取数据。重复教学关系及相同有效参数返回已有图的摘要，显式重画除外。Studio 可以传 focus，不具备课程抽屉自动继承。
+- pair、peak、cluster 是固定几何教学样本，另有原有 symmetric 和随机场。固定样本的点数由构型决定。reduced 用于在 peak 或 cluster 中移除对照点，恢复后保留其原观测编辑。新 IDW 视图不经过点对缓存，仅局部极值视图生成 101×101 色面。验证移动探针时栅格图像不重建。
+- 截图时用 399px 测试抽屉得到 366px 卡片。366×860 视口得到约 333px 卡片，1280×860 Studio 约 768px 卡片。另以 1650px 高视口拍摄完整卡片。分开检查 HTML 文字、SVG 屏显字号和横向滚动。幂次对照用 HTML 份额条，牛眼底图没有 SVG 文本，不能把空标签列表当成字号通过的依据。
+- 现有 study 地图已改为等比例，顶层 range 只在没有显式 study.manual.range 时补充为米。块金与偏基台仍使用模拟数据单位。下一步应让学生能从一对样点直接追踪到所属组和经验点。自动跨工具继承、拟合推导分步、GNSS 误差传播图及水文场景编译尚未交付。
+- 已知限制包括实验编辑不跨刷新、卡片放大时局部选择和撤销历史可能重置、Vite 偶发 ResizeObserver 通知延迟。尚无在线选图或真实学生学习结果。
+
+## P1 科学复核交接
+
+打开本地 .verification/phase4/Science.html 对照上一版与复核版。证据目录分别为 final 与 verified。保留旧探针参数时仍会得到旧读数。只比较默认截图时，注意探针从 (55,50) 移到了 (65,50)。A7 反转高低值，A8 把探针放到凸包外。实线是估值等值线，虚线是外推分界，不能混为同一种边界。重测日夜时检查四个外围数值、色标、橙色探针和等值线图例。此版牛眼图已包含 SVG 文字。
+
+试验 GNSS 时先看均匀四星，再切窄角聚簇。椭圆使用独立比例尺，青色伪距弧仅作示意。改变共同钟差时椭圆不应缩放。回归测试区分数值求逆失败和仍可求解的大 DOP。水循环样例仅核对一条地表回流路径。
+
+最新标注避让截图在 labels 目录，覆盖 verified 中同名案例。A9 为精确命中，探针显示为空心圈。A8 与 A9 在三种宽度下检查了探针和文字包围盒不相交。使用 science-final-gallery.mjs 汇总。
+
+## P2 · 半变异教学卡与独立验收
+
+本地打开 `.verification/phase4/Variogram.html`，对照新图、操作后和 P1 综合卡。原图参数为手调变程 80 m，新版默认 50 m。证据在 `.verification/phase4/p2/`。B1 到 B5 沿用最初问题编号，推导视图将 B5 拟合排在 B4 变程之前。另有 B3 换组和 B5 采用拟合参数后的截图。
+
+- 在课程页离线回执中选择 `render_gis_widget`，widgetId 为 `variogram_curve`。可传 `props: {focus:'group',pair:['S1','S4'],width:8}`。focus 取 pair、group、point、fit、range。参数 width 仅支持 8 或 16 m。有效点对优先决定所属组。省略点对则按 study.group 选择，组缺失时选点对最多的一组。
+- 新调用 goal=explore 从样点对进入，goal=calculate 从拟合进入。旧消息无 focus 保留原综合卡或理论曲线。课程抽屉在工具已选中后补充问题焦点，可显式传 inherit=true 沿用 IDW 或半变异样本。还要核对 seed、edits 和选中的点对。Studio 可直接指定视图，不具备抽屉的自动跨轮继承。
+- 手调参数使用 study.manual，单位为米和平方百分点。顶层 range 会补充缺失的嵌套变程。旧版顶层 nugget 和 sill 仍属于另一套无量纲模型。点击“采用拟合参数查看相关性”会将拟合结果复制为当前模型，复位可回到初始状态。
+- 目检第一步的 50 m 比例尺和端点选框，第二步的组带是否覆盖橙点，第三步的平均坐标与叠加点云，第四步实线和虚线的归属，最后一步协方差归零及变程边界。窄屏需要滚动才能读完拟合说明。复核时保留系留追问、草稿保护和放大同步。
+- 科学门禁入口为 `npm run test:science`，包括 17 项 Node 检查和独立 Edge 课程抽屉流程，需本机有可启动的 Edge。离线脚本只模拟模型回执。切换放大窗口时，已修改的观测保留，但局部撤销栈和叠加显示状态可能重置。
+
+## P3 · GNSS 的几何约束与误差传播
+
+打开本地 `.verification/phase4/GNSS.html`，默认进入卫星聚簇。49 张本次离线实机截图在 `.verification/phase4/p3/`。对照用 P2 同一聚簇四星的旧版综合卡。报告的五个页面和三种显示环境均已用 Edge 验证可加载。
+
+1. 课程抽屉先问卫星集中，再追问椭圆方向。离线回执仅需选择 `render_gis_primitive` 与 `primitiveId: "survey_gnss_geometry"`。可显式传入 props.focus，取 circles、bands、cluster、ellipse、dop。goal=compare 进入 cluster。历史无 focus 卡及水准、精度靶心沿用原视图。
+2. 先把相邻夹角从 22° 拉到 90°。检查四条变化条是否从同向变成正负都有。回到集中四星，仅改变走动方向，预计平面均方根误差应不变。角度从正右逆时针读取。
+3. 在椭圆视图点长短轴差异条，回到对应方向的四星读数。转动星组时验证方向和轴长，切换均匀四星时核对比例尺和唯一主轴消失。自动缩放只在需要容纳更大的自定义椭圆或改变测距标准差时调整，两组标准预设在相同 σ 下共用尺度。
+4. 课程抽屉以消息条目标识跟踪当前 GNSS 状态。可传 inherit=true 沿用最近 GNSS 卡，inherit=false 明确开始新实验。Studio 可给出 focus，无课程抽屉的自动跨轮继承。过密的自定义方向会省略拥挤的星号标注，角度在“核对星位与模型假设”内。
+5. 366 px 浏览器视口的实际卡宽约 333 px，需滚动阅读聚簇和椭圆的完整说明。初始、复位五组文字一致，C1 复位按钮存在悬停底色，C2 重建裁剪 ID 后 SVG 哈希不同，但卡片 PNG 文件逐字节相同。
