@@ -194,7 +194,7 @@ export function insertSnippetIntoCourseJson(
               ],
               lines: [
                 { id: 'l1', points: [[26, 28], [72, 30]], dashed: true, label: '点连线', tone: 'muted' },
-                { id: 'l2', points: [[52, 6], [46, 54]], label: '中垂线', tone: 'accent' },
+                { id: 'l2', points: [[52, 6], [47.5, 43], [46, 54]], label: '中垂线', tone: 'accent' },
               ],
               points: [
                 { id: 'p1', x: 26, y: 28, label: '站点 A', detail: '西北控制点：A 区内任意位置距站点 A 最近。', tone: 'accent' },

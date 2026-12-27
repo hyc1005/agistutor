@@ -1535,7 +1535,12 @@ html[data-theme="dark"] .wb-formula-band.is-warn {
 }
 
 .hig-courses-page {
+  padding-top: 76px;
   padding-bottom: var(--space-10, 40px);
+}
+
+.layout.wb-course-page {
+  padding-top: 76px;
 }
 
 .hig-page-header {

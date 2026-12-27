@@ -687,11 +687,13 @@ function GeoSketchStage({
           const ptsAttr = poly.points.map(([x, y]) => `${sx(x).toFixed(1)},${sy(y).toFixed(1)}`).join(' ');
           const cx = poly.points.reduce((acc, [x]) => acc + x, 0) / poly.points.length;
           const cy = poly.points.reduce((acc, [, y]) => acc + y, 0) / poly.points.length;
+          const nearPoint = pts.some((pt) => Math.hypot(pt.x - cx, pt.y - cy) < 16);
+          const labelY = nearPoint ? (cy < 78 ? sy(cy) + 20 : sy(cy) - 18) : sy(cy) + 4;
           return (
             <g key={poly.id}>
               <polygon points={ptsAttr} className={`wb-sketch-poly is-${poly.tone ?? 'muted'}`} />
               {poly.label && (
-                <text x={sx(cx)} y={sy(cy) + 4} textAnchor="middle" className="wb-sketch-poly-label">
+                <text x={sx(cx)} y={labelY} textAnchor="middle" className="wb-sketch-poly-label">
                   {poly.label}
                 </text>
               )}
@@ -703,7 +705,9 @@ function GeoSketchStage({
           const d = line.points
             .map(([x, y], idx) => `${idx === 0 ? 'M' : 'L'}${sx(x).toFixed(1)},${sy(y).toFixed(1)}`)
             .join(' ');
-          const mid = line.points[Math.floor(line.points.length / 2)];
+          const mid: [number, number] | undefined = line.points.length === 2
+            ? [(line.points[0][0] + line.points[1][0]) / 2, (line.points[0][1] + line.points[1][1]) / 2]
+            : line.points[Math.floor((line.points.length - 1) / 2)];
           return (
             <g key={line.id}>
               <path
@@ -712,7 +716,7 @@ function GeoSketchStage({
                 className={`wb-sketch-line is-${line.tone ?? 'accent'}${line.dashed ? ' is-dashed' : ''}`}
               />
               {line.label && mid && (
-                <text x={sx(mid[0])} y={sy(mid[1]) - 6} textAnchor="middle" className="wb-sketch-line-label">
+                <text x={sx(mid[0])} y={sy(mid[1]) - 7} textAnchor="middle" className="wb-sketch-line-label">
                   {line.label}
                 </text>
               )}
