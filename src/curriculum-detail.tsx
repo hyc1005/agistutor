@@ -436,9 +436,17 @@ export default function CurriculumDetail({ id }: { id: string }) {
     return <main className="layout course-detail">
       <a className="back" href="#/">{pickText(locale, '← 课程路线', '← Curriculum')}</a>
       <div className="detail-missing">
+        <svg className="detail-missing-globe" viewBox="0 0 64 64" width="56" height="56" aria-hidden="true">
+          <circle cx="32" cy="32" r="24" fill="none" stroke="currentColor" strokeWidth="1.4" />
+          <ellipse cx="32" cy="32" rx="11" ry="24" fill="none" stroke="currentColor" strokeWidth="1.2" opacity="0.6" />
+          <path d="M9 24h46M9 40h46M8 32h48" fill="none" stroke="currentColor" strokeWidth="1.1" opacity="0.55" />
+        </svg>
         <h1>{pickText(locale, '没有找到这门课程', 'Course Not Found')}</h1>
-        <p>{pickText(locale, '课程可能已调整链接。回到课程路线重新选择。', 'This course link may have changed. Return to the curriculum roadmap to choose a course.')}</p>
-        <a className="button" href="#/">{pickText(locale, '返回课程路线', 'Back to Curriculum')}</a>
+        <p>{pickText(locale, '课程链接可能已调整。你可以回到十四门课路线重新选择，或直接打开 AI 制图工作台。', 'This course link may have changed. Return to the 14-course roadmap or open AI Studio directly.')}</p>
+        <div className="detail-missing-actions">
+          <a className="button primary" href="#/">{pickText(locale, '返回课程路线', 'Back to Curriculum')}</a>
+          <a className="hero-text-link" href="#/studio">{pickText(locale, '进入 AI 制图工作台 →', 'Open AI Studio →')}</a>
+        </div>
       </div>
     </main>;
   }

@@ -17,6 +17,13 @@ import { AgentCore } from '../core';
 import { CoursePageAdapter } from '../adapters/course-page-adapter';
 import { DirectLlmTransport } from '../transports/direct-llm';
 import { getDecisionRouter } from '../decision-router';
+import {
+  deleteSidebarSession,
+  formatRelativeTime,
+  loadSidebarHistory,
+  upsertSidebarSession,
+  type SavedStudioSession,
+} from '../history-store';
 import { setStudioHandoff, type StudioMapHandoffSpec } from '../session-store';
 import { CompactMapResultCard, inferMapCardFromTurn } from './CompactMapResultCard';
 import type { AgentEvent } from '../types';
@@ -55,11 +62,11 @@ const teachingDrafts = new Map<string, string>();
 
 export default function GlobalCompactAgent() {
   const pageCtx = useAgentContext();
-  const sessionKey = JSON.stringify([pageCtx.route, pageCtx.courseId, pageCtx.chapterId, !!pageCtx.lab]);
-  return <TeachingSession key={sessionKey} sessionKey={sessionKey} />;
+  const draftKey = JSON.stringify([pageCtx.route, pageCtx.courseId, pageCtx.chapterId, !!pageCtx.lab]);
+  return <TeachingSession draftKey={draftKey} />;
 }
 
-function TeachingSession({ sessionKey }: { sessionKey: string }) {
+function TeachingSession({ draftKey }: { draftKey: string }) {
   const pageCtx = useAgentContext();
   const hash = pageCtx.route;
   const [queue, setQueue] = useState<AgentAssistRequest[]>([]);
@@ -91,7 +98,11 @@ function TeachingSession({ sessionKey }: { sessionKey: string }) {
     latestHint.current=next;
     setSuggestion(prev=>prev && next && prev.callId===next.callId && prev.question===next.question?prev:next);
   }
-  const [input, setInput] = useState(() => teachingDrafts.get(sessionKey) ?? '');
+  const [input, setInput] = useState(() => teachingDrafts.get(draftKey) ?? '');
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyList, setHistoryList] = useState<SavedStudioSession[]>(() => loadSidebarHistory());
+  const [activeSessionId, setActiveSessionId] = useState<string>(() => `sb_${Date.now().toString(36)}`);
+  const historyRef = useRef<HTMLDivElement>(null);
   const [running, setRunning] = useState(false);
   const [turnStartedAt, setTurnStartedAt] = useState<number | undefined>(undefined);
   const [timeline, setTimeline] = useState<ChatTimelineState>(INITIAL_CHAT_TIMELINE);
@@ -101,9 +112,38 @@ function TeachingSession({ sessionKey }: { sessionKey: string }) {
   const {logProps, showLatest, followLatest, scrollToLatest, jumpToLatest} = useReplyScroll();
 
   useEffect(() => {
-    if (input) teachingDrafts.set(sessionKey, input);
-    else teachingDrafts.delete(sessionKey);
-  }, [sessionKey, input]);
+    setInput(teachingDrafts.get(draftKey) ?? '');
+  }, [draftKey]);
+
+  useEffect(() => {
+    if (input) teachingDrafts.set(draftKey, input);
+    else teachingDrafts.delete(draftKey);
+  }, [draftKey, input]);
+
+  // Persist completed turns to sidebar history
+  useEffect(() => {
+    if (running || items.length === 0) return;
+    setHistoryList((prev) => upsertSidebarSession(prev, activeSessionId, items));
+  }, [running, items, activeSessionId]);
+
+  // Close history popover on outside click / Escape
+  useEffect(() => {
+    if (!historyOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (historyRef.current && !historyRef.current.contains(e.target as Node)) {
+        setHistoryOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setHistoryOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [historyOpen]);
 
   useEffect(() => {
     const el = composerRef.current;
@@ -394,6 +434,79 @@ function TeachingSession({ sessionKey }: { sessionKey: string }) {
             </div>
           </div>
           <div className="compact-agent-head-actions">
+            <button
+              type="button"
+              className="agent-ghost-btn"
+              disabled={running}
+              onClick={() => {
+                agent.reset();
+                setActiveSessionId(`sb_${Date.now().toString(36)}`);
+                setSources({});
+                setLastImageQuestion(undefined);
+                setVisionDraft(null);
+                setQueue([]);
+                setQuote('');
+                setTimeline(INITIAL_CHAT_TIMELINE);
+                setHistoryOpen(false);
+              }}
+              title="新建对话"
+              aria-label="新建对话"
+            >
+              <Keyline name="plus" size={14} />
+            </button>
+            <div className="studio-history-wrap" ref={historyRef}>
+              <button
+                type="button"
+                className="agent-ghost-btn"
+                aria-expanded={historyOpen}
+                aria-label="历史对话"
+                title={`历史对话 (${historyList.length})`}
+                onClick={() => setHistoryOpen((prev) => !prev)}
+              >
+                <Keyline name="history" size={14} />
+                {historyList.length > 0 && <span className="studio-history-count">{historyList.length}</span>}
+              </button>
+              {historyOpen && (
+                <div className="studio-history-popover" role="dialog" aria-label="侧边栏历史对话">
+                  <div className="studio-history-head">
+                    <span>历史对话</span>
+                  </div>
+                  <div className="studio-history-list agent-scroll">
+                    {historyList.length === 0 ? (
+                      <p className="agent-picker-empty">暂无历史对话</p>
+                    ) : (
+                      historyList.map((s) => (
+                        <div key={s.id} className={`studio-history-item${s.id === activeSessionId ? ' is-active' : ''}`}>
+                          <button
+                            type="button"
+                            className="studio-history-item-btn"
+                            disabled={running}
+                            onClick={() => {
+                              agent.reset();
+                              setActiveSessionId(s.id);
+                              setTimeline({ items: s.items, liveStatus: null, activeAssistantId: null });
+                              setSources({});
+                              setHistoryOpen(false);
+                            }}
+                          >
+                            <span className="studio-history-title">{s.title}</span>
+                            <span className="studio-history-meta">{formatRelativeTime(s.updatedAt)}</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="studio-history-del"
+                            aria-label={`删除对话 ${s.title}`}
+                            onClick={() => setHistoryList((prev) => deleteSidebarSession(prev, s.id))}
+                          >
+                            <Keyline name="bin" size={14} />
+                          </button>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
             <button type="button" className="agent-ghost-btn" onClick={() => handleOpenInStudio()} title="在独立工作台继续对话">
               工作台 <Keyline name="arrow-up-right" size={13} />
             </button>
@@ -411,11 +524,6 @@ function TeachingSession({ sessionKey }: { sessionKey: string }) {
         <div {...logProps} className="compact-agent-messages agent-scroll" role="log" aria-live="polite">
           {items.length === 0 ? (
             <div className="compact-agent-empty">
-              <AgisGeoBot
-                size={92}
-                state={running ? 'thinking' : selection || pending ? 'notify' : 'idle'}
-                focusTargetRef={composerRef}
-              />
               <p className="agent-muted-note">
                 直接询问当前内容，或选中教材中的一段文字，点击“引用到助教”。发送后可展开问题下方的资料。
               </p>
@@ -458,9 +566,11 @@ function TeachingSession({ sessionKey }: { sessionKey: string }) {
                     {item.kind === 'assistant' && (() => {
                       const idx = items.findIndex((i) => i.id === item.id);
                       let turnUser: typeof item | undefined;
+                      let turnStartIdx = 0;
                       for (let k = idx - 1; k >= 0; k--) {
-                        if (items[k].kind === 'user') { turnUser = items[k]; break; }
+                        if (items[k].kind === 'user') { turnUser = items[k]; turnStartIdx = k; break; }
                       }
+                      const turnItems = items.slice(turnStartIdx, idx + 1);
                       const usedVision = Boolean(turnUser && sources[turnUser.id]?.some((s) => s.startsWith('已发送图片 · ') || s.startsWith('申请读图 · ')));
                       const regenAllowed = canSafelyRegenerate(items, item.id, usedVision);
                       const isLatestAssistant = !items.slice(idx + 1).some((it) => it.kind === 'assistant' && Boolean(it.text));
@@ -487,6 +597,7 @@ function TeachingSession({ sessionKey }: { sessionKey: string }) {
                             <ReplyActionBar
                               item={item}
                               turnUser={turnUser}
+                              turnItems={turnItems}
                               canRegenerate={regenAllowed}
                               running={running}
                               onRegenerate={
@@ -682,26 +793,7 @@ function TeachingSession({ sessionKey }: { sessionKey: string }) {
           </div>
           <div className="compact-agent-composer-bar">
             <div className="compact-agent-composer-left">
-              {items.length > 0 ? (
-                <button
-                  type="button"
-                  className="agent-ghost-btn" disabled={running}
-                  onClick={() => {
-                    suggest(null);agent.reset();editsByCard.current.clear();gnssByCard.current.clear();
-                    setSources({});
-                    setLastImageQuestion(undefined);
-                    setVisionDraft(null);
-                    setQueue([]);
-                    setQuote('');
-                    setWidgetAnchor(null);
-                    setTimeline(INITIAL_CHAT_TIMELINE);
-                  }}
-                >
-                  <Keyline name="bin" /> 清空
-                </button>
-              ) : (
-                <span className="agent-muted-note">Enter 发送</span>
-              )}
+              <span className="agent-muted-note">Enter 发送</span>
               {pageCtx.activeMedia && (
                 <TeachingImageButton
                   key={activeMediaKey}

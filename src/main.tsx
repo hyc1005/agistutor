@@ -36,6 +36,7 @@ const CurriculumDetail = lazy(() => import('./curriculum-detail'));
 
 const CustomCourses = lazy(() => import('./CustomCourses'));
 const CustomCoursePage = lazy(() => import('./custom-course-page'));
+const UnifiedCoursePage = lazy(() => import('./unified-course-page'));
 const WorkbenchCoursePage = lazy(() => import('./workbench-course-page'));
 const RemoteLab = lazy(() => import('./remote-lab'));
 const SoftwareLab = lazy(() => import('./software-lab'));
@@ -70,8 +71,9 @@ type Route =
   | { kind: 'software-lab' }
   | { kind: 'cartography-lab'; fromAed: boolean }
   | { kind: 'studio' }
-  | { kind: 'courses' }
+  | { kind: 'courses'; query?: string }
   | { kind: 'custom'; id: string; mode: 'auto' | 'learn' | 'lab' }
+  | { kind: 'unified-course'; id: string }
   | { kind: 'workbench-course'; id: string };
 
 const initialProgress: Progress = { page: 'learn', scene: 0, step: 0 };
@@ -82,7 +84,10 @@ function currentRoute(): Route {
   if (hash === '#/') return { kind: 'home' };
   const builtin = /^#\/(learn|lab)(\/building-area)?$/.exec(hash);
   if (builtin) return { kind: builtin[1] as 'learn' | 'lab', lesson: builtin[2] ? 'building-area' : 'aed' };
-  if (hash === '#/courses') return { kind: 'courses' };
+  if (hash === '#/courses' || hash.startsWith('#/courses?')) {
+    const qIdx = hash.indexOf('?');
+    return { kind: 'courses', query: qIdx >= 0 ? hash.slice(qIdx + 1) : undefined };
+  }
   if (hash === '#/projection') return { kind: 'projection' };
   if (hash === '#/remote/lab') return { kind: 'remote-lab' };
   if (hash === '#/software/lab') return { kind: 'software-lab' };
@@ -94,6 +99,8 @@ function currentRoute(): Route {
   if (curriculum) return { kind: 'curriculum', id: curriculum[1] };
   const wbCustom = /^#\/workbench-course\/([\w-]+)$/.exec(hash);
   if (wbCustom) return { kind: 'workbench-course', id: wbCustom[1] };
+  const unified = /^#\/lesson\/([\w-]+)$/.exec(hash);
+  if (unified) return { kind: 'unified-course', id: unified[1] };
   const custom = /^#\/course\/([\w-]+)(?:\/(learn|lab))?$/.exec(hash);
   if (custom) return { kind: 'custom', id: custom[1], mode: (custom[2] as 'learn' | 'lab' | undefined) ?? 'auto' };
   return { kind: 'home' };
@@ -428,7 +435,10 @@ function App() {
   if (route.kind === 'studio') return <Suspense fallback={<main className="scene-placeholder">正在加载 AI 制图工作台…</main>}><StudioPage /></Suspense>;
   if (route.kind === 'curriculum') return <><Header active="home" /><Suspense fallback={<main className="scene-placeholder">正在加载课程…</main>}><CurriculumDetail id={route.id} /></Suspense></>;
   if (route.kind === 'courses') return <Suspense fallback={<main className="scene-placeholder">正在加载课程目录…</main>}>
-    <CustomCourses header={<Header active="courses" />} />
+    <CustomCourses header={<Header active="courses" />} query={route.query} />
+  </Suspense>;
+  if (route.kind === 'unified-course') return <Suspense fallback={<main className="scene-placeholder">正在加载课程…</main>}>
+    <UnifiedCoursePage key={route.id} id={route.id} header={<Header active="courses" />} />
   </Suspense>;
   if (route.kind === 'workbench-course') return <Suspense fallback={<main className="scene-placeholder">正在加载工作台课程…</main>}>
     <WorkbenchCoursePage key={route.id} id={route.id} header={<Header active="courses" />} />

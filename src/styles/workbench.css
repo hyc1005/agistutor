@@ -900,3 +900,267 @@ html[data-theme="dark"] .wb-swipe-placeholder.is-after {
   font-size: 15px;
   font-weight: 700;
 }
+
+/* ---------------- Unified Course v3 Catalog, Player & Editor ---------------- */
+
+.uni-template-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+  margin: 14px 0 18px;
+}
+
+.uni-template-card {
+  appearance: none;
+  text-align: left;
+  padding: 14px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--line-strong, #cbd5e1);
+  background: var(--panel, #ffffff);
+  color: var(--ink, #111827);
+  text-decoration: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.uni-template-card:hover {
+  border-color: var(--accent, #0f766e);
+  background: var(--surface, #f8fafc);
+}
+
+.uni-template-card strong {
+  font-size: 14.5px;
+  font-weight: 700;
+}
+
+.uni-template-card span {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted, #525d6e);
+}
+
+.uni-template-card select {
+  margin-top: 4px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--line-strong, #cbd5e1);
+  background: var(--panel, #ffffff);
+  color: var(--ink, #111827);
+  font: inherit;
+  font-size: 13px;
+}
+
+.uni-draft-banner {
+  margin: 12px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.uni-map-stage {
+  width: 100%;
+  height: 100%;
+  min-height: 300px;
+  position: relative;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.uni-empty-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 240px;
+  padding: 20px;
+  color: var(--muted, #525d6e);
+  font-size: 14px;
+}
+
+.uni-map-readout-extra,
+.uni-lab-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.uni-observation-box {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--line, #e2e8f0);
+  background: var(--surface, #f8fafc);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.uni-mini-table-wrap {
+  max-height: 180px;
+  overflow: auto;
+  border: 1px solid var(--line, #e2e8f0);
+  border-radius: 8px;
+}
+
+.uni-mini-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.uni-mini-table th,
+.uni-mini-table td {
+  padding: 6px 8px;
+  text-align: left;
+  border-bottom: 1px solid var(--line, #e2e8f0);
+}
+
+.uni-mini-table th {
+  background: var(--surface, #f8fafc);
+  font-weight: 600;
+}
+
+.uni-lab-steps {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--muted, #525d6e);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.uni-lab-sql-preview {
+  font-size: 13px;
+  color: var(--accent, #0f766e);
+  font-weight: 600;
+}
+
+.uni-studio-bridge-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--line, #e2e8f0);
+  background: var(--surface, #f8fafc);
+  font-size: 13.5px;
+}
+
+.uni-studio-bridge-bar select {
+  padding: 5px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--line-strong, #cbd5e1);
+  background: var(--panel, #ffffff);
+  color: var(--ink, #111827);
+  font: inherit;
+  font-size: 13px;
+}
+
+.uni-dev-drawer {
+  margin-top: 20px;
+  border: 1px solid var(--line, #e2e8f0);
+  border-radius: 10px;
+  padding: 10px 14px;
+  background: var(--surface, #f8fafc);
+}
+
+.uni-dev-drawer > summary {
+  cursor: pointer;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--muted, #525d6e);
+}
+
+.uni-dev-drawer-body {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.uni-page-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.uni-dirty-pill {
+  color: var(--accent, #0f766e);
+  font-weight: 600;
+}
+
+.uni-kind-tag {
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 4px;
+  margin-right: 3px;
+  background: var(--surface, #f1f5f9);
+  color: var(--muted, #475569);
+}
+
+.uni-kind-tag.is-map-scene {
+  background: rgba(15, 118, 110, 0.14);
+  color: var(--accent, #0f766e);
+}
+
+.uni-kind-tag.is-gis-lab {
+  background: rgba(217, 119, 6, 0.14);
+  color: #b45309;
+}
+
+.uni-preset-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.uni-hotspot-pad-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.uni-hotspot-pad {
+  position: relative;
+  width: 100%;
+  height: 170px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1.5px dashed var(--line-strong, #cbd5e1);
+  background: var(--surface, #f8fafc);
+  cursor: crosshair;
+}
+
+.uni-hotspot-pad img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  pointer-events: none;
+}
+
+.wb-card-item.is-selected-pin {
+  border-color: var(--accent, #0f766e);
+}
+
+.uni-insert-select {
+  padding: 5px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--line-strong, #cbd5e1);
+  background: var(--panel, #ffffff);
+  color: var(--ink, #111827);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}

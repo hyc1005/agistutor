@@ -21,7 +21,7 @@ const {
   UiDisclosure,
 } = AGISTutorCourseSDK.components;
 
-function resolveSliderStateId(chapter: WorkbenchChapter, value: number): string {
+export function resolveSliderStateId(chapter: WorkbenchChapter, value: number): string {
   if (!chapter.control || chapter.control.kind !== 'slider') return chapter.states[0]?.id ?? '';
   for (const stop of chapter.control.stops) {
     if (value <= stop.max) return stop.stateId;
@@ -451,7 +451,7 @@ function TimelineStage({
   );
 }
 
-function StateVisual({
+export function StateVisual({
   state,
   liveDepthKm,
   onInteract,

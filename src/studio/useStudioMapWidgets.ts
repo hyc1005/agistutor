@@ -69,6 +69,7 @@ export function useStudioMapWidgets({
   bridgeReady,
   agentTriggered = false,
   onAskTutor,
+  agentRunning = false,
   onNotice,
 }: {
   project: RawProjectSnapshot | null;
@@ -76,6 +77,7 @@ export function useStudioMapWidgets({
   bridgeReady: boolean;
   agentTriggered?: boolean;
   onAskTutor: (prompt: string) => void;
+  agentRunning?: boolean;
   onNotice: (msg: string) => void;
 }): StudioMapWidgetsController {
   const [dockOpen, setDockOpen] = useState(false);
@@ -91,6 +93,7 @@ export function useStudioMapWidgets({
   const [dualTinted, setDualTinted] = useState(false);
 
   const lastRankingSigRef = useRef<string>('');
+  const prevAgentRunningRef = useRef(false);
   const userDismissedDockRef = useRef(false);
   const lastSelectionSigRef = useRef<string>('');
   const selfSelectingRef = useRef(false);
@@ -169,18 +172,27 @@ export function useStudioMapWidgets({
     }
   }, [preferredLayer, visibleLayers]);
 
-  // Auto-open Ranking card ONLY when the Agent actively updates the map and user has not pinned dock closed
+  // Auto-open only for a new ranking produced by an Agent turn, unless the user pinned it closed.
   useEffect(() => {
+    const wasRunning = prevAgentRunningRef.current;
+    prevAgentRunningRef.current = agentRunning;
+
     if (!ranking) return;
     const sig = `${ranking.layer}|${ranking.metricField}`;
     if (sig !== lastRankingSigRef.current) {
       lastRankingSigRef.current = sig;
-      if (agentTriggered && !stayClosed && !userDismissedDockRef.current) {
-        setDockOpen(true);
+      if ((agentTriggered || (wasRunning && !agentRunning)) && !stayClosed && !userDismissedDockRef.current) {
         setActiveTab('ranking');
+        setDockOpen(true);
       }
+      return;
     }
-  }, [ranking, agentTriggered, stayClosed]);
+    // Outside Agent completion (manual layer load / manual styling), record the signature silently
+    // without auto-opening so the dock stays tucked in the top-right pill until clicked.
+    if (!agentRunning) {
+      lastRankingSigRef.current = sig;
+    }
+  }, [agentRunning, ranking, agentTriggered, stayClosed]);
 
   // Keep compare slots populated with top 2 distinct features when layer changes
   useEffect(() => {
@@ -347,6 +359,11 @@ export function useStudioMapWidgets({
     }
   }, [activeLayer, bridge, bridgeReady, compareModel, dualTinted, onNotice]);
 
+  const swapCompare = useCallback(() => {
+    setCompareLeftKey(compareRightKey);
+    setCompareRightKey(compareLeftKey);
+  }, [compareLeftKey, compareRightKey]);
+
   const assignCompareSlot = useCallback((slot: 'left' | 'right', keyValue: string) => {
     if (slot === 'left') setCompareLeftKey(keyValue);
     else setCompareRightKey(keyValue);
@@ -354,55 +371,42 @@ export function useStudioMapWidgets({
     setDockOpen(true);
   }, []);
 
-  const swapCompare = useCallback(() => {
-    setCompareLeftKey(compareRightKey);
-    setCompareRightKey(compareLeftKey);
-  }, [compareLeftKey, compareRightKey]);
-
   const askTutorRanking = useCallback(() => {
     if (!ranking) return;
     const top3 = ranking.top.slice(0, 3).map((e, i) => `${i + 1}.${e.label}(${e.formatted})`).join('、');
     const bottom3 = ranking.bottom.slice(0, 3).map((e, i) => `${i + 1}.${e.label}(${e.formatted})`).join('、');
-    const prompt = [
-      `请仅做空间分布解读（不要修改地图样式）：`,
+    onAskTutor([
+      '请仅做空间分布解读（不要修改地图样式）：',
       `当前图层「${ranking.layer}」按字段 ${ranking.metricLabel}（${ranking.metricField}）共统计 ${ranking.total} 个要素。`,
       `最高前 3：${top3}；${bottom3 ? `最低前 3：${bottom3}。` : ''}`,
-      `请简明分析其空间分异特征与可能的地理成因。`,
-    ].join('\n');
-    onAskTutor(prompt);
+      '请简明分析其空间分异特征与可能的地理成因。',
+    ].join('\n'));
   }, [onAskTutor, ranking]);
 
   const askTutorCompare = useCallback(() => {
     if (!compareModel) return;
-    const summaryRows = compareModel.rows
-      .slice(0, 4)
+    const summaryRows = compareModel.rows.slice(0, 4)
       .map((r) => `${r.label}：${compareModel.left.keyValue}=${r.leftFormatted}，${compareModel.right.keyValue}=${r.rightFormatted}（差值 ${r.diffFormatted}）`)
       .join('；');
-    const prompt = [
-      `请仅做对比分析（不要修改地图样式）：`,
+    onAskTutor([
+      '请仅做对比分析（不要修改地图样式）：',
       `图层「${compareModel.layerName}」中「${compareModel.left.keyValue}」与「${compareModel.right.keyValue}」的关键指标对比如下：`,
       summaryRows || '暂无共有数值指标。',
-      `请结合地理背景简明解读两者差异。`,
-    ].join('\n');
-    onAskTutor(prompt);
+      '请结合地理背景简明解读两者差异。',
+    ].join('\n'));
   }, [compareModel, onAskTutor]);
 
-  const askTutorFeature = useCallback(
-    (profile: FeatureProfile) => {
-      const metricsText = profile.metrics
-        .slice(0, 4)
-        .map((m) => `${m.label}=${m.formatted}（第 ${m.rank}/${m.total}）`)
-        .join('；');
-      const prompt = [
-        `请仅做要素解读（不要修改地图样式）：`,
-        `图层「${profile.layerName}」要素「${profile.keyValue}」${profile.subtitle ? `（${profile.subtitle}）` : ''}的关键指标：`,
-        metricsText || '无数值统计字段。',
-        `请说明该要素在整体分布中的位置与地理意义。`,
-      ].join('\n');
-      onAskTutor(prompt);
-    },
-    [onAskTutor],
-  );
+  const askTutorFeature = useCallback((profile: FeatureProfile) => {
+    const metricsText = profile.metrics.slice(0, 4)
+      .map((m) => `${m.label}=${m.formatted}（第 ${m.rank}/${m.total}）`)
+      .join('；');
+    onAskTutor([
+      `请仅做要素解读（不要修改地图样式）：`,
+      `图层「${profile.layerName}」要素「${profile.keyValue}」${profile.subtitle ? `（${profile.subtitle}）` : ''}的关键指标：`,
+      metricsText || '无数值统计字段。',
+      '请说明该要素在整体分布中的位置与地理意义。',
+    ].join('\n'));
+  }, [onAskTutor]);
 
   return {
     hasData: visibleLayers.length > 0 && profiles.length > 0,

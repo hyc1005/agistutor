@@ -33,12 +33,12 @@ function readJsonBody(req: IncomingMessage): Promise<Record<string, unknown>> {
  * Transparently forwards browser requests (including SSE streams) to third-party
  * model APIs (OpenCode Go, DeepSeek, Anthropic, custom relays, etc.) during `vite dev`.
  */
-function devLlmProxyPlugin(): Plugin {
-  return {
-    name: 'agistutor-dev-llm-proxy',
-    configureServer(server) {
-      server.middlewares.use('/api/llm-proxy', async (req: IncomingMessage, res: ServerResponse) => {
-        res.setHeader('x-agis-proxy', 'vite-dev');
+function attachLlmProxy(
+  middlewares: { use: (route: string, fn: (req: IncomingMessage, res: ServerResponse) => void) => void },
+  proxyTag: 'vite-dev' | 'vite-preview',
+) {
+  middlewares.use('/api/llm-proxy', async (req: IncomingMessage, res: ServerResponse) => {
+    res.setHeader('x-agis-proxy', proxyTag);
         if (req.method === 'OPTIONS') {
           res.statusCode = 204;
           res.end();
@@ -106,7 +106,7 @@ function devLlmProxyPlugin(): Plugin {
           res.setHeader('cache-control', 'no-cache, no-transform');
           res.setHeader('connection', 'keep-alive');
           res.setHeader('x-accel-buffering', 'no');
-          res.setHeader('x-agis-proxy', 'vite-dev');
+          res.setHeader('x-agis-proxy', proxyTag);
           res.flushHeaders();
 
           if (upstream.body) {
@@ -143,6 +143,16 @@ function devLlmProxyPlugin(): Plugin {
           }
         }
       });
+}
+
+function devLlmProxyPlugin(): Plugin {
+  return {
+    name: 'agistutor-dev-llm-proxy',
+    configureServer(server) {
+      attachLlmProxy(server.middlewares, 'vite-dev');
+    },
+    configurePreviewServer(server) {
+      attachLlmProxy(server.middlewares, 'vite-preview');
     },
   };
 }
