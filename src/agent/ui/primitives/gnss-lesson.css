@@ -1,0 +1,39 @@
+.gis-prim-body.gn-lesson {
+  margin:auto;
+  width:100%;
+  max-width:480px;
+  box-sizing:border-box;
+  padding:8px 15px 15px;
+  gap:11px;
+  font-variant-numeric:tabular-nums;
+}
+.gn-lesson .gn-actions { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px; }
+.gn-lesson svg { display:block; width:100%; height:auto; max-width:376px; margin:auto; }
+.gn-lesson svg text { font-size:var(--plot-label,14px); fill:var(--gp-ink); }
+.gn-lesson p { margin:0; font-size:14px; line-height:1.65; }
+.gn-lesson .gn-key { font-size:13px; color:var(--gp-muted); }
+.gn-lesson output { font-size:14px; line-height:1.65; }
+.gn-lesson output strong { color:var(--gp-teal); font-size:18px; font-weight:600; }
+.gn-lesson button,.gn-lesson select {
+  font:inherit; font-size:13px; border:1px solid var(--gp-border); border-radius:6px;
+  background:var(--gp-card-bg); color:var(--gp-teal); padding:5px 8px; cursor:pointer;
+}
+.gn-lesson button:hover { background:var(--gp-teal-soft); }
+.gn-lesson select { color:var(--gp-ink); }
+.gn-lesson details summary { font-size:13px; color:var(--gp-teal); cursor:pointer; }
+.gn-lesson details p { margin:8px 0; font-size:13px; }
+.gn-lesson .tactile-slider { width:100%; max-width:none; height:40px; }
+
+.gn-lesson .gn-contrasts button {
+  width:100%;
+  display:grid;
+  grid-template-columns:62px 1fr 90px;
+  text-align:left;
+  align-items:center;
+  gap:8px;
+  padding:4px 0;
+  border:0;
+}
+.gn-contrasts button span:last-child { text-align:right; }
+.gn-meter { background:var(--gp-slate-soft); }
+.gn-meter span { display:block; height:7px; background:currentColor; }

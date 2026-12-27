@@ -61,7 +61,7 @@ export function planTurn(input: string, paused?: PauseReport) {
       question || clarify ? '' : mapRecipe(input),
       resume && !/继续|恢复|resume|continue/i.test(input)?'仅执行这次明确要求的改动，不自动恢复无关的旧步骤。':'',
       paused ? '暂停记录（以最新要求和画布为准，保留手动修改）：'+JSON.stringify(paused) : '',
-      '简单操作一句话。先给结论，省略过程和固定建议。仅按工具结果报告成功，未解决的问题说明原因和处理办法。根据需要选用 Markdown：操作用编号步骤和一个检查点，分析先给关键发现与数据单位，多项比较用带表头的短表格，代码用带语言名的围栏。短答无需标题。'
+      '简单操作一句话。先给结论，省略过程和固定建议。仅按工具结果报告成功，未解决的问题说明原因和处理办法。根据需要选用 Markdown：操作按步骤编号，普通提示融入正文，不固定追加检查点。只在确需核对时单列「**检查**　具体动作」，范围限制和未完成状态要写清楚。不要用引用块包装提示，分析先给关键发现与数据单位，多项比较用带表头的短表格，代码用带语言名的围栏。短答无需标题。'
     ].join('\n')
   };
 }
@@ -72,6 +72,7 @@ export function actionLabel(name: string, args: Record<string, unknown> = {}) {
     inspect_layer_data:'核对字段值',highlight_features:'突出目标区域',
     inspect_project:'读取工程',list_engine_commands:'查询可用命令',open_workspace_panel:'打开画布',close_workspace_panel:'收起画布',
     list_workspace_panels:'查看可用画布',apply_publication_layout:'编排出版版面',
+    render_gis_widget:'生成交互图示',render_gis_primitive:'生成 GIS 原语图解',get_gis_primitive_guide:'查询原语规范',render_gis_diagram:'绘制教学示意',get_gis_diagram_guide:'读取图示规范',inspect_current_page:'读取当前页面',
     load_sample_or_geojson:'加载图层',edit_layer_style:'调整图层样式',apply_thematic_map:'生成专题图',
     discover_gp_tools:'检索空间处理工具',run_geoprocessing:'执行空间处理',style_dem_relief:'配置 DEM 地形晕渲',
     run_rustgis_batch:'批量更新地图',undo_redo:'更新编辑历史',

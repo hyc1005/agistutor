@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { useEffect, useRef, useState } from 'react';
+import { useWebglSuspended } from './webgl-budget';
 
 const STUDIO_RIM_COLOR = {
   light: '#fcfaf5',
@@ -41,6 +42,7 @@ export function useStudio<P>(create: Exhibit<P>, props: P) {
   const latest = useRef(props);
   const refresh = useRef<() => void>(() => {});
   const [failed, fail] = useState(false);
+  const suspended = useWebglSuspended();
 
   useEffect(() => {
     latest.current = props;
@@ -48,8 +50,10 @@ export function useStudio<P>(create: Exhibit<P>, props: P) {
   });
 
   useEffect(() => {
+    if (suspended) return;
     const canvas = ref.current;
     if (!canvas) return;
+
     let renderer: T.WebGLRenderer;
     try {
       renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true });
@@ -57,6 +61,7 @@ export function useStudio<P>(create: Exhibit<P>, props: P) {
       fail(true);
       return;
     }
+    fail(false);
 
     const scene = new T.Scene();
     const camera = new T.OrthographicCamera(-5, 5, 3, -3, 0.1, 80);
@@ -108,10 +113,18 @@ export function useStudio<P>(create: Exhibit<P>, props: P) {
     });
     resize.observe(canvas);
 
-    const intersection = new IntersectionObserver(([entry]) => {
-      visible = entry.isIntersecting;
-      schedule();
-    });
+    const intersection = new IntersectionObserver(
+      ([entry]) => {
+        visible = entry.isIntersecting;
+        if (visible) {
+          schedule();
+        } else {
+          cancelAnimationFrame(frame);
+          frame = 0;
+        }
+      },
+      { rootMargin: '160px' },
+    );
     intersection.observe(canvas);
 
     const theme = () => {
@@ -136,7 +149,14 @@ export function useStudio<P>(create: Exhibit<P>, props: P) {
       );
       exhibit.pick?.(ray, latest.current);
     };
+    const onContextLost = (e: Event) => {
+      e.preventDefault();
+      cancelAnimationFrame(frame);
+      frame = 0;
+      fail(true);
+    };
     canvas.addEventListener('click', pick);
+    canvas.addEventListener('webglcontextlost', onContextLost);
     media.addEventListener('change', schedule);
     document.addEventListener('visibilitychange', schedule);
 
@@ -149,12 +169,14 @@ export function useStudio<P>(create: Exhibit<P>, props: P) {
       media.removeEventListener('change', schedule);
       document.removeEventListener('visibilitychange', schedule);
       canvas.removeEventListener('click', pick);
+      canvas.removeEventListener('webglcontextlost', onContextLost);
       disposeScene(scene);
       renderer.dispose();
+      renderer.forceContextLoss();
     };
-  }, [create]);
+  }, [create, suspended]);
 
-  return { ref, failed };
+  return { ref, failed: failed || suspended };
 }
 
 // Procedural mineral pigment fields authored in display space for a natural-history print palette.

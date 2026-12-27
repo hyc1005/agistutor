@@ -1,5 +1,33 @@
+import { decide, facts } from '../continuation.ts';
+import {waterTruth} from '../gis-diagrams/rain-budget.ts';
+import {readScene} from '../gis-diagrams/water.ts';
+import {resolveWaterTurn} from '../visual-plan.ts';
+import { resolveGnssTurn, experimentSignature, resolveVariogramTurn, resolveIdwTurn, type TeachingTurn } from '../visual-plan.ts';
+import type { GisWidgetInstance } from '../gis-widgets/types.ts';
 import type { HostAdapter, ToolDefinition } from '../types';
 import { getAgentContext, subscribeAgentContext, type AgentPageContext } from '../../agent-context.ts';
+import {
+  canExposeGisWidgetTool,
+  executeRenderGisWidget,
+  RENDER_GIS_WIDGET_TOOL_DEF,
+  RENDER_GIS_WIDGET_TOOL_NAME,
+} from '../gis-widgets/tool.ts';
+import {
+  executeGetGisDiagramGuide,
+  executeRenderGisDiagram,
+  GET_GIS_DIAGRAM_GUIDE_TOOL_DEF,
+  GET_GIS_DIAGRAM_GUIDE_TOOL_NAME,
+  RENDER_GIS_DIAGRAM_TOOL_DEF,
+  RENDER_GIS_DIAGRAM_TOOL_NAME,
+} from '../gis-diagrams/tool.ts';
+import {
+  executeGetGisPrimitiveGuide,
+  executeRenderGisPrimitive,
+  GET_GIS_PRIMITIVE_GUIDE_TOOL_DEF,
+  GET_GIS_PRIMITIVE_GUIDE_TOOL_NAME,
+  RENDER_GIS_PRIMITIVE_TOOL_DEF,
+  RENDER_GIS_PRIMITIVE_TOOL_NAME,
+} from '../gis-primitives/tool.ts';
 import { assetUrl } from '../../base-url.ts';
 import { buildSceneLayer, savedLayerOf } from '../../scene-data.ts';
 import type { SavedLayer } from '../../scene-types.ts';
@@ -45,7 +73,9 @@ const COURSE_SYSTEM_PROMPT = `你是 AGISTutor 的 AI 地理助教。当前用�
 5. 实操 lab 采用渐进指导。首答只给一条可验证的观察和一个检查动作，缺少证据时先询问。继续追问再结合最新步骤讲解完整操作。未检查不代表失败，旧反馈不能当成当前结果。不得代答判题或推进进度。
 6. 你处于只读教学答疑模式，不直接操控闯关关卡。如果用户明确希望进行实际制图、投影切换、空间分析或版面排版，可简明提示他们点击「在独立工作台继续」进入 #/studio。
 7. 开头直接给出简明结论（不要加“一句话回答：”之类模板前缀）。概念题按需补充直观例子，方案比较先说明适用条件，再用简短 Markdown 表格对照。多步操作按顺序编号，重要检查点可用引用块单列。短答不用固定标题，实操首答严格遵循第 5 条。
-8. 当用户希望创建、修改、查看或删除自定义课程（尤其是处于 #/courses、#/courses/edit/* 或 #/lesson/* 提出建课/改课需求时），使用自定义课程工具组完成落库，并在回复中给出课程链接（如 [立即体验课程](#/lesson/<id>)），无需让用户手写 JSON：
+8. 若用户消息附带 <widget_anchor>，其中的 props 与 truth 为当前页面本地权威参数与计算结果：仅需解释时直接引用 truth（勿重复调用 render_gis_widget）；当用户明确要求修改参数或切换对比视角时，基于 props 合并变更并调用 render_gis_widget 派生新图示，勿声称修改了原图。
+9. 三层交互图示路由（默认纯文字，宁缺毋滥，共享每轮 1 图上限）：普通定义、单一事实、文字对比或流程步骤直接用简洁 Markdown 正文或表格回答，严禁用文字方框卡片套壳。仅当图形明显比文字更易懂时再择一调用：① 投影变形、格陵兰/非洲面积对比、IDW 插值或球状半变异函数优先调 render_gis_widget；② 7 类交互数值/空间实验室（栅格 D8/坡度/卷积/地图代数、矢量叠加/DE-9IM/PostGIS 空间 SQL、遥感光谱/波段合成/NDVI、水准平差/GNSS DOP/精度靶、专题分级设色、四叉树/R-Tree/Dijkstra/数据结构步进、地形剖面通视/地学圈层）按需查 get_gis_primitive_guide 后调 render_gis_primitive（勿用 concept_flow_card 充当图解）；③ 需要真实几何/剖面/因果机理插图才能一眼看懂的地质与地理概念（如背斜与向斜岩层剖面、地形倒置、成煤碳氧循环、雨影效应、中心地六边形嵌套），先调 get_gis_diagram_guide 再调 render_gis_diagram 绘制极简 SVG 图解。
+10. 当用户希望创建、修改、查看或删除自定义课程（尤其是处于 #/courses、#/courses/edit/* 或 #/lesson/* 提出建课/改课需求时），使用自定义课程工具组完成落库，并在回复中给出课程链接（如 [立即体验课程](#/lesson/<id>)），无需让用户手写 JSON：
    - 修改现有课程前，若 <host_context> 已包含当前自定义课程 courseId 且用户说“改当前这门课/这一节”，直接用该 courseId 调用 get_custom_course 后用 upsert_course_module / patch_course_extras 增量修改，不要整课重传。
    - 默认控制课程精炼（2–4 节为主，混用至少 2 种视觉原语 + 2 道自测题），贴合受众举生动地理案例。
    - 优先使用纯数据受控原语：空间几何机理（泰森多边形、中垂线、缓冲区、三角网、叠置）优先用 geo-sketch；公式探索用 formula（含 bands 阈值分级）；方案对比用 compare-matrix；剖面/气候/光谱用 profile-chart；流程演化用 timeline；柱状对比用 bars。如需真实地图讲解（map-scene）或 RustGIS SQL 实操（gis-lab），可在 create_custom_course 中直接传 presetLayers 一步绑定内置数据集（uc-davis / usgs-2025-m5 / pb2002-boundaries），或用 attach_course_layer 注入 ≤60 要素的 WGS84 教学 GeoJSON。严禁编造外部图片 URL。`;
@@ -102,11 +132,17 @@ export class CoursePageAdapter implements HostAdapter {
     this.presetLoader = options.presetLoader ?? defaultPresetLoader;
   }
 
-  begin(page: AgentPageContext) {
+  private teachingTurn?: TeachingTurn;
+  private invalidScene=false;
+
+  begin(page: AgentPageContext, turn?: TeachingTurn) {
+    this.invalidScene=false;
+    this.teachingTurn = turn;
     this.snapshot = structuredClone(page);
   }
 
   end() {
+    this.teachingTurn = undefined;
     this.snapshot = undefined;
   }
 
@@ -168,7 +204,7 @@ export class CoursePageAdapter implements HostAdapter {
   }
 
   listTools(): ToolDefinition[] {
-    return [
+    const tools: ToolDefinition[] = [
       {
         name: 'inspect_current_page',
         description: '读取用户当前所在教学页面、章节以及正在预览的图板/标本说明。',
@@ -177,6 +213,16 @@ export class CoursePageAdapter implements HostAdapter {
       },
       ...COURSE_AUTHORING_TOOLS,
     ];
+    if (canExposeGisWidgetTool()) {
+      tools.push(
+        RENDER_GIS_WIDGET_TOOL_DEF,
+        GET_GIS_PRIMITIVE_GUIDE_TOOL_DEF,
+        RENDER_GIS_PRIMITIVE_TOOL_DEF,
+        GET_GIS_DIAGRAM_GUIDE_TOOL_DEF,
+        RENDER_GIS_DIAGRAM_TOOL_DEF,
+      );
+    }
+    return tools;
   }
 
   async callTool(name: string, args: Record<string, unknown> = {}) {
@@ -184,6 +230,71 @@ export class CoursePageAdapter implements HostAdapter {
       const ctx = await this.getContext();
       return { ok: true, content: ctx.summary, data: ctx.state };
     }
+    if (name === RENDER_GIS_WIDGET_TOOL_NAME) {
+      const turn = this.teachingTurn;
+      if (!turn || (args.widgetId !== 'idw_surface' && args.widgetId !== 'variogram_curve')) return executeRenderGisWidget(args);
+      const snapshot=turn.snapshot;
+      if(snapshot?.kind==='idw' && args.widgetId==='idw_surface' && decide(snapshot,turn.question).mode!=='derive'){
+        return {ok:true,content:facts(snapshot,turn.question)};
+      }
+      const resolved = args.widgetId==='variogram_curve'?resolveVariogramTurn(args,turn):resolveIdwTurn(args, turn);
+      if ((args.props as {inherit?:boolean} | undefined)?.inherit === true && !turn.previous?.study) {
+        return {ok:false, error:'missing_study', content:'未找到可沿用的样点实验，请说明情况并让学生引用原图。'};
+      }
+      const result = executeRenderGisWidget(resolved);
+      if (result.ok && turn.previous && !/重新画|重画|再画|重新展示/.test(turn.question)) {
+        const data = result.data as GisWidgetInstance<'idw_surface'|'variogram_curve'>;
+        const signature = experimentSignature(data.props);
+        if (signature && signature === experimentSignature(turn.previous)) {
+          return {ok:true, content:'沿用已有图示，请直接解释，勿重复出图。' + data.summary};
+        }
+      }
+      return result;
+    }
+    if (name === GET_GIS_PRIMITIVE_GUIDE_TOOL_NAME) {
+      return executeGetGisPrimitiveGuide(args);
+    }
+    if (name === RENDER_GIS_PRIMITIVE_TOOL_NAME) {
+      const turn=this.teachingTurn;
+      if(turn?.snapshot?.kind==='spectral' && args.primitiveId==='spectral_band_lab'){
+        const s=turn.snapshot;
+        if(decide(s,turn.question).mode!=='derive')return {ok:true,content:facts(s,turn.question)};
+        if(args.props!==undefined && (!args.props||Array.isArray(args.props)||typeof args.props!=='object'))
+          return executeRenderGisPrimitive(args);
+        return executeRenderGisPrimitive({...args,props:{...s.props,...(args.props??{})}});
+      }
+      if(!turn || args.primitiveId!=='survey_gnss_geometry') return executeRenderGisPrimitive(args);
+      const props=args.props as {inherit?:boolean}|undefined;
+      if(props?.inherit===true && !turn.gnss)
+        return {ok:false,error:'missing_gnss',content:'没有可沿用的 GNSS 构型。'};
+      const result=executeRenderGisPrimitive(resolveGnssTurn(args,turn));
+      const card=result.data as {props?:{focus?:string};summary?:string}|undefined;
+      if(result.ok && card?.props?.focus && JSON.stringify(card.props)===JSON.stringify(turn.gnss) &&
+        !/重新画|重画|再画|重新展示/.test(turn.question)){
+        return {ok:true,content:'沿用已有图示，请直接解释。'+card.summary};
+      }
+      return result;
+    }
+    if (name === GET_GIS_DIAGRAM_GUIDE_TOOL_NAME) {
+      return executeGetGisDiagramGuide(args);
+    }
+    if (name === RENDER_GIS_DIAGRAM_TOOL_NAME) {
+      if(this.invalidScene)return {ok:false,error:'invalid_scene',content:'本轮图解关系有误，请用文字说明。'};
+      const turn=this.teachingTurn;
+      const resolved={...resolveWaterTurn(args,turn)};
+      const scene=readScene(resolved.scene);
+      if(turn?.hard!==undefined&&scene?.focus==='urban'&&resolved.mode==='scene'){
+        const explicit=(resolved.scene as {hard?:number}).hard;
+        const hard=explicit??turn.hard;
+        if(hard===turn.hard&&!/重画|重新|再画|再展示/.test(turn.question)&&resolved.html===undefined&&resolved.subject===undefined&&resolved.intensity===undefined)
+          return {ok:true,content:'沿用上一张图，直接解释。'+waterTruth(hard)};
+        resolved.scene={...scene,hard};
+      }
+      const result=executeRenderGisDiagram(resolved);
+      if(!result.ok&&result.error==='invalid_scene'&&this.snapshot)this.invalidScene=true;
+      return result;
+    }
+
 
     if (name === 'list_custom_courses') {
       const courses = readUnifiedCourses().map((c) => ({

@@ -963,6 +963,19 @@ ol.agent-md-list li { padding-left: .25em; }
   font-weight: 600;
 }
 
+.agent-md .agent-md-notice {
+  color: var(--muted, #525d6e);
+  line-height: 1.65;
+}
+.agent-md .agent-md-notice > strong:first-child {
+  color: var(--accent, #0f766e);
+  font-weight: 600;
+}
+.agent-md .agent-md-notice.is-important,
+.agent-md .agent-md-notice.is-important > strong:first-child {
+  color: var(--ink, #111827);
+}
+.agent-md .agent-md-notice.is-important > strong:first-child { font-weight: 750; }
 .agent-md-quote {
   margin: 0;
   padding: 10px 14px;
@@ -2189,6 +2202,11 @@ html[data-theme="dark"] .agis-geo-bot {
   font-size: 13px;
   line-height: 1.6;
 }
+
+.gis-composer-field {position:relative}
+.gis-composer-field textarea {display:block}
+.gis-suggest {position:absolute; inset:4px 6px auto; background:transparent; color:var(--muted); border:0; text-align:left; cursor:pointer; font:inherit; font-size:13px; line-height:1.6}
+.gis-suggest kbd {font:inherit; border:1px solid currentColor; padding:0 4px; border-radius:4px}
 
 /* Solidified History Dropdown Menu (shared between GlobalCompactAgent sidebar & Studio) */
 .studio-history-wrap {

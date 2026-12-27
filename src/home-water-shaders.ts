@@ -279,6 +279,7 @@ export class HeroSdfLiquidRenderer {
   dispose() {
     this.gl.deleteBuffer(this.buf);
     this.gl.deleteProgram(this.prog);
+    this.gl.getExtension('WEBGL_lose_context')?.loseContext();
   }
 }
 
@@ -575,5 +576,6 @@ export class LakeRippleRenderer {
     gl.deleteProgram(this.dropProg);
     gl.deleteProgram(this.stepProg);
     gl.deleteProgram(this.renderProg);
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
   }
 }

@@ -1,4 +1,7 @@
 import type { AgentUsageStats } from './types';
+import type { GisDiagramInstance } from './gis-diagrams/types';
+import type { GisPrimitiveInstance } from './gis-primitives/types';
+import type { GisWidgetInstance, WidgetAnchor } from './gis-widgets/types';
 
 export interface ToolTraceEntry {
   waiting?: boolean;
@@ -15,7 +18,7 @@ export interface ToolTraceEntry {
 
 export interface SharedChatItem {
   id: string;
-  kind: 'user' | 'assistant' | 'tool';
+  kind: 'user' | 'assistant' | 'tool' | 'widget' | 'primitive' | 'diagram';
   text: string;
   reasoning?: string;
   streamKey?: string;
@@ -33,6 +36,12 @@ export interface SharedChatItem {
   /** Model decisions without visible text, attached to the user's turn. */
   silentUsage?: AgentUsageStats[];
   toolTrace?: ToolTraceEntry;
+  widget?: GisWidgetInstance;
+  primitive?: GisPrimitiveInstance;
+  diagram?: GisDiagramInstance;
+  asked?: import('./experiment-memory').Snapshot;
+  live?: import('./experiment-memory').Snapshot;
+  widgetAnchor?: WidgetAnchor;
 }
 
 export interface StudioMapHandoffSpec {
@@ -76,6 +85,23 @@ export function setStudioHandoff(payload: StudioHandoffPayload): void {
       attachmentNames: item.attachmentNames ? [...item.attachmentNames] : undefined,
       usage: item.usage ? { ...item.usage } : undefined,
       toolTrace: item.toolTrace ? { ...item.toolTrace } : undefined,
+      widget: item.widget ? { ...item.widget, props: { ...item.widget.props } } : undefined,
+      primitive: item.primitive
+        ? {
+            ...item.primitive,
+            props: structuredClone(item.primitive.props),
+            groundedTerms: item.primitive.groundedTerms ? [...item.primitive.groundedTerms] : undefined,
+          }
+        : undefined,
+      diagram: item.diagram
+        ? {
+            ...item.diagram,
+            groundedTerms: item.diagram.groundedTerms ? [...item.diagram.groundedTerms] : undefined,
+          }
+        : undefined,
+      widgetAnchor: item.widgetAnchor
+        ? { ...item.widgetAnchor, props: { ...item.widgetAnchor.props } }
+        : undefined,
     })),
     pendingPrompt: payload.pendingPrompt,
     openPanel: payload.openPanel,

@@ -106,6 +106,21 @@ export function deleteStudioSession(
   return next;
 }
 
+// Intern only immutable experiment versions within one session. Older records remain readable.
+function packExperiments(items:SharedChatItem[]){
+  const pool:string[]=[];
+  const entries=items.map(({asked,live,...item})=>{
+    const ref=(s:typeof asked)=>{
+      if(!s)return undefined;
+      const key=JSON.stringify(s);
+      const index=pool.indexOf(key);
+      return index<0?pool.push(key)-1:index;
+    };
+    return {...item,streaming:false,askedRef:ref(asked),liveRef:ref(live)};
+  });
+  return {items:entries,experiments:pool.map(v=>JSON.parse(v))};
+}
+
 export function loadSidebarHistory(): SavedStudioSession[] {
   if (typeof localStorage === 'undefined') return [];
   try {
@@ -120,7 +135,11 @@ export function loadSidebarHistory(): SavedStudioSession[] {
         title: typeof s.title === 'string' && s.title ? s.title : deriveSessionTitle(s.items),
         createdAt: typeof s.createdAt === 'number' ? s.createdAt : Date.now(),
         updatedAt: typeof s.updatedAt === 'number' ? s.updatedAt : Date.now(),
-        items: s.items.map((item: SharedChatItem) => ({ ...item, streaming: false })),
+        items: s.items.map(({askedRef,liveRef,...item}: SharedChatItem & {askedRef?:number;liveRef?:number}) => ({
+          ...item,streaming:false,
+          asked:askedRef===undefined?item.asked:s.experiments?.[askedRef],
+          live:liveRef===undefined?item.live:s.experiments?.[liveRef],
+        })),
         totals: s.totals ?? aggregateSessionUsage(s.items),
       }))
       .sort((a, b) => b.updatedAt - a.updatedAt)
@@ -130,16 +149,16 @@ export function loadSidebarHistory(): SavedStudioSession[] {
   }
 }
 
-export function saveSidebarHistory(sessions: SavedStudioSession[]): void {
-  if (typeof localStorage === 'undefined') return;
+export function saveSidebarHistory(sessions: SavedStudioSession[]): boolean {
   try {
     const trimmed = sessions.slice(0, MAX_SAVED_SESSIONS).map((s) => ({
       ...s,
-      items: s.items.map((item) => ({ ...item, streaming: false })),
+      ...packExperiments(s.items),
     }));
     localStorage.setItem(SIDEBAR_HISTORY_STORAGE_KEY, JSON.stringify(trimmed));
+    return true;
   } catch {
-    // Ignore quota errors on very large histories.
+    return false;
   }
 }
 
@@ -147,6 +166,7 @@ export function upsertSidebarSession(
   sessions: SavedStudioSession[],
   sessionId: string,
   items: SharedChatItem[],
+  report?:(ok:boolean)=>void,
 ): SavedStudioSession[] {
   if (items.length === 0) return sessions;
   const now = Date.now();
@@ -161,7 +181,8 @@ export function upsertSidebarSession(
   };
   const rest = sessions.filter((s) => s.id !== sessionId);
   const next = [nextEntry, ...rest].slice(0, MAX_SAVED_SESSIONS);
-  saveSidebarHistory(next);
+  const saved=saveSidebarHistory(next);
+  report?.(saved);
   return next;
 }
 

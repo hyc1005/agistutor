@@ -9,7 +9,7 @@
     "sync:rustgis": "node scripts/sync-rustgis.mjs",
     "check:rustgis": "node scripts/sync-rustgis.mjs --check",
     "preview": "vite preview --host 127.0.0.1",
-    "test:studio": "node --test tests/agent-core.test.mjs tests/provider-registry.test.mjs tests/studio-policy.test.mjs tests/studio-contract.test.mjs tests/studio-budget.test.mjs tests/studio-review.test.mjs tests/studio-score.test.mjs tests/studio-widgets.test.mjs tests/studio-phase2.test.mjs tests/studio-raster-gp.test.mjs",
+    "test:studio": "node --test tests/agent-core.test.mjs tests/provider-registry.test.mjs tests/studio-policy.test.mjs tests/studio-contract.test.mjs tests/studio-budget.test.mjs tests/studio-review.test.mjs tests/studio-score.test.mjs tests/studio-widgets.test.mjs tests/studio-phase2.test.mjs tests/studio-raster-gp.test.mjs tests/gis-blocks.test.mjs tests/gis-blocks-kb.test.mjs tests/gis-widgets.test.mjs tests/gis-diagrams.test.mjs tests/gis-primitives.test.mjs",
     "test:globe": "node tests/teaching-globe-browser.mjs",
     "test:teaching": "node tests/teaching-agent-browser.mjs",
     "test": "node --test tests/teaching-context.test.mjs tests/teaching-agent.test.mjs tests/config.test.mjs tests/feature-id.test.mjs tests/view-math.test.mjs tests/exercise-data.test.mjs tests/building-query.test.mjs tests/query-stage.test.mjs tests/curriculum.test.mjs tests/cartography-check.test.mjs tests/course-plan.test.mjs tests/landsat-source.test.mjs tests/motion.test.mjs tests/d8.test.mjs tests/progress-achievements.test.mjs tests/archive-atlas.test.mjs tests/i18n.test.mjs tests/property-invariants.test.mjs tests/handbook.test.mjs tests/projection-check.test.mjs tests/earth-seismic.test.mjs tests/workbench-custom-blocks.test.mjs",
@@ -25,7 +25,11 @@
     "test:curriculum": "node tests/curriculum-browser.mjs",
     "test:cartography": "node tests/cartography-browser.mjs",
     "test:earth": "node tests/earth-browser.mjs",
-    "test:theme": "node tests/theme-smoke-browser.mjs"
+    "test:theme": "node tests/theme-smoke-browser.mjs",
+    "test:kb": "node tests/gis-blocks-kb-browser.mjs",
+    "test:science": "node --test tests/genui-study.test.mjs tests/genui-science.test.mjs && node tests/genui-science-browser.mjs",
+    "test:widgets": "node tests/gis-widgets-browser.mjs",
+    "test:primitives": "node tests/gis-primitives-browser.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

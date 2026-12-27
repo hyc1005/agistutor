@@ -47,6 +47,14 @@ import { CustomSelect } from '../agent/ui/CustomSelect';
 import { SessionTelemetryPill } from '../agent/ui/SessionTelemetryPill';
 import {useReplyScroll} from '../agent/ui/useReplyScroll';
 import { AgentMarkdown } from '../agent/ui/AgentMarkdown';
+import { GisWidgetCard } from '../agent/ui/GisWidgetCard';
+import { GisPrimitiveCard } from '../agent/ui/GisPrimitiveCard';
+import { GisDiagramCard } from '../agent/ui/GisDiagramCard';
+import {
+  DEFAULT_ANCHOR_FOLLOW_UP_TEXT,
+  formatAnchoredUserInput,
+} from '../agent/gis-widgets/registry';
+import type { WidgetAnchor } from '../agent/gis-widgets/types';
 import { canSafelyRegenerate, ReplyActionBar } from '../agent/ui/ReplyActionBar';
 import { SelectionExplainPopover } from '../agent/ui/SelectionExplainPopover';
 import {
@@ -137,6 +145,7 @@ export default function StudioPage() {
 
   const [mountedPanel, setMountedPanel] = useState<WorkspacePanelId | null>(null);
   const [panelVisible, setPanelVisible] = useState(false);
+  const [iframeKey, setIframeKey] = useState(0);
   const mountedPanelRef = useRef<WorkspacePanelId | null>(mountedPanel);
   mountedPanelRef.current = mountedPanel;
 
@@ -212,6 +221,7 @@ export default function StudioPage() {
   const [recipeList, setRecipeList] = useState<StudioRecipe[]>(() => loadStudioRecipes());
   const [input, setInput] = useState('');
   const [replyQuote, setReplyQuote] = useState('');
+  const [widgetAnchor, setWidgetAnchor] = useState<WidgetAnchor | null>(null);
   const [pause,setPause]=useState<PauseReport>();
   const [outcome,setOutcome]=useState<'done'|'error'>();
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -653,7 +663,7 @@ export default function StudioPage() {
       offProj();
       detach();
     };
-  }, [mountedPanel, bridge]);
+  }, [mountedPanel, bridge, iframeKey]);
 
   useEffect(() => {
     if (mountedPanel === 'rustgis' && bridgeStatus === 'ready') {
@@ -841,6 +851,7 @@ export default function StudioPage() {
     setActiveSessionId(nextId);
     setInput(draftsRef.current.get(nextId) ?? '');
     setReplyQuote('');
+    setWidgetAnchor(null);
     setTimeline(INITIAL_CHAT_TIMELINE);
     setPendingAttachments([]);
     setHistoryOpen(false);
@@ -860,6 +871,7 @@ export default function StudioPage() {
     setActiveSessionId(session.id);
     setInput(draftsRef.current.get(session.id) ?? '');
     setReplyQuote('');
+    setWidgetAnchor(null);
     setTimeline({ items: session.items, liveStatus: null, activeAssistantId: null });
     setPendingAttachments([]);
     setHistoryOpen(false);
@@ -921,8 +933,10 @@ export default function StudioPage() {
     setTimeline(prev=>({...prev,items:[...prev.items,{id:'end_'+Date.now(),kind:'assistant',text:'任务已结束，已保留当前成果。'}]}));
   }
 
-  async function handleSend(textOverride?: string) {
-    const rawText = (textOverride ?? input).trim();
+  async function handleSend(textOverride?: string, anchorOverride?: WidgetAnchor | null) {
+    const effectiveAnchor =
+      anchorOverride !== undefined ? anchorOverride : !textOverride ? widgetAnchor : null;
+    const rawText = (textOverride ?? input).trim() || (effectiveAnchor ? DEFAULT_ANCHOR_FOLLOW_UP_TEXT : '');
     const quotedPrefix = !textOverride && replyQuote ? `引用内容：「${replyQuote}」\n\n` : '';
     const text = rawText ? `${quotedPrefix}${rawText}` : '';
     const attachmentsToSend = textOverride ? [] : pendingAttachments;
@@ -935,6 +949,7 @@ export default function StudioPage() {
     if (!textOverride) {
       setInput('');
       setReplyQuote('');
+      setWidgetAnchor(null);
       draftsRef.current.delete(activeSessionId);
       setPendingAttachments([]);
     }
@@ -953,6 +968,7 @@ export default function StudioPage() {
           kind: 'user',
           text: displayText,
           attachmentNames: attachmentsToSend.length > 0 ? attachmentsToSend.map((a) => a.name) : undefined,
+          widgetAnchor: effectiveAnchor ?? undefined,
         },
       ],
       liveStatus: '正在思考…',
@@ -964,7 +980,9 @@ export default function StudioPage() {
     setRunning(true);
     try {
       const ctx = await workspaceAdapter.getContext();
-      const route = await getDecisionRouter().route(displayText, ctx, controller.signal);
+      const route = effectiveAnchor
+        ? { decision: 'llm' as const }
+        : await getDecisionRouter().route(displayText, ctx, controller.signal);
       if (route.decision === 'local_kb') {
         timedModel='local_kb';
         setTimeline((prev) => ({
@@ -1000,7 +1018,10 @@ export default function StudioPage() {
           });
           return response.content;
         }:undefined);
-        await agent.runTurn(displayText, controller.signal, attachmentsToSend);
+        const modelInput = effectiveAnchor
+          ? formatAnchoredUserInput(displayText, effectiveAnchor)
+          : displayText;
+        await agent.runTurn(modelInput, controller.signal, attachmentsToSend);
       }
     } catch (err) {
       if (controller.signal.aborted) return;
@@ -1070,6 +1091,10 @@ export default function StudioPage() {
     project: rustgisProject,
     bridge,
     bridgeReady: bridgeStatus === 'ready',
+    agentTriggered: running,
+    onAskTutor: (prompt) => {
+      void handleSend(prompt);
+    },
     agentRunning: running,
     onNotice: flashNotice,
   });
@@ -1080,8 +1105,10 @@ export default function StudioPage() {
     if (!requested || !mapWidgets.hasData) return;
     pendingWidgetTabRef.current = undefined;
     mapWidgets.setActiveTab(requested);
-    mapWidgets.setDockOpen(true);
-  }, [mapWidgets.hasData, mapWidgets.setActiveTab, mapWidgets.setDockOpen]);
+    if (!mapWidgets.stayClosed) {
+      mapWidgets.setDockOpen(true);
+    }
+  }, [mapWidgets.hasData, mapWidgets.stayClosed, mapWidgets.setActiveTab, mapWidgets.setDockOpen]);
 
   const providerState = useProviderState();
   const activeSelection = getActiveSelection(providerState);
@@ -1106,6 +1133,12 @@ export default function StudioPage() {
       ? (runningTools.length > 0 ? 'Working…' : 'Thinking…')
       : liveStatus;
   const timelineEntries = groupTimelineItems(items, running);
+  const activeWidgetIds = new Set(
+    items
+      .filter((i) => i.kind === 'widget' || i.kind === 'primitive' || i.kind === 'diagram')
+      .slice(-2)
+      .map((i) => i.id),
+  );
   const hasActiveChain = timelineEntries.some((e) => e.kind === 'chain' && e.active);
   const lastTimelineItem = items.at(-1);
   const hasVisibleReply = Boolean(lastTimelineItem?.kind === 'assistant' && lastTimelineItem.streaming && lastTimelineItem.text.trim());
@@ -1434,6 +1467,11 @@ export default function StudioPage() {
                     {item.kind === 'user' && (
                       <>
                         <div className="studio-msg-user">
+                          {item.widgetAnchor && (
+                            <div className="gis-widget-anchor-badge" title={item.widgetAnchor.truth}>
+                              图示参数 · {item.widgetAnchor.label}
+                            </div>
+                          )}
                           {item.attachmentNames && item.attachmentNames.length > 0 && (
                             <div className="studio-msg-att-tags">
                               {item.attachmentNames.map((name) => (
@@ -1460,6 +1498,40 @@ export default function StudioPage() {
                           </div>
                         )}
                       </>
+                    )}
+                    {item.kind === 'widget' && item.widget && (
+                      <GisWidgetCard
+                        widget={item.widget}
+                        collapsedByDefault={!activeWidgetIds.has(item.id)}
+                        running={running}
+                        onAskFollowUp={(prompt, anchor) => void handleSend(prompt, anchor)}
+                        onPinAnchor={(anchor) => {
+                          setWidgetAnchor(anchor);
+                          editor.current?.focus();
+                        }}
+                      />
+                    )}
+                    {item.kind === 'primitive' && item.primitive && (
+                      <GisPrimitiveCard
+                        primitive={item.primitive}
+                        collapsedByDefault={!activeWidgetIds.has(item.id)}
+                        running={running}
+                        onAskTutor={(prompt) => {
+                          setInput(prompt);
+                          editor.current?.focus();
+                        }}
+                      />
+                    )}
+                    {item.kind === 'diagram' && item.diagram && (
+                      <GisDiagramCard
+                        diagram={item.diagram}
+                        collapsedByDefault={!activeWidgetIds.has(item.id)}
+                        running={running}
+                        onAskTutor={(prompt) => {
+                          setInput(prompt);
+                          editor.current?.focus();
+                        }}
+                      />
                     )}
                     {item.kind === 'tool' && <ToolTraceBundle items={[item]} />}
                     {item.kind === 'assistant' && (() => {
@@ -1489,7 +1561,9 @@ export default function StudioPage() {
                               canRegenerate={regenAllowed}
                               running={running}
                               onRegenerate={
-                                turnUser ? () => void handleSend(turnUser.text) : undefined
+                                turnUser
+                                  ? () => void handleSend(turnUser.text, turnUser.widgetAnchor ?? null)
+                                  : undefined
                               }
                               onQuote={(excerpt) => setReplyQuote(excerpt)}
                             />
@@ -1554,8 +1628,21 @@ export default function StudioPage() {
             }}
           >
             <div className="studio-composer-box">
-              {(rustgisLayers.length > 0 || pendingAttachments.length > 0 || replyQuote || uploadNotice) && (
+              {(rustgisLayers.length > 0 || pendingAttachments.length > 0 || replyQuote || widgetAnchor || uploadNotice) && (
                 <div className="studio-context-strip">
+                  {widgetAnchor && (
+                    <span className="studio-ctx-chip" title={widgetAnchor.truth}>
+                      <span>引用图示 · {widgetAnchor.label}</span>
+                      <button
+                        type="button"
+                        className="studio-ctx-chip-del"
+                        aria-label="移除图示引用"
+                        onClick={() => setWidgetAnchor(null)}
+                      >
+                        <Keyline name="x" size={13} />
+                      </button>
+                    </span>
+                  )}
                   {replyQuote && (
                     <span className="studio-ctx-chip" title={replyQuote}>
                       <span>{en ? 'Quote' : '引用'} · {replyQuote.slice(0, 36)}{replyQuote.length > 36 ? '…' : ''}</span>
@@ -1672,7 +1759,7 @@ export default function StudioPage() {
                       className="studio-send-btn"
                       aria-label={en?'Send':'发送'}
                       title={en?'Send':'发送'}
-                      disabled={!input.trim() && pendingAttachments.length === 0}
+                      disabled={!input.trim() && pendingAttachments.length === 0 && !widgetAnchor}
                     >
                       <Keyline name="send"/> <span className="studio-btn-label">{en?'Send':'发送'}</span>
                     </button>
@@ -1725,6 +1812,20 @@ export default function StudioPage() {
                   <span className={`studio-status-dot ${statusDotClass}`} />
                   <span>{statusText}</span>
                 </span>
+                {bridgeStatus === 'error' && (
+                  <button
+                    type="button"
+                    className="studio-float-btn"
+                    onClick={() => {
+                      setBridgeStatus('loading');
+                      setCapability('unknown');
+                      setIframeKey((k) => k + 1);
+                    }}
+                    title="重建 WebGL2/WebGPU 画布实例"
+                  >
+                    {en ? 'Reload canvas' : '重启画布'}
+                  </button>
+                )}
                 <span className="studio-float-sep" aria-hidden="true" />
               </>
             )}
@@ -1757,6 +1858,7 @@ export default function StudioPage() {
 
           <div className="studio-canvas-wrap">
             <iframe
+              key={iframeKey}
               ref={iframeRef}
               className="studio-iframe"
               src={iframeSrc}

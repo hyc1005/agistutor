@@ -1,7 +1,7 @@
 import type {AgentMessage,HostContext,ToolCall,ToolResult} from './types';
 import {sqlWhereEquals} from './adapters/rustgis-layer-data.ts';
 
-const reads=new Set(['inspect_project','inspect_layer_data','inspect_layout','list_engine_commands','list_workspace_panels','discover_gp_tools']);
+const reads=new Set(['discover_gp_tools','inspect_project','inspect_layer_data','inspect_layout','list_engine_commands','list_workspace_panels','render_gis_widget','render_gis_primitive','get_gis_primitive_guide','render_gis_diagram','get_gis_diagram_guide']);
 const exportsMap=new Set(['layout.export','share.exportMap']);
 const nativeReadCommands=new Set(['map.projections','ui.theme','ui.language','gp.tools','gp.env','gp.geolibre','raster.info']);
 

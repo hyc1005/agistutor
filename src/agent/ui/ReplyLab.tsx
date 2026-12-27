@@ -1,6 +1,9 @@
-import {useEffect, useRef, useState, type CSSProperties} from 'react';
+import {examples} from './reply-examples';
+import {lazy, Suspense, useEffect, useRef, useState, type CSSProperties} from 'react';
 import {createPortal} from 'react-dom';
 import {AgentMarkdown} from './AgentMarkdown';
+import {CustomSelect} from './CustomSelect';
+import {TactileSlider} from '../../ui/TactileSlider';
 import {AgentStatus, type AgentCurveStyle} from './AgentStatus';
 import {
   REPLY_PREF_BOUNDS,
@@ -11,14 +14,7 @@ import {
 } from './reply-prefs';
 import './reply-lab.css';
 
-const examples = {
-  '概念解释': '## 空间分辨率 · Spatial resolution\n\n**10 米分辨率**表示影像中一个像元对应地面约 10 m × 10 m 的范围。\n\n一块 100 m × 100 m 的方形农田，在理想对齐的情况下约占 100 个像元。\n\n> **读图提示**　放大屏幕上的影像不会增加原始影像的空间细节。',
-  '操作步骤': '## 核对图层坐标系\n\n先确认两个图层的坐标参考系，再决定是否需要重投影。\n\n1. 打开图层属性，查看坐标参考系。\n2. 对照两个图层的 EPSG 编号与坐标单位。\n3. 需要统一坐标系时，另存一份重投影结果。\n\n> **检查**　选一处道路交叉口，确认两层在该位置对齐。',
-  '数据分析': '**东区的样本面积最大**，比西区多 25.5 公顷。\n\n## 分区面积\n\n| 分区 | 面积（公顷） | 样本数 |\n| --- | --- | --- |\n| 东区 | 1,025.50 | 87 |\n| 西区 | 1,000.00 | 63 |\n\n> **范围**　结果仅覆盖这两组样本，不能推断全市总量。',
-  '方案比较': '比较各地区单位面积的人口数量，建议用**分级设色图**。\n\n| 表达方法 | 适合回答 | 需要留意 |\n| --- | --- | --- |\n| 分级设色 | 哪里人口更密集？ | 分级断点会影响观感 |\n| 比例符号 | 哪个地区人口更多？ | 密集区的符号可能遮挡 |\n\n若同时比较不同年份，先统一统计口径与分级断点。',
-  '制图交付': '**已生成一张 A4 横版地图。** 本次保留了原图层范围。\n\n### 关键参数\n\n- 统计指标为人口密度，单位为人/km²。\n- 使用 5 级分位数，图例位于右侧栏。\n\n> **尚未导出**　当前只有版面，未生成 PNG 文件。',
-  '排错与代码': '**面积计算未完成。** 输入图层采用 `EPSG:4326`，坐标单位是度。\n\n### 处理方法\n\n选择适合研究区的米制等面积投影，再计算面积。已有平方米数值时，可以这样换算为公顷。\n\n```js\nconst hectares = areaM2 / 10000;\n```\n\n> **检查**　10,000 m² 应换算为 1 ha。',
-};
+const exampleOptions = [...Object.keys(examples),'自定义'].map(label=>({label,value:label}));
 const labels: Record<NumericReplyPrefKey, string> = {
   speed: '显示速度',
   size: '正文字号',
@@ -81,12 +77,16 @@ function Replay({source,speed,instant}:{source:string;speed:number;instant:boole
   return <AgentMarkdown streaming={!instant && length<source.length} streamSpeed={speed} content={instant?source:source.slice(0,length)}/>;
 }
 
+const VisualLab = lazy(() => import('./visual-lab/VisualLab'));
+
 export default function ReplyLab({compact}:{compact:boolean}) {
+  const [visual,setVisual] = useState(false);
   const [open,setOpen] = useState(false);
   const [settings,setSettings] = useState(readSettings);
   const [sample,setSample] = useState('概念解释');
   const [custom,setCustom] = useState('');
   const [narrow,setNarrow] = useState(compact);
+  const [focusPreview,setFocusPreview] = useState(false);
   const [curve,setCurve] = useState<AgentCurveStyle>('precession');
   const [instant,setInstant] = useState(false);
   const [run,setRun] = useState(0);
@@ -113,27 +113,33 @@ export default function ReplyLab({compact}:{compact:boolean}) {
       requestAnimationFrame(()=>trigger.current?.focus());
     }}>
       <header>
-        <div><small>AGISTutor · DEV</small><h2 id="reply-lab-heading">回复动效调试</h2></div>
+        <div><small>AGISTutor · DEV</small><h2 id="reply-lab-heading">{visual?'视觉原型实验室':'回复动效调试'}</h2></div>
+        <button type="button" style={{marginLeft:'auto'}} onClick={()=>setVisual(v=>!v)}>{visual?'返回动效调试':'视觉原型实验室'}</button>
         <button type="button" onClick={()=>dialog.current?.close()}>关闭</button>
       </header>
-      <div className="reply-lab-grid">
+      {visual ? <Suspense fallback={<p>正在载入视觉实验…</p>}><VisualLab compact={compact}/></Suspense> :
+      <div className={`reply-lab-grid${focusPreview ? ' is-focus' : ''}`}>
         <section className="reply-lab-stage">
           <div className="reply-lab-row">
-            <select aria-label="示例内容" value={sample} onChange={e=>{setSample(e.target.value);replay()}}>
-              {[...Object.keys(examples),'自定义'].map(label=><option key={label}>{label}</option>)}
-            </select>
+            <CustomSelect ariaLabel="示例内容" options={exampleOptions} value={sample}
+              onChange={next=>{setSample(next);replay()}}/>
             <button type="button" aria-pressed={narrow} onClick={()=>{setNarrow(!narrow);replay()}}>{narrow?'侧栏宽度':'工作台宽度'}</button>
             <button type="button" onClick={replay}>重播</button>
             <button type="button" onClick={()=>setInstant(true)}>看全文</button>
-            <button type="button" onClick={()=>setCurve(c=>c==='precession'?'rose':'precession')}>
-              等待曲线：{curve==='precession'?'轨道进动（候选）':'玫瑰线（对照）'}
-            </button>
+            <button type="button" aria-pressed={focusPreview} onClick={()=>setFocusPreview(v=>!v)}>{focusPreview?'显示调参':'专注预览'}</button>
+            {!focusPreview && (
+              <button type="button" onClick={()=>setCurve(c=>c==='precession'?'rose':'precession')}>
+                等待曲线：{curve==='precession'?'轨道进动（候选）':'玫瑰线（对照）'}
+              </button>
+            )}
           </div>
-          <div className="reply-lab-row">
-            <AgentStatus phase="thinking" label="思考态预览" curve={curve} delayMs={0}/>
-            <AgentStatus phase="working" label="工作态预览" curve={curve} delayMs={0}/>
-            <AgentStatus phase="waiting" label="等待确认预览" curve={curve} delayMs={0}/>
-          </div>
+          {!focusPreview && (
+            <div className="reply-lab-row">
+              <AgentStatus phase="thinking" label="思考态预览" curve={curve} delayMs={0}/>
+              <AgentStatus phase="working" label="工作态预览" curve={curve} delayMs={0}/>
+              <AgentStatus phase="waiting" label="等待确认预览" curve={curve} delayMs={0}/>
+            </div>
+          )}
           {sample==='自定义' && <textarea aria-label="自定义 Markdown" maxLength={10000} value={custom}
             placeholder="粘贴 Markdown，最多 10,000 字。只在本页预览。" onChange={e=>{setCustom(e.target.value);replay()}}/>}
           <div className="reply-lab-preview agent-scroll" ref={preview}>
@@ -144,16 +150,16 @@ export default function ReplyLab({compact}:{compact:boolean}) {
           <small>本地模拟 · 示例数据仅用于排版，不会执行工具或发送请求。</small>
           <small className="reply-reduced">系统已开启减少动态效果，当前跳过淡入与位移。</small>
         </section>
+        {!focusPreview && (
         <section className="reply-lab-controls">
           {keys.map(k=>{
             const {min,max,step,unit} = REPLY_PREF_BOUNDS[k];
             const label = labels[k];
             const initial = defaults[k];
-            return <label key={k}>
-              <span>{label} <small>默认 {initial}</small></span><output>{settings[k]} {unit}</output>
-              <input type="range" aria-label={label} min={min} max={max} step={step} value={settings[k]}
-                onChange={e=>{setSettings({...settings,[k]:e.target.valueAsNumber});replay()}}/>
-            </label>;
+            return <div key={k} title={'默认 '+initial+unit}>
+              <TactileSlider {...{label,min,max,step}} value={settings[k]} valueText={settings[k]+' '+unit}
+                onChange={v=>{setSettings(prev=>({...prev,[k]:v}));replay()}}/>
+            </div>;
           })}
           <small>应用后仅本标签页的开发环境生效，不会覆盖正式设置。两端默认正文字号均为 15 px。</small>
           <div className="reply-lab-row">
@@ -161,7 +167,8 @@ export default function ReplyLab({compact}:{compact:boolean}) {
             <button type="button" className="reply-apply" onClick={()=>{applySettings(settings);dialog.current?.close()}}>应用到本页</button>
           </div>
         </section>
-      </div>
+        )}
+      </div>}
     </dialog>,document.body)}
   </>;
 }

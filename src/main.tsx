@@ -1,5 +1,6 @@
 import { configure, usePreferences } from './studio/preferences';
 import { initReplyPreferences } from './agent/ui/reply-prefs';
+import { initLocalKb } from './agent/gis-blocks/local-kb';
 import { Keyline } from './agent/ui/Keyline';
 import { DesktopPracticeNotice, isHandheldPractice } from './desktop-practice';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
@@ -489,13 +490,22 @@ function ThemedToaster() {
   );
 }
 
-createRoot(document.getElementById('root')!).render(
-  <MotionConfig reducedMotion="user">
-    <UiTooltipProvider>
-      <App />
-      <ArchiveHost />
-      <Suspense fallback={null}><GlobalCompactAgent /></Suspense>
-      <ThemedToaster />
-    </UiTooltipProvider>
-  </MotionConfig>
-);
+async function boot() {
+  if (import.meta.env.DEV) {
+    // Local private KB is optional during development; failing to load it must
+    // leave the ordinary chat UI fully usable.
+    await initLocalKb();
+  }
+  createRoot(document.getElementById('root')!).render(
+    <MotionConfig reducedMotion="user">
+      <UiTooltipProvider>
+        <App />
+        <ArchiveHost />
+        <Suspense fallback={null}><GlobalCompactAgent /></Suspense>
+        <ThemedToaster />
+      </UiTooltipProvider>
+    </MotionConfig>
+  );
+}
+
+void boot();

@@ -1,5 +1,7 @@
 import {allowTarget, allowedHeaders} from './dev-proxy-policy.ts';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 
 function readJsonBody(req: IncomingMessage): Promise<Record<string, unknown>> {
@@ -155,9 +157,62 @@ function devLlmProxyPlugin(): Plugin {
   };
 }
 
+const LOCAL_KB_FILES = new Set(['glossary.v1.json', 'citations.v1.json', 'relations.v1.json']);
+
+/**
+ * Development-only read endpoint for the private local knowledge base.
+ * Files stay outside the repository and are served only from the directory in
+ * AGIS_LOCAL_KB_DIR during `vite dev`; production builds never expose them.
+ */
+function devLocalKbPlugin(): Plugin {
+  return {
+    name: 'agistutor-dev-local-kb',
+    configureServer(server) {
+      server.middlewares.use('/api/local-kb', (req: IncomingMessage, res: ServerResponse) => {
+        if (req.method !== 'GET') {
+          res.statusCode = 405;
+          res.setHeader('allow', 'GET');
+          res.end('Method not allowed');
+          return;
+        }
+        let name: string;
+        try {
+          name = decodeURIComponent((req.url ?? '').split('?')[0]).replace(/^\/+/, '');
+          if (name.startsWith('api/local-kb/')) name = name.slice('api/local-kb/'.length);
+        } catch {
+          res.statusCode = 400;
+          res.end('Bad request');
+          return;
+        }
+        if (!LOCAL_KB_FILES.has(name)) {
+          res.statusCode = 404;
+          res.end('Not found');
+          return;
+        }
+        const kbDir = process.env.AGIS_LOCAL_KB_DIR?.trim();
+        if (!kbDir) {
+          res.statusCode = 404;
+          res.end('AGIS_LOCAL_KB_DIR is not set');
+          return;
+        }
+        void readFile(resolve(kbDir, name)).then((data) => {
+          res.statusCode = 200;
+          res.setHeader('content-type', 'application/json; charset=utf-8');
+          res.setHeader('cache-control', 'no-store');
+          res.setHeader('x-content-type-options', 'nosniff');
+          res.end(data);
+        }).catch(() => {
+          res.statusCode = 404;
+          res.end('Not found');
+        });
+      });
+    },
+  };
+}
+
 export default defineConfig({
   base: process.env.VITE_BASE ?? (process.env.GITHUB_ACTIONS ? '/agistutor/' : '/'),
-  plugins: [devLlmProxyPlugin()],
+  plugins: [devLlmProxyPlugin(), devLocalKbPlugin()],
   build: {
     rolldownOptions: {
       output: {

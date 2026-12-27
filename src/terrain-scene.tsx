@@ -317,6 +317,7 @@ export default function D8Diorama({ d8, step, editable, onCellClick, onFallback 
       canvas.removeEventListener('webglcontextlost', onContextLost);
       state.textures.forEach(t => t.dispose());
       renderer.dispose();
+      renderer.forceContextLoss();
       canvas.remove();
       sceneRef.current = null;
     };

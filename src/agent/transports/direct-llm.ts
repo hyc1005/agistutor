@@ -157,11 +157,15 @@ function toAnthropicPayload(
     stream,
     system: systemParts.join('\n\n'),
     messages: chatMessages,
-    tools: tools.map((t) => ({
-      name: t.name,
-      description: t.description,
-      input_schema: t.parameters,
-    })),
+    ...(tools.length > 0
+      ? {
+          tools: tools.map((t) => ({
+            name: t.name,
+            description: t.description,
+            input_schema: t.parameters,
+          })),
+        }
+      : {}),
     ...(tools.length > 0 && toolChoice === 'none' ? { tool_choice: { type: 'none' } } : {}),
   };
 }
@@ -419,6 +423,25 @@ export async function parseAnthropicSseStream(
   };
 }
 
+const unsupportedToolsModels = new Set<string>();
+
+export function resetUnsupportedToolsCache(): void {
+  unsupportedToolsModels.clear();
+}
+
+export function isToolsUnsupportedError(status: number, errorText: string): boolean {
+  if (status !== 400 && status !== 422) return false;
+  return (
+    /\b(tool|tools|function.?call(?:ing)?|tool_choice|tool_use)\b[\s\S]{0,60}\b(not\s+support(?:ed)?|unsupported|not\s+allowed|invalid|unknown|unrecognized|cannot|doesn'?t\s+support|does\s+not\s+support|unavailable|forbidden)\b/i.test(
+      errorText,
+    ) ||
+    /\b(not\s+support(?:ed)?|unsupported|doesn'?t\s+support|does\s+not\s+support)\b[\s\S]{0,40}\b(tool|tools|function.?call(?:ing)?|tool_choice|tool_use)\b/i.test(
+      errorText,
+    ) ||
+    /不支持.{0,12}(工具|函数调用|tools|function)|(工具|函数调用).{0,12}(不支持|不可用)/i.test(errorText)
+  );
+}
+
 /**
  * Multi-provider LLM transport backed by `ProviderRegistry`.
  * Supports SSE streaming for both OpenAI-compatible and Anthropic protocols,
@@ -452,6 +475,12 @@ export class DirectLlmTransport implements DecisionTransport {
       throw new Error(`请先在「模型管理」中为「${provider.name}」刷新并选择一个模型。`);
     }
 
+    const modelEntry = provider.models?.find((m) => m.id === modelId);
+    const modelKey = `${provider.id}::${modelId}`;
+    const preGatedNoTools = modelEntry?.tools === false || unsupportedToolsModels.has(modelKey);
+    const initialTools = preGatedNoTools ? [] : request.tools;
+    const canRetryWithoutTools = initialTools.length > 0 && modelEntry?.tools === undefined;
+
     const cleanBase = normalizeBaseUrl(provider.baseUrl);
     const corsProxyUrl = resolveCorsProxyUrl(provider);
     const headers: Record<string, string> = {
@@ -467,34 +496,53 @@ export class DirectLlmTransport implements DecisionTransport {
         request.sessionId || `ses_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
     }
 
-    if (provider.protocol === 'anthropic') {
-      const endpoint = cleanBase.endsWith('/messages')
-        ? cleanBase
-        : cleanBase.endsWith('/v1')
-          ? `${cleanBase}/messages`
-          : `${cleanBase}/v1/messages`;
-      let res: Response;
+    const postJson = async (endpoint: string, bodyObj: Record<string, unknown>): Promise<Response> => {
       try {
-        ({ response: res } = await fetchWithCorsFallback(
+        const { response } = await fetchWithCorsFallback(
           endpoint,
           {
             method: 'POST',
             headers,
-            body: JSON.stringify(toAnthropicPayload(request.messages, request.tools, modelId, true, request.toolChoice)),
+            body: JSON.stringify(bodyObj),
             signal: request.signal,
             corsProxyUrl,
           },
           this.fetchImpl,
-        ));
+        );
+        return response;
       } catch (err) {
         if (isBrowserFetchNetworkError(err)) {
           throw new Error(formatCorsFailure(endpoint));
         }
         throw err;
       }
+    };
+
+    if (provider.protocol === 'anthropic') {
+      const endpoint = cleanBase.endsWith('/messages')
+        ? cleanBase
+        : cleanBase.endsWith('/v1')
+          ? `${cleanBase}/messages`
+          : `${cleanBase}/v1/messages`;
+      let res = await postJson(
+        endpoint,
+        toAnthropicPayload(request.messages, initialTools, modelId, true, request.toolChoice),
+      );
       if (!res.ok) {
         const text = await res.text().catch(() => '');
-        throw new Error(formatHttpFailure(res.status, text, endpoint));
+        if (canRetryWithoutTools && isToolsUnsupportedError(res.status, text)) {
+          unsupportedToolsModels.add(modelKey);
+          res = await postJson(
+            endpoint,
+            toAnthropicPayload(request.messages, [], modelId, true, undefined),
+          );
+          if (!res.ok) {
+            const retryText = await res.text().catch(() => '');
+            throw new Error(formatHttpFailure(res.status, retryText, endpoint));
+          }
+        } else {
+          throw new Error(formatHttpFailure(res.status, text, endpoint));
+        }
       }
       const contentType = res.headers.get('content-type') ?? '';
       if (contentType.includes('text/event-stream') && res.body) {
@@ -537,35 +585,27 @@ export class DirectLlmTransport implements DecisionTransport {
     }
 
     const endpoint = cleanBase.endsWith('/chat/completions') ? cleanBase : `${cleanBase}/chat/completions`;
-    let res: Response;
-    try {
-      ({ response: res } = await fetchWithCorsFallback(
-        endpoint,
-        {
-          method: 'POST',
-          headers,
-          body: JSON.stringify({
-            model: modelId,
-            stream: true,
-            stream_options: { include_usage: true },
-            messages: toOpenAiMessages(request.messages),
-            tools: request.tools.length > 0 ? toOpenAiTools(request.tools) : undefined,
-            tool_choice: request.tools.length > 0 ? (request.toolChoice ?? 'auto') : undefined,
-          }),
-          signal: request.signal,
-          corsProxyUrl,
-        },
-        this.fetchImpl,
-      ));
-    } catch (err) {
-      if (isBrowserFetchNetworkError(err)) {
-        throw new Error(formatCorsFailure(endpoint));
-      }
-      throw err;
-    }
+    const buildOpenAiBody = (tools: ToolDefinition[], toolChoice?: 'auto' | 'none') => ({
+      model: modelId,
+      stream: true,
+      stream_options: { include_usage: true },
+      messages: toOpenAiMessages(request.messages),
+      tools: tools.length > 0 ? toOpenAiTools(tools) : undefined,
+      tool_choice: tools.length > 0 ? (toolChoice ?? 'auto') : undefined,
+    });
+    let res = await postJson(endpoint, buildOpenAiBody(initialTools, request.toolChoice));
     if (!res.ok) {
       const text = await res.text().catch(() => '');
-      throw new Error(formatHttpFailure(res.status, text, endpoint));
+      if (canRetryWithoutTools && isToolsUnsupportedError(res.status, text)) {
+        unsupportedToolsModels.add(modelKey);
+        res = await postJson(endpoint, buildOpenAiBody([], undefined));
+        if (!res.ok) {
+          const retryText = await res.text().catch(() => '');
+          throw new Error(formatHttpFailure(res.status, retryText, endpoint));
+        }
+      } else {
+        throw new Error(formatHttpFailure(res.status, text, endpoint));
+      }
     }
 
     const contentType = res.headers.get('content-type') ?? '';

@@ -53,7 +53,10 @@ try {
   await trigger.click();
   await lab.waitFor({timeout:5000});
   const button=name=>lab.getByRole('button',{name,exact:true});
-  const sample=lab.getByLabel('示例内容');
+  async function chooseSample(name) {
+    await lab.getByRole('button',{name:'示例内容'}).click();
+    await lab.getByRole('option',{name,exact:true}).click();
+  }
   const speed=lab.getByRole('slider',{name:'显示速度'});
   const size=lab.getByRole('slider',{name:'正文字号'});
   const leading=lab.getByRole('slider',{name:'行高'});
@@ -62,23 +65,24 @@ try {
   const rise=lab.getByRole('slider',{name:'标题上移'});
   const heading=lab.getByRole('slider',{name:'标题入场'});
 
-  assert.equal(await speed.inputValue(),'80');
-  assert.equal(await size.inputValue(),'15');
-  assert.equal(await leading.inputValue(),'1.45');
-  assert.equal(await fade.inputValue(),'190');
-  assert.equal(await blur.inputValue(),'1.2');
-  assert.equal(await rise.inputValue(),'5.5');
-  assert.equal(await heading.inputValue(),'240');
+  assert.equal(await speed.getAttribute('aria-valuenow'),'80');
+  assert.equal(await size.getAttribute('aria-valuenow'),'15');
+  assert.equal(await leading.getAttribute('aria-valuenow'),'1.45');
+  assert.equal(await fade.getAttribute('aria-valuenow'),'190');
+  assert.equal(await blur.getAttribute('aria-valuenow'),'1.2');
+  assert.equal(await rise.getAttribute('aria-valuenow'),'5.5');
+  assert.equal(await heading.getAttribute('aria-valuenow'),'240');
 
   const md=lab.locator('.agent-md');
-  await sample.selectOption({label:'数据分析'});
+  await chooseSample('数据分析');
   await button('看全文').click();
   await lab.locator('table').waitFor();
   assert.equal(await md.evaluate(el=>getComputedStyle(el).fontSize),'15px');
+  assert.match(await md.locator('.agent-md-notice').innerText(),/范围/);
   await lab.screenshot({path:`${shotDir}/reply-lab-wide.png`});
 
   await size.press('ArrowRight');
-  assert.equal(await size.inputValue(),'15.5');
+  assert.equal(await size.getAttribute('aria-valuenow'),'15.5');
   await button('工作台宽度').click();
   await button('重播').click();
   await lab.locator('[aria-busy=true]').waitFor();
@@ -86,12 +90,24 @@ try {
   // Narrow width must NOT subtract 1px anymore!
   assert.equal(await md.evaluate(el=>getComputedStyle(el).fontSize),'15.5px');
 
-  await sample.selectOption({label:'操作步骤'});
+  await chooseSample('操作步骤');
   await button('看全文').click();
   assert.equal(await lab.locator('ol li').count(),3);
   await lab.screenshot({path:`${shotDir}/reply-lab-narrow.png`});
 
-  await sample.selectOption({label:'自定义'});
+  assert.match(await md.locator('.agent-md-notice').innerText(),/检查/);
+  await page.evaluate(()=>{document.documentElement.dataset.theme='dark'});
+  await lab.screenshot({path:`${shotDir}/reply-note-dark.png`});
+  await page.evaluate(()=>{document.documentElement.dataset.theme='light'});
+  await chooseSample('制图交付');
+  await button('看全文').click();
+  assert.match(await md.locator('.agent-md-notice.is-important').innerText(),/尚未导出/);
+  await chooseSample('自定义');
+  await lab.locator('textarea').fill('> 一段普通引文\n\n> **检查**　确认单位。\n\n> **文献**　原文。\n\n```md\n> **检查**　代码\n```');
+  await button('看全文').click();
+  assert.equal(await md.locator('blockquote').count(),2);
+  assert.equal(await md.locator('.agent-md-notice').count(),1);
+  assert.match(await md.locator('pre').innerText(),/检查/);
   await lab.locator('textarea').fill('## 自定义\n\n**离线测试**\n|A|B|\n|---|---|\n|1|2|');
   await button('看全文').click();
   await lab.locator('table').waitFor();
@@ -103,12 +119,12 @@ try {
 
   await trigger.click();
   await button('重置').click();
-  assert.equal(await size.inputValue(),'15');
+  assert.equal(await size.getAttribute('aria-valuenow'),'15');
   await button('应用到本页').click();
 
   await page.setViewportSize({width:390,height:844});
   await trigger.click();
-  await sample.selectOption({label:'概念解释'});
+  await chooseSample('概念解释');
   await button('看全文').click();
   assert.ok(await lab.evaluate(el=>el.scrollWidth<=el.clientWidth));
   await page.screenshot({path:`${shotDir}/reply-lab-mobile.png`});
@@ -122,15 +138,14 @@ try {
   // 4. Verify formal Settings > Preferences > Appearance & Reading persists cleanly (already open on 偏好 tab).
   await page.setViewportSize({width:1440,height:900});
   const settingsSize = page.getByRole('slider',{name:'正文字号'});
-  assert.equal(await settingsSize.inputValue(),'15');
-  await settingsSize.fill('16.5');
-  await settingsSize.dispatchEvent('change');
+  assert.equal(await settingsSize.getAttribute('aria-valuenow'),'15');
+  for(let i=0;i<3;i++) await settingsSize.press('ArrowRight');
   await page.screenshot({path:`${shotDir}/settings-reading-dev.png`});
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('agistutor:reply:preferences:v1') ?? 'null'));
   assert.equal(stored?.version, 1);
   assert.equal(stored?.size, 16.5);
   await page.getByRole('button',{name:'恢复阅读默认', exact: true}).click();
-  assert.equal(await settingsSize.inputValue(),'15');
+  assert.equal(await settingsSize.getAttribute('aria-valuenow'),'15');
 
   assert.deepEqual(errors,[]);
   console.log('Reply lab & settings passed');

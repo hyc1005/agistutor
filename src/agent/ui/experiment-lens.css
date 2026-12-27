@@ -1,0 +1,35 @@
+.experiment-lens {
+  font-size: 15px;
+  line-height: 1.65;
+  padding: 14px;
+  border: 1px solid color-mix(in srgb,currentColor 18%,transparent);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+  --study: #14756b;
+}
+[data-theme='dark'] .experiment-lens { --study: #77d5bd; }
+.experiment-lens > svg { display:block; max-width:310px; margin:12px auto }
+.experiment-lens button, .experiment-link {
+  display:block; font:inherit; font-size:14px; background:none;
+  color:inherit; text-decoration:underline; text-underline-offset:4px;
+  border:none; cursor:pointer; padding:6px 0;
+}
+.experiment-lens + .gis-widget-card { display:none }
+.experiment-recall {font-size:14px;overflow-wrap:anywhere}
+.experiment-recall[open] {max-height:340px;overflow:auto}
+.experiment-lens p {margin:.6em 0}
+.experiment-spectrum select { max-width:100%;font:inherit;color:inherit;background:var(--panel); }
+.experiment-spectrum svg[role="img"] {display:block;max-width:440px;margin:auto}
+.experiment-lens small,.experiment-spectrum small {font-size:13px}
+.experiment-lens section {border-top:1px solid color-mix(in srgb,currentColor 20%,transparent);padding-block:8px}
+details.teaching-sources.experiment-recall, .experiment-recall button.compact-agent-inline-btn,
+.gis-primitive-card .compact-agent-inline-btn, .compact-agent-composer-tray .compact-agent-inline-btn {
+  font-size:14px;
+  white-space:normal;
+  overflow-wrap:anywhere;
+}
+details.teaching-sources.experiment-recall summary {display:block;border:0;border-radius:0;background:none;padding:6px 0;text-decoration:underline;text-underline-offset:4px}
+details.teaching-sources.experiment-recall { color:inherit; padding:6px 0 }
+.experiment-recall[open] { padding-inline:8px }
+
+

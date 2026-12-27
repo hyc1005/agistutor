@@ -19,6 +19,8 @@ export interface StudioMapWidgetsController {
   hasData: boolean;
   dockOpen: boolean;
   setDockOpen: (open: boolean) => void;
+  stayClosed: boolean;
+  setStayClosed: (closed: boolean) => void;
   activeTab: ActiveWidgetTab;
   setActiveTab: (tab: ActiveWidgetTab) => void;
   layerNames: string[];
@@ -47,20 +49,35 @@ export interface StudioMapWidgetsController {
   toggleDualTint: () => Promise<void>;
 }
 
+const STAY_CLOSED_KEY = 'agis.studio.widgets.stayClosed';
+
+function readStayClosedPref(): boolean {
+  try {
+    return typeof localStorage !== 'undefined' && localStorage.getItem(STAY_CLOSED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
 export function useStudioMapWidgets({
   project,
   bridge,
   bridgeReady,
-  agentRunning,
+  agentTriggered = false,
+  onAskTutor,
+  agentRunning = false,
   onNotice,
 }: {
   project: RawProjectSnapshot | null;
   bridge: RustGisBridge;
   bridgeReady: boolean;
-  agentRunning: boolean;
+  agentTriggered?: boolean;
+  onAskTutor: (prompt: string) => void;
+  agentRunning?: boolean;
   onNotice: (msg: string) => void;
 }): StudioMapWidgetsController {
   const [dockOpen, setDockOpen] = useState(false);
+  const [stayClosed, setStayClosedState] = useState<boolean>(readStayClosedPref);
   const [activeTab, setActiveTab] = useState<ActiveWidgetTab>('ranking');
   const [preferredLayer, setPreferredLayer] = useState<string | null>(null);
   const [rankingOrder, setRankingOrder] = useState<'top' | 'bottom'>('top');
@@ -73,12 +90,30 @@ export function useStudioMapWidgets({
 
   const lastRankingSigRef = useRef<string>('');
   const prevAgentRunningRef = useRef(false);
+  const userDismissedDockRef = useRef(false);
   const lastSelectionSigRef = useRef<string>('');
   const selfSelectingRef = useRef(false);
   const dualTintRestoreRef = useRef<{ layerName: string; fillHex?: string } | null>(null);
 
   const handleSetDockOpen = useCallback((open: boolean) => {
     setDockOpen(open);
+  }, []);
+
+  const handleSetStayClosed = useCallback((closed: boolean) => {
+    setStayClosedState(closed);
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(STAY_CLOSED_KEY, closed ? '1' : '0');
+      }
+    } catch {
+      /* ignore */
+    }
+    if (closed) {
+      userDismissedDockRef.current = true;
+      setDockOpen(false);
+    } else {
+      userDismissedDockRef.current = false;
+    }
   }, []);
 
   const visibleLayers = useMemo(() => {
@@ -132,31 +167,27 @@ export function useStudioMapWidgets({
     }
   }, [preferredLayer, visibleLayers]);
 
-  // Default stays collapsed as the top-right pill.
-  // Only when an Agent turn finishes (agentRunning: true -> false) and produced
-  // a genuinely new thematic ranking do we auto-open once to the Ranking tab.
+  // Auto-open only for a new ranking produced by an Agent turn, unless the user pinned it closed.
   useEffect(() => {
     const wasRunning = prevAgentRunningRef.current;
     prevAgentRunningRef.current = agentRunning;
 
     if (!ranking) return;
     const sig = `${ranking.layer}|${ranking.metricField}`;
-
-    if (wasRunning && !agentRunning) {
-      if (sig !== lastRankingSigRef.current) {
-        lastRankingSigRef.current = sig;
+    if (sig !== lastRankingSigRef.current) {
+      lastRankingSigRef.current = sig;
+      if ((agentTriggered || (wasRunning && !agentRunning)) && !stayClosed && !userDismissedDockRef.current) {
         setActiveTab('ranking');
         setDockOpen(true);
       }
       return;
     }
-
     // Outside Agent completion (manual layer load / manual styling), record the signature silently
     // without auto-opening so the dock stays tucked in the top-right pill until clicked.
     if (!agentRunning) {
       lastRankingSigRef.current = sig;
     }
-  }, [agentRunning, ranking]);
+  }, [agentRunning, ranking, agentTriggered, stayClosed]);
 
   // Keep compare slots populated with top 2 distinct features when layer changes
   useEffect(() => {
@@ -181,8 +212,8 @@ export function useStudioMapWidgets({
     });
   }, [profiles]);
 
-  // Silently sync Inspector index when the user clicks a feature on the RustGIS canvas,
-  // WITHOUT auto-opening the dock (only opens when the user explicitly clicks the top-right pill).
+  // Sync Inspector selection silently in background when user clicks a feature on the RustGIS canvas
+  // (never force-open the dock on manual clicks so it does not obstruct the map view)
   useEffect(() => {
     if (!activeLayer || !profiles.length) return;
     const sel = Array.isArray(activeLayer.selection) ? activeLayer.selection : [];
@@ -198,9 +229,12 @@ export function useStudioMapWidgets({
       if (targetIdx >= 0) {
         setInspectorIndex(targetIdx);
         setFocusedKey(profiles[targetIdx].keyValue);
+        if (dockOpen) {
+          setActiveTab('inspector');
+        }
       }
     }
-  }, [activeLayer, profiles]);
+  }, [activeLayer, profiles, dockOpen]);
 
   const activeProfile = profiles[inspectorIndex] ?? null;
 
@@ -325,10 +359,56 @@ export function useStudioMapWidgets({
     setCompareRightKey(compareLeftKey);
   }, [compareLeftKey, compareRightKey]);
 
+  const assignCompareSlot = useCallback((slot: 'left' | 'right', keyValue: string) => {
+    if (slot === 'left') setCompareLeftKey(keyValue);
+    else setCompareRightKey(keyValue);
+    setActiveTab('compare');
+    setDockOpen(true);
+  }, []);
+
+  const askTutorRanking = useCallback(() => {
+    if (!ranking) return;
+    const top3 = ranking.top.slice(0, 3).map((e, i) => `${i + 1}.${e.label}(${e.formatted})`).join('、');
+    const bottom3 = ranking.bottom.slice(0, 3).map((e, i) => `${i + 1}.${e.label}(${e.formatted})`).join('、');
+    onAskTutor([
+      '请仅做空间分布解读（不要修改地图样式）：',
+      `当前图层「${ranking.layer}」按字段 ${ranking.metricLabel}（${ranking.metricField}）共统计 ${ranking.total} 个要素。`,
+      `最高前 3：${top3}；${bottom3 ? `最低前 3：${bottom3}。` : ''}`,
+      '请简明分析其空间分异特征与可能的地理成因。',
+    ].join('\n'));
+  }, [onAskTutor, ranking]);
+
+  const askTutorCompare = useCallback(() => {
+    if (!compareModel) return;
+    const summaryRows = compareModel.rows.slice(0, 4)
+      .map((r) => `${r.label}：${compareModel.left.keyValue}=${r.leftFormatted}，${compareModel.right.keyValue}=${r.rightFormatted}（差值 ${r.diffFormatted}）`)
+      .join('；');
+    onAskTutor([
+      '请仅做对比分析（不要修改地图样式）：',
+      `图层「${compareModel.layerName}」中「${compareModel.left.keyValue}」与「${compareModel.right.keyValue}」的关键指标对比如下：`,
+      summaryRows || '暂无共有数值指标。',
+      '请结合地理背景简明解读两者差异。',
+    ].join('\n'));
+  }, [compareModel, onAskTutor]);
+
+  const askTutorFeature = useCallback((profile: FeatureProfile) => {
+    const metricsText = profile.metrics.slice(0, 4)
+      .map((m) => `${m.label}=${m.formatted}（第 ${m.rank}/${m.total}）`)
+      .join('；');
+    onAskTutor([
+      `请仅做要素解读（不要修改地图样式）：`,
+      `图层「${profile.layerName}」要素「${profile.keyValue}」${profile.subtitle ? `（${profile.subtitle}）` : ''}的关键指标：`,
+      metricsText || '无数值统计字段。',
+      '请说明该要素在整体分布中的位置与地理意义。',
+    ].join('\n'));
+  }, [onAskTutor]);
+
   return {
     hasData: visibleLayers.length > 0 && profiles.length > 0,
     dockOpen,
     setDockOpen: handleSetDockOpen,
+    stayClosed,
+    setStayClosed: handleSetStayClosed,
     activeTab,
     setActiveTab,
     layerNames,
