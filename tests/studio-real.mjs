@@ -19,11 +19,14 @@ try {
     });
   });
   await page.goto(server.resolvedUrls.local[0]+'#/studio');
-  await page.getByRole('button',{name:'设置'}).click();
+  await page.getByRole('button',{name:'设置',exact:true}).click();
+  await page.getByRole('button',{name:'添加服务'}).click();
+  await page.locator('.agent-preset-chip').filter({hasText:'DeepSeek'}).click();
   await page.locator('#pm-apikey').fill('test-placeholder');
+  await page.locator('.agent-model-chip').filter({hasText:'deepseek-chat'}).first().click();
   await page.getByRole('button',{name:'关闭',exact:true}).click();
   await page.getByRole('button',{name:'打开 RustGIS 画布',exact:true}).click();
-  await page.getByText(/路线 B 同源引擎已就绪/).first().waitFor({timeout:60000});
+  await page.locator('.studio-canvas-float-bar button:not([disabled])',{hasText:'导出工程'}).waitFor({timeout:60000});
   let current;
   await page.route('https://api.deepseek.com/v1/chat/completions',async route=>{
     try{

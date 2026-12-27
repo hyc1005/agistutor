@@ -279,7 +279,7 @@ try {
 
   // Load built-in public sample (countries) — never local private data
   await button('打开 RustGIS 画布').click();
-  await page.getByText(/路线 B 同源引擎已就绪/).first().waitFor({ timeout: 60000 });
+  await page.locator('.studio-canvas-float-bar button:not([disabled])', { hasText: '导出工程' }).waitFor({ timeout: 60000 });
   await page.evaluate(() => {
     const iframe = document.querySelector('iframe.studio-iframe');
     iframe.contentWindow.postMessage({ rustgis: 'run', id: 'preload-sample', command: 'layer.addSample', params: { name: 'countries' } }, location.origin);

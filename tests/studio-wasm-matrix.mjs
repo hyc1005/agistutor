@@ -31,7 +31,7 @@ try {
 
   // 2. Open real RustGIS WASM engine and exercise countries sample across all renderer types
   await page.getByRole('button', { name: '打开 RustGIS 画布', exact: true }).click();
-  await page.getByText(/路线 B 同源引擎已就绪/).first().waitFor({ timeout: 60000 });
+  await page.locator('.studio-canvas-float-bar button:not([disabled])', { hasText: '导出工程' }).waitFor({ timeout: 60000 });
 
   const downloads = [];
   page.on('download', dl => downloads.push(dl));

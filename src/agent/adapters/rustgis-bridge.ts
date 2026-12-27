@@ -295,8 +295,11 @@ export class RustGisBridge {
     if (!this.iframe?.contentWindow) {
       return Promise.reject(new Error('RustGIS 工作台尚未加载完成'));
     }
-    const effectiveTimeout = timeoutMs ??
-      (command === 'gp.run' || command === 'gp.batch' || command === 'layer.addDataBytes' ? 60000 : 15000);
+    const effectiveTimeout =
+      timeoutMs ??
+      (command === 'gp.run' || command === 'gp.batch' || command === 'layer.addDataBytes'
+        ? 60000
+        : 15000);
     const id = `studio_${this.instanceId}_${++this.reqSeq}`;
     return new Promise((resolve, reject) => {
       const timer = window.setTimeout(() => {
@@ -304,7 +307,11 @@ export class RustGisBridge {
         reject(new Error(`命令 ${command} 执行超时（>${effectiveTimeout}ms）`));
       }, effectiveTimeout);
       const recordAndResolve = (value: unknown) => {
-        if ((command === 'layer.addDataBytes' || command === 'layer.addDataText') && value && typeof value === 'object') {
+        if (
+          (command === 'layer.addDataBytes' || command === 'layer.addDataText') &&
+          value &&
+          typeof value === 'object'
+        ) {
           const v = value as { layer?: unknown; width?: unknown; height?: unknown; bands?: unknown; rgb?: unknown };
           if (typeof v.layer === 'number' && typeof v.width === 'number' && typeof v.height === 'number') {
             this.rasterMeta.set(v.layer, {

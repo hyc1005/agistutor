@@ -62,6 +62,68 @@ export type TimelineStep = {
   metric?: string;
 };
 
+export type FormulaBand = {
+  max: number;
+  label: string;
+  tone?: 'good' | 'warn' | 'neutral';
+};
+
+export type CompareMatrixColumn = {
+  id: string;
+  label: string;
+};
+
+export type CompareMatrixRow = {
+  id: string;
+  label: string;
+  values: Record<string, string>;
+  highlight?: boolean;
+  badge?: string;
+};
+
+export type ProfileChartPoint = {
+  x: string;
+  y: number;
+  note?: string;
+};
+
+export type ProfileChartSeries = {
+  id: string;
+  label: string;
+  color?: 'accent' | 'secondary' | 'muted';
+  points: ProfileChartPoint[];
+};
+
+export type ProfileChartBand = {
+  label: string;
+  min: number;
+  max: number;
+};
+
+export type GeoSketchPolygon = {
+  id: string;
+  points: [number, number][];
+  label?: string;
+  tone?: 'accent' | 'secondary' | 'muted' | 'highlight';
+};
+
+export type GeoSketchLine = {
+  id: string;
+  points: [number, number][];
+  label?: string;
+  dashed?: boolean;
+  tone?: 'accent' | 'secondary' | 'muted';
+};
+
+export type GeoSketchPoint = {
+  id: string;
+  x: number;
+  y: number;
+  label: string;
+  detail?: string;
+  tone?: 'accent' | 'secondary' | 'muted';
+};
+
 export type WorkbenchVisual =
   | {
       kind: 'diagram';
@@ -96,6 +158,7 @@ export type WorkbenchVisual =
       minResult?: number;
       maxResult?: number;
       params: FormulaParam[];
+      bands?: FormulaBand[];
     }
   | {
       kind: 'hotspot';
@@ -106,6 +169,27 @@ export type WorkbenchVisual =
   | {
       kind: 'timeline';
       steps: TimelineStep[];
+    }
+  | {
+      kind: 'compare-matrix';
+      columns: CompareMatrixColumn[];
+      rows: CompareMatrixRow[];
+      footnote?: string;
+    }
+  | {
+      kind: 'profile-chart';
+      xLabel: string;
+      yLabel: string;
+      yUnit?: string;
+      series: ProfileChartSeries[];
+      bands?: ProfileChartBand[];
+    }
+  | {
+      kind: 'geo-sketch';
+      caption?: string;
+      polygons?: GeoSketchPolygon[];
+      lines?: GeoSketchLine[];
+      points?: GeoSketchPoint[];
     };
 
 export type WorkbenchState = {
@@ -320,6 +404,22 @@ export function validateWorkbenchCourse(raw: unknown, keepId?: string): Workbenc
             })
           : [];
         if (!params.length) throw new Error('公式实验室至少需要 1 个参数。');
+        const bands: FormulaBand[] | undefined = Array.isArray(visualRaw.bands)
+          ? visualRaw.bands.slice(0, 6).flatMap((b, bi): FormulaBand[] => {
+              if (!b || typeof b !== 'object' || Array.isArray(b)) return [];
+              const br = b as Record<string, unknown>;
+              const max = Number(br.max);
+              if (!Number.isFinite(max)) return [];
+              const tone: FormulaBand['tone'] = br.tone === 'good' || br.tone === 'warn' || br.tone === 'neutral'
+                ? br.tone
+                : undefined;
+              return [{
+                max,
+                label: asText(br.label ?? `区间 ${bi + 1}`, `分级区间 ${bi + 1} 标签`, 32),
+                ...(tone ? { tone } : {}),
+              }];
+            })
+          : undefined;
         visual = {
           kind: 'formula',
           expression: asText(visualRaw.expression, '数学表达式', 160),
@@ -328,6 +428,172 @@ export function validateWorkbenchCourse(raw: unknown, keepId?: string): Workbenc
           ...(typeof visualRaw.minResult === 'number' && Number.isFinite(visualRaw.minResult) ? { minResult: visualRaw.minResult } : {}),
           ...(typeof visualRaw.maxResult === 'number' && Number.isFinite(visualRaw.maxResult) ? { maxResult: visualRaw.maxResult } : {}),
           params,
+          ...(bands && bands.length > 0 ? { bands } : {}),
+        };
+      } else if (visualRaw.kind === 'compare-matrix') {
+        const columns = Array.isArray(visualRaw.columns)
+          ? visualRaw.columns.slice(0, 6).map((c, ci) => {
+              const cr = asRecord(c, `对照矩阵列 ${ci + 1}`);
+              return {
+                id: asText(cr.id ?? `col-${ci + 1}`, `列 ${ci + 1} ID`, 40),
+                label: asText(cr.label, `列 ${ci + 1} 标题`, 40),
+              };
+            })
+          : [];
+        if (columns.length < 2) throw new Error('多维对照矩阵至少需要 2 列。');
+        const rows = Array.isArray(visualRaw.rows)
+          ? visualRaw.rows.slice(0, 8).map((r, ri) => {
+              const rr = asRecord(r, `对照矩阵行 ${ri + 1}`);
+              const rawVals = rr.values && typeof rr.values === 'object' && !Array.isArray(rr.values)
+                ? (rr.values as Record<string, unknown>)
+                : {};
+              const values: Record<string, string> = {};
+              for (const col of columns) {
+                const v = rawVals[col.id];
+                values[col.id] = v === undefined || v === null ? '—' : String(v).trim().slice(0, 120) || '—';
+              }
+              return {
+                id: asText(rr.id ?? `row-${ri + 1}`, `行 ${ri + 1} ID`, 40),
+                label: asText(rr.label, `行 ${ri + 1} 名称`, 48),
+                values,
+                ...(rr.highlight ? { highlight: true } : {}),
+                ...(typeof rr.badge === 'string' && rr.badge.trim() ? { badge: rr.badge.trim().slice(0, 28) } : {}),
+              };
+            })
+          : [];
+        if (!rows.length) throw new Error('多维对照矩阵至少需要 1 行。');
+        visual = {
+          kind: 'compare-matrix',
+          columns,
+          rows,
+          ...(typeof visualRaw.footnote === 'string' && visualRaw.footnote.trim()
+            ? { footnote: visualRaw.footnote.trim().slice(0, 160) }
+            : {}),
+        };
+      } else if (visualRaw.kind === 'profile-chart') {
+        const series = Array.isArray(visualRaw.series)
+          ? visualRaw.series.slice(0, 3).map((srRaw, sIdx) => {
+              const sr = asRecord(srRaw, `曲线序列 ${sIdx + 1}`);
+              const points = Array.isArray(sr.points)
+                ? sr.points.slice(0, 24).map((ptRaw, pIdx) => {
+                    const pt = asRecord(ptRaw, `数据点 ${pIdx + 1}`);
+                    const y = Number(pt.y);
+                    if (!Number.isFinite(y)) throw new Error(`曲线序列 ${sIdx + 1} 第 ${pIdx + 1} 个点的 y 值无效。`);
+                    return {
+                      x: asText(typeof pt.x === 'number' ? String(pt.x) : pt.x, `数据点 ${pIdx + 1} x 标签`, 24),
+                      y,
+                      ...(typeof pt.note === 'string' && pt.note.trim() ? { note: pt.note.trim().slice(0, 120) } : {}),
+                    };
+                  })
+                : [];
+              if (points.length < 2) throw new Error(`曲线序列 ${sIdx + 1} 至少需要 2 个数据点。`);
+              const color: ProfileChartSeries['color'] = sr.color === 'accent' || sr.color === 'secondary' || sr.color === 'muted'
+                ? sr.color
+                : undefined;
+              return {
+                id: asText(sr.id ?? `series-${sIdx + 1}`, `序列 ${sIdx + 1} ID`, 40),
+                label: asText(sr.label, `序列 ${sIdx + 1} 名称`, 40),
+                ...(color ? { color } : {}),
+                points,
+              };
+            })
+          : [];
+        if (!series.length) throw new Error('二维曲线图至少需要 1 条数据序列。');
+        const bands = Array.isArray(visualRaw.bands)
+          ? visualRaw.bands.slice(0, 4).flatMap((bRaw, bIdx) => {
+              if (!bRaw || typeof bRaw !== 'object' || Array.isArray(bRaw)) return [];
+              const br = bRaw as Record<string, unknown>;
+              const min = Number(br.min);
+              const max = Number(br.max);
+              if (!Number.isFinite(min) || !Number.isFinite(max) || max <= min) return [];
+              return [{
+                label: asText(br.label ?? `区间 ${bIdx + 1}`, `参考带 ${bIdx + 1} 标签`, 32),
+                min,
+                max,
+              }];
+            })
+          : undefined;
+        visual = {
+          kind: 'profile-chart',
+          xLabel: asText(visualRaw.xLabel ?? '横轴', '横轴名称', 40),
+          yLabel: asText(visualRaw.yLabel ?? '纵轴', '纵轴名称', 40),
+          ...(typeof visualRaw.yUnit === 'string' && visualRaw.yUnit.trim() ? { yUnit: visualRaw.yUnit.trim().slice(0, 16) } : {}),
+          series,
+          ...(bands && bands.length > 0 ? { bands } : {}),
+        };
+      } else if (visualRaw.kind === 'geo-sketch') {
+        const clampCoord = (n: unknown) => {
+          const v = Number(n);
+          return Number.isFinite(v) ? Math.max(0, Math.min(100, v)) : 50;
+        };
+        const parsePairs = (rawPts: unknown): [number, number][] =>
+          Array.isArray(rawPts)
+            ? rawPts.slice(0, 32).flatMap((p): [number, number][] =>
+                Array.isArray(p) && p.length >= 2 ? [[clampCoord(p[0]), clampCoord(p[1])]] : [],
+              )
+            : [];
+        const polygons: GeoSketchPolygon[] = Array.isArray(visualRaw.polygons)
+          ? visualRaw.polygons.slice(0, 12).flatMap((polyRaw, pi): GeoSketchPolygon[] => {
+              if (!polyRaw || typeof polyRaw !== 'object' || Array.isArray(polyRaw)) return [];
+              const pr = polyRaw as Record<string, unknown>;
+              const pts = parsePairs(pr.points);
+              if (pts.length < 3) return [];
+              const tone: GeoSketchPolygon['tone'] =
+                pr.tone === 'accent' || pr.tone === 'secondary' || pr.tone === 'muted' || pr.tone === 'highlight'
+                  ? pr.tone
+                  : undefined;
+              return [{
+                id: asText(pr.id ?? `poly-${pi + 1}`, `多边形 ${pi + 1} ID`, 40),
+                points: pts,
+                ...(typeof pr.label === 'string' && pr.label.trim() ? { label: pr.label.trim().slice(0, 32) } : {}),
+                ...(tone ? { tone } : {}),
+              }];
+            })
+          : [];
+        const lines: GeoSketchLine[] = Array.isArray(visualRaw.lines)
+          ? visualRaw.lines.slice(0, 16).flatMap((lineRaw, li): GeoSketchLine[] => {
+              if (!lineRaw || typeof lineRaw !== 'object' || Array.isArray(lineRaw)) return [];
+              const lr = lineRaw as Record<string, unknown>;
+              const pts = parsePairs(lr.points);
+              if (pts.length < 2) return [];
+              const tone: GeoSketchLine['tone'] =
+                lr.tone === 'accent' || lr.tone === 'secondary' || lr.tone === 'muted' ? lr.tone : undefined;
+              return [{
+                id: asText(lr.id ?? `line-${li + 1}`, `线段 ${li + 1} ID`, 40),
+                points: pts,
+                ...(typeof lr.label === 'string' && lr.label.trim() ? { label: lr.label.trim().slice(0, 32) } : {}),
+                ...(lr.dashed ? { dashed: true } : {}),
+                ...(tone ? { tone } : {}),
+              }];
+            })
+          : [];
+        const points: GeoSketchPoint[] = Array.isArray(visualRaw.points)
+          ? visualRaw.points.slice(0, 20).flatMap((ptRaw, pti): GeoSketchPoint[] => {
+              if (!ptRaw || typeof ptRaw !== 'object' || Array.isArray(ptRaw)) return [];
+              const pr = ptRaw as Record<string, unknown>;
+              const tone: GeoSketchPoint['tone'] =
+                pr.tone === 'accent' || pr.tone === 'secondary' || pr.tone === 'muted' ? pr.tone : undefined;
+              return [{
+                id: asText(pr.id ?? `pt-${pti + 1}`, `控制点 ${pti + 1} ID`, 40),
+                x: clampCoord(pr.x),
+                y: clampCoord(pr.y),
+                label: asText(pr.label ?? `点 ${pti + 1}`, `控制点 ${pti + 1} 名称`, 32),
+                ...(typeof pr.detail === 'string' && pr.detail.trim() ? { detail: pr.detail.trim().slice(0, 200) } : {}),
+                ...(tone ? { tone } : {}),
+              }];
+            })
+          : [];
+        if (polygons.length === 0 && lines.length === 0 && points.length === 0) {
+          throw new Error('几何示意画布（geo-sketch）至少需要包含 1 个多边形、线段或点。');
+        }
+        visual = {
+          kind: 'geo-sketch',
+          ...(typeof visualRaw.caption === 'string' && visualRaw.caption.trim()
+            ? { caption: visualRaw.caption.trim().slice(0, 140) }
+            : {}),
+          ...(polygons.length ? { polygons } : {}),
+          ...(lines.length ? { lines } : {}),
+          ...(points.length ? { points } : {}),
         };
       } else if (visualRaw.kind === 'hotspot') {
         const pins = Array.isArray(visualRaw.pins)

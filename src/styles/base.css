@@ -42,6 +42,18 @@
   --ease-emil: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-out: var(--ease-emil);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  /* Apple HIG 8pt spatial rhythm & surface tokens */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --radius-pill: 999px;
   --container-w: min(1060px, calc(100% - 112px));
 }
 @media (min-width: 1500px) {

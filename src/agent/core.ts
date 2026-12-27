@@ -221,7 +221,7 @@ export class AgentCore {
         tool.name === 'get_gis_primitive_guide' ||
         tool.name === 'render_gis_diagram' ||
         tool.name === 'get_gis_diagram_guide' ||
-        (/图层|画布|字段|工程|地图|版面|投影|图例|命令|参数|layer|canvas|layout|projection|legend|command/i.test(trimmed) && ['inspect_project','inspect_layout','list_engine_commands','inspect_layer_data'].includes(tool.name)));
+        (/图层|画布|字段|工程|地图|版面|投影|图例|命令|参数|工具|栅格|地形|处理|layer|canvas|layout|projection|legend|command|tool|raster|gp/i.test(trimmed) && ['inspect_project','inspect_layout','list_engine_commands','inspect_layer_data','discover_gp_tools'].includes(tool.name)));
       const toolChoice:'auto'|'none'=closing?'none':'auto';
       const toolMap = new Map<string, ToolDefinition>(closing?[]:tools.map((t) => [t.name, t]));
 

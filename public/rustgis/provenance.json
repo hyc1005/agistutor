@@ -1,23 +1,26 @@
 {
   "source": "https://github.com/hyc1005/RustGIS",
-  "distribution": "hyc1005/RustGIS@c914726 (Route B same-origin fork)",
-  "bundle": "5b70f1f73d59e40d",
+  "release": "wasm-phase2-20261226-lts",
+  "distribution": "hyc1005/RustGIS@22b8c32 (Route B same-origin fork)",
+  "bundle": "598ef7349670928e",
+  "wasmBytes": 59519970,
+  "wasmGzipBytes": 23368172,
   "assets": [
     {
-      "path": "rustgis-web-5b70f1f73d59e40d.js",
-      "source": "https://github.com/hyc1005/RustGIS/actions/workflows/fork-wasm-artifact.yml",
-      "bytes": 184031,
-      "sha256": "d2277d55aa987136c85c7cf2c71ab0804e8d8a45fdc2cd659df5ba9cf3a5bf14"
+      "path": "rustgis-web-598ef7349670928e.js",
+      "source": "https://github.com/hyc1005/RustGIS/releases/download/wasm-phase2-20261226-lts/rustgis-web-598ef7349670928e.js",
+      "bytes": 193233,
+      "sha256": "3533762b6b63c8af8dbdf648cc7c65a79e0349bcce41c88c61f365a2b052c006"
     },
     {
-      "path": "rustgis-web-5b70f1f73d59e40d_bg.wasm",
-      "source": "https://github.com/hyc1005/RustGIS/actions/workflows/fork-wasm-artifact.yml",
-      "bytes": 91125597,
-      "sha256": "b4340b45ff43f1db2502cb10fb0f07b063cb0dbbf21e999872b26f186408d72e"
+      "path": "rustgis-web-598ef7349670928e_bg.wasm",
+      "source": "https://github.com/hyc1005/RustGIS/releases/download/wasm-phase2-20261226-lts/rustgis-web-598ef7349670928e_bg.wasm",
+      "bytes": 59519970,
+      "sha256": "1e0f32e8305391060a541550888da5ccd4b4dbc917c218f4fd2f54397827fc09"
     },
     {
       "path": "snippets/rustgis-web-8aefce90e5259d4b/inline0.js",
-      "source": "https://github.com/hyc1005/RustGIS/actions/workflows/fork-wasm-artifact.yml",
+      "source": "https://github.com/hyc1005/RustGIS/releases/download/wasm-phase2-20261226-lts/inline0.js",
       "bytes": 3053,
       "sha256": "5fe92a06bb5f8e774e132e8ddb489f58a201da76d9f28f715e7f3a4c235da2d0"
     },

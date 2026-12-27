@@ -47,10 +47,6 @@ export interface StudioMapWidgetsController {
   focusFeature: (keyValue: string) => Promise<void>;
   focusComparePair: () => Promise<void>;
   toggleDualTint: () => Promise<void>;
-  assignCompareSlot: (slot: 'left' | 'right', keyValue: string) => void;
-  askTutorRanking: () => void;
-  askTutorCompare: () => void;
-  askTutorFeature: (profile: FeatureProfile) => void;
 }
 
 const STAY_CLOSED_KEY = 'agis.studio.widgets.stayClosed';
@@ -100,7 +96,6 @@ export function useStudioMapWidgets({
   const dualTintRestoreRef = useRef<{ layerName: string; fillHex?: string } | null>(null);
 
   const handleSetDockOpen = useCallback((open: boolean) => {
-    userDismissedDockRef.current = !open;
     setDockOpen(open);
   }, []);
 
@@ -446,9 +441,5 @@ export function useStudioMapWidgets({
     focusFeature,
     focusComparePair,
     toggleDualTint,
-    assignCompareSlot,
-    askTutorRanking,
-    askTutorCompare,
-    askTutorFeature,
   };
 }

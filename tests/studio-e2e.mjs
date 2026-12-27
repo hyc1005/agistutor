@@ -18,16 +18,19 @@ try {
   await expect(page.getByRole('dialog', { name: '模型选择列表' })).toHaveCount(0);
 
   // 3. Open Model Manager modal and verify custom selects (no native <select>) + controls
-  await page.getByRole('button', { name: '模型管理' }).click();
+  await page.getByRole('button', { name: '设置', exact: true }).click();
   const modal = page.getByRole('dialog', { name: '工作台设置' });
   await expect(modal).toBeVisible();
   await expect(modal.locator('select')).toHaveCount(0);
   await expect(page.getByRole('button', { name: '测试连接' })).toBeVisible();
   await expect(page.getByRole('button', { name: '刷新模型列表' })).toBeVisible();
 
-  // Fill API Key on default DeepSeek preset so we can send a streaming turn
+  // Add DeepSeek preset, fill API Key, and activate deepseek-chat so we can send a streaming turn
+  await page.getByRole('button', { name: '添加服务' }).click();
+  await page.locator('.agent-preset-chip').filter({ hasText: 'DeepSeek' }).click();
   await page.locator('#pm-apikey').fill('sk-test-key');
-  await page.getByRole('button', { name: '关闭' }).click();
+  await page.locator('.agent-model-chip').filter({ hasText: 'deepseek-chat' }).first().click();
+  await page.getByRole('button', { name: '关闭', exact: true }).click();
 
   // 4. Verify SSE streaming + Markdown code block + reasoning disclosure
   await page.route('https://api.deepseek.com/v1/chat/completions', async (route) => {
@@ -65,7 +68,8 @@ try {
   await expect(page.locator('iframe.studio-iframe')).toHaveCount(1);
   const floatBar = page.locator('.studio-canvas-float-bar');
   await expect(floatBar).toBeVisible();
-  await expect(floatBar.locator('.studio-status-bar')).toContainText('路线 B 同源引擎已就绪', { timeout: 45000 });
+  await expect(floatBar.getByRole('button', { name: '导出工程' })).toBeEnabled({ timeout: 45000 });
+  await expect(floatBar.locator('.studio-status-bar')).toHaveCount(0);
 
   await page.screenshot({ path: '.verification/studio-v2-light-split.png' });
 
@@ -76,14 +80,14 @@ try {
   await expect(page.getByRole('button', { name: '恢复 RustGIS' })).toBeVisible();
 
   // 7. Click 恢复 RustGIS → instant restore in Dark Mode
-  await page.getByRole('button',{name:'模型管理'}).click();
+  await page.getByRole('button',{name:'设置',exact:true}).click();
   await page.getByRole('button',{name:'偏好',exact:true}).click();
   await page.getByRole('switch',{name:'深色主题'}).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: '恢复 RustGIS' }).click();
   await expect(page.locator('.studio-canvas-pane')).not.toHaveClass(/is-hidden/);
-  await expect(floatBar.locator('.studio-status-bar')).toContainText('路线 B 同源引擎已就绪');
+  await expect(floatBar.getByRole('button', { name: '导出工程' })).toBeEnabled();
 
   await page.waitForTimeout(600);
   await page.screenshot({ path: '.verification/studio-v2-dark-split.png' });

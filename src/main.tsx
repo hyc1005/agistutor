@@ -37,6 +37,7 @@ const CurriculumDetail = lazy(() => import('./curriculum-detail'));
 const CustomCourses = lazy(() => import('./CustomCourses'));
 const CustomCoursePage = lazy(() => import('./custom-course-page'));
 const UnifiedCoursePage = lazy(() => import('./unified-course-page'));
+const UnifiedCourseWorkspace = lazy(() => import('./unified-course-workspace'));
 const WorkbenchCoursePage = lazy(() => import('./workbench-course-page'));
 const RemoteLab = lazy(() => import('./remote-lab'));
 const SoftwareLab = lazy(() => import('./software-lab'));
@@ -72,6 +73,7 @@ type Route =
   | { kind: 'cartography-lab'; fromAed: boolean }
   | { kind: 'studio' }
   | { kind: 'courses'; query?: string }
+  | { kind: 'course-workspace'; id?: string; template?: string }
   | { kind: 'custom'; id: string; mode: 'auto' | 'learn' | 'lab' }
   | { kind: 'unified-course'; id: string }
   | { kind: 'workbench-course'; id: string };
@@ -88,6 +90,13 @@ function currentRoute(): Route {
     const qIdx = hash.indexOf('?');
     return { kind: 'courses', query: qIdx >= 0 ? hash.slice(qIdx + 1) : undefined };
   }
+  if (hash === '#/courses/new' || hash.startsWith('#/courses/new?')) {
+    const qIdx = hash.indexOf('?');
+    const params = qIdx >= 0 ? new URLSearchParams(hash.slice(qIdx + 1)) : null;
+    return { kind: 'course-workspace', template: params?.get('template') ?? undefined };
+  }
+  const courseEdit = /^#\/courses\/edit\/([\w-]+)$/.exec(hash);
+  if (courseEdit) return { kind: 'course-workspace', id: courseEdit[1] };
   if (hash === '#/projection') return { kind: 'projection' };
   if (hash === '#/remote/lab') return { kind: 'remote-lab' };
   if (hash === '#/software/lab') return { kind: 'software-lab' };
@@ -436,6 +445,13 @@ function App() {
   if (route.kind === 'curriculum') return <><Header active="home" /><Suspense fallback={<main className="scene-placeholder">正在加载课程…</main>}><CurriculumDetail id={route.id} /></Suspense></>;
   if (route.kind === 'courses') return <Suspense fallback={<main className="scene-placeholder">正在加载课程目录…</main>}>
     <CustomCourses header={<Header active="courses" />} query={route.query} />
+  </Suspense>;
+  if (route.kind === 'course-workspace') return <Suspense fallback={<main className="scene-placeholder">正在打开建课工作台…</main>}>
+    <UnifiedCourseWorkspace
+      key={route.id ?? `new:${route.template ?? 'blank'}`}
+      courseId={route.id}
+      initialTemplate={route.template}
+    />
   </Suspense>;
   if (route.kind === 'unified-course') return <Suspense fallback={<main className="scene-placeholder">正在加载课程…</main>}>
     <UnifiedCoursePage key={route.id} id={route.id} header={<Header active="courses" />} />

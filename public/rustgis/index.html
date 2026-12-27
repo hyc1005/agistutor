@@ -75,9 +75,9 @@ if (params.has('webgl')) {
   }
 }
 if (canBoot) {
-  import('./rustgis-web-5b70f1f73d59e40d.js').then(async (mod) => {
+  import('./rustgis-web-598ef7349670928e.js').then(async (mod) => {
     const { default: init, ...bindings } = mod;
-    const wasm = await init({ module_or_path: new URL('./rustgis-web-5b70f1f73d59e40d_bg.wasm', import.meta.url) });
+    const wasm = await init({ module_or_path: new URL('./rustgis-web-598ef7349670928e_bg.wasm', import.meta.url) });
     window.wasmBindings = bindings;
     dispatchEvent(new CustomEvent('TrunkApplicationStarted', { detail: { wasm } }));
   }).catch((error) => {

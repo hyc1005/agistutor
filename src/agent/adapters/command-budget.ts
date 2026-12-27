@@ -61,9 +61,9 @@ export class CommandBudget {
       throw Error(this.blocked);
     }
   }
-  async confirm(matches:(project:RawProjectSnapshot)=>boolean) {
+  async confirm(matches:(project:RawProjectSnapshot)=>boolean, timeoutMs?: number) {
     try {
-      await this.bridge.waitForProject(matches,this.signal);
+      await this.bridge.waitForProject(matches,this.signal,timeoutMs);
     } catch (err) {
       this.blocked=err instanceof Error ? err.message : '工程状态未确认';
       throw err;
@@ -87,9 +87,25 @@ export class CommandBudget {
       this.completed.push(actionLabel(command));
       // Only wait for observable effects. Reads and no-ops need no fresh notification.
       if (this.bridge.getProjectSnapshot().revision !== undefined) {
-        if (command==='layer.addDataText'||command==='layer.addSample') {
+        if (command==='layer.addDataText'||command==='layer.addDataBytes'||command==='layer.addSample') {
           const before=project?.maps?.[project.active_map??0]?.layers?.length??0;
-          await this.confirm(p=>(p.maps?.[p.active_map??0]?.layers?.length??0)>before);
+          await this.confirm(p=>(p.maps?.[p.active_map??0]?.layers?.length??0)>before, command==='layer.addDataBytes'?8000:undefined);
+        } else if (command==='gp.run') {
+          const created = result && typeof result === 'object'
+            ? [
+                ...(typeof (result as {layer?:unknown}).layer === 'number' ? [(result as {layer:number}).layer] : []),
+                ...(Array.isArray((result as {layers?:unknown}).layers) ? ((result as {layers:unknown[]}).layers.filter((id): id is number => typeof id === 'number')) : []),
+              ]
+            : [];
+          if (created.length > 0) {
+            await this.confirm(
+              p => created.every(id => (p.maps?.[p.active_map??0]?.layers ?? []).some(l => l.id === id)),
+              8000,
+            );
+          }
+        } else if (command==='layer.blend' && typeof params.mode==='string' && targetLayer(project,params.layer)) {
+          const expected = params.mode.toLowerCase();
+          await this.confirm(p => String(targetLayer(p, params.layer)?.blend ?? '').toLowerCase() === expected);
         } else if (command==='select.clear') {
           await this.confirm(p=>(p.maps?.[p.active_map??0]?.layers??[]).every(l=>!Array.isArray(l.selection)||l.selection.length===0));
         } else if (command==='layer.move'&&typeof params.layer==='string'&&typeof params.index==='number') {

@@ -77,6 +77,9 @@ export interface PublicationAudit {
 
 export function extractLegendLabels(layers: SnapshotLayer[]): string[] {
   return layers.filter(l => l.visible !== false).flatMap(layer => {
+    if (layer.raster) {
+      return layer.name ? [layer.name] : [];
+    }
     const r = layer.renderer as {
       Unique?: { classes?: [string, unknown][]; class_labels?: Record<string, string>; other_label?: string };
       Graduated?: { classes?: { label?: string; min?: number; max?: number }[]; breaks?: number[] };
