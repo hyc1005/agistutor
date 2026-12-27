@@ -8,6 +8,8 @@ export const GIS_DIAGRAM_MODULES = [
 export type GisDiagramModule = (typeof GIS_DIAGRAM_MODULES)[number];
 
 export interface GisDiagramInstance {
+  water?: import('./water.ts').Scene;
+  lastHard?: number;
   callId: string;
   title: string;
   summary: string;

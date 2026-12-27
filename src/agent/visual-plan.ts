@@ -1,4 +1,17 @@
 import { isGnssFocus } from './gis-primitives/gnss-lesson.ts';
+import { recipe, type Focus } from './gis-diagrams/water.ts';
+
+export function resolveWaterTurn(args:Props,turn?:TeachingTurn):Props{
+  if(!turn||args.mode!==undefined||args.subject!=='cycle'||args.html!==undefined||args.scene!==undefined)return args;
+  const q=turn.question;
+  if(!/水循环|硬化|不透水|停车场|植被|砍伐|树少|森林|地下水|河水位|含水层|水蒸气|凝结|云滴|形成降水/.test(q))return args;
+  const focus:Focus=/硬化|不透水|停车场/.test(q)?'urban':
+    /植被|砍伐|树少|森林/.test(q)?'cover':
+    /地下水|河水位|含水层/.test(q)?'river':
+    /水蒸气|凝结|云滴|形成降水/.test(q)?'cloud':'cycle';
+  const {subject,intensity,...rest}=args;
+  return {...rest,mode:'scene',scene:recipe(focus)};
+}
 import type { SurveyGnssGeometryProps } from './gis-primitives/types.ts';
 import type { IdwSurfaceProps, VariogramCurveProps } from './gis-widgets/types.ts';
 import { analysisFor, type Scene } from './gis-widgets/experiment.ts';
@@ -57,7 +70,7 @@ function questionFocus(question: string): IdwFocus | undefined {
 }
 
 export type ExperimentProps = IdwSurfaceProps | VariogramCurveProps;
-export type TeachingTurn = {question: string; previous?: ExperimentProps; gnss?:SurveyGnssGeometryProps; pinned?: boolean};
+export type TeachingTurn = {snapshot?:import('./experiment-memory').Snapshot;question: string; previous?: ExperimentProps; gnss?:SurveyGnssGeometryProps; pinned?: boolean; hard?:number};
 
 // Called only after the agent has chosen IDW. No free-text parsing of numeric data.
 export function resolveIdwTurn(args: Props, turn: TeachingTurn) {

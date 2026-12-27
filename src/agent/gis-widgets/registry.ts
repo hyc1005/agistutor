@@ -163,6 +163,9 @@ const idwSurfaceSpec: GisWidgetSpec<'idw_surface'> = {
     const obj = raw ?? {};
     return {
       ...(obj.study ? {study:normalizeStudy(obj.study)} : {}),
+      ...(obj.study && typeof obj.selectedSample==='string' &&
+        /^S[1-9]\d{0,2}$/.test(obj.selectedSample) && Number(obj.selectedSample.slice(1))<=normalizeStudy(obj.study).count
+        ? {selectedSample:obj.selectedSample}:{}),
       ...(obj.study && isIdwFocus(obj.focus) ? {
         focus: obj.focus,
         referencePower: roundTo(clamp(toFiniteNumber(obj.referencePower, 1), 1, 4), 1),

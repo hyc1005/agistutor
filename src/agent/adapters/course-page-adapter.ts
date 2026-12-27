@@ -1,3 +1,7 @@
+import { decide, facts } from '../continuation.ts';
+import {waterTruth} from '../gis-diagrams/rain-budget.ts';
+import {readScene} from '../gis-diagrams/water.ts';
+import {resolveWaterTurn} from '../visual-plan.ts';
 import { resolveGnssTurn, experimentSignature, resolveVariogramTurn, resolveIdwTurn, type TeachingTurn } from '../visual-plan.ts';
 import type { GisWidgetInstance } from '../gis-widgets/types.ts';
 import type { HostAdapter, ToolDefinition } from '../types';
@@ -63,8 +67,10 @@ export class CoursePageAdapter implements HostAdapter {
   private snapshot?: AgentPageContext;
 
   private teachingTurn?: TeachingTurn;
+  private invalidScene=false;
 
   begin(page: AgentPageContext, turn?: TeachingTurn) {
+    this.invalidScene=false;
     this.teachingTurn = turn;
     this.snapshot = structuredClone(page);
   }
@@ -223,6 +229,10 @@ export class CoursePageAdapter implements HostAdapter {
     if (name === RENDER_GIS_WIDGET_TOOL_NAME) {
       const turn = this.teachingTurn;
       if (!turn || (args.widgetId !== 'idw_surface' && args.widgetId !== 'variogram_curve')) return executeRenderGisWidget(args);
+      const snapshot=turn.snapshot;
+      if(snapshot?.kind==='idw' && args.widgetId==='idw_surface' && decide(snapshot,turn.question).mode!=='derive'){
+        return {ok:true,content:facts(snapshot,turn.question)};
+      }
       const resolved = args.widgetId==='variogram_curve'?resolveVariogramTurn(args,turn):resolveIdwTurn(args, turn);
       if ((args.props as {inherit?:boolean} | undefined)?.inherit === true && !turn.previous?.study) {
         return {ok:false, error:'missing_study', content:'未找到可沿用的样点实验，请说明情况并让学生引用原图。'};
@@ -242,6 +252,13 @@ export class CoursePageAdapter implements HostAdapter {
     }
     if (name === RENDER_GIS_PRIMITIVE_TOOL_NAME) {
       const turn=this.teachingTurn;
+      if(turn?.snapshot?.kind==='spectral' && args.primitiveId==='spectral_band_lab'){
+        const s=turn.snapshot;
+        if(decide(s,turn.question).mode!=='derive')return {ok:true,content:facts(s,turn.question)};
+        if(args.props!==undefined && (!args.props||Array.isArray(args.props)||typeof args.props!=='object'))
+          return executeRenderGisPrimitive(args);
+        return executeRenderGisPrimitive({...args,props:{...s.props,...(args.props??{})}});
+      }
       if(!turn || args.primitiveId!=='survey_gnss_geometry') return executeRenderGisPrimitive(args);
       const props=args.props as {inherit?:boolean}|undefined;
       if(props?.inherit===true && !turn.gnss)
@@ -258,7 +275,20 @@ export class CoursePageAdapter implements HostAdapter {
       return executeGetGisDiagramGuide(args);
     }
     if (name === RENDER_GIS_DIAGRAM_TOOL_NAME) {
-      return executeRenderGisDiagram(args);
+      if(this.invalidScene)return {ok:false,error:'invalid_scene',content:'本轮图解关系有误，请用文字说明。'};
+      const turn=this.teachingTurn;
+      const resolved={...resolveWaterTurn(args,turn)};
+      const scene=readScene(resolved.scene);
+      if(turn?.hard!==undefined&&scene?.focus==='urban'&&resolved.mode==='scene'){
+        const explicit=(resolved.scene as {hard?:number}).hard;
+        const hard=explicit??turn.hard;
+        if(hard===turn.hard&&!/重画|重新|再画|再展示/.test(turn.question)&&resolved.html===undefined&&resolved.subject===undefined&&resolved.intensity===undefined)
+          return {ok:true,content:'沿用上一张图，直接解释。'+waterTruth(hard)};
+        resolved.scene={...scene,hard};
+      }
+      const result=executeRenderGisDiagram(resolved);
+      if(!result.ok&&result.error==='invalid_scene'&&this.snapshot)this.invalidScene=true;
+      return result;
     }
 
     if (name === 'list_custom_courses') {

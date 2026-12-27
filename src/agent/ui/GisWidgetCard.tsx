@@ -28,6 +28,7 @@ interface GisWidgetCardProps {
   collapsedByDefault?: boolean;
   running?: boolean;
   onAskFollowUp?: (prompt: string, anchor: WidgetAnchor) => void;
+  initial?:IdwSurfaceProps;
   onLiveChange?: (props: IdwSurfaceProps | VariogramCurveProps) => void;
   onSuggest?: (question:string,anchor:WidgetAnchor)=>void;
   onPinAnchor?: (anchor: WidgetAnchor) => void;
@@ -88,18 +89,18 @@ export function GisWidgetCard({
   collapsedByDefault = false,
   running = false,
   onAskFollowUp,
-  onPinAnchor, onSuggest, onLiveChange,
+  onPinAnchor, onSuggest, onLiveChange, initial,
 }: GisWidgetCardProps) {
   const { gisBlocks } = useReplyPreferences();
   const [liveProps, setLiveProps] = useState<GisWidgetInstance['props']>(() => ({
-    ...widget.props,
+    ...(initial??widget.props),
   }));
   const [resetKey, setResetKey] = useState(0);
   const [zoomOpen, setZoomOpen] = useState(false);
   const [reactivated, setReactivated] = useState(false);
 
   useEffect(() => {
-    setLiveProps({ ...widget.props });
+    setLiveProps({ ...(initial??widget.props) });
     setResetKey((k) => k + 1);
     setReactivated(false);
   }, [widget.callId]);
@@ -238,7 +239,7 @@ export function GisWidgetCard({
         )}
 
         <footer className="gis-widget-foot">
-          <p className="gis-widget-caption">{plan ? '模拟含水量 · 本地计算' : 'study' in liveProps ? summary : widget.caption || summary}</p>
+          <p className="gis-widget-caption">{plan ? ('study' in liveProps && liveProps.study?.scene==='peak' ? '孤立极值示例 · 模拟含水量' : '模拟含水量 · 本地计算') : 'study' in liveProps ? summary : widget.caption || summary}</p>
           {(onPinAnchor || onAskFollowUp) && (
             <div className="gis-widget-foot-actions">
               {onPinAnchor && (

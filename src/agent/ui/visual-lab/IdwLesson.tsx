@@ -121,12 +121,12 @@ function MapView({value, reading, raster, change, pick}: {
 }
 
 export function IdwLesson({value,study,plan,change}:Props) {
-  const [chosen,pick]=useState(0);
+  const pick=(index:number)=>change({...value,selectedSample:'S'+(index+1)});
   const [history,save]=useState<Study[]>([]);
   const points=useMemo(()=>samplesFor(study),[study]);
   const reading=idwLesson(value,study,points);
   const {rows,nearest,equal,reason}=reading;
-  const point=points[chosen] ?? points[0];
+  const point=points.find(p=>p.id===value.selectedSample) ?? points[0];
   const isSurface=plan.relationship==='localExtremum';
   const raster=useMemo(()=>isSurface ? surface(points,value.power,study.scene==='peak') : undefined,[points,value.power,isSurface,study.scene]);
   const pair=study.scene==='pair' && value.probeY===50 && value.probeX>=20 && value.probeX<=50;
@@ -135,7 +135,8 @@ export function IdwLesson({value,study,plan,change}:Props) {
   const hand=plan.relationship==='weightedMean';
   const density=plan.relationship==='groupShare';
   const subset=(isSurface && study.scene==='peak') || (density && study.scene==='cluster');
-  const update=(next:Study)=>change({...value,study:next});
+  const update=(next:Study)=>change({...value,study:next,
+    selectedSample:next.scene===study.scene&&next.count===study.count?value.selectedSample:undefined});
   function edit(z:number) {
     save([...history.slice(-19),study]);
     update({...study,auto:false,edits:{...study.edits,[point.id]:z}});
@@ -147,7 +148,7 @@ export function IdwLesson({value,study,plan,change}:Props) {
   const east=<TactileSlider label="探针 X" value={value.probeX} min={compactDistance?20:0} max={compactDistance?50:100} step={1}
     valueText={value.probeX+' m'} onChange={probeX=>change({...value,probeX})}/>;
   const control=subset ? <button className="idw-action" onClick={()=>{
-    pick(0);save([]);update(normalizeStudy({...study,reduced:!study.reduced}));
+    save([]);update(normalizeStudy({...study,reduced:!study.reduced}));
   }}>{study.reduced?'恢复':'移除'}{density?'右侧两个邻点':'中心样点'}</button>
     : plan.control==='observation' ? observation : plan.control==='probeX' ? east : exponent;
   return <div className="field-study idw-lesson" data-focus={value.focus}>
@@ -182,7 +183,7 @@ export function IdwLesson({value,study,plan,change}:Props) {
     <details><summary>调整样点与探针 · {scenes[study.scene]}</summary>
       <div className="field-row">
         <select aria-label="模拟样点场景" value={study.scene} onChange={e=>{
-          save([]);pick(0);update(normalizeStudy({scene:e.target.value,seed:study.seed}));
+          save([]);update(normalizeStudy({scene:e.target.value,seed:study.seed}));
         }}>{Object.entries(scenes).map(([k,label])=><option key={k} value={k}>{label}</option>)}</select>
         <select aria-label="选择样点" value={point.id} onChange={e=>pick(e.target.selectedIndex)}>
           {points.map(p=><option key={p.id}>{p.id}</option>)}</select>

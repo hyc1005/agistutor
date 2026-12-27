@@ -1,3 +1,4 @@
+import { SpectrumEvidence } from '../SpectrumEvidence';
 import { PlotChoice } from './PlotChoice';
 import { PlotSvg, usePlotWidth } from './PlotSvg';
 import { useMemo } from 'react';
@@ -106,7 +107,13 @@ export function SpectralBandPrimitive({ value, onChange }: Props) {
       </details>
 
       </div>
-      {view!=='index' && <div className="gis-prim-stage">
+      {view==='curve' && <div className="experiment-spectrum">
+        <label>观察波段　<select value={value.observedBand??'nir'} onChange={e=>onChange({...value,observedBand:e.target.value as SpectralBandLabProps['observedBand']})}>
+          {SPECTRAL_BANDS.map(b=><option key={b.id} value={b.id}>{b.label} · {b.centerUm} μm</option>)}
+        </select></label>
+        <SpectrumEvidence value={value} band={value.observedBand??'nir'}/>
+      </div>}
+      {view==='compare' && <div className="gis-prim-stage">
         <PlotSvg className="gis-prim-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="典型地物光谱反射率曲线">
           {/* Atmospheric absorption windows */}
           {value.showAtmosphere &&

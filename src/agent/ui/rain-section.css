@@ -1,0 +1,25 @@
+.rain-section {
+  max-width: 520px;
+  margin: 10px auto;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.65;
+  font-variant-numeric: tabular-nums;
+}
+.rain-section svg { display:block; width:100%; margin:8px 0; }
+.rain-section .rain-kicker { color:var(--muted); text-align:center; }
+.rain-key, .rain-section output {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:baseline;
+  justify-content:space-between;
+  gap:4px;
+  margin:6px 0 12px;
+}
+.rain-section output b { font-size:19px; font-weight:550; color:var(--accent); }
+.rain-key { color:var(--muted); font-size:13px; }
+.rain-key button { border:0; background:none; color:var(--accent); font:inherit; cursor:pointer; }
+.rain-section details { border-top:1px solid var(--line); padding:9px 0 2px; }
+.rain-section summary { cursor:pointer; }
+.rain-section details p { font:inherit; margin:9px 0; }
+.rain-section :is(span,button,summary) { font-size: max(13px, 1em); }

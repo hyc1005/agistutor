@@ -299,6 +299,7 @@ const spectralBandSpec: GisPrimitiveSpec<'spectral_band_lab'> = {
     }
     return {
       targets,
+      ...(typeof o.observedBand==='string' && BAND_IDS.some(id=>id===o.observedBand) ? { observedBand:pickEnum(o.observedBand,BAND_IDS,'nir') } : {}),
       redChannel: pickEnum(o.redChannel, BAND_IDS, 'nir'),
       greenChannel: pickEnum(o.greenChannel, BAND_IDS, 'red'),
       blueChannel: pickEnum(o.blueChannel, BAND_IDS, 'green'),

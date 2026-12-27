@@ -1,3 +1,5 @@
+import {waterTruth} from './rain-budget.ts';
+import {readScene, waterPlate, waterText, focuses, recipe, links} from './water.ts';
 import { scienceDiagram, subjects } from './science.ts';
 import type { ToolDefinition, ToolResult } from '../types.ts';
 import { getGisDiagramGuidelines } from './guidelines.ts';
@@ -32,7 +34,7 @@ export const GET_GIS_DIAGRAM_GUIDE_TOOL_DEF: ToolDefinition = {
 export const RENDER_GIS_DIAGRAM_TOOL_DEF: ToolDefinition = {
   name: RENDER_GIS_DIAGRAM_TOOL_NAME,
   description:
-    '教学示意优先选 subject，其他传 html。计算请用专用工具。',
+    '三选一：preset + subject，scene + scene（水循环先查指南），free + html（仅定性）。',
   parameters: {
     type: 'object',
     properties: {
@@ -41,13 +43,14 @@ export const RENDER_GIS_DIAGRAM_TOOL_DEF: ToolDefinition = {
       module: {
         type: 'string',
         enum: [...GIS_DIAGRAM_MODULES],
-        description: '可选分类：topology|algorithm|workflow|concept',
       },
+      mode: {type:'string',enum:['preset','scene','free']},
+      scene:{type:'object'},
       subject: {type:'string',enum:[...subjects]},
       intensity:{type:'number'},
       html: {
         type: 'string',
-        description: '纯 HTML/SVG 片段（≤20KB，无 DOCTYPE/外链，支持宿主 CSS 变量、.c-teal 等矿物色阶与 window.askTutor）。',
+        description: 'HTML/SVG 片段（≤20KB，无外链）。',
       },
     },
     required: ['title', 'summary'],
@@ -60,10 +63,10 @@ export function executeGetGisDiagramGuide(
 ): Omit<ToolResult, 'callId' | 'name'> {
   const rawModules = Array.isArray(args.modules) ? args.modules : [];
   const validModules: GisDiagramModule[] = rawModules.filter(isGisDiagramModule);
-  const guidelines = getGisDiagramGuidelines(validModules);
+  const guidelines = getGisDiagramGuidelines(validModules)+'\n水循环用 mode=scene，scene 选下面一种。river 可加 head=higher/equal/lower（两岸相对河水），可加 rain-soil、soil-aquifer 及对应对象。urban 可加 hard=0至100的整数。自由示意用 mode=free，只作定性解释。\n'+focuses.map(f=>waterText[f][0]+JSON.stringify(recipe(f))).join('\n');
   return {
     ok: true,
-    content: guidelines+'\n可选 subject：fold 褶皱倒置（intensity 25–44），peat 成煤，rain 雨影，aquifer 地下水，earth 地球圈层，cycle 水循环。其余用 html。',
+    content: guidelines+'\npaths 可从以下关系任选相连子集，objects 为端点去重集合：'+links.join('、')+'。aquifer-river 仅用于地下水补给河流。\n可选 subject：fold 褶皱倒置（intensity 25–44），peat 成煤，rain 雨影，aquifer 地下水，earth 地球圈层，cycle 水循环。其余用 html。',
   };
 }
 
@@ -81,7 +84,17 @@ export function executeRenderGisDiagram(
     };
   }
 
-  const rawHtml = scienceDiagram(args.subject,args.intensity) || (typeof args.html === 'string' ? args.html : '');
+  const {mode, subject, intensity, html, scene} = args;
+  const invalid = () => ({ok:false, error:'invalid_diagram_mode', content:'请选择单一图解来源，无法表达时改用文字说明。'});
+  if ((scene !== undefined && mode !== 'scene') || (mode !== undefined && mode !== 'preset' && mode !== 'free' && mode !== 'scene')) return invalid();
+  const water = mode==='scene'?readScene(scene):undefined;
+  if(mode==='scene'&&(!water||subject!==undefined||intensity!==undefined||html!==undefined))
+    return {ok:false,error:'invalid_scene',content:'图解关系或来源无效。改用文字解释，不要改用自由图。'};
+  if (mode === 'free' && (subject !== undefined || intensity !== undefined || typeof html !== 'string')) return invalid();
+  const preset = mode === 'free' ? '' : scienceDiagram(subject, intensity);
+  if (mode === 'preset' && (!preset || html !== undefined)) return invalid();
+  const rawHtml = water ? waterPlate(water) : preset || (typeof html === 'string' ? html : '');
+  if(water&&!rawHtml)return invalid();
   const sanitized = sanitizeDiagramHtml(rawHtml);
   if (!sanitized.ok) {
     return {
@@ -98,9 +111,10 @@ export function executeRenderGisDiagram(
 
   const instance: GisDiagramInstance = {
     callId,
-    title,
-    summary,
+    title: water?waterText[water.focus][0]:title,
+    summary: water?waterText[water.focus][1]:summary,
     html: sanitized.html,
+    ...(water?{water}:{}),
     module: moduleVal,
     ...(groundedTerms && groundedTerms.length > 0 ? { groundedTerms } : {}),
     evidenceTier: 'illustrative-diagram',
@@ -109,7 +123,7 @@ export function executeRenderGisDiagram(
   const warnText = sanitized.warnings.length > 0 ? `\n[预检提示] ${sanitized.warnings.join('；')}` : '';
   return {
     ok: true,
-    content: `[教学示意已挂载] ${title}：${summary}${warnText}\n请在下一步紧扣该图示完成简明讲解，勿重复调用图示工具。`,
+    content: `[教学示意已挂载] ${instance.title}：${instance.summary}${water?.hard!==undefined?waterTruth(water.hard):''}${warnText}\n请在下一步紧扣该图示完成简明讲解，勿重复调用图示工具。`,
     data: instance,
   };
 }

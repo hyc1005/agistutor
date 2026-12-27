@@ -23,6 +23,7 @@ export interface ProjectionAreaStudyProps {
 }
 
 export interface IdwSurfaceProps {
+  selectedSample?: string;
   focus?: import('../visual-plan').IdwFocus;
   referencePower?: number;
   study?: import('./experiment').Study;

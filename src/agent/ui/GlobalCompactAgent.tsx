@@ -1,4 +1,10 @@
-import type { SurveyGnssGeometryProps } from '../gis-primitives/types';
+import { Lens, type FocusRequest } from './ExperimentLens';
+import { facts } from '../continuation';
+import { captureIdw, captureSpectrum, candidates, restored, describe, type Snapshot } from '../experiment-memory';
+import { ExperimentRecall } from './ExperimentRecall';
+import { currentHard } from '../gis-diagrams/water';
+import { waterTruth } from '../gis-diagrams/rain-budget';
+import type { SpectralBandLabProps, SurveyGnssGeometryProps } from '../gis-primitives/types';
 import { TeachingGlobe } from './TeachingGlobe';
 import { setWebglSuspended } from '../../ui/webgl-budget';
 import {
@@ -36,7 +42,7 @@ import { GisPrimitiveCard } from './GisPrimitiveCard';
 import { GisDiagramCard } from './GisDiagramCard';
 import {
   DEFAULT_ANCHOR_FOLLOW_UP_TEXT,
-  formatAnchoredUserInput,
+  buildWidgetAnchor, formatAnchoredUserInput,
 } from '../gis-widgets/registry';
 import type { WidgetAnchor, IdwSurfaceProps, VariogramCurveProps } from '../gis-widgets/types';
 import { AgisGeoBot } from './AgisGeoBot';
@@ -120,11 +126,42 @@ function TeachingSession({ draftKey }: { draftKey: string }) {
     else teachingDrafts.delete(draftKey);
   }, [draftKey, input]);
 
-  // Persist completed turns to sidebar history
-  useEffect(() => {
-    if (running || items.length === 0) return;
-    setHistoryList((prev) => upsertSidebarSession(prev, activeSessionId, items));
-  }, [running, items, activeSessionId]);
+  const [lens,focusOn]=useState<FocusRequest>();
+  const [binding,bind]=useState<Snapshot>();
+  const liveBinding=useRef(false);
+  const followSnapshot=useMemo(()=> (s:Snapshot)=>{
+    liveBinding.current=false;bind(s);setWidgetAnchor(null);suggest(null);composerRef.current?.focus();
+  },[]);
+  const [choices,choose]=useState<Snapshot[]>([]);
+  const clock=useRef(0);
+  const [unsaved,warn]=useState(false);
+  const saveRef=useRef(historyList);
+  saveRef.current=historyList;
+  const flush=useRef(()=>{});
+  function record(card:string,value:IdwSurfaceProps|SpectralBandLabProps){
+    const revision=clock.current=Math.max(clock.current+1,Date.now());
+    const live='power' in value ? captureIdw(activeSessionId,card,revision,value)
+      : captureSpectrum(activeSessionId,card,revision,value);
+    setTimeline(prev=>({...prev,items:prev.items.map(i=>i.id===card?{...i,live}:i)}));
+    // Only explicit live-card bindings track edits. Historical answers stay pinned.
+    if(liveBinding.current && binding?.card===card)bind(live);
+    if(widgetAnchor?.widgetId==='idw_surface' && live.kind==='idw' &&
+      items.some(i=>i.id===card&&i.widget?.callId===widgetAnchor.callId))
+      setWidgetAnchor(buildWidgetAnchor(widgetAnchor.callId,'idw_surface',live.props));
+  }
+  flush.current=()=>{
+    if(!items.length)return;
+    const next=upsertSidebarSession(saveRef.current,activeSessionId,items,ok=>warn(!ok));
+    saveRef.current=next;
+    setHistoryList(next);
+  };
+  useEffect(()=>{
+    if(!items.length)return;
+    const save=()=>flush.current();
+    const timer=setTimeout(save,running?500:150);
+    window.addEventListener('pagehide',save);
+    return ()=>{clearTimeout(timer);window.removeEventListener('pagehide',save)};
+  },[items,running,activeSessionId]);
 
   // Close history popover on outside click / Escape
   useEffect(() => {
@@ -194,7 +231,9 @@ function TeachingSession({ draftKey }: { draftKey: string }) {
     consent?: ImageConsent,
     quoteOverride?: string,
     anchorOverride?: WidgetAnchor | null,
+    forced?:Snapshot,
   ) {
+    focusOn(undefined);
     suggest(null);
     const effectiveAnchor = anchorOverride !== undefined ? anchorOverride : widgetAnchor;
     const trimmed = text.trim() || (effectiveAnchor ? DEFAULT_ANCHOR_FOLLOW_UP_TEXT : '');
@@ -209,16 +248,33 @@ function TeachingSession({ draftKey }: { draftKey: string }) {
     }
     const effectiveQuote = quoteOverride !== undefined ? quoteOverride : quote;
     const reading = page.lab ? { visible:[], neighbors:[], quote:effectiveQuote || undefined } : page.reading ?? readLesson(trimmed, effectiveQuote || undefined);
+    flush.current();
     const latest = items.findLast(item => item.kind === 'widget' || item.kind === 'primitive' || item.kind === 'diagram');
-    const source = effectiveAnchor ?? latest?.widget;
+    const pinned=effectiveAnchor && items.findLast(i=>i.widget?.callId===effectiveAnchor.callId);
+    if(forced && forced.session!==activeSessionId){setInput(trimmed);toast.error('请在原会话中引用此实验');return;}
+    const options=forced?[forced]:binding?[binding]:effectiveAnchor||consent?[]:candidates(items,activeSessionId,trimmed);
+    if(options.length>1){
+      choose(options);
+      setInput(trimmed);
+      return;
+    }
+    choose([]);
+    const asked=effectiveAnchor ? (pinned && effectiveAnchor.widgetId==='idw_surface'
+      ? captureIdw(activeSessionId,pinned.id,pinned.live?.revision??0,effectiveAnchor.props as IdwSurfaceProps)
+      : undefined) : options[0];
+    bind(undefined);
+    const source = effectiveAnchor ?? (latest?.live && !restored(latest.live,activeSessionId)?undefined:latest?.widget);
     const edited = !effectiveAnchor && latest ? editsByCard.current.get(latest.id) : undefined;
-    const survey=!effectiveAnchor && latest?.primitive?.primitiveId==='survey_gnss_geometry'
+    const survey=!asked&&!effectiveAnchor && latest?.primitive?.primitiveId==='survey_gnss_geometry'
       ? gnssByCard.current.get(latest.id) ?? latest.primitive.props as SurveyGnssGeometryProps : undefined;
+    const hard=effectiveAnchor||asked?undefined:currentHard(latest?.diagram);
     adapter.begin({ ...page, reading }, {
+      hard,
       gnss:survey?.mode==='gnss_trilateration_dop'?survey:undefined,
-      question: trimmed,
-      previous: source?.widgetId === 'idw_surface' || source?.widgetId === 'variogram_curve' ? (edited ?? source.props as IdwSurfaceProps | VariogramCurveProps) : undefined,
-      pinned: !!effectiveAnchor,
+      question: trimmed, snapshot:asked,
+      previous: asked?.kind==='idw'?asked.props:asked?undefined:
+        source?.widgetId === 'idw_surface' || source?.widgetId === 'variogram_curve' ? (edited ?? source.props as IdwSurfaceProps | VariogramCurveProps) : undefined,
+      pinned: !!effectiveAnchor||!!asked,
     });
     if (page.activeMedia) setLastImageQuestion({ id:page.activeMedia.id, text:trimmed });
     followLatest(true);
@@ -228,7 +284,7 @@ function TeachingSession({ draftKey }: { draftKey: string }) {
     setTimeline((prev) => ({
       items: [
         ...prev.items,
-        { id, kind: 'user', text: trimmed, widgetAnchor: effectiveAnchor ?? undefined },
+        { id, kind: 'user', text: trimmed, asked, widgetAnchor: effectiveAnchor ?? undefined },
       ],
       liveStatus: '正在思考…',
       activeAssistantId: null,
@@ -252,7 +308,7 @@ function TeachingSession({ draftKey }: { draftKey: string }) {
         ...supplied.visible, ...supplied.neighbors.map((line:string) => '补充 · ' + line),
       ].filter((line): line is string => Boolean(line));
       setSources(prev => ({...prev, [id]: evidence}));
-      const route = consent || effectiveAnchor
+      const route = consent || effectiveAnchor || asked
         ? { decision: 'llm' as const }
         : await getDecisionRouter().route(trimmed, ctx, controller.signal);
       if (route.decision === 'local_kb') {
@@ -273,8 +329,9 @@ function TeachingSession({ draftKey }: { draftKey: string }) {
       } else {
         const modelPrompt = effectiveAnchor
           ? formatAnchoredUserInput(trimmed, effectiveAnchor) + '\n仅解释时不要重复调用 render_gis_widget。'
-          : trimmed;
-        await agent.runTurn(modelPrompt, controller.signal);
+          : hard===undefined ? trimmed : trimmed+'\n上一张水循环实验的当前条件（仅相关追问使用）：'+waterTruth(hard);
+        const prompt=asked ? modelPrompt+'\n提问时的实验依据：'+facts(asked,trimmed) : modelPrompt;
+        await agent.runTurn(prompt, controller.signal);
         if (consent) setSources(prev => ({...prev, [id]: evidence.map(line => line.replace(/^申请读图 · /, '已发送图片 · '))}));
       }
     } catch (err) {
@@ -393,7 +450,7 @@ function TeachingSession({ draftKey }: { draftKey: string }) {
 
   const lastItemIsError = Boolean(items.at(-1)?.isError);
   const botState = running ? 'thinking' : (selection || pending || lastItemIsError) ? 'notify' : 'idle';
-  const hint=!input&&!running&&!widgetAnchor&&!visionDraft&&!quote&&!pending?suggestion:null;
+  const hint=!binding&&!input&&!running&&!widgetAnchor&&!visionDraft&&!quote&&!pending?suggestion:null;
   function offer(next:Hint){
     if(!input&&!running&&!widgetAnchor&&!pending&&!visionDraft&&!quote) suggest(next);
   }
@@ -402,10 +459,14 @@ function TeachingSession({ draftKey }: { draftKey: string }) {
     if(!hint||!current) return;
     setInput(current.summary?current.question+'（当前实验：'+current.summary+'）':current.question);
     if(current.anchor) setWidgetAnchor(current.anchor);
+    else {
+      const card=items.find(i=>i.id===current.callId);
+      if(card?.live?.kind==='spectral'){liveBinding.current=true;bind(restored(card.live,activeSessionId));}
+    }
     suggest(null);
     composerRef.current?.focus();
   }
-  const hasComposerTray = Boolean(visionDraft || quote || widgetAnchor || selection || pending);
+  const hasComposerTray = Boolean(unsaved || choices.length || binding || visionDraft || quote || widgetAnchor || selection || pending);
 
   return (
     <>
@@ -439,7 +500,9 @@ function TeachingSession({ draftKey }: { draftKey: string }) {
               className="agent-ghost-btn"
               disabled={running}
               onClick={() => {
+                flush.current();
                 agent.reset();
+                suggest(null); setWidgetAnchor(null); bind(undefined); choose([]); focusOn(undefined); editsByCard.current.clear(); gnssByCard.current.clear();
                 setActiveSessionId(`sb_${Date.now().toString(36)}`);
                 setSources({});
                 setLastImageQuestion(undefined);
@@ -482,7 +545,11 @@ function TeachingSession({ draftKey }: { draftKey: string }) {
                             className="studio-history-item-btn"
                             disabled={running}
                             onClick={() => {
+                              if(s.id===activeSessionId){setHistoryOpen(false);return;}
+                              flush.current();
                               agent.reset();
+                              suggest(null); setWidgetAnchor(null); bind(undefined); choose([]); focusOn(undefined); editsByCard.current.clear(); gnssByCard.current.clear();
+                              setVisionDraft(null); setQuote(''); setQueue([]); setLastImageQuestion(undefined);
                               setActiveSessionId(s.id);
                               setTimeline({ items: s.items, liveStatus: null, activeAssistantId: null });
                               setSources({});
@@ -496,7 +563,15 @@ function TeachingSession({ draftKey }: { draftKey: string }) {
                             type="button"
                             className="studio-history-del"
                             aria-label={`删除对话 ${s.title}`}
-                            onClick={() => setHistoryList((prev) => deleteSidebarSession(prev, s.id))}
+                            disabled={running}
+                            onClick={() => {
+                              if(s.id===activeSessionId){
+                                agent.reset(); setActiveSessionId('sb_'+Date.now().toString(36));
+                                setTimeline(INITIAL_CHAT_TIMELINE);bind(undefined);choose([]);setWidgetAnchor(null);
+                                suggest(null);focusOn(undefined); editsByCard.current.clear();gnssByCard.current.clear();
+                              }
+                              setHistoryList(prev=>deleteSidebarSession(prev,s.id));
+                            }}
                           >
                             <Keyline name="bin" size={14} />
                           </button>
@@ -559,6 +634,7 @@ function TeachingSession({ draftKey }: { draftKey: string }) {
                         {item.text}
                       </div>
                     )}
+
                     {item.kind === 'user' && sources[item.id] && <details className="teaching-sources">
                       <summary>{sources[item.id][0]?.slice(0,45) || '暂无正文引用'}</summary>
                       {sources[item.id].map((line,i) => <p key={i}>{line}</p>)}
@@ -593,6 +669,13 @@ function TeachingSession({ draftKey }: { draftKey: string }) {
                               onOpenInStudio={(spec) => handleOpenInStudio(spec)}
                             />
                           )}
+                          {!item.streaming && turnUser?.asked && !item.isError &&
+                            <ExperimentRecall asked={turnUser.asked} session={activeSessionId}
+                              question={turnUser.text}
+                              current={items.find(i=>i.id===turnUser?.asked?.card)}
+                              show={focusOn}
+                              onFollow={followSnapshot}
+                            />}
                           {!item.streaming && item.text && (
                             <ReplyActionBar
                               item={item}
@@ -609,6 +692,7 @@ function TeachingSession({ draftKey }: { draftKey: string }) {
                                         undefined,
                                         undefined,
                                         turnUser.widgetAnchor ?? null,
+                                        restored(turnUser.asked,activeSessionId),
                                       )
                                   : undefined
                               }
@@ -618,21 +702,35 @@ function TeachingSession({ draftKey }: { draftKey: string }) {
                         </div>
                       );
                     })()}
+                    {item.live && !restored(item.live,activeSessionId) && <p role="status">保存的实验版本无法恢复，下方显示初始图。请重新设置后再追问。</p>}
+                    {lens && item.id===lens.snapshot.card && lens.snapshot.session===activeSessionId &&
+                      <Lens request={lens} close={()=>focusOn(undefined)}/>}
                     {item.kind === 'widget' && item.widget && (
                       <GisWidgetCard
+                        key={activeSessionId+item.id}
+                        initial={item.live?.kind==="idw"?restored(item.live,activeSessionId)?.props as IdwSurfaceProps:undefined}
                         widget={item.widget}
                         collapsedByDefault={!activeWidgetIds.has(item.id)}
                         running={running}
-                        onLiveChange={props=>editsByCard.current.set(item.id,props)}
+                        onLiveChange={props=>{editsByCard.current.set(item.id,props);if("power" in props)record(item.id,props)}}
                         onSuggest={(question,anchor)=>offer({question,anchor,callId:anchor.callId})}
                         onPinAnchor={(anchor) => {
-                          suggest(null);setWidgetAnchor(anchor);
+                          suggest(null);choose([]);bind(undefined);setWidgetAnchor(anchor);
                           composerRef.current?.focus();
                         }}
                       />
                     )}
                     {item.kind === 'primitive' && item.primitive && (
                       <GisPrimitiveCard
+                        key={activeSessionId+item.id}
+                        initial={item.live?.kind==='spectral'?restored(item.live,activeSessionId)?.props as SpectralBandLabProps:undefined}
+                        onSpectrumChange={props=>record(item.id,props)}
+                        onBind={props=>{
+                          setWidgetAnchor(null);suggest(null);choose([]);
+                          liveBinding.current=true;
+                          bind(captureSpectrum(activeSessionId,item.id,item.live?.revision??0,props));
+                          composerRef.current?.focus();
+                        }}
                         primitive={item.primitive}
                         onSurveyChange={props=>gnssByCard.current.set(item.id,props)}
                         onSuggest={(question,summary)=>offer({callId:item.id,question,summary})}
@@ -647,6 +745,12 @@ function TeachingSession({ draftKey }: { draftKey: string }) {
                     )}
                     {item.kind === 'diagram' && item.diagram && (
                       <GisDiagramCard
+                        key={activeSessionId+item.id}
+                        onHardCommit={lastHard=>setTimeline(prev=>{
+                          if(!prev.items.some(it=>it.id===item.id&&it.diagram&&currentHard(it.diagram)!==lastHard))return prev;
+                          return {...prev,items:prev.items.map(it=>it.id===item.id&&it.diagram?
+                            {...it,diagram:{...it.diagram,lastHard}}:it)};
+                        })}
                         diagram={item.diagram}
                         collapsedByDefault={!activeWidgetIds.has(item.id)}
                         running={running}
@@ -698,6 +802,14 @@ function TeachingSession({ draftKey }: { draftKey: string }) {
         >
           {hasComposerTray && (
             <div className="compact-agent-composer-tray">
+              {unsaved && <span role="status">当前更改仅在本页有效，浏览器无法保存。</span>}
+              {binding && <button type="button" className="compact-agent-inline-btn" onClick={()=>bind(undefined)}>引用 · {describe(binding)} ×</button>}
+              {choices.length>0 && <div>你指的是哪次实验？
+                {choices.map((s,i)=><button type="button" key={s.card} className="compact-agent-inline-btn" onClick={()=>{
+                  const text=input;setInput('');void submitQuestion(text,getAgentContext(),undefined,undefined,null,s);
+                }}>{i+1} · {describe(s)}</button>)}
+                <button type="button" className="compact-agent-inline-btn" onClick={()=>choose([])}>取消</button>
+              </div>}
               {visionDraft && !running && (
                 <TeachingImageConfirmCard
                   draft={visionDraft}
@@ -772,7 +884,7 @@ function TeachingSession({ draftKey }: { draftKey: string }) {
             className="agent-scroll"
             rows={1}
             value={input}
-            onChange={(e) => {suggest(null);setInput(e.target.value)}}
+            onChange={(e) => {choose([]);suggest(null);setInput(e.target.value)}}
             onKeyDown={(e) => {
               if(hint && !e.nativeEvent.isComposing && e.keyCode!==229){
                 if(e.key==='Escape'){e.preventDefault();e.stopPropagation();suggest(null);return}

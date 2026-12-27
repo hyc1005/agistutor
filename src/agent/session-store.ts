@@ -39,6 +39,8 @@ export interface SharedChatItem {
   widget?: GisWidgetInstance;
   primitive?: GisPrimitiveInstance;
   diagram?: GisDiagramInstance;
+  asked?: import('./experiment-memory').Snapshot;
+  live?: import('./experiment-memory').Snapshot;
   widgetAnchor?: WidgetAnchor;
 }
 

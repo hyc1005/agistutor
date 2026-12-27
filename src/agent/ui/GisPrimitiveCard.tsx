@@ -31,6 +31,9 @@ interface GisPrimitiveCardProps {
   primitive: GisPrimitiveInstance;
   collapsedByDefault?: boolean;
   running?: boolean;
+  initial?:SpectralBandLabProps;
+  onBind?:(props:SpectralBandLabProps)=>void;
+  onSpectrumChange?:(props:SpectralBandLabProps)=>void;
   onSurveyChange?:(props:SurveyGnssGeometryProps)=>void;
   onSuggest?: (question:string,summary:string)=>void;
   onAskTutor?: (prompt: string) => void;
@@ -111,18 +114,18 @@ export function GisPrimitiveCard({
   primitive,
   collapsedByDefault = false,
   running = false,
-  onAskTutor, onSuggest,onSurveyChange,
+  onAskTutor, onSuggest,onSurveyChange,initial,onBind,onSpectrumChange,
 }: GisPrimitiveCardProps) {
   const { gisBlocks } = useReplyPreferences();
   const [liveProps, setLiveProps] = useState<GisPrimitiveInstance['props']>(() =>
-    structuredClone(primitive.props),
+    structuredClone(initial??primitive.props),
   );
   const [resetKey, setResetKey] = useState(0);
   const [reactivated, setReactivated] = useState(false);
   const [zoomOpen, setZoomOpen] = useState(false);
 
   useEffect(() => {
-    setLiveProps(structuredClone(primitive.props));
+    setLiveProps(structuredClone(initial??primitive.props));
     setReactivated(false);
   }, [primitive.callId]);
 
@@ -175,6 +178,7 @@ export function GisPrimitiveCard({
   const plan='satAngles' in liveProps && isGnssFocus(liveProps.focus)?gnssPlans[liveProps.focus]:undefined;
   function change(next:GisPrimitiveInstance['props']){
     setLiveProps(next);
+    if("targets" in next) onSpectrumChange?.(next);
     if("satAngles" in next) onSurveyChange?.(next);
     if (!onSuggest || running) return;
     const questions:Record<string,string>={
@@ -215,6 +219,7 @@ export function GisPrimitiveCard({
               {primitive.primitiveId !== 'concept_flow_card' && (
                 <CardAction icon="reset" label="复位" onClick={handleReset} />
               )}
+              {onBind && 'targets' in liveProps && <button type="button" className="compact-agent-inline-btn" disabled={running} onClick={()=>onBind(liveProps)}>追问</button>}
               <CardAction icon="zoom" label="放大原图" onClick={() => setZoomOpen(true)} />
             </div>
           )}

@@ -79,6 +79,7 @@ export type SpectralBandId = 'blue' | 'green' | 'red' | 'nir' | 'swir1' | 'swir2
 export type SpectralIndexKind = 'NDVI' | 'NDWI' | 'NDBI';
 
 export interface SpectralBandLabProps {
+  observedBand?: SpectralBandId;
   targets: SpectralTargetId[];
   redChannel: SpectralBandId;
   greenChannel: SpectralBandId;

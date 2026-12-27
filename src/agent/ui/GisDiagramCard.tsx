@@ -1,3 +1,5 @@
+import { RainSection } from './RainSection';
+import { readScene, currentHard } from '../gis-diagrams/water';
 import { CardAction, CardNotes } from './GisCardTools';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -13,6 +15,7 @@ import './gis-primitive-card.css';
 
 interface GisDiagramCardProps {
   diagram: GisDiagramInstance;
+  onHardCommit?: (value:number)=>void;
   /** When true, older historical cards start collapsed to protect browser iframe/rendering resources. */
   collapsedByDefault?: boolean;
   running?: boolean;
@@ -125,6 +128,7 @@ function SandboxedDiagramFrame({
 
 export function GisDiagramCard({
   diagram,
+  onHardCommit,
   collapsedByDefault = false,
   running = false,
   onAskTutor,
@@ -133,6 +137,10 @@ export function GisDiagramCard({
   const [reactivated, setReactivated] = useState(false);
   const [zoomOpen, setZoomOpen] = useState(false);
   const [showSource, setShowSource] = useState(false);
+  const water=readScene(diagram.water);
+  const initial=water?.hard??20;
+  const [hard,setHard]=useState(()=>currentHard(diagram)??initial);
+  const rain=water?.focus==='urban'?<RainSection hard={hard} initial={initial} change={setHard} commit={onHardCommit}/>:null;
 
   useEffect(() => {
     setReactivated(false);
@@ -180,8 +188,8 @@ export function GisDiagramCard({
           </div>
           {!isCollapsed && (
             <div className="gis-widget-actions">
-              <CardAction icon={showSource ? 'back' : 'source'} label={showSource ? '返回图示' : '查看源码'}
-                onClick={() => setShowSource((v) => !v)} />
+              {!rain&&<CardAction icon={showSource ? 'back' : 'source'} label={showSource ? '返回图示' : '查看源码'}
+                onClick={() => setShowSource((v) => !v)} />}
               <CardAction icon="zoom" label="放大原图" onClick={() => setZoomOpen(true)} />
             </div>
           )}
@@ -209,10 +217,10 @@ export function GisDiagramCard({
           </div>
         ) : (
           <div className="gis-diagram-body">
-            <SandboxedDiagramFrame
+            {rain??<SandboxedDiagramFrame
               diagram={diagram}
               onAskTutor={running ? undefined : onAskTutor}
-            />
+            />}
           </div>
         )}
 
@@ -257,7 +265,7 @@ export function GisDiagramCard({
               </header>
               <div className="gis-widget-modal-body">
                 <div className="gis-diagram-body">
-                  <SandboxedDiagramFrame
+                  {rain??<SandboxedDiagramFrame
                     diagram={diagram}
                     onAskTutor={
                       running
@@ -267,7 +275,7 @@ export function GisDiagramCard({
                             onAskTutor?.(prompt, label);
                           }
                     }
-                  />
+                  />}
                 </div>
               </div>
               <footer className="gis-widget-foot">

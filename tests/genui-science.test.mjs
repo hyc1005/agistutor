@@ -1,3 +1,4 @@
+import './water.test.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {analysisFor,normalizeStudy,samplesFor,groupPairs,samplePairs,fit} from '../src/agent/gis-widgets/experiment.ts';
@@ -218,3 +219,4 @@ test('C5: scale the noise without changing DOP and keep live course geometry acr
   assert.equal((await invoke(p,'继续解释',{inherit:true})).data,undefined);
   assert.equal((await invoke(undefined,'沿用',{inherit:true})).ok,false);
 });
+import './experiment-memory.test.mjs';
