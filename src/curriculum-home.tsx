@@ -34,10 +34,10 @@ import {
   type CapabilityDomain, type CurriculumCase, type CurriculumCourse, type CourseStage,
 } from './curriculum';
 
-const COLUMN = 246;
-const NODE_WIDTH = 208;
-const NODE_HEIGHT = 68;
-const ROW = 82;
+const COLUMN = 258;
+const NODE_WIDTH = 222;
+const NODE_HEIGHT = 72;
+const ROW = 86;
 const GRAPH_TOP = 64;
 const GRAPH_WIDTH = COLUMN * STAGES.length + 20;
 const MAX_ROWS = Math.max(...STAGES.map((stage) => coursesInStage(stage).length));
@@ -167,8 +167,8 @@ function LazyProjectionCard({ map }: { map: ReturnType<typeof useWorldMap> }) {
     <div ref={hostRef} className="hero-map play-featured-card">
       <div className="hero-panel-bar">
         <div className="play-featured-title">
-          <span className="starter-tag">交互对比</span>
           <span className="hero-panel-tag">格陵兰和非洲谁更大？</span>
+          <span className="hero-panel-sub">切换墨卡托与等积投影，直观比较高纬面积变形</span>
         </div>
         <a className="play-featured-link" href="#/curriculum/earth">进入第 01 课 →</a>
       </div>
@@ -267,7 +267,7 @@ function CurriculumGraph() {
           style={{ left: stageIndex(stage) * COLUMN + 12, width: COLUMN - 8, top: 8, height: GRAPH_HEIGHT - 16 }}>
           <span className="stage-band-name">{localizedStage(stage, locale)}</span>
           <span className="stage-band-count">
-            {locale === 'en' ? `${coursesInStage(stage).length}` : `${coursesInStage(stage).length} 门`}
+            {locale === 'en' ? `${coursesInStage(stage).length}` : `${coursesInStage(stage).length}门`}
           </span>
         </div>)}
         {COURSES.map((course) => {
@@ -400,23 +400,23 @@ function CaseCard({ item }: { item: CurriculumCase }) {
   const phase = casePhase(progress, item);
   const building = item.id === 'building-area';
   const copy = localizedCase(item, locale);
-  return <article className={`case-card is-${phase}`}>
-    <figure className="case-map">
+  return <article className={`editorial-case-card is-${phase}`}>
+    <figure className="editorial-case-media">
       <img className="case-thumbnail" src={assetUrl(`/data/${item.id}-preview.svg`)}
         alt={building
           ? pickText(locale, '校园建筑轮廓，橙色为 Walker Hall，紫色为 Olson Hall', 'Campus building footprints: Walker Hall in orange and Olson Hall in purple')
           : pickText(locale, '中央为教学 AED，绿色圆内的粗线为裁剪后步道', 'Training AED at center with clipped campus paths inside the 300 m green buffer')}
         width="360" height="146" loading="lazy" />
     </figure>
-    <div className="case-card-body">
-      <h3>{building
-        ? pickText(locale, '哪栋建筑占地更大？', 'Which building has the larger footprint?')
-        : pickText(locale, '离 AED 直线 300 米内有哪些步道？', 'Which paths lie within 300 m of the AED?')}</h3>
-      <p>{copy.title}</p>
-      <div className="case-card-foot">
-        <a className="case-link" href={caseHref(progress, item)}>{localizedCaseActionLabel(progress, item, locale)} →</a>
+    <div className="editorial-case-body">
+      <div className="editorial-case-top">
+        <h3>{building
+          ? pickText(locale, '哪栋建筑占地更大？', 'Which building has the larger footprint?')
+          : pickText(locale, '离 AED 直线 300 米内有哪些步道？', 'Which paths lie within 300 m of the AED?')}</h3>
         <span className={`status-chip status-${phase}`}>{localizedCasePhaseLabel(phase, locale)}</span>
       </div>
+      <p>{copy.title}</p>
+      <a className="case-link" href={caseHref(progress, item)}>{localizedCaseActionLabel(progress, item, locale)} →</a>
     </div>
   </article>;
 }
@@ -453,70 +453,115 @@ export default function CurriculumHome() {
     <HomeDropletHero
       heroRef={heroRef}
       heroCanvasRef={heroCanvasRef}
+      nextTarget={{ href: nextTarget.href, label: nextTarget.label }}
     />
 
-    <section className="starter-strip home-split" aria-label="玩：30 秒直觉概念演示">
-      <div className="split-intro">
-        <h2>玩 · 30 秒看懂直觉</h2>
-        <p>先动手拨一拨，建立核心空间概念。</p>
-        <a href="#course-route" onClick={event => {
-          event.preventDefault();
-          document.getElementById('course-route')?.focus();
-        }}>{pickText(locale, '查看课程路线', 'Explore the course path')}</a>
+    <section id="course-route" tabIndex={-1} className="curriculum-route home-section" aria-label={pickText(locale, '十四门课系统路线', '14-Course Curriculum Roadmap')}>
+      <header className="home-section-head">
+        <div className="home-section-copy">
+          <span className="editorial-eyebrow">01 / CURRICULUM</span>
+          <h2>{pickText(locale, '十四门课，从空间直觉到工程实操', 'Fourteen courses, from spatial intuition to engineering')}</h2>
+          <p className="home-section-lead">
+            {pickText(
+              locale,
+              '按先修脉络排布的四阶段路线。悬停节点查看依赖，或按目标筛选路径。',
+              'Four progressive stages arranged by prerequisites. Hover any node to inspect dependencies or filter by learning track.',
+            )}
+          </p>
+        </div>
+        <div className="home-section-aside">
+          <TactileTabs
+            value={view}
+            onValueChange={setView}
+            layoutId="route-view-tabs"
+            ariaLabel={pickText(locale, '课程路线视图', 'Curriculum view mode')}
+            className="view-toggle"
+            items={[
+              { value: 'graph', label: pickText(locale, '关系图', 'Graph') },
+              { value: 'list', label: pickText(locale, '列表', 'List') },
+            ]}
+          />
+        </div>
+      </header>
+      {view === 'graph' ? <CurriculumGraph /> : <CurriculumListSection filter={filter} onFilterChange={setFilter} />}
+      <div className="route-author-note">
+        <span>{pickText(locale, '教师与课程作者可用自有校园或专题数据编排互动章节', 'For instructors: author interactive chapters with your own campus or thematic data')}</span>
+        <a href="#/courses">{pickText(locale, '进入自定义建课 →', 'Open Course Builder →')}</a>
       </div>
+    </section>
+
+    <section className="starter-strip home-section" aria-label={pickText(locale, '交互概念实验与真实校园案例', 'Interactive Explorables and Campus Labs')}>
+      <header className="home-section-head">
+        <div className="home-section-copy">
+          <span className="editorial-eyebrow">02 / EXPLORABLES &amp; LABS</span>
+          <h2>{pickText(locale, '拨动参数，在浏览器里验证地理概念', 'Manipulate parameters and verify spatial ideas in the browser')}</h2>
+          <p className="home-section-lead">
+            {pickText(
+              locale,
+              '无需安装桌面软件。先用交互图件建立直觉，再通过内置 RustGIS 引擎完成真实校园空间计算。',
+              'No desktop setup required. Build intuition with interactive figures, then run real campus analysis in RustGIS.',
+            )}
+          </p>
+        </div>
+      </header>
+
       <div className="play-showcase">
         <LazyProjectionCard map={worldMap} />
-        <div className="starter-grid play-card-grid">
-          <a className="starter-card" href="#/curriculum/remote">
-            <div className="starter-card-head"><span className="starter-tag">卷帘对比</span></div>
-            <strong>绿田怎么一秒变红？</strong>
-            <p>拖动 Landsat 多光谱卷帘，用近红外波段识别健康植被。</p>
-          </a>
-          <a className="starter-card" href="#/curriculum/web3d">
-            <div className="starter-card-head"><span className="starter-tag">三维地形</span></div>
-            <strong>雨水怎么汇成河？</strong>
-            <p>在 DEM 地形上筑坝挖沟，实时观察 D8 汇流改道。</p>
-          </a>
-          <a className="starter-card" href="#/curriculum/development">
-            <div className="starter-card-head"><span className="starter-tag">三层拆解</span></div>
-            <strong>网页地图怎么分层渲染？</strong>
-            <p>旋转拆解底图、数据与视图三层，看清瓦片缓存与 BBOX 查询。</p>
-          </a>
+
+        <div className="editorial-index-grid">
+          <div className="editorial-index-col">
+            <div className="editorial-col-head">
+              <h3>{pickText(locale, '概念交互实验', 'Interactive Concept Demos')}</h3>
+              <span>{pickText(locale, '30 秒建立直觉', '30-second intuition')}</span>
+            </div>
+            <ul className="editorial-list">
+              <li>
+                <a className="editorial-list-link" href="#/curriculum/remote">
+                  <span className="editorial-list-num">01</span>
+                  <span className="editorial-list-body">
+                    <strong>绿田怎么一秒变红？</strong>
+                    <span>拖动 Landsat 多光谱卷帘，用近红外波段识别健康植被。</span>
+                  </span>
+                  <span className="editorial-list-arrow" aria-hidden="true">→</span>
+                </a>
+              </li>
+              <li>
+                <a className="editorial-list-link" href="#/curriculum/web3d">
+                  <span className="editorial-list-num">02</span>
+                  <span className="editorial-list-body">
+                    <strong>雨水怎么汇成河？</strong>
+                    <span>在 DEM 地形上筑坝挖沟，实时观察 D8 汇流改道。</span>
+                  </span>
+                  <span className="editorial-list-arrow" aria-hidden="true">→</span>
+                </a>
+              </li>
+              <li>
+                <a className="editorial-list-link" href="#/curriculum/development">
+                  <span className="editorial-list-num">03</span>
+                  <span className="editorial-list-body">
+                    <strong>网页地图怎么分层渲染？</strong>
+                    <span>拆解底图、数据与视图三层，看清瓦片缓存与 BBOX 查询。</span>
+                  </span>
+                  <span className="editorial-list-arrow" aria-hidden="true">→</span>
+                </a>
+              </li>
+            </ul>
+          </div>
+
+          <div className="editorial-index-col">
+            <div className="editorial-col-head">
+              <h3>{pickText(locale, '校园真算实操', 'Browser-Native Campus Labs')}</h3>
+              <span>{pickText(locale, 'RustGIS · 10–20 分钟', 'RustGIS · 10–20 min')}</span>
+            </div>
+            <div className="editorial-case-stack">
+              {orderedCases.map(item => <CaseCard key={item.id} item={item} />)}
+            </div>
+          </div>
         </div>
       </div>
     </section>
 
-    <section className="case-strip home-split" aria-label="做：10 到 20 分钟浏览器真算">
-      <div className="split-intro">
-        <h2>做 · 浏览器真算实操</h2>
-        <p>10–20 分钟，用 RustGIS 完整跑通真实校园分析。</p>
-      </div>
-      <div className="case-grid">{orderedCases.map(item => <CaseCard key={item.id} item={item} />)}</div>
-    </section>
-
     <StudioHomeMicroDemos />
-
-    <section id="course-route" tabIndex={-1} className="curriculum-route" aria-label="学：14 门系统路线">
-      <div className="route-toolbar">
-        <h2>学 · 14 门系统路线</h2>
-        <TactileTabs
-          value={view}
-          onValueChange={setView}
-          layoutId="route-view-tabs"
-          ariaLabel={pickText(locale, '课程路线视图', 'Curriculum view mode')}
-          className="view-toggle"
-          items={[
-            { value: 'graph', label: pickText(locale, '关系图', 'Graph') },
-            { value: 'list', label: pickText(locale, '列表', 'List') },
-          ]}
-        />
-      </div>
-      {view === 'graph' ? <CurriculumGraph /> : <CurriculumListSection filter={filter} onFilterChange={setFilter} />}
-      <div className="route-author-banner">
-        <span>教师 / 课程作者：想用自己的校园或专题数据制作一套交互课？</span>
-        <a href="#/courses">进入自定义建课 →</a>
-      </div>
-    </section>
 
     <PolarEarthFooter
       finaleRef={finaleRef}

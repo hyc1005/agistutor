@@ -72,7 +72,7 @@ export function TeachingGlobe({open, selection, lab, activate}: Props) {
 
     function layout() {
       const width = spacer.clientWidth; // Exclude the stable scrollbar gutter.
-      const small = width <= 600 ? 36 : 44;
+      const small = width <= 600 ? 20 : 24;
       const long = !lab && root.scrollHeight - spacer.offsetHeight > root.clientHeight + 1;
       spacer.toggleAttribute('data-long', long);
       const height = long ? spacer.clientHeight : 0;
@@ -88,17 +88,20 @@ export function TeachingGlobe({open, selection, lab, activate}: Props) {
       latitude = 19.5 + 59.5 * progress;
       const middle = root.clientHeight / 2;
       const obstacles = Array.from(controls, el => el.getBoundingClientRect())
-        .filter(box => box.width && box.right > width - small);
-      const dock = [middle, ...obstacles.flatMap(box => [box.top - small - 8, box.bottom + small + 8])]
-        .filter(y => y >= small && y <= root.clientHeight - small &&
+        .filter(box => box.width && box.right > width - small * 2 - 20);
+      const dock = [middle, ...obstacles.flatMap(box => [box.top - small - 12, box.bottom + small + 12])]
+        .filter(y => y >= small + 12 && y <= root.clientHeight - small - 12 &&
           obstacles.every(box => y + small <= box.top || y - small >= box.bottom))
         .sort((a,b) => Math.abs(a - middle) - Math.abs(b - middle))[0] ?? middle;
-      const x = width * (1 - progress / 2);
+      // Keep the full compact globe unclipped 16px inside the right edge when docked,
+      // then glide smoothly to the horizontal center as it unfolds into the footer.
+      const dockCenterX = width - small - 16;
+      const x = dockCenterX + (width * 0.5 - dockCenterX) * progress;
       const y = dock + (root.clientHeight - dock) * travel + 0.62 * full * progress;
-      const padding = radius * (1 + 0.14 * progress);
+      const padding = radius * (1 + 0.14 * progress) + 4;
       const left = Math.max(0, Math.floor(x - padding));
       const top = Math.max(0, progress === 1 ? root.clientHeight - height : 0, Math.floor(y - padding));
-      w = width - left;
+      w = Math.min(width, Math.ceil(x + padding)) - left;
       h = Math.min(root.clientHeight, Math.ceil(y + padding)) - top;
       cx = x - left;
       cy = y - top;

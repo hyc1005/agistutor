@@ -9,9 +9,7 @@ export function RankingWidgetCard({
   search,
   onSearchChange,
   focusedKey,
-  busy,
   onSelectFeature,
-  onAskTutor,
 }: {
   ranking: StudioRankingModel | null;
   order: 'top' | 'bottom';
@@ -19,9 +17,7 @@ export function RankingWidgetCard({
   search: string;
   onSearchChange: (q: string) => void;
   focusedKey: string | null;
-  busy: boolean;
   onSelectFeature: (keyValue: string) => void;
-  onAskTutor: () => void;
 }) {
   const [showAll, setShowAll] = useState(false);
 
@@ -132,17 +128,6 @@ export function RankingWidgetCard({
           </li>
         )}
       </ol>
-
-      <div className="sw-card-footer">
-        <button
-          type="button"
-          className="sw-ask-btn"
-          disabled={busy}
-          onClick={onAskTutor}
-        >
-          <Keyline name="send" size={14} /> 问助教：解读空间分布
-        </button>
-      </div>
     </div>
   );
 }

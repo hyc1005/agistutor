@@ -21,7 +21,7 @@ const {
   UiDisclosure,
 } = AGISTutorCourseSDK.components;
 
-function resolveSliderStateId(chapter: WorkbenchChapter, value: number): string {
+export function resolveSliderStateId(chapter: WorkbenchChapter, value: number): string {
   if (!chapter.control || chapter.control.kind !== 'slider') return chapter.states[0]?.id ?? '';
   for (const stop of chapter.control.stops) {
     if (value <= stop.max) return stop.stateId;
@@ -314,6 +314,9 @@ function FormulaLabStage({
   const ratio = result !== null && maxR > minR
     ? Math.max(0.03, Math.min(1, (result - minR) / (maxR - minR)))
     : 0.5;
+  const activeBand = result !== null && visual.bands && visual.bands.length > 0
+    ? (visual.bands.find((b) => result <= b.max) ?? visual.bands[visual.bands.length - 1])
+    : undefined;
 
   return (
     <div className="wb-custom-stage wb-formula-stage">
@@ -322,9 +325,16 @@ function FormulaLabStage({
           <span className="wb-formula-label">{visual.resultLabel}</span>
           <code className="wb-formula-expr">{visual.expression}</code>
         </div>
-        <div className="wb-formula-value">
-          {formatted}
-          {result !== null && visual.resultUnit ? <small> {visual.resultUnit}</small> : null}
+        <div className="wb-formula-value-row">
+          <div className="wb-formula-value">
+            {formatted}
+            {result !== null && visual.resultUnit ? <small> {visual.resultUnit}</small> : null}
+          </div>
+          {activeBand && (
+            <span className={`wb-formula-band is-${activeBand.tone ?? 'neutral'}`}>
+              {activeBand.label}
+            </span>
+          )}
         </div>
         <div className="wb-bar-track">
           <div className="wb-bar-fill is-accent" style={{ width: `${Math.round(ratio * 100)}%` }} />
@@ -451,7 +461,307 @@ function TimelineStage({
   );
 }
 
-function StateVisual({
+function CompareMatrixStage({
+  visual,
+  onInteract,
+}: {
+  visual: Extract<WorkbenchVisual, { kind: 'compare-matrix' }>;
+  onInteract?: () => void;
+}) {
+  const defaultRowId = visual.rows.find((r) => r.highlight)?.id ?? visual.rows[0]?.id ?? '';
+  const [selectedRowId, setSelectedRowId] = useState(defaultRowId);
+
+  return (
+    <div className="wb-custom-stage wb-matrix-stage">
+      <div className="wb-matrix-scroll">
+        <table className="wb-matrix-table">
+          <thead>
+            <tr>
+              <th>对比项</th>
+              {visual.columns.map((col) => (
+                <th key={col.id}>{col.label}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {visual.rows.map((row) => {
+              const isSelected = row.id === selectedRowId;
+              return (
+                <tr
+                  key={row.id}
+                  className={`${row.highlight ? 'is-highlight' : ''} ${isSelected ? 'is-selected' : ''}`.trim()}
+                  onClick={() => {
+                    setSelectedRowId(row.id);
+                    onInteract?.();
+                  }}
+                >
+                  <th>
+                    <span className="wb-matrix-row-label">{row.label}</span>
+                    {row.badge && <span className="wb-matrix-badge">{row.badge}</span>}
+                  </th>
+                  {visual.columns.map((col) => (
+                    <td key={col.id}>{row.values[col.id] ?? '—'}</td>
+                  ))}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      {visual.footnote && <p className="wb-matrix-footnote">{visual.footnote}</p>}
+    </div>
+  );
+}
+
+function ProfileChartStage({
+  visual,
+  onInteract,
+}: {
+  visual: Extract<WorkbenchVisual, { kind: 'profile-chart' }>;
+  onInteract?: () => void;
+}) {
+  const firstSeries = visual.series[0];
+  const [activeIdx, setActiveIdx] = useState(0);
+
+  const allY = [
+    ...visual.series.flatMap((s) => s.points.map((p) => p.y)),
+    ...(visual.bands ?? []).flatMap((b) => [b.min, b.max]),
+  ];
+  const rawMin = Math.min(...allY);
+  const rawMax = Math.max(...allY);
+  const pad = rawMax === rawMin ? Math.max(1, Math.abs(rawMax) * 0.2) : (rawMax - rawMin) * 0.12;
+  const minY = rawMin - pad;
+  const maxY = rawMax + pad;
+
+  const width = 460;
+  const height = 220;
+  const left = 46;
+  const right = 18;
+  const top = 16;
+  const bottom = 36;
+  const plotW = width - left - right;
+  const plotH = height - top - bottom;
+
+  const maxPoints = Math.max(2, ...visual.series.map((s) => s.points.length));
+  const xAt = (idx: number, len: number) => left + (len <= 1 ? 0 : (idx / (len - 1)) * plotW);
+  const yAt = (y: number) => top + plotH - ((y - minY) / Math.max(1e-6, maxY - minY)) * plotH;
+
+  const clampedIdx = Math.max(0, Math.min((firstSeries?.points.length ?? 1) - 1, activeIdx));
+  const activeXLabel = firstSeries?.points[clampedIdx]?.x ?? '';
+
+  return (
+    <div className="wb-custom-stage wb-profile-stage">
+      <div className="wb-profile-legend">
+        {visual.series.map((s, idx) => (
+          <span key={s.id} className={`wb-profile-legend-item is-${s.color ?? (idx === 0 ? 'accent' : idx === 1 ? 'secondary' : 'muted')}`}>
+            <i aria-hidden="true" />
+            {s.label}
+          </span>
+        ))}
+        <span className="wb-profile-axis-meta">{visual.yLabel}{visual.yUnit ? ` (${visual.yUnit})` : ''}</span>
+      </div>
+
+      <svg className="wb-profile-svg" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`${visual.xLabel} 与 ${visual.yLabel} 曲线图`}>
+        {(visual.bands ?? []).map((band, bi) => {
+          const y1 = Math.max(top, Math.min(top + plotH, yAt(band.max)));
+          const y2 = Math.max(top, Math.min(top + plotH, yAt(band.min)));
+          return (
+            <g key={bi}>
+              <rect x={left} y={y1} width={plotW} height={Math.max(2, y2 - y1)} className="wb-profile-band" />
+              <text x={width - right - 4} y={y1 + 12} textAnchor="end" className="wb-profile-band-label">{band.label}</text>
+            </g>
+          );
+        })}
+
+        {[0, 0.5, 1].map((t) => {
+          const yVal = minY + (1 - t) * (maxY - minY);
+          const py = top + t * plotH;
+          return (
+            <g key={t}>
+              <line x1={left} y1={py} x2={width - right} y2={py} className="wb-profile-grid" />
+              <text x={left - 6} y={py + 4} textAnchor="end" className="wb-profile-tick">
+                {Number.isInteger(yVal) ? yVal : yVal.toFixed(1)}
+              </text>
+            </g>
+          );
+        })}
+
+        <line x1={left} y1={top + plotH} x2={width - right} y2={top + plotH} className="wb-profile-axis" />
+
+        {visual.series.map((s, sIdx) => {
+          const tone = s.color ?? (sIdx === 0 ? 'accent' : sIdx === 1 ? 'secondary' : 'muted');
+          const d = s.points
+            .map((pt, pi) => `${pi === 0 ? 'M' : 'L'}${xAt(pi, s.points.length).toFixed(1)},${yAt(pt.y).toFixed(1)}`)
+            .join(' ');
+          return (
+            <g key={s.id}>
+              <path d={d} fill="none" className={`wb-profile-line is-${tone}`} />
+              {s.points.map((pt, pi) => {
+                const cx = xAt(pi, s.points.length);
+                const cy = yAt(pt.y);
+                const isSel = pi === clampedIdx;
+                return (
+                  <circle
+                    key={`${s.id}-${pi}`}
+                    cx={cx}
+                    cy={cy}
+                    r={isSel ? 5.5 : 3.5}
+                    className={`wb-profile-dot is-${tone}${isSel ? ' is-active' : ''}`}
+                    style={{ cursor: 'pointer' }}
+                    onClick={() => {
+                      setActiveIdx(pi);
+                      onInteract?.();
+                    }}
+                  />
+                );
+              })}
+            </g>
+          );
+        })}
+
+        {firstSeries?.points.map((pt, pi) => {
+          const showLabel = maxPoints <= 7 || pi === 0 || pi === firstSeries.points.length - 1 || pi === clampedIdx || pi % Math.ceil(maxPoints / 5) === 0;
+          if (!showLabel) return null;
+          return (
+            <text key={pi} x={xAt(pi, firstSeries.points.length)} y={height - 14} textAnchor="middle" className="wb-profile-tick">
+              {pt.x}
+            </text>
+          );
+        })}
+        <text x={left + plotW / 2} y={height - 2} textAnchor="middle" className="wb-profile-axis-title">{visual.xLabel}</text>
+      </svg>
+
+      <div className="wb-profile-readout">
+        <div className="wb-profile-readout-head">
+          <strong>{activeXLabel}</strong>
+          <div className="wb-profile-readout-vals">
+            {visual.series.map((s) => {
+              const pt = s.points[clampedIdx];
+              if (!pt) return null;
+              return (
+                <span key={s.id}>
+                  {s.label}：<strong>{pt.y}{visual.yUnit ? ` ${visual.yUnit}` : ''}</strong>
+                </span>
+              );
+            })}
+          </div>
+        </div>
+        {firstSeries?.points[clampedIdx]?.note && (
+          <p className="wb-profile-readout-note">{firstSeries.points[clampedIdx].note}</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function GeoSketchStage({
+  visual,
+  onInteract,
+}: {
+  visual: Extract<WorkbenchVisual, { kind: 'geo-sketch' }>;
+  onInteract?: () => void;
+}) {
+  const pts = visual.points ?? [];
+  const [activeId, setActiveId] = useState<string>(pts[0]?.id ?? '');
+  const activePt = pts.find((p) => p.id === activeId) ?? pts[0];
+
+  const width = 460;
+  const height = 250;
+  const padX = 24;
+  const padY = 18;
+  const sx = (x: number) => padX + (x / 100) * (width - padX * 2);
+  const sy = (y: number) => padY + (y / 100) * (height - padY * 2);
+
+  return (
+    <div className="wb-custom-stage wb-sketch-stage">
+      <svg className="wb-sketch-svg" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={visual.caption ?? '空间几何机理示意图'}>
+        <rect x="0" y="0" width={width} height={height} rx="10" className="wb-sketch-bg" />
+        {[20, 40, 60, 80].map((g) => (
+          <g key={g}>
+            <line x1={sx(g)} y1={padY} x2={sx(g)} y2={height - padY} className="wb-sketch-grid" />
+            <line x1={padX} y1={sy(g)} x2={width - padX} y2={sy(g)} className="wb-sketch-grid" />
+          </g>
+        ))}
+
+        {(visual.polygons ?? []).map((poly) => {
+          const ptsAttr = poly.points.map(([x, y]) => `${sx(x).toFixed(1)},${sy(y).toFixed(1)}`).join(' ');
+          const cx = poly.points.reduce((acc, [x]) => acc + x, 0) / poly.points.length;
+          const cy = poly.points.reduce((acc, [, y]) => acc + y, 0) / poly.points.length;
+          const nearPoint = pts.some((pt) => Math.hypot(pt.x - cx, pt.y - cy) < 16);
+          const labelY = nearPoint ? (cy < 78 ? sy(cy) + 20 : sy(cy) - 18) : sy(cy) + 4;
+          return (
+            <g key={poly.id}>
+              <polygon points={ptsAttr} className={`wb-sketch-poly is-${poly.tone ?? 'muted'}`} />
+              {poly.label && (
+                <text x={sx(cx)} y={labelY} textAnchor="middle" className="wb-sketch-poly-label">
+                  {poly.label}
+                </text>
+              )}
+            </g>
+          );
+        })}
+
+        {(visual.lines ?? []).map((line) => {
+          const d = line.points
+            .map(([x, y], idx) => `${idx === 0 ? 'M' : 'L'}${sx(x).toFixed(1)},${sy(y).toFixed(1)}`)
+            .join(' ');
+          const mid: [number, number] | undefined = line.points.length === 2
+            ? [(line.points[0][0] + line.points[1][0]) / 2, (line.points[0][1] + line.points[1][1]) / 2]
+            : line.points[Math.floor((line.points.length - 1) / 2)];
+          return (
+            <g key={line.id}>
+              <path
+                d={d}
+                fill="none"
+                className={`wb-sketch-line is-${line.tone ?? 'accent'}${line.dashed ? ' is-dashed' : ''}`}
+              />
+              {line.label && mid && (
+                <text x={sx(mid[0])} y={sy(mid[1]) - 7} textAnchor="middle" className="wb-sketch-line-label">
+                  {line.label}
+                </text>
+              )}
+            </g>
+          );
+        })}
+
+        {pts.map((pt) => {
+          const isSel = pt.id === activePt?.id;
+          return (
+            <g
+              key={pt.id}
+              className="wb-sketch-point-group"
+              style={{ cursor: 'pointer' }}
+              onClick={() => {
+                setActiveId(pt.id);
+                onInteract?.();
+              }}
+            >
+              {isSel && <circle cx={sx(pt.x)} cy={sy(pt.y)} r="11" className="wb-sketch-point-ring" />}
+              <circle cx={sx(pt.x)} cy={sy(pt.y)} r={isSel ? 6 : 4.5} className={`wb-sketch-point is-${pt.tone ?? 'accent'}`} />
+              <text x={sx(pt.x)} y={sy(pt.y) - 10} textAnchor="middle" className="wb-sketch-point-label">
+                {pt.label}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
+
+      {activePt?.detail ? (
+        <div className="wb-profile-readout">
+          <div className="wb-profile-readout-head">
+            <strong>{activePt.label}</strong>
+            <span className="wb-profile-axis-meta">({Math.round(activePt.x)}, {Math.round(activePt.y)})</span>
+          </div>
+          <p className="wb-profile-readout-note">{activePt.detail}</p>
+        </div>
+      ) : visual.caption ? (
+        <p className="wb-matrix-footnote">{visual.caption}</p>
+      ) : null}
+    </div>
+  );
+}
+
+export function StateVisual({
   state,
   liveDepthKm,
   onInteract,
@@ -477,6 +787,15 @@ function StateVisual({
   }
   if (state.visual.kind === 'timeline') {
     return <TimelineStage visual={state.visual} onInteract={onInteract} />;
+  }
+  if (state.visual.kind === 'compare-matrix') {
+    return <CompareMatrixStage visual={state.visual} onInteract={onInteract} />;
+  }
+  if (state.visual.kind === 'profile-chart') {
+    return <ProfileChartStage visual={state.visual} onInteract={onInteract} />;
+  }
+  if (state.visual.kind === 'geo-sketch') {
+    return <GeoSketchStage visual={state.visual} onInteract={onInteract} />;
   }
   return (
     <figure className="wb-image-stage">

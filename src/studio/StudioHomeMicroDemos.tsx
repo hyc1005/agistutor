@@ -3,7 +3,7 @@ import { TactileTabs } from '../ui/TactileTabs';
 import { setStudioHandoff, type StudioMapHandoffSpec } from '../agent/session-store';
 import '../styles/studio-home-demos.css';
 
-type DemoTab = 'ranking' | 'compare' | 'steps';
+type DemoTab = 'ranking' | 'raster' | 'steps';
 
 const RANKING_SAMPLE = [
   { id: 'usa', name: '美国', region: '北美洲', value: '21.4M', ratio: 1, swatch: '#253494' },
@@ -11,48 +11,64 @@ const RANKING_SAMPLE = [
   { id: 'deu', name: '德国', region: '欧洲', value: '3.86M', ratio: 0.18, swatch: '#41b6c4' },
 ] as const;
 
-const COMPARE_PAIRS = {
-  'usa-chn': {
-    label: '美国 vs 中国',
-    a: { name: '美国', gdp: '21.4M', gdpRatio: 1, pop: '328M', popRatio: 0.23 },
-    b: { name: '中国', gdp: '14.3M', gdpRatio: 0.67, pop: '1.40B', popRatio: 1 },
-    gdpDiff: '-33.1%',
-    popDiff: '+325.8%',
+const RASTER_PRESETS = {
+  relief: {
+    label: 'DEM 地形晕渲',
+    command: 'raster.reliefPreset { preset: "swiss", zFactor: 1.8 }',
+    metric: '42 m – 2,303 m',
+    desc: '浏览器内直读 GeoTIFF DEM，自动合成高程设色与山体阴影。',
+    ramp: ['#2b6a4e', '#76a865', '#d9d08c', '#c88c55', '#8c5a3c', '#f4f6f8'],
   },
-  'chn-deu': {
-    label: '中国 vs 德国',
-    a: { name: '中国', gdp: '14.3M', gdpRatio: 1, pop: '1.40B', popRatio: 1 },
-    b: { name: '德国', gdp: '3.86M', gdpRatio: 0.27, pop: '83.1M', popRatio: 0.06 },
-    gdpDiff: '-73.0%',
-    popDiff: '-94.1%',
+  ndvi: {
+    label: 'NDVI 植被指数',
+    command: 'raster.index { index: "ndvi", nirBand: 5, redBand: 4 }',
+    metric: '-0.28 – +0.84',
+    desc: '内置 Imagery 扩展直算多光谱植被指数（NDVI / NDWI / NBR）。',
+    ramp: ['#8c510a', '#d8b365', '#f6e8c3', '#c7eae5', '#5ab4ac', '#01665e'],
+  },
+  los: {
+    label: '通视与视域',
+    command: 'analysis.lineOfSight { observerHeight: 1.8, targetHeight: 10 }',
+    metric: '100 pts → 8 关键点',
+    desc: '基于 DEM 计算通视遮挡与视域范围，自动压缩剖面供助教解读。',
+    ramp: ['#0f766e', '#14b8a6', '#94a3b8', '#e2a357', '#c2410c'],
   },
 } as const;
 
 export function StudioHomeMicroDemos() {
   const [tab, setTab] = useState<DemoTab>('ranking');
   const [selectedCountry, setSelectedCountry] = useState<string>('usa');
-  const [pairKey, setPairKey] = useState<keyof typeof COMPARE_PAIRS>('usa-chn');
-  const [sqlOpen, setSqlOpen] = useState(true);
+  const [rasterKey, setRasterKey] = useState<keyof typeof RASTER_PRESETS>('relief');
+  const [sqlOpen, setSqlOpen] = useState(false);
 
   const activeCountry = RANKING_SAMPLE.find((c) => c.id === selectedCountry) ?? RANKING_SAMPLE[0];
-  const pair = COMPARE_PAIRS[pairKey];
+  const activeRaster = RASTER_PRESETS[rasterKey];
 
-  function launchInStudio(spec: StudioMapHandoffSpec) {
-    setStudioHandoff({
-      items: [],
-      openPanel: 'rustgis',
-      mapSpec: spec,
-    });
+  function launchInStudio(spec?: StudioMapHandoffSpec) {
+    if (spec) {
+      setStudioHandoff({
+        items: [],
+        openPanel: 'rustgis',
+        mapSpec: spec,
+      });
+    }
     window.location.hash = '#/studio';
   }
 
   return (
-    <section className="studio-demo-strip home-split" aria-label="AI 制图工作台交互微演示">
-      <div className="split-intro">
-        <h2>造 · AI 活地图工作台</h2>
-        <p>本地 RustGIS 引擎直连，零延迟联动排行、双对象对比与出版自检。</p>
-        <a href="#/studio">直接打开工作台 →</a>
-      </div>
+    <section className="studio-demo-strip home-section" aria-label="RustGIS 同源引擎与 AI 辅助制图">
+      <header className="home-section-head">
+        <div className="home-section-copy">
+          <span className="editorial-eyebrow">03 / RUSTGIS STUDIO</span>
+          <h2>同源 WASM 引擎与 AI 辅助制图</h2>
+          <p className="home-section-lead">
+            在浏览器内直接运行矢量、栅格与地形分析，零延迟联动排行与遥感。
+          </p>
+        </div>
+        <div className="home-section-aside">
+          <a className="home-section-link" href="#/studio">打开制图工作台 →</a>
+        </div>
+      </header>
 
       <div className="studio-demo-stage">
         <div className="studio-demo-head">
@@ -62,193 +78,132 @@ export function StudioHomeMicroDemos() {
             layoutId="home-studio-demo-tabs"
             ariaLabel="工作台能力微演示"
             items={[
-              { value: 'ranking', label: '分级设色与排行联动' },
-              { value: 'compare', label: '双对象指标对比' },
-              { value: 'steps', label: '透明步骤与出版自检' },
+              { value: 'ranking', label: '分级设色与排行' },
+              { value: 'raster', label: '地形晕渲与 NDVI' },
+              { value: 'steps', label: '步骤审计与自检' },
             ]}
           />
-        </div>
-
-        {tab === 'ranking' && (
-          <div className="studio-demo-panel">
-            <div className="studio-demo-grid">
-              <div className="studio-demo-list" role="listbox" aria-label="排行示例">
-                {RANKING_SAMPLE.map((item, idx) => {
-                  const active = item.id === activeCountry.id;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      role="option"
-                      aria-selected={active}
-                      className={`studio-demo-row${active ? ' is-active' : ''}`}
-                      onClick={() => setSelectedCountry(item.id)}
-                    >
-                      <span className="studio-demo-rank">0{idx + 1}</span>
-                      <span className="studio-demo-row-main">
-                        <span className="studio-demo-row-top">
-                          <strong>{item.name}</strong>
-                          <span className="studio-demo-mono">{item.value}</span>
-                        </span>
-                        <span className="studio-demo-bar-track" aria-hidden="true">
-                          <span
-                            className="studio-demo-bar-fill"
-                            style={{ transform: `scaleX(${item.ratio})`, backgroundColor: item.swatch }}
-                          />
-                        </span>
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="studio-demo-readout">
-                <div className="studio-demo-readout-head">
-                  <span className="studio-demo-swatch" style={{ backgroundColor: activeCountry.swatch }} />
-                  <strong>{activeCountry.name}</strong>
-                  <span className="studio-demo-muted">{activeCountry.region}</span>
-                </div>
-                <div className="studio-demo-big-val">{activeCountry.value}</div>
-                <p className="studio-demo-caption">点击排行条目直接调用本地引擎缩放高亮，零大模型延迟。</p>
-                <button
-                  type="button"
-                  className="button primary studio-demo-cta"
-                  onClick={() =>
-                    launchInStudio({
-                      title: '全球各国 GDP 5 级自然断点专题图',
-                      sampleName: 'countries',
-                      metricField: 'gdp_md',
-                      classes: 5,
-                      method: 'naturalBreaks',
-                      ramp: 'YlGnBu',
-                      activeWidget: 'ranking',
-                    })
-                  }
-                >
-                  在工作台真机体验 →
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {tab === 'compare' && (
-          <div className="studio-demo-panel">
-            <div className="studio-demo-pair-bar">
-              {(Object.keys(COMPARE_PAIRS) as Array<keyof typeof COMPARE_PAIRS>).map((k) => (
-                <button
-                  key={k}
-                  type="button"
-                  className={`button compact${pairKey === k ? ' is-active' : ''}`}
-                  onClick={() => setPairKey(k)}
-                >
-                  {COMPARE_PAIRS[k].label}
-                </button>
-              ))}
-            </div>
-            <div className="studio-demo-compare-grid">
-              <div className="studio-demo-metric-card">
-                <div className="studio-demo-metric-top">
-                  <strong>GDP（百万美元）</strong>
-                  <span className="studio-demo-mono studio-demo-amber">B−A {pair.gdpDiff}</span>
-                </div>
-                <div className="studio-demo-dual">
-                  <span className="studio-demo-tag-a">{pair.a.name}</span>
-                  <span className="studio-demo-bar-track"><span className="studio-demo-bar-fill is-a" style={{ transform: `scaleX(${pair.a.gdpRatio})` }} /></span>
-                  <span className="studio-demo-mono">{pair.a.gdp}</span>
-                </div>
-                <div className="studio-demo-dual">
-                  <span className="studio-demo-tag-b">{pair.b.name}</span>
-                  <span className="studio-demo-bar-track"><span className="studio-demo-bar-fill is-b" style={{ transform: `scaleX(${pair.b.gdpRatio})` }} /></span>
-                  <span className="studio-demo-mono">{pair.b.gdp}</span>
-                </div>
-              </div>
-
-              <div className="studio-demo-metric-card">
-                <div className="studio-demo-metric-top">
-                  <strong>估算人口</strong>
-                  <span className="studio-demo-mono studio-demo-teal">B−A {pair.popDiff}</span>
-                </div>
-                <div className="studio-demo-dual">
-                  <span className="studio-demo-tag-a">{pair.a.name}</span>
-                  <span className="studio-demo-bar-track"><span className="studio-demo-bar-fill is-a" style={{ transform: `scaleX(${pair.a.popRatio})` }} /></span>
-                  <span className="studio-demo-mono">{pair.a.pop}</span>
-                </div>
-                <div className="studio-demo-dual">
-                  <span className="studio-demo-tag-b">{pair.b.name}</span>
-                  <span className="studio-demo-bar-track"><span className="studio-demo-bar-fill is-b" style={{ transform: `scaleX(${pair.b.popRatio})` }} /></span>
-                  <span className="studio-demo-mono">{pair.b.pop}</span>
-                </div>
-              </div>
-            </div>
-            <div className="studio-demo-foot">
-              <p className="studio-demo-caption">非破坏性双要素选中定位，不覆盖当前专题设色。</p>
-              <button
-                type="button"
-                className="button primary studio-demo-cta"
-                onClick={() =>
-                  launchInStudio({
-                    title: '全球各国 GDP 与人口双对象对比',
+          <button
+            type="button"
+            className="button compact primary"
+            onClick={() =>
+              tab === 'raster'
+                ? launchInStudio()
+                : launchInStudio({
+                    title: '全球各国 GDP 5 级自然断点专题图',
                     sampleName: 'countries',
                     metricField: 'gdp_md',
                     classes: 5,
                     method: 'naturalBreaks',
                     ramp: 'YlGnBu',
-                    activeWidget: 'compare',
                   })
-                }
-              >
-                在工作台打开对比 →
-              </button>
+            }
+          >
+            {tab === 'raster' ? '上传 GeoTIFF 体验 →' : '在工作台真机打开 →'}
+          </button>
+        </div>
+
+        {tab === 'ranking' && (
+          <div className="studio-demo-grid">
+            <div className="studio-demo-list" role="listbox" aria-label="排行示例">
+              {RANKING_SAMPLE.map((item, idx) => {
+                const active = item.id === activeCountry.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="option"
+                    aria-selected={active}
+                    className={`studio-demo-row${active ? ' is-active' : ''}`}
+                    onClick={() => setSelectedCountry(item.id)}
+                  >
+                    <span className="studio-demo-rank">0{idx + 1}</span>
+                    <span className="studio-demo-row-main">
+                      <span className="studio-demo-row-top">
+                        <strong>{item.name}</strong>
+                        <span className="studio-demo-mono">{item.value}</span>
+                      </span>
+                      <span className="studio-demo-bar-track" aria-hidden="true">
+                        <span
+                          className="studio-demo-bar-fill"
+                          style={{ transform: `scaleX(${item.ratio})`, backgroundColor: item.swatch }}
+                        />
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="studio-demo-readout">
+              <div className="studio-demo-readout-head">
+                <span className="studio-demo-swatch" style={{ backgroundColor: activeCountry.swatch }} />
+                <strong>{activeCountry.name}</strong>
+                <span className="studio-demo-muted">{activeCountry.region}</span>
+                <span className="studio-demo-mono studio-demo-readout-val">{activeCountry.value}</span>
+              </div>
+              <p className="studio-demo-caption">
+                点击排行条目即直接调用本地 RustGIS 引擎缩放高亮，零大模型往返延迟。
+              </p>
+            </div>
+          </div>
+        )}
+
+        {tab === 'raster' && (
+          <div className="studio-demo-raster-card">
+            <div className="studio-demo-raster-top">
+              <div className="studio-demo-pair-bar" role="group" aria-label="栅格与地形预设">
+                {(Object.keys(RASTER_PRESETS) as Array<keyof typeof RASTER_PRESETS>).map((key) => (
+                  <button
+                    key={key}
+                    type="button"
+                    className={`button compact${rasterKey === key ? ' primary' : ''}`}
+                    onClick={() => setRasterKey(key)}
+                  >
+                    {RASTER_PRESETS[key].label}
+                  </button>
+                ))}
+              </div>
+              <span className="studio-demo-mono studio-demo-muted">{activeRaster.metric}</span>
+            </div>
+
+            <div
+              className="studio-demo-ramp-bar"
+              aria-label="色带预览"
+              style={{ background: `linear-gradient(90deg, ${activeRaster.ramp.join(', ')})` }}
+            />
+
+            <div className="studio-demo-raster-foot">
+              <p className="studio-demo-caption">{activeRaster.desc}</p>
+              <code className="studio-demo-cmd">{activeRaster.command}</code>
             </div>
           </div>
         )}
 
         {tab === 'steps' && (
-          <div className="studio-demo-panel">
-            <div className="studio-demo-steps-list">
-              <div className="studio-demo-step-item">
-                <span className="studio-demo-dot" />
-                <span>01 · 按 gdp_md 分 5 级自然断点（Jenks）设色</span>
-              </div>
-              <button
-                type="button"
-                className="studio-demo-step-item is-clickable"
-                aria-expanded={sqlOpen}
-                onClick={() => setSqlOpen((v) => !v)}
-              >
-                <span className="studio-demo-dot" />
-                <span>02 · 按属性条件过滤亚洲区域</span>
-                <span className="studio-demo-sql-pill">SQL</span>
-              </button>
-              {sqlOpen && (
-                <pre className="studio-demo-sql-box">continent = 'Asia'</pre>
-              )}
-              <div className="studio-demo-step-item">
-                <span className="studio-demo-dot" />
-                <span>03 · 出版自检通过（已清除残留高亮 · 防图例原始字段名泄漏）</span>
-              </div>
+          <div className="studio-demo-steps-list">
+            <div className="studio-demo-step-item">
+              <span className="studio-demo-dot" />
+              <span>1. 载入图层并执行 Jenks 5 级自然断点分层设色</span>
             </div>
-            <div className="studio-demo-foot">
-              <p className="studio-demo-caption">每步空间推理可展开查 SQL 指令，并一键存为可复演自定义练习配方。</p>
-              <button
-                type="button"
-                className="button primary studio-demo-cta"
-                onClick={() =>
-                  launchInStudio({
-                    title: '亚洲各国 GDP 分级专题图',
-                    sampleName: 'countries',
-                    metricField: 'gdp_md',
-                    classes: 5,
-                    method: 'naturalBreaks',
-                    ramp: 'YlGnBu',
-                    where: "continent = 'Asia'",
-                    activeWidget: 'ranking',
-                  })
-                }
-              >
-                在工作台复演该流程 →
-              </button>
+            <button
+              type="button"
+              className="studio-demo-step-item is-clickable"
+              aria-expanded={sqlOpen}
+              onClick={() => setSqlOpen((v) => !v)}
+            >
+              <span className="studio-demo-dot" />
+              <span>2. 按属性条件筛选并高亮目标要素</span>
+              <span className="studio-demo-sql-pill">{sqlOpen ? '收起 SQL' : '查看 SQL'}</span>
+            </button>
+            {sqlOpen && (
+              <pre className="studio-demo-sql-box">
+                <code>{`WHERE "name" IN ('United States of America', 'China')`}</code>
+              </pre>
+            )}
+            <div className="studio-demo-step-item">
+              <span className="studio-demo-dot" />
+              <span>3. 出版后视觉自检：自动清理残留高亮并校验图例遮挡</span>
             </div>
           </div>
         )}

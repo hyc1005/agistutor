@@ -10,11 +10,9 @@ import './studio-widgets.css';
 
 export function StudioMapWidgetDock({
   controller,
-  busy,
   onDraggingChange,
 }: {
   controller: StudioMapWidgetsController;
-  busy: boolean;
   onDraggingChange?: (dragging: boolean) => void;
 }) {
   const dockRef = useRef<HTMLElement>(null);
@@ -118,10 +116,6 @@ export function StudioMapWidgetDock({
     focusFeature,
     focusComparePair,
     toggleDualTint,
-    assignCompareSlot,
-    askTutorRanking,
-    askTutorCompare,
-    askTutorFeature,
   } = controller;
 
   if (!dockOpen) {
@@ -210,9 +204,7 @@ export function StudioMapWidgetDock({
             search={rankingSearch}
             onSearchChange={setRankingSearch}
             focusedKey={focusedKey}
-            busy={busy}
             onSelectFeature={(key) => void focusFeature(key)}
-            onAskTutor={askTutorRanking}
           />
         )}
         {activeTab === 'compare' && (
@@ -226,10 +218,8 @@ export function StudioMapWidgetDock({
             compareModel={compareModel}
             canDualTint={canDualTint}
             dualTinted={dualTinted}
-            busy={busy}
             onFocusPair={() => void focusComparePair()}
             onToggleDualTint={() => void toggleDualTint()}
-            onAskTutor={askTutorCompare}
           />
         )}
         {activeTab === 'inspector' && (
@@ -237,7 +227,6 @@ export function StudioMapWidgetDock({
             profile={activeProfile}
             index={inspectorIndex}
             total={profiles.length}
-            busy={busy}
             onPrev={() => {
               const next = (inspectorIndex - 1 + profiles.length) % profiles.length;
               setInspectorIndex(next);
@@ -251,8 +240,6 @@ export function StudioMapWidgetDock({
               if (target) void focusFeature(target.keyValue);
             }}
             onFocus={(key) => void focusFeature(key)}
-            onAssignCompare={assignCompareSlot}
-            onAskTutor={askTutorFeature}
           />
         )}
       </div>
