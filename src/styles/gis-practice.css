@@ -1,0 +1,326 @@
+/* 地理信息系统原理 · 配套案例「校园建筑占地面积」
+   概念讲解 #/learn/building-area 与 RustGIS 实操 #/lab/building-area 的 AGISTutor 外壳。
+   只作用于 .gis-practice-lesson 与 .lab--building-area，不改 AED 讲解、AED 实验和 public/rustgis/。 */
+
+.gis-practice-lesson { padding: 26px 0 56px; }
+.gis-practice-lesson .lesson-heading { margin: 0 0 6px; }
+.gis-practice-lesson .lesson-heading .back {
+  display: inline-block;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.gis-practice-lesson .lesson-heading h1 {
+  margin: 10px 0 0;
+  font-family: var(--font-display);
+  font-size: clamp(28px, 2.8vw, 34px);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  color: var(--ink);
+}
+.gis-practice-lesson .gis-practice-lede {
+  margin: 8px 0 0;
+  max-width: 46em;
+  font-size: 15px;
+  line-height: 1.65;
+  color: var(--muted);
+}
+.gis-practice-lesson .scene-list {
+  gap: 4px;
+  margin: 10px 0 18px;
+  border-bottom: 1px solid var(--line);
+}
+.gis-practice-lesson .scene-list button {
+  gap: 7px;
+  min-height: 42px;
+  padding: 10px 9px;
+  border-bottom: 2px solid transparent;
+  font-size: 14px;
+  font-weight: 600;
+}
+.gis-practice-lesson .scene-list button span {
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+}
+.gis-practice-lesson .scene-list button[aria-current] {
+  color: var(--accent);
+  border-color: var(--accent);
+  font-weight: 700;
+}
+.gis-practice-lesson .lesson-grid {
+  grid-template-columns: minmax(0, 3fr) minmax(280px, 2fr);
+  gap: 28px;
+  align-items: stretch;
+}
+.gis-practice-lesson .scene-panel {
+  display: flex;
+  flex-direction: column;
+  height: min(620px, calc(100dvh - 248px));
+  min-height: 500px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+  overflow: hidden;
+}
+.gis-practice-lesson .gis-practice-caption {
+  justify-content: space-between;
+  min-height: 42px;
+  padding: 8px 14px;
+  background: var(--panel);
+}
+.gis-practice-lesson .gis-practice-caption strong {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.gis-practice-lesson .gis-practice-caption strong span {
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+}
+.gis-practice-lesson .gis-practice-caption em {
+  font-style: normal;
+  font-size: 13px;
+  color: var(--muted);
+}
+.gis-practice-lesson .map-visual,
+.gis-practice-lesson .scene-placeholder {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 0;
+  background: var(--surface);
+}
+.gis-practice-lesson .scene-controls {
+  padding: 10px 12px;
+  background: var(--panel);
+}
+.gis-practice-lesson .scene-controls > span {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+.gis-practice-lesson .scene-notes {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  height: min(620px, calc(100dvh - 248px));
+  min-height: 500px;
+  padding: 2px 2px 4px 6px;
+  overflow: auto;
+}
+.gis-practice-lesson .gis-practice-question {
+  margin: 0 0 10px;
+  color: var(--accent);
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.55;
+}
+.gis-practice-lesson .scene-notes h2 {
+  margin: 0 0 10px;
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: -0.015em;
+}
+.gis-practice-lesson .scene-notes > p:not(.gis-practice-question) {
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.75;
+}
+.gis-practice-lesson .scene-observation {
+  width: 100%;
+  margin: 18px 0;
+  padding: 14px 0 0;
+}
+.gis-practice-lesson .scene-observation h3 {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+.gis-practice-lesson .scene-observation p {
+  margin-top: 6px;
+  color: var(--ink);
+  font-size: 14.5px;
+  line-height: 1.7;
+}
+.gis-practice-lesson .scene-notes > .button.primary { margin-top: 4px; }
+.gis-practice-lesson .building-map-label { font-size: 13px; }
+.gis-practice-lesson .scene-table-head,
+.gis-practice-lesson .scene-table th { font-size: 13px; }
+.gis-practice-lesson .map-fallback-badge,
+.gis-practice-lesson .map-fallback-credit { font-size: 13px; }
+
+@media (hover: hover) and (pointer: fine) {
+  .gis-practice-lesson .lesson-heading .back:hover { color: var(--ink); }
+  .gis-practice-lesson .scene-list button:hover { color: var(--ink); }
+}
+
+@media (max-width: 850px) {
+  .gis-practice-lesson .lesson-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+  .gis-practice-lesson .scene-panel,
+  .gis-practice-lesson .scene-notes {
+    height: auto;
+    min-height: 0;
+  }
+  .gis-practice-lesson .map-visual,
+  .gis-practice-lesson .scene-placeholder {
+    height: min(62vh, 460px);
+    min-height: 320px;
+  }
+  .gis-practice-lesson .scene-notes {
+    padding: 0;
+    overflow: visible;
+  }
+  .gis-practice-lesson .scene-list { overflow-x: auto; }
+}
+
+@media (max-width: 520px) {
+  .gis-practice-lesson { padding-top: 16px; }
+  .gis-practice-lesson .scene-list button {
+    padding-inline: 6px;
+    font-size: 13px;
+  }
+}
+
+/* RustGIS 实操任务卡：纸面编辑式卡片，停在地图右侧，避开左侧图层与顶部工具。 */
+.lab--building-area .task-overlay {
+  left: auto;
+  right: 16px;
+  bottom: 42px;
+  transform: none;
+  width: min(392px, calc(100vw - 32px));
+  max-width: min(392px, calc(100vw - 32px));
+}
+.lab--building-area .task-card {
+  width: 100%;
+  padding: 14px 16px 12px;
+  border-radius: 14px;
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-card);
+}
+.lab--building-area .task-overlay.is-collapsed .task-card {
+  width: auto;
+  min-width: 248px;
+}
+.lab--building-area .task-card-body {
+  max-height: min(62vh, 560px);
+  padding-top: 10px;
+}
+.lab--building-area .eyebrow {
+  font-family: var(--mono);
+  font-size: 13px;
+  letter-spacing: 0.02em;
+  color: var(--accent);
+}
+.lab--building-area .gis-lab-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin: 0 0 10px;
+  padding: 0 0 8px;
+  list-style: none;
+  border-bottom: 1px solid var(--line);
+}
+.lab--building-area .gis-lab-steps li {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.lab--building-area .gis-lab-steps li span {
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--accent);
+}
+.lab--building-area .gis-lab-steps li.is-current { color: var(--accent); }
+.lab--building-area .gis-lab-steps li.is-done { color: var(--ink); }
+.lab--building-area .task-card h1 {
+  margin: 2px 0 8px;
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: -0.015em;
+}
+.lab--building-area .task-card p,
+.lab--building-area .quiz {
+  font-size: 14px;
+  line-height: 1.65;
+}
+.lab--building-area .task-card .small-note,
+.lab--building-area .controls-tip {
+  font-size: 13px;
+  line-height: 1.55;
+}
+.lab--building-area .task-section h2 {
+  font-size: 13px;
+  letter-spacing: 0.02em;
+  color: var(--ink);
+}
+.lab--building-area .task-section p,
+.lab--building-area .hints {
+  font-size: 13px;
+  line-height: 1.65;
+}
+.lab--building-area .query-example pre {
+  margin: 8px 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font: 13px/1.6 var(--mono);
+}
+.lab--building-area .task-buttons .button {
+  min-height: 36px;
+  padding: 6px 12px;
+  font-size: 13px;
+}
+.lab--building-area .task-buttons {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin-top: 10px;
+  padding: 8px 0 2px;
+  background: var(--panel);
+}
+.lab--building-area .quiz label { font-size: 14px; }
+.lab--building-area .feedback { font-size: 13px; }
+
+@media (max-width: 720px) {
+  .lab--building-area .task-overlay {
+    left: 12px;
+    right: 12px;
+    bottom: 16px;
+    width: auto;
+    max-width: none;
+  }
+  .lab--building-area .task-card-body {
+    max-height: min(48vh, 420px);
+  }
+}
+
+.gis-practice-lesson .map-key,
+.gis-practice-lesson .map-credit { font-size: 13px; }
+
+.gis-practice-lesson .scene-list button { white-space: nowrap; }
+.gis-practice-lesson .scene-list { flex-wrap: nowrap; }
+
+@media (max-width: 720px) {
+  .lab--building-area .task-card-body { max-height: min(36vh, 300px); }
+}

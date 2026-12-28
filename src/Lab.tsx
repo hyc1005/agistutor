@@ -94,7 +94,7 @@ export default function Lab({ campus, custom, step, onAdvance, onReview, active 
   const [loadError, setLoadError] = useState(false);
   const [saveError, setSaveError] = useState(false);
   const [generation, setGeneration] = useState(0);
-  const [open, setOpen] = useState(() => !custom?.startCollapsed || step >= custom.stageCount);
+  const [open, setOpen] = useState(() => (!custom?.startCollapsed || step >= custom.stageCount) && !(areaLesson && window.innerWidth <= 720));
   const [full, setFull] = useState(Boolean(document.fullscreenElement));
   const [toolUnavailable, setToolUnavailable] = useState(false);
   const [where, setWhere] = useState('');
@@ -503,7 +503,7 @@ export default function Lab({ campus, custom, step, onAdvance, onReview, active 
     onAdvance(0);
   }
 
-  return <main ref={labRef} className={`lab${draggingCard ? ' is-dragging-card' : ''}`} data-theme={dark ? 'dark' : 'light'} lang={language === 'zh' ? 'zh-CN' : 'en'} aria-label={copy.workspace}>
+  return <main ref={labRef} className={`lab${areaLesson ? ' lab--building-area' : ''}${draggingCard ? ' is-dragging-card' : ''}`} data-theme={dark ? 'dark' : 'light'} lang={language === 'zh' ? 'zh-CN' : 'en'} aria-label={copy.workspace}>
     <iframe ref={frame} key={generation} src={assetUrl(`/rustgis/index.html?embed&lang=${initialLanguage.current}&webgl`)} title={copy.iframe} />
     <div ref={actions} className={`lab-actions${shown ? ' is-shown' : ''}`}
       onMouseEnter={() => { hold.current.bar = true; showControls(true); }}
@@ -563,6 +563,11 @@ export default function Lab({ campus, custom, step, onAdvance, onReview, active 
         </div>
         <Collapsible.Panel className="task-card-body">
         {controlsTip && <p className="small-note controls-tip">{copy.controlsTip}</p>}
+        {areaLesson && <ol className="gis-lab-steps" aria-label={language === 'zh' ? '实操步骤' : 'Lab steps'}>
+          {(language === 'zh' ? ['按属性查询', '计算占地面积', '比较两栋楼'] : ['Attribute query', 'Footprint area', 'Compare']).map((label, index) => <li key={label} className={done || index < step ? 'is-done' : index === step ? 'is-current' : undefined} aria-current={!done && index === step ? 'step' : undefined}>
+            <span>{String(index + 1).padStart(2, '0')}</span>{label}
+          </li>)}
+        </ol>}
         <h1>{task?.title ?? (recap ? copy.recapTitle : custom?.title ?? (areaLesson ? areaCopy.doneTitle : copy.doneTitle))}</h1>
         {task && <>
           <p>{task.body}</p>

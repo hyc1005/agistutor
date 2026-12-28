@@ -372,7 +372,10 @@ function Desktop({ route }: { route: Extract<Route, { kind: 'home' } | { kind: '
     </div>}
     {page === 'learn' && course && <Suspense fallback={<main className="scene-placeholder">{pickText(locale, '正在加载课程…', 'Loading lesson…')}</main>}><LessonView
       header={undefined}
-      heading={<><a className="back" href="#/">{pickText(locale, '← 学习首页', '← Home')}</a><h1>{course.title}</h1></>}
+      presentation={lesson === 'building-area' ? 'gis-practice' : undefined}
+      heading={lesson === 'building-area'
+        ? <><a className="back" href="#/curriculum/gis">{pickText(locale, '← 地理信息系统原理', '← GIS Fundamentals')}</a><h1>{course.title}</h1><p className="gis-practice-lede">{pickText(locale, '配套案例 · 概念讲解。先认清两栋建筑与属性表，再进入 RustGIS 比较地图轮廓占地。', 'Companion case · concept lesson.')}</p></>
+        : <><a className="back" href="#/">{pickText(locale, '← 学习首页', '← Home')}</a><h1>{course.title}</h1></>}
       scenes={course.scenes}
       index={scene}
       onSelect={showScene}
