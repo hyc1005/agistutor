@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type RefObject } from 'react';
 import { AGISTutorCourseSDK } from './course-sdk';
 import type { CourseChapter } from './ui/CourseChapterDeck';
 import type { QuizQuestion } from './ui/ExercismQuiz';
 import { resolveSliderStateId, StateVisual } from './workbench-course-renderer';
 import SceneMap from './scene-map';
 import { buildSceneLayer, deriveLegend, sceneCameraOf, tableModel as buildTableModel } from './scene-data';
-import type { SceneLayer } from './scene-types';
+import type { FeatureRef, SceneLayer, SceneMapHandle } from './scene-types';
 import type { CourseModule, UnifiedCourse } from './unified-course';
 
 const {
@@ -19,27 +19,95 @@ const {
   UiDisclosure,
 } = AGISTutorCourseSDK.components;
 
+type StoredUnifiedProgress = {
+  deckIndex: number;
+  visitedModules: number[];
+  explored: Record<string, boolean>;
+  quizAnswers: Record<string, string>;
+};
+
+function progressStorageKey(courseId: string): string {
+  return `agistutor:uni-progress:v1:${courseId}`;
+}
+
+function readStoredProgress(courseId: string): StoredUnifiedProgress | null {
+  try {
+    if (typeof localStorage === 'undefined') return null;
+    const raw = localStorage.getItem(progressStorageKey(courseId));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<StoredUnifiedProgress>;
+    if (!parsed || typeof parsed !== 'object') return null;
+    return {
+      deckIndex: typeof parsed.deckIndex === 'number' && Number.isInteger(parsed.deckIndex) && parsed.deckIndex >= 0
+        ? parsed.deckIndex
+        : 0,
+      visitedModules: Array.isArray(parsed.visitedModules)
+        ? parsed.visitedModules.filter((n): n is number => Number.isInteger(n) && n >= 0)
+        : [0],
+      explored: parsed.explored && typeof parsed.explored === 'object' ? parsed.explored : {},
+      quizAnswers: parsed.quizAnswers && typeof parsed.quizAnswers === 'object' ? parsed.quizAnswers : {},
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredProgress(courseId: string, data: StoredUnifiedProgress): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    localStorage.setItem(progressStorageKey(courseId), JSON.stringify(data));
+  } catch { /* ignore storage quota / private mode */ }
+}
+
+function clearStoredProgress(courseId: string): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    localStorage.removeItem(progressStorageKey(courseId));
+  } catch { /* ignore */ }
+}
+
+export interface UnifiedMapAuthoringBridge {
+  mapRef: RefObject<SceneMapHandle | null>;
+  picking: boolean;
+  onToggleFocus: (ref: FeatureRef) => void;
+  onMapStatus?: (status: { ready: boolean; failed: boolean }) => void;
+}
+
 export function UnifiedCourseRenderer({
   course,
   activeModuleIndex,
+  activeStateId,
+  completedLabIndices,
   onModuleChange,
+  onPreviewSelectTarget,
   onOpenLab,
   onComplete,
+  mapAuthoring,
   preview = false,
 }: {
   course: UnifiedCourse;
   activeModuleIndex?: number;
+  activeStateId?: string;
+  completedLabIndices?: ReadonlySet<number>;
   onModuleChange?: (index: number) => void;
+  onPreviewSelectTarget?: (target: { kind: 'module' | 'quiz' | 'glossary'; index: number }) => void;
   onOpenLab?: (labIndex: number) => void;
   onComplete?: () => void;
+  mapAuthoring?: UnifiedMapAuthoringBridge;
   preview?: boolean;
 }) {
-  const [deckIndex, setDeckIndex] = useState(activeModuleIndex ?? 0);
+  const initialStored = useMemo(
+    () => (preview ? null : readStoredProgress(course.id)),
+    [preview, course.id],
+  );
+  const [deckIndex, setDeckIndex] = useState(() => activeModuleIndex ?? initialStored?.deckIndex ?? 0);
   const [selectedStates, setSelectedStates] = useState<Record<string, string>>({});
   const [sliderValues, setSliderValues] = useState<Record<string, number>>({});
-  const [explored, setExplored] = useState<Record<string, boolean>>({});
-  const [quizAnswers, setQuizAnswers] = useState<Record<string, string>>({});
-  const [visitedModules, setVisitedModules] = useState<Set<number>>(() => new Set([0]));
+  const [explored, setExplored] = useState<Record<string, boolean>>(() => initialStored?.explored ?? {});
+  const [quizAnswers, setQuizAnswers] = useState<Record<string, string>>(() => initialStored?.quizAnswers ?? {});
+  const [visitedModules, setVisitedModules] = useState<Set<number>>(
+    () => new Set(initialStored?.visitedModules?.length ? initialStored.visitedModules : [0]),
+  );
   const [completedFired, setCompletedFired] = useState(false);
 
   useEffect(() => {
@@ -47,6 +115,39 @@ export function UnifiedCourseRenderer({
       setDeckIndex(activeModuleIndex);
     }
   }, [activeModuleIndex]);
+
+  // Keep preview chapter state synced when author selects a specific state tab in ModuleStageView
+  useEffect(() => {
+    if (!activeStateId) return;
+    const mod = course.modules[deckIndex] ?? course.modules[0];
+    if (!mod || mod.kind !== 'interactive') return;
+    const ch = mod.chapter;
+    if (!ch.states.some((s) => s.id === activeStateId)) return;
+    const ctrl = ch.control;
+    if (!ctrl || ctrl.kind === 'buttons' || ctrl.kind === 'select') {
+      setSelectedStates((prev) => (prev[ch.id] === activeStateId ? prev : { ...prev, [ch.id]: activeStateId }));
+    } else if (ctrl.kind === 'slider') {
+      const stopIdx = ctrl.stops.findIndex((s) => s.stateId === activeStateId);
+      if (stopIdx >= 0) {
+        const prevMax = stopIdx > 0 ? ctrl.stops[stopIdx - 1].max : ctrl.min;
+        const targetMax = Math.min(ctrl.max, ctrl.stops[stopIdx].max);
+        const mid = prevMax < targetMax ? (prevMax + targetMax) / 2 : targetMax;
+        const stepped = Math.round((mid - ctrl.min) / ctrl.step) * ctrl.step + ctrl.min;
+        const clamped = Math.max(ctrl.min, Math.min(ctrl.max, Number(stepped.toFixed(4))));
+        setSliderValues((prev) => ({ ...prev, [ch.id]: clamped }));
+      }
+    }
+  }, [activeStateId]);
+
+  useEffect(() => {
+    if (preview) return;
+    writeStoredProgress(course.id, {
+      deckIndex,
+      visitedModules: Array.from(visitedModules).sort((a, b) => a - b),
+      explored,
+      quizAnswers,
+    });
+  }, [preview, course.id, deckIndex, visitedModules, explored, quizAnswers]);
 
   const sceneLayers: SceneLayer[] = useMemo(() => {
     return course.layers.flatMap((layer) => {
@@ -240,12 +341,17 @@ export function UnifiedCourseRenderer({
               {sceneLayers.length > 0 ? (
                 <div className="uni-map-stage">
                   <SceneMap
+                    ref={mapAuthoring?.mapRef}
                     layers={sceneLayers}
                     scene={scene}
                     camera={camera}
                     legend={legend}
                     variant="custom"
                     padding={24}
+                    authorMode={Boolean(mapAuthoring)}
+                    picking={Boolean(mapAuthoring?.picking)}
+                    onToggleFocus={mapAuthoring?.onToggleFocus}
+                    onStatus={mapAuthoring?.onMapStatus}
                     attribution={course.attribution || '教学用课程数据'}
                     dataVersion={`${dataVersion}:${scene.id}`}
                   />
@@ -302,6 +408,7 @@ export function UnifiedCourseRenderer({
       // mod.kind === 'gis-lab'
       const stage = mod.stage;
       const labIdx = labOrdinalMap.get(mod.id) ?? 0;
+      const isLabDone = Boolean(completedLabIndices?.has(labIdx));
       const stageScene = {
         id: `lab-preview-${mod.id}`,
         label: stage.title,
@@ -322,7 +429,7 @@ export function UnifiedCourseRenderer({
           <ExhibitFrame
             code={mod.code}
             title={stage.title}
-            meta={stage.attributeQuery ? 'RustGIS 实操 · SQL 自动判题' : 'RustGIS 实操关卡'}
+            meta={isLabDone ? 'RustGIS 实操 · 已通过' : (stage.attributeQuery ? 'RustGIS 实操 · SQL 自动判题' : 'RustGIS 实操关卡')}
             variant="diorama"
           >
             {sceneLayers.length > 0 ? (
@@ -348,13 +455,14 @@ export function UnifiedCourseRenderer({
           <ChapterReadout
             question="准备好动手操作了吗？进入本地 RustGIS 工作台完成本关空间任务。"
             title={stage.title}
-            tag={stage.attributeQuery ? 'SQL 自动判题' : 'RustGIS 实操'}
+            tag={isLabDone ? '✓ 本关已完成' : (stage.attributeQuery ? 'SQL 自动判题' : 'RustGIS 实操')}
             conclusion={stage.body}
             metrics={[
               { label: '包含图层', value: `${stage.layers.length} 个` },
               ...(stage.attributeQuery
                 ? [{ label: '预期命中', value: `${stage.attributeQuery.expectedFeatureIds.length} 个要素` }]
                 : []),
+              ...(isLabDone ? [{ label: '实操状态', value: '已通过' }] : []),
             ]}
             controls={
               <div className="uni-lab-controls">
@@ -375,7 +483,7 @@ export function UnifiedCourseRenderer({
                     disabled={!sceneLayers.length}
                     onClick={() => onOpenLab(labIdx)}
                   >
-                    进入 RustGIS 实操工作台 →
+                    {isLabDone ? '再次进入 RustGIS 实操 →' : '进入 RustGIS 实操工作台 →'}
                   </button>
                 )}
                 {preview && (
@@ -429,7 +537,7 @@ export function UnifiedCourseRenderer({
     }
 
     return items;
-  }, [course, sceneLayers, dataVersion, selectedStates, sliderValues, explored, quizAnswers, moduleIndexMap, labOrdinalMap, layerNameMap, preview, onOpenLab]);
+  }, [course, sceneLayers, dataVersion, selectedStates, sliderValues, explored, quizAnswers, moduleIndexMap, labOrdinalMap, layerNameMap, completedLabIndices, preview, onOpenLab, mapAuthoring]);
 
   useEffect(() => {
     setDeckIndex((prev) => Math.max(0, Math.min(deckChapters.length - 1, prev)));
@@ -474,12 +582,29 @@ export function UnifiedCourseRenderer({
     });
   }, [preview, course, deckIndex]);
 
+  const hasSavedProgress = !preview && (
+    visitedModules.size > 1
+    || Object.keys(explored).length > 0
+    || Object.keys(quizAnswers).length > 0
+    || deckIndex > 0
+  );
+
+  function handleResetProgress() {
+    clearStoredProgress(course.id);
+    setDeckIndex(0);
+    setVisitedModules(new Set([0]));
+    setExplored({});
+    setQuizAnswers({});
+    setCompletedFired(false);
+  }
+
   return (
     <div className={preview ? 'wb-course-renderer is-preview' : 'wb-course-renderer'}>
       <CourseChapterDeck
         courseId={preview ? undefined : `uni:${course.id}`}
         chapters={deckChapters}
         activeIndex={deckIndex}
+        visitedSteps={preview ? undefined : Array.from(visitedModules)}
         onChapterChange={(idx) => {
           setDeckIndex(idx);
           setVisitedModules((prev) => {
@@ -492,8 +617,26 @@ export function UnifiedCourseRenderer({
         }}
       />
 
+      {hasSavedProgress && (
+        <div className="uni-progress-bar">
+          <span>
+            已浏览 {Math.min(visitedModules.size, course.modules.length)} / {course.modules.length} 节
+            {course.quiz.length > 0 ? ` · 自测作答 ${Object.keys(quizAnswers).length} / ${course.quiz.length} 题` : ''}
+          </span>
+          <button type="button" className="text-button" onClick={handleResetProgress}>
+            重置学习进度
+          </button>
+        </div>
+      )}
+
       {course.sections?.showGlossary !== false && course.glossary.length > 0 && (
-        <section className="wb-glossary" aria-label="概念速查">
+        <section
+          className="wb-glossary"
+          aria-label="概念速查"
+          onClick={() => {
+            if (preview) onPreviewSelectTarget?.({ kind: 'glossary', index: 0 });
+          }}
+        >
           <h2 className="panel-title">概念速查</h2>
           <div className="wb-glossary-list">
             {course.glossary.map((item) => (

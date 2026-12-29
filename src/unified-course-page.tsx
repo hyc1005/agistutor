@@ -1,15 +1,44 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { toast } from 'sonner';
 import { requestAgentAssist } from './agent-context';
 import { DesktopPracticeNotice, isHandheldPractice } from './desktop-practice';
 import Lab, { requestLabFullscreen } from './Lab';
 import { customProject, stageMapping, stageMappingKey } from './custom-course';
 import { EARTH_UNIFIED_SHOWCASE_ID, findBuiltinUnifiedShowcase } from './earth-unified-showcase';
 import { recordCustomCourseCompletion } from './progress-store';
-import { readUnifiedCourses, unifiedToLabCourse, type UnifiedCourse } from './unified-course';
+import {
+  cloneUnifiedCourse,
+  readUnifiedCourses,
+  unifiedToLabCourse,
+  upsertUnifiedCourse,
+  type UnifiedCourse,
+} from './unified-course';
 import { UnifiedCourseRenderer } from './unified-course-renderer';
 
 function projectKey(courseId: string, stageIndex: number) {
   return `agistutor:uni:${courseId}:stage:${stageIndex}`;
+}
+
+function completedLabsKey(courseId: string) {
+  return `agistutor:uni-labs:v1:${courseId}`;
+}
+
+function readCompletedLabs(courseId: string): number[] {
+  try {
+    const raw = localStorage.getItem(completedLabsKey(courseId));
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((n): n is number => Number.isInteger(n) && n >= 0);
+  } catch {
+    return [];
+  }
+}
+
+function saveCompletedLabs(courseId: string, indices: number[]) {
+  try {
+    localStorage.setItem(completedLabsKey(courseId), JSON.stringify(Array.from(new Set(indices)).sort((a, b) => a - b)));
+  } catch { /* ignore */ }
 }
 
 export default function UnifiedCoursePage({
@@ -36,6 +65,13 @@ export default function UnifiedCoursePage({
   const [labMounted, setLabMounted] = useState(false);
   const [labStep, setLabStep] = useState(0);
   const [run, setRun] = useState(0);
+  const [completedLabs, setCompletedLabs] = useState<number[]>(() => readCompletedLabs(id));
+
+  useEffect(() => {
+    setCompletedLabs(readCompletedLabs(id));
+  }, [id]);
+
+  const completedLabSet = useMemo(() => new Set(completedLabs), [completedLabs]);
 
   const labCourse = useMemo(() => (course ? unifiedToLabCourse(course) : null), [course]);
   const stageCount = labCourse?.stages.length ?? 0;
@@ -59,6 +95,11 @@ export default function UnifiedCoursePage({
   }
 
   function advanceLab(next: number) {
+    if (course && next > labStep) {
+      const updated = Array.from(new Set([...completedLabs, stageIndex]));
+      setCompletedLabs(updated);
+      saveCompletedLabs(course.id, updated);
+    }
     setLabStep(next);
     if (course && stageCount > 0 && next >= stageCount) {
       recordCustomCourseCompletion(course.id, course.title, course.badge);
@@ -73,7 +114,9 @@ export default function UnifiedCoursePage({
         localStorage.removeItem(key);
         localStorage.removeItem(stageMappingKey(key));
       });
+      localStorage.removeItem(completedLabsKey(course.id));
     } catch { /* ignore */ }
+    setCompletedLabs([]);
     setRun((v) => v + 1);
     setLabStep(0);
   }
@@ -85,7 +128,19 @@ export default function UnifiedCoursePage({
       localStorage.removeItem(key);
       localStorage.removeItem(stageMappingKey(key));
     } catch { /* ignore */ }
+    const nextCompleted = completedLabs.filter((i) => i !== stageIndex);
+    setCompletedLabs(nextCompleted);
+    saveCompletedLabs(course.id, nextCompleted);
     setRun((v) => v + 1);
+  }
+
+  function handleForkShowcase() {
+    if (!course) return;
+    const copy = cloneUnifiedCourse(course, true);
+    upsertUnifiedCourse(copy);
+    window.dispatchEvent(new CustomEvent('agistutor:custom-courses-changed'));
+    toast.success(`已复制样板为「${copy.title}」`);
+    location.hash = `#/courses/edit/${copy.id}`;
   }
 
   if (!course) {
@@ -107,7 +162,7 @@ export default function UnifiedCoursePage({
     return (
       <>
         {header}
-        <DesktopPracticeNotice review={`#/course/${id}`} />
+        <DesktopPracticeNotice review={`#/lesson/${id}`} />
       </>
     );
   }
@@ -126,7 +181,11 @@ export default function UnifiedCoursePage({
               <div className="uni-page-top-bar">
                 <a className="back" href="#/courses">← 返回自定义课程目录</a>
                 <div className="uni-page-top-actions">
-                  {!isShowcase && (
+                  {isShowcase ? (
+                    <button type="button" className="button compact" onClick={handleForkShowcase}>
+                      复制并编辑
+                    </button>
+                  ) : (
                     <a className="button compact" href={`#/courses/edit/${course.id}`}>
                       在工作台编辑
                     </a>
@@ -157,6 +216,7 @@ export default function UnifiedCoursePage({
 
             <UnifiedCourseRenderer
               course={course}
+              completedLabIndices={completedLabSet}
               onOpenLab={openLab}
               onComplete={() => recordCustomCourseCompletion(course.id, course.title, course.badge)}
             />

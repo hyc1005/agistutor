@@ -1,12 +1,18 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { requestAgentAssist } from './agent-context';
 import type { CourseConfig, CustomCourse } from './custom-course';
 import { EARTH_UNIFIED_SHOWCASE_ID, getEarthUnifiedShowcase } from './earth-unified-showcase';
 import { pickText, useLocale } from './i18n';
-import { recordCourseInteraction } from './progress-store';
 import {
+  readCurriculumProgress,
+  recordCourseInteraction,
+  subscribeCurriculumProgress,
+} from './progress-store';
+import {
+  cloneUnifiedCourse,
   MAX_UNIFIED_PACKAGE,
+  moduleTitle,
   parseAnyCoursePackage,
   readUnifiedCourses,
   removeUnifiedCourse,
@@ -14,6 +20,7 @@ import {
   upsertUnifiedCourse,
   type UnifiedCourse,
 } from './unified-course';
+import { clearLastEditedCourse, readLastEditedCourseId, rememberLastEditedCourse } from './unified-course-wizard';
 
 /** Kept for backward compatibility with legacy tests importing draftFromCourse. */
 export function draftFromCourse(course: CustomCourse): CourseConfig {
@@ -44,8 +51,26 @@ function summarizeCourse(course: UnifiedCourse): string {
   return parts.join(' · ');
 }
 
+function formatUpdatedTime(ts: number): string {
+  if (!Number.isFinite(ts) || ts <= 0) return '';
+  const diffMin = Math.max(0, Math.floor((Date.now() - ts) / 60000));
+  if (diffMin < 1) return '刚刚更新';
+  if (diffMin < 60) return `${diffMin} 分钟前`;
+  const diffHour = Math.floor(diffMin / 60);
+  if (diffHour < 24) return `${diffHour} 小时前`;
+  const d = new Date(ts);
+  return `${d.getMonth() + 1}/${d.getDate()}`;
+}
+
+function initialQueryText(query?: string): string {
+  if (!query) return '';
+  const params = new URLSearchParams(query);
+  return (params.get('q') ?? '').trim();
+}
+
 export default function CustomCourses({
   header,
+  query,
 }: {
   header: ReactNode;
   query?: string;
@@ -53,6 +78,11 @@ export default function CustomCourses({
   const [locale] = useLocale();
   const showcase = getEarthUnifiedShowcase();
   const [courses, setCourses] = useState<UnifiedCourse[]>(readUnifiedCourses);
+  const [completedMap, setCompletedMap] = useState(() => readCurriculumProgress().customCompleted ?? {});
+  const [lastEditedId, setLastEditedId] = useState<string | null>(readLastEditedCourseId);
+  const [searchQuery, setSearchQuery] = useState(() => initialQueryText(query));
+  const [templateModalOpen, setTemplateModalOpen] = useState(false);
+  const [dragOver, setDragOver] = useState(false);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [reading, setReading] = useState(false);
@@ -60,25 +90,34 @@ export default function CustomCourses({
   const [notice, setNotice] = useState('');
   const generation = useRef(0);
 
-  // Live-refresh whenever the right-hand sidebar Agent or workspace creates/updates/deletes a course
   useEffect(() => {
-    const sync = () => setCourses(readUnifiedCourses());
+    const next = initialQueryText(query);
+    if (next) setSearchQuery(next);
+  }, [query]);
+
+  useEffect(() => {
+    const sync = () => {
+      setCourses(readUnifiedCourses());
+      setCompletedMap(readCurriculumProgress().customCompleted ?? {});
+      setLastEditedId(readLastEditedCourseId());
+    };
+    const unsubProgress = subscribeCurriculumProgress(sync);
     window.addEventListener('agistutor:custom-courses-changed', sync);
     window.addEventListener('storage', sync);
     window.addEventListener('focus', sync);
     return () => {
+      unsubProgress();
       window.removeEventListener('agistutor:custom-courses-changed', sync);
       window.removeEventListener('storage', sync);
       window.removeEventListener('focus', sync);
     };
   }, []);
 
-  // Close row overflow menu on outside click or Escape
   useEffect(() => {
-    if (!openMenuId) return;
+    if (!openMenuId && !templateModalOpen) return;
     const onPointerDown = (e: PointerEvent) => {
       const target = e.target as HTMLElement | null;
-      if (!target?.closest('[data-row-menu]')) {
+      if (openMenuId && !target?.closest('[data-row-menu]')) {
         setOpenMenuId(null);
         setConfirmDeleteId(null);
       }
@@ -87,6 +126,7 @@ export default function CustomCourses({
       if (e.key === 'Escape') {
         setOpenMenuId(null);
         setConfirmDeleteId(null);
+        setTemplateModalOpen(false);
       }
     };
     window.addEventListener('pointerdown', onPointerDown);
@@ -95,7 +135,27 @@ export default function CustomCourses({
       window.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [openMenuId]);
+  }, [openMenuId, templateModalOpen]);
+
+  const sortedCourses = useMemo(
+    () => [...courses].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)),
+    [courses],
+  );
+
+  const filteredCourses = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return sortedCourses;
+    return sortedCourses.filter((course) => {
+      if (course.title.toLowerCase().includes(q)) return true;
+      if (course.subtitle.toLowerCase().includes(q)) return true;
+      return course.modules.some((m) => moduleTitle(m).toLowerCase().includes(q));
+    });
+  }, [sortedCourses, searchQuery]);
+
+  const resumeCourse = useMemo(
+    () => (lastEditedId ? courses.find((c) => c.id === lastEditedId) ?? null : null),
+    [courses, lastEditedId],
+  );
 
   function exportCoursePackage(course: UnifiedCourse) {
     setOpenMenuId(null);
@@ -158,23 +218,58 @@ export default function CustomCourses({
 
   function handleDeleteCourse(course: UnifiedCourse) {
     const next = removeUnifiedCourse(course.id);
+    clearLastEditedCourse(course.id);
     setCourses(next);
+    setLastEditedId(readLastEditedCourseId());
     setConfirmDeleteId(null);
     setOpenMenuId(null);
     toast.success(`已删除课程「${course.title}」`);
   }
 
+  function handleDuplicateCourse(course: UnifiedCourse, openInWorkspace = false) {
+    setOpenMenuId(null);
+    const copy = cloneUnifiedCourse(course, true);
+    const next = upsertUnifiedCourse(copy);
+    rememberLastEditedCourse(copy.id);
+    setCourses(next);
+    setLastEditedId(copy.id);
+    window.dispatchEvent(new CustomEvent('agistutor:custom-courses-changed'));
+    toast.success(`已创建副本「${copy.title}」`);
+    if (openInWorkspace) {
+      location.hash = `#/courses/edit/${copy.id}`;
+    }
+  }
+
   return (
     <>
       {header}
-      <main className="layout lesson course-library hig-courses-page">
+      <main
+        className={`layout lesson course-library hig-courses-page${dragOver ? ' is-drag-over' : ''}`}
+        onDragOver={(e) => {
+          if (e.dataTransfer.types.includes('Files')) {
+            e.preventDefault();
+            setDragOver(true);
+          }
+        }}
+        onDragLeave={(e) => {
+          if (e.currentTarget === e.target) setDragOver(false);
+        }}
+        onDrop={(e) => {
+          setDragOver(false);
+          const file = e.dataTransfer.files?.[0];
+          if (file && /\.json$/i.test(file.name)) {
+            e.preventDefault();
+            void handleImportFile(file);
+          }
+        }}
+      >
         <div className="lesson-heading hig-page-header">
           <h1>{pickText(locale, '自定义课程', 'Custom Courses')}</h1>
           <p>
             {pickText(
               locale,
-              '通过右侧 AI 助教自然语言建课，或进入独立建课工作台编写源码并运行预览；也支持导入单文件 .json 课程包。',
-              'Build custom GIS courses with the right-hand AI Assistant, author in the dedicated Course Workspace, or import .json packages.',
+              '按步骤搭出互动课程与 GIS 实操，或让右侧 AI 助教帮你生成；数据仅保存在本机浏览器，支持 .json 导入导出。',
+              'Author interactive GIS courses step-by-step or with the AI Assistant; stored locally with .json import/export.',
             )}
           </p>
         </div>
@@ -183,15 +278,19 @@ export default function CustomCourses({
           <button
             type="button"
             className="button primary"
+            onClick={() => setTemplateModalOpen(true)}
+          >
+            {pickText(locale, '+ 新建课程', '+ New Course')}
+          </button>
+          <button
+            type="button"
+            className="button"
             onClick={() => requestAgentAssist({ intent: 'general' })}
           >
             {pickText(locale, '用 AI 助教建课', 'Create with AI Assistant')}
           </button>
-          <a className="button" href="#/courses/new">
-            {pickText(locale, '+ 手动新建课程', '+ New Manual Course')}
-          </a>
           <label className="button">
-            {reading ? pickText(locale, '正在导入…', 'Importing…') : pickText(locale, '导入课程包 (.json)', 'Import Package (.json)')}
+            {reading ? pickText(locale, '正在导入…', 'Importing…') : pickText(locale, '导入 .json', 'Import .json')}
             <input
               type="file"
               aria-label={pickText(locale, '导入课程包', 'Import Package')}
@@ -207,15 +306,40 @@ export default function CustomCourses({
           </label>
         </div>
 
+        {/* weireport-style Resume Last Edited Banner */}
+        {resumeCourse && (
+          <div className="hig-resume-banner" role="region" aria-label="继续上次编辑">
+            <div className="hig-resume-text">
+              <span className="hig-resume-kicker">继续上次</span>
+              <strong>{resumeCourse.title}</strong>
+              <span className="hig-row-time">{summarizeCourse(resumeCourse)}</span>
+            </div>
+            <a className="button compact primary" href={`#/courses/edit/${resumeCourse.id}`}>
+              继续编辑 →
+            </a>
+          </div>
+        )}
+
         {notice && <p role="status">{notice}</p>}
         {error && <p className="feedback" role="alert">{error}</p>}
 
-        {/* Apple HIG Inset Grouped List */}
+        {/* Calm Saved Courses List */}
         <section aria-label={pickText(locale, '已保存的课程', 'Saved courses')} className="hig-section-group">
-          <div className="hig-section-header">
+          <div className="hig-section-header hig-section-header-bar">
             <h2 className="panel-title">
-              {locale === 'en' ? `Saved Courses (${courses.length})` : `已保存的课程（${courses.length}）`}
+              {locale === 'en' ? `My Courses (${courses.length})` : `我的课程（${courses.length}）`}
             </h2>
+            {(courses.length >= 4 || searchQuery.trim().length > 0) && (
+              <div className="hig-search-box">
+                <input
+                  type="search"
+                  aria-label="筛选已保存课程"
+                  placeholder="搜索课程名或章节…"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.currentTarget.value)}
+                />
+              </div>
+            )}
           </div>
 
           {!courses.length ? (
@@ -223,40 +347,41 @@ export default function CustomCourses({
               <p className="detail-plain">
                 {pickText(
                   locale,
-                  '暂无已保存课程。点击「用 AI 助教建课」直接描述主题，或点击「+ 手动新建课程」进入独立建课工作台。',
-                  'No saved courses yet. Use AI Assistant to generate one, or open the dedicated Course Workspace.',
+                  '还没有课程。点击「+ 新建课程」按步骤搭一门微课，或直接把 .json 课程包拖进此页面。',
+                  'No saved courses yet. Click + New Course to start, or drop a .json package here.',
                 )}
+              </p>
+            </div>
+          ) : !filteredCourses.length ? (
+            <div className="hig-empty-card">
+              <p className="detail-plain">
+                没有匹配「{searchQuery.trim()}」的课程。{' '}
+                <button type="button" className="text-button" onClick={() => setSearchQuery('')}>清空搜索</button>
               </p>
             </div>
           ) : (
             <div className="hig-grouped-list">
-              {courses.map((course) => {
+              {filteredCourses.map((course) => {
                 const isMenuOpen = openMenuId === course.id;
                 const isConfirming = confirmDeleteId === course.id;
+                const isCompleted = Boolean(completedMap[course.id]);
+                const updatedLabel = formatUpdatedTime(course.updatedAt);
                 return (
                   <div key={course.id} className="hig-grouped-row">
                     <a className="hig-grouped-row-main" href={`#/lesson/${course.id}`}>
                       <div className="hig-grouped-row-title">
                         <strong>{course.title}</strong>
                         <span className="status-chip">{summarizeCourse(course)}</span>
+                        {isCompleted && <span className="status-chip is-done">✓ 已完成</span>}
+                        {updatedLabel && <span className="hig-row-time">{updatedLabel}</span>}
                       </div>
                       {course.subtitle && <p className="hig-grouped-row-sub">{course.subtitle}</p>}
                     </a>
 
                     <div className="hig-grouped-row-actions">
                       <a className="button compact" href={`#/courses/edit/${course.id}`}>
-                        手动编辑
+                        编辑
                       </a>
-                      <button
-                        type="button"
-                        className="button compact"
-                        onClick={() => requestAgentAssist({
-                          intent: 'general',
-                          prompt: `请先调用 get_custom_course 查看已保存课程「${course.title}」（ID: ${course.id}），帮我优化它的章节内容或补充自测题。`,
-                        })}
-                      >
-                        AI 修改
-                      </button>
 
                       <div className="hig-menu-anchor" data-row-menu>
                         <button
@@ -274,6 +399,28 @@ export default function CustomCourses({
                         </button>
                         {isMenuOpen && (
                           <div className="hig-menu-popover is-right" role="menu">
+                            <a role="menuitem" href={`#/lesson/${course.id}`} onClick={() => setOpenMenuId(null)}>
+                              <strong>学生视角打开</strong>
+                              <span>以学习者身份完整体验课程</span>
+                            </a>
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                setOpenMenuId(null);
+                                requestAgentAssist({
+                                  intent: 'general',
+                                  prompt: `请先调用 get_custom_course 查看已保存课程「${course.title}」（ID: ${course.id}），帮我优化它的章节内容或补充自测题。`,
+                                });
+                              }}
+                            >
+                              <strong>让 AI 优化本课</strong>
+                              <span>调用右侧 AI 助教增量改写</span>
+                            </button>
+                            <button type="button" role="menuitem" onClick={() => handleDuplicateCourse(course, false)}>
+                              <strong>创建副本</strong>
+                              <span>复制为新课程，保留原课不变</span>
+                            </button>
                             <button type="button" role="menuitem" onClick={() => exportCoursePackage(course)}>
                               <strong>导出课程包 (.json)</strong>
                               <span>保存为单文件便于分享或备份</span>
@@ -311,9 +458,10 @@ export default function CustomCourses({
           )}
         </section>
 
+        {/* Official Showcase (Decluttered to 2 primary actions + quiet links) */}
         <section aria-label={pickText(locale, '官方综合示范样板', 'Official Showcase')} className="hig-section-group showcase-section">
           <div className="hig-section-header">
-            <h2 className="panel-title">{pickText(locale, '官方综合示范样板', 'Official Unified Showcase')}</h2>
+            <h2 className="panel-title">{pickText(locale, '官方示范样板', 'Official Showcase')}</h2>
           </div>
           <article className="showcase-card showcase-card-featured">
             <div className="showcase-preview" aria-hidden="true">
@@ -342,12 +490,11 @@ export default function CustomCourses({
             </div>
 
             <div className="showcase-content">
-              <span className="eyebrow">{pickText(locale, '官方综合示范样板', 'Official Unified Showcase')}</span>
+              <span className="eyebrow">{pickText(locale, '官方综合示范样板', 'Official Showcase')}</span>
               <h3>{showcase.title}</h3>
               <p className="detail-plain">{showcase.subtitle}</p>
               <div className="showcase-chips">
                 <span className="status-chip">{summarizeCourse(showcase)}</span>
-                <span className="status-chip">统一课程 v3</span>
               </div>
               <div className="showcase-actions">
                 <a className="button primary compact" href={`#/lesson/${EARTH_UNIFIED_SHOWCASE_ID}`}>
@@ -356,21 +503,77 @@ export default function CustomCourses({
                 <button
                   type="button"
                   className="button compact"
-                  onClick={() => requestAgentAssist({
-                    intent: 'general',
-                    prompt: '请参考《地球科学概论》官方综合样板的结构，帮我创建一门新的地理自定义课程（先问我想讲什么主题）。',
-                  })}
+                  onClick={() => handleDuplicateCourse(showcase, true)}
                 >
-                  {pickText(locale, '让 AI 仿照样板建课', 'Build Similar with AI')}
+                  基于样板新建
                 </button>
                 <button type="button" className="text-button" onClick={() => exportCoursePackage(showcase)}>
-                  {pickText(locale, '下载 .json', 'Download .json')}
+                  下载 .json
                 </button>
               </div>
             </div>
           </article>
         </section>
       </main>
+
+      {templateModalOpen && (
+        <div
+          className="hig-modal-backdrop"
+          role="presentation"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setTemplateModalOpen(false);
+          }}
+        >
+          <div
+            className="hig-template-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="tpl-modal-title"
+          >
+            <div className="hig-template-modal-head">
+              <div>
+                <h2 id="tpl-modal-title">选择起步骨架</h2>
+                <p className="detail-plain">选一种骨架进入分阶段建课向导，随时可以增删章节或挂载地图。</p>
+              </div>
+              <button
+                type="button"
+                className="text-button"
+                aria-label="关闭模板选择"
+                onClick={() => setTemplateModalOpen(false)}
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="hig-template-grid">
+              <a
+                className="hig-template-card"
+                href="#/courses/new?template=blank"
+                onClick={() => setTemplateModalOpen(false)}
+              >
+                <strong>空白互动微课</strong>
+                <span>单节定量柱状对比骨架，适合快速搭建概念对比课。</span>
+              </a>
+              <a
+                className="hig-template-card"
+                href="#/courses/new?template=concept-quiz"
+                onClick={() => setTemplateModalOpen(false)}
+              >
+                <strong>公式 + 时间轴 + 自测</strong>
+                <span>内置 NDVI 公式实验室、演化步骤轨与随堂自测流。</span>
+              </a>
+              <a
+                className="hig-template-card"
+                href="#/courses/new?template=map-lab"
+                onClick={() => setTemplateModalOpen(false)}
+              >
+                <strong>GeoJSON 地图 + SQL 实操</strong>
+                <span>自带示例矢量图层、实景地图讲解与 RustGIS 自动判题。</span>
+              </a>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }

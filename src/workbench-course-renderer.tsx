@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AGISTutorCourseSDK } from './course-sdk';
 import type { CourseChapter } from './ui/CourseChapterDeck';
 import type { QuizQuestion } from './ui/ExercismQuiz';
@@ -194,10 +194,10 @@ function BarCompareStage({ visual }: { visual: Extract<WorkbenchVisual, { kind: 
   const maxVal = Math.max(1, ...visual.items.map((item) => item.value));
   return (
     <div className="wb-bars-stage" role="list" aria-label="定量数据柱状对比">
-      {visual.items.map((item) => {
+      {visual.items.map((item, idx) => {
         const pct = Math.max(6, Math.round((item.value / maxVal) * 100));
         return (
-          <div key={item.label} className="wb-bar-row" role="listitem">
+          <div key={`${idx}:${item.label}`} className="wb-bar-row" role="listitem">
             <div className="wb-bar-head">
               <strong>{item.label}</strong>
               <span className="wb-bar-val">
@@ -282,15 +282,24 @@ function FormulaLabStage({
   const [values, setValues] = useState<Record<string, number>>(() =>
     Object.fromEntries(visual.params.map((p) => [p.name, p.defaultValue])),
   );
+  const prevDefaultsRef = useRef<Record<string, number>>(
+    Object.fromEntries(visual.params.map((p) => [p.id, p.defaultValue])),
+  );
 
   const paramDefaultsSig = visual.params.map((p) => `${p.id}:${p.name}:${p.defaultValue}:${p.min}:${p.max}`).join('|');
   useEffect(() => {
     setValues((prev) => {
       const next: Record<string, number> = {};
+      const nextDefaults: Record<string, number> = {};
       for (const p of visual.params) {
+        nextDefaults[p.id] = p.defaultValue;
+        const defaultChanged = prevDefaultsRef.current[p.id] !== p.defaultValue;
         const cur = prev[p.name];
-        next[p.name] = typeof cur === 'number' && cur >= p.min && cur <= p.max ? cur : p.defaultValue;
+        next[p.name] = !defaultChanged && typeof cur === 'number' && cur >= p.min && cur <= p.max
+          ? cur
+          : p.defaultValue;
       }
+      prevDefaultsRef.current = nextDefaults;
       return next;
     });
   }, [paramDefaultsSig]);
