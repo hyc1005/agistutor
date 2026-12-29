@@ -16,6 +16,53 @@ import { earthWorkbenchShowcase } from '../src/earth-workbench-showcase.ts';
 import { earthShowcaseConfig } from '../src/earth-custom-showcase.ts';
 import { importCourse } from '../src/custom-course.ts';
 import { insertSnippetIntoCourseJson } from '../src/course-authoring/snippets.ts';
+import { courseReadiness, flattenCoursePages } from '../src/unified-course-wizard.ts';
+import {
+  addBarItem,
+  addFormulaBand,
+  addFormulaParam,
+  addMatrixColumn,
+  addMatrixRow,
+  addTimelineStep,
+  clampSceneBounds,
+  clearSceneFocus,
+  formatBoundsSummary,
+  isEditableVisual,
+  MAX_BAR_ITEMS,
+  MAX_FORMULA_BANDS,
+  MAX_FORMULA_PARAMS,
+  MAX_MATRIX_COLUMNS,
+  MAX_MATRIX_ROWS,
+  MAX_SCENE_FOCUS,
+  MAX_TIMELINE_STEPS,
+  moveArrayItem,
+  normalizeFormulaParamRange,
+  previewFormulaEvaluation,
+  removeBarItem,
+  removeFormulaBand,
+  removeFormulaParam,
+  removeMatrixColumn,
+  removeMatrixRow,
+  removeSceneFocus,
+  removeTimelineStep,
+  resolveFocusChipLabel,
+  summarizeEditableVisual,
+  toggleSceneFocus,
+} from '../src/unified-course-visual-helpers.ts';
+
+test('flattenCoursePages and courseReadiness build linear wizard pages and readiness checks', () => {
+  const showcase = getEarthUnifiedShowcase();
+  const pages = flattenCoursePages(showcase);
+  assert.equal(pages[0].kind, 'cover');
+  assert.equal(pages[pages.length - 2].kind, 'extras');
+  assert.equal(pages[pages.length - 1].kind, 'publish');
+  assert.equal(pages.length, showcase.modules.length + 3);
+
+  const readiness = courseReadiness(showcase);
+  assert.equal(readiness.totalModules, showcase.modules.length);
+  assert.equal(readiness.doneModules, showcase.modules.length);
+  assert.ok(readiness.checks.some((c) => c.id.startsWith('sql:') && c.ok));
+});
 
 test('Unified Course v3 templates validate cleanly', () => {
   for (const tpl of ['blank', 'concept-quiz', 'map-lab']) {
@@ -180,4 +227,201 @@ test('insertSnippetIntoCourseJson appends valid primitives, map/lab modules, and
   // Broken JSON fails gracefully without throwing
   const broken = insertSnippetIntoCourseJson('{ bad json', 'formula');
   assert.equal(broken.ok, false);
+});
+
+test('Visual primitive data helpers enforce schema bounds and round-trip validateUnifiedCourse', () => {
+  // 1. Bars: 1..8 bounds, unique labels, moveArrayItem
+  let bars = { kind: 'bars', unit: '%', items: [{ label: '核心区', value: 86, accent: true }] };
+  assert.equal(isEditableVisual(bars), true);
+  assert.equal(removeBarItem(bars, 0).items.length, 1); // cannot remove below min=1
+  for (let i = 0; i < 10; i++) bars = addBarItem(bars);
+  assert.equal(bars.items.length, MAX_BAR_ITEMS);
+  assert.equal(new Set(bars.items.map((b) => b.label)).size, MAX_BAR_ITEMS);
+  const reorderedBars = { ...bars, items: moveArrayItem(bars.items, 0, 2) };
+  assert.equal(reorderedBars.items[2].label, '核心区');
+  assert.match(summarizeEditableVisual(bars).summary, /8 项 · %/);
+
+  // 2. Formula: 1..3 params, 0..6 bands, live evaluation & range normalization
+  let formula = {
+    kind: 'formula',
+    expression: '(nir - red) / (nir + red)',
+    resultLabel: 'NDVI',
+    minResult: -1,
+    maxResult: 1,
+    params: [
+      { id: 'p1', name: 'nir', label: '近红外', min: 0.05, max: 0.95, step: 0.05, defaultValue: 0.65 },
+      { id: 'p2', name: 'red', label: '红光', min: 0.05, max: 0.95, step: 0.05, defaultValue: 0.15 },
+    ],
+    bands: [
+      { max: 0.2, label: '裸土', tone: 'warn' },
+      { max: 1, label: '植被', tone: 'good' },
+    ],
+  };
+  const liveOk = previewFormulaEvaluation(formula);
+  assert.equal(liveOk.ok, true);
+  if (liveOk.ok) {
+    assert.equal(liveOk.formatted, '0.625');
+    assert.equal(liveOk.band?.label, '植被');
+  }
+  const liveBad = previewFormulaEvaluation({ ...formula, expression: '(nir +' });
+  assert.equal(liveBad.ok, false);
+
+  for (let i = 0; i < 5; i++) formula = addFormulaParam(formula);
+  assert.equal(formula.params.length, MAX_FORMULA_PARAMS);
+  formula = removeFormulaParam(formula, 2);
+  formula = removeFormulaParam(formula, 1);
+  formula = removeFormulaParam(formula, 0); // min=1 preserved
+  assert.equal(formula.params.length, 1);
+
+  const normalizedRange = normalizeFormulaParamRange({
+    id: 'p1',
+    name: 'x',
+    label: 'X',
+    min: 50,
+    max: 10,
+    step: 0,
+    defaultValue: 200,
+  });
+  assert.ok(normalizedRange.max > normalizedRange.min);
+  assert.ok(normalizedRange.step > 0);
+  assert.ok(normalizedRange.defaultValue >= normalizedRange.min && normalizedRange.defaultValue <= normalizedRange.max);
+
+  for (let i = 0; i < 8; i++) formula = addFormulaBand(formula);
+  assert.equal(formula.bands?.length, MAX_FORMULA_BANDS);
+  while (formula.bands && formula.bands.length > 0) {
+    formula = removeFormulaBand(formula, 0);
+  }
+  assert.equal(formula.bands, undefined);
+
+  // 3. Timeline: 1..8 steps
+  let timeline = {
+    kind: 'timeline',
+    steps: [{ id: 's1', tag: '阶段 01', title: '起点', detail: '说明' }],
+  };
+  assert.equal(removeTimelineStep(timeline, 0).steps.length, 1);
+  for (let i = 0; i < 10; i++) {
+    const added = addTimelineStep(timeline);
+    if (added) timeline = added.next;
+  }
+  assert.equal(timeline.steps.length, MAX_TIMELINE_STEPS);
+  assert.equal(summarizeEditableVisual(timeline).summary, '8 步');
+
+  // 4. Compare-matrix: 2..6 columns, 1..8 rows, cell sync on col add/remove
+  let matrix = {
+    kind: 'compare-matrix',
+    columns: [{ id: 'c1', label: '面积' }, { id: 'c2', label: '角度' }],
+    rows: [{ id: 'r1', label: 'Albers', values: { c1: '保真', c2: '略变形' } }],
+  };
+  assert.equal(removeMatrixColumn(matrix, 0).columns.length, 2); // min=2
+  assert.equal(removeMatrixRow(matrix, 0).rows.length, 1); // min=1
+  matrix = addMatrixColumn(matrix);
+  assert.equal(matrix.columns.length, 3);
+  const addedColId = matrix.columns[2].id;
+  assert.equal(matrix.rows[0].values[addedColId], '—');
+
+  const addedRow = addMatrixRow(matrix);
+  assert.ok(addedRow);
+  matrix = addedRow.next;
+  assert.equal(matrix.rows.length, 2);
+  assert.equal(matrix.rows[1].values[addedColId], '—');
+
+  matrix = removeMatrixColumn(matrix, 2);
+  assert.equal(matrix.columns.length, 2);
+  assert.equal(Object.hasOwn(matrix.rows[0].values, addedColId), false);
+
+  for (let i = 0; i < 10; i++) matrix = addMatrixColumn(matrix);
+  for (let i = 0; i < 10; i++) {
+    const res = addMatrixRow(matrix);
+    if (res) matrix = res.next;
+  }
+  assert.equal(matrix.columns.length, MAX_MATRIX_COLUMNS);
+  assert.equal(matrix.rows.length, MAX_MATRIX_ROWS);
+  assert.equal(summarizeEditableVisual(matrix).summary, '6 列 × 8 行');
+
+  // Full schema validation round-trip on all 4 mutated visuals
+  const validated = validateUnifiedCourse({
+    schemaVersion: 3,
+    kind: 'unified-course',
+    title: '原语表单往返校验',
+    layers: [],
+    modules: [
+      {
+        kind: 'interactive',
+        id: 'm-all',
+        chapter: {
+          id: 'm-all',
+          title: '四原语合集',
+          question: '四类折叠表单产出的数据能否全部通过严格校验？',
+          states: [
+            { id: 'st-bars', title: '柱状', conclusion: '有效', metrics: [], visual: reorderedBars },
+            { id: 'st-formula', title: '公式', conclusion: '有效', metrics: [], visual: formula },
+            { id: 'st-timeline', title: '时间轴', conclusion: '有效', metrics: [], visual: timeline },
+            { id: 'st-matrix', title: '矩阵', conclusion: '有效', metrics: [], visual: matrix },
+          ],
+        },
+      },
+    ],
+    quiz: [],
+    glossary: [],
+  });
+  assert.equal(validated.modules[0].kind, 'interactive');
+  assert.equal(validated.modules[0].chapter.states.length, 4);
+});
+
+test('Map-scene camera bounds clamping, focus toggle & validateUnifiedCourse round-trip', () => {
+  // Clamp out-of-range Web Mercator viewport bounds safely
+  const clamped = clampSceneBounds([[-210.1234567, -89.9], [195.9876543, 88.2]]);
+  assert.deepEqual(clamped, [[-179.999, -85], [179.999, 85]]);
+  assert.equal(clampSceneBounds([[10, 20], [10, 30]]), null); // degenerate west >= east
+  assert.equal(clampSceneBounds([[10, 40], [20, 30]]), null); // degenerate south >= north
+  assert.equal(formatBoundsSummary(undefined), '自动适配可见图层范围');
+  assert.match(formatBoundsSummary([[116.3, 39.8], [116.5, 40.0]]), /E.*N/);
+
+  // Focus toggling preserves number vs string IDs and cleans up orphaned labels
+  const baseCourse = createUnifiedTemplate('map-lab');
+  const mapMod = baseCourse.modules.find((m) => m.kind === 'map-scene');
+  assert.ok(mapMod && mapMod.kind === 'map-scene');
+  const layerId = baseCourse.layers[0].id;
+  const feat0 = baseCourse.layers[0].data.features[0];
+  const feat1 = baseCourse.layers[0].data.features[1];
+  const ref0 = { layerId, featureId: feat0.id ?? 0 };
+  const ref1 = { layerId, featureId: feat1.id ?? 1 };
+
+  let scene = { ...mapMod.scene, map: { ...mapMod.scene.map, bounds: clamped, focus: [ref0], labels: [{ feature: ref0, field: 'name' }] } };
+  const added = toggleSceneFocus(scene, ref1);
+  assert.equal(added.action, 'added');
+  assert.equal(added.next.map.focus?.length, 2);
+
+  // Removing ref0 also removes its label
+  const removed = toggleSceneFocus(added.next, ref0);
+  assert.equal(removed.action, 'removed');
+  assert.equal(removed.next.map.focus?.length, 1);
+  assert.equal(removed.next.map.labels, undefined);
+
+  // Resolve human-readable chip label
+  const chipLabel = resolveFocusChipLabel(baseCourse.layers, ref1);
+  assert.ok(chipLabel.includes(baseCourse.layers[0].name));
+
+  // Clear and removeSceneFocus idempotency
+  const cleared = clearSceneFocus(removed.next);
+  assert.equal(cleared.map.focus, undefined);
+  assert.equal(removeSceneFocus(cleared, ref1).map.focus, undefined);
+
+  // Enforce MAX_SCENE_FOCUS cap
+  let fullScene = cleared;
+  for (let i = 0; i < MAX_SCENE_FOCUS; i++) {
+    fullScene = toggleSceneFocus(fullScene, { layerId, featureId: `f-${i}` }).next;
+  }
+  assert.equal(toggleSceneFocus(fullScene, { layerId, featureId: 'overflow' }).action, 'full');
+
+  // Full validateUnifiedCourse round-trip with recorded bounds & focus
+  const nextCourse = {
+    ...baseCourse,
+    modules: baseCourse.modules.map((m) => (m.id === mapMod.id ? { ...mapMod, scene: added.next } : m)),
+  };
+  const validated = validateUnifiedCourse(nextCourse, nextCourse.id);
+  const vMap = validated.modules.find((m) => m.id === mapMod.id);
+  assert.ok(vMap && vMap.kind === 'map-scene');
+  assert.deepEqual(vMap.scene.map.bounds, clamped);
+  assert.equal(vMap.scene.map.focus?.length, 2);
 });
